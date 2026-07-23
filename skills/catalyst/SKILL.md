@@ -21,7 +21,7 @@ or an honest silence. This is the easy trigger; the method is the source of trut
      otherwise proceed.
 2. **Load the method:** read `prompts/catalyst/method.md` from this toolkit (the portable, agent-agnostic
    method — model-neutral).
-3. **Dispatch a Fable agent** (`Agent`, `model: fable` — top-tier, this is long-horizon judgment work)
+3. **Dispatch an Opus agent** (`Agent`, `model: opus`)
    with a prompt containing: the full method **plus the fully embedded artifact** (the real text, not a
    reference). Instruct it to:
    - follow the method's **output shape** exactly;
@@ -33,5 +33,10 @@ or an honest silence. This is the easy trigger; the method is the source of trut
 ## Notes
 - Improve the method in `prompts/catalyst/method.md`, not here — the skill is a thin wrapper (same
   method-vs-wrapper split as Litmus).
-- Default model is **Fable** for the judgment; the method itself is model-neutral, so any agent can run
-  `prompts/catalyst/method.md` directly if Fable isn't available.
+- Default model is **Opus**, per the Agent model routing rule in `files/global-conventions.md`: a
+  Catalyst pass is one artifact in, one verdict out — **bounded and gate-checkable**, which that rule
+  puts squarely at Opus. Fable is reserved for long-horizon *autonomous* runs that can't be
+  decomposed into gate-checkable units; a single-artifact judgment isn't one, and defaulting there
+  paid ~2x for no gain. Escalate to Fable only for an artifact genuinely too large to hold in one
+  pass. The method itself is model-neutral, so any agent can run `prompts/catalyst/method.md`
+  directly.
