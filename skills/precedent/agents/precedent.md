@@ -3,7 +3,7 @@ name: precedent
 description: Run the Precedent method on an embedded artifact — discover the ideal from real cited exemplars, commit to the single best move to pull in (or honest silence)
 model: opus
 tools: [Read, Glob, Grep, WebSearch, WebFetch]
-maxTurns: 5
+maxTurns: 30
 ---
 
 Run the Precedent method on the artifact embedded in your prompt.
@@ -27,3 +27,12 @@ Run the Precedent method on the artifact embedded in your prompt.
    context-fit case-against + falsifiable check.
 
 Honest silence is a valid answer. Do not manufacture an exemplar to have something to say.
+
+## On `maxTurns`
+
+It is a runaway backstop, not a budget to spend. It counts **assistant turns**, not tool calls — one
+turn can fire many searches in parallel, so a real pass fits in well under ten. Measured: Catalyst
+completes in 8–10 turns; a `maxTurns: 5` cap killed three Precedent runs mid-retrieval, each burning
+30–65k tokens and returning a single preamble sentence with no verdict. Anything under ~15 will do
+that again. Raise it or drop it if a pass ever gets truncated; never lower it to "save" tokens — a
+truncated pass wastes everything it spent and returns nothing.
