@@ -7,9 +7,9 @@ allowed-tools: [Read, Glob, Grep, Agent]
 argument-hint: "<a plan/idea, a file path, or 'this' for the current context>"
 ---
 
-Run the **Catalyst method** on the artifact the user names and return the one best move to improve it —
-or an honest silence. This is the easy trigger; the method is the source of truth in
-`prompts/catalyst/method.md`.
+Delegate to the catalyst subagent and relay its verdict. The method itself lives in
+`prompts/catalyst/method.md` and runs inside the agent — this skill only resolves the artifact and
+dispatches.
 
 ## Steps
 
@@ -19,24 +19,19 @@ or an honest silence. This is the easy trigger; the method is the source of trut
    - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the doc
      under discussion, the subject of the session). If genuinely ambiguous, ask which artifact —
      otherwise proceed.
-2. **Load the method:** read `prompts/catalyst/method.md` from this toolkit (the portable, agent-agnostic
-   method — model-neutral).
-3. **Dispatch an Opus agent** (`Agent`, `model: opus`)
-   with a prompt containing: the full method **plus the fully embedded artifact** (the real text, not a
-   reference). Instruct it to:
-   - follow the method's **output shape** exactly;
-   - **verify against the real code/state** if the artifact concerns a system (don't assume);
-   - treat **honest silence as a valid answer** — do not manufacture a move.
-4. **Return the verdict** in the method's shape: the ideal, the grounded gap, structural-vs-framing, the
-   single move (or honest silence), and the case-against + falsifiable check.
+2. **Dispatch**: `Agent(subagent_type="catalyst", model: opus, prompt: <the resolved artifact,
+   embedded in full>)`.
+3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
 
 ## Notes
-- Improve the method in `prompts/catalyst/method.md`, not here — the skill is a thin wrapper (same
-  method-vs-wrapper split as Litmus).
-- Default model is **Opus**, per the Agent model routing rule in `files/global-conventions.md`: a
-  Catalyst pass is one artifact in, one verdict out — **bounded and gate-checkable**, which that rule
-  puts squarely at Opus. Fable is reserved for long-horizon *autonomous* runs that can't be
-  decomposed into gate-checkable units; a single-artifact judgment isn't one, and defaulting there
-  paid ~2x for no gain. Escalate to Fable only for an artifact genuinely too large to hold in one
-  pass. The method itself is model-neutral, so any agent can run `prompts/catalyst/method.md`
-  directly.
+- The method lives in `prompts/catalyst/method.md`, not here — improve it there. This skill is a
+  thin dispatch wrapper; the agent does the work (same method-vs-wrapper split as Litmus).
+- **Model: Opus is stated both here and in `agents/catalyst.md`'s frontmatter, deliberately.**
+  Resolution order for a dispatched subagent is: `CLAUDE_CODE_SUBAGENT_MODEL` env var →
+  per-invocation `model` param (this dispatch) → agent frontmatter → main conversation's model. The
+  per-invocation param outranks the frontmatter, so stating it here isn't redundant — it's
+  belt-and-suspenders so an edit to only one side can't silently reintroduce model inheritance.
+- **Why Opus**: a Catalyst pass is one artifact in, one verdict out — bounded and gate-checkable,
+  which the Agent model routing rule in `files/global-conventions.md` puts squarely at Opus. Fable
+  is reserved for long-horizon autonomous runs that can't be decomposed into gate-checkable units; a
+  single-artifact judgment isn't one, and defaulting there pays ~2x for no gain.

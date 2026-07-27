@@ -7,10 +7,10 @@ allowed-tools: [Read, Glob, Grep, WebSearch, WebFetch, Agent]
 argument-hint: "<a plan/idea, a file path, or 'this' for the current context>"
 ---
 
-Run the **Precedent method** on the artifact the user names and return the one best exemplar/pattern to
-pull in — or an honest silence. This is the easy trigger; the method is the source of truth in
-`prompts/precedent/method.md`. Precedent is the external dual of Catalyst: Catalyst imagines the ideal
-top-down and finds the gap; Precedent discovers it from real, cited prior art and finds the gap.
+Delegate to the precedent subagent and relay its verdict. The method itself lives in
+`prompts/precedent/method.md` and runs inside the agent — this skill only resolves the artifact and
+dispatches. Precedent is the external dual of Catalyst: Catalyst imagines the ideal top-down;
+Precedent discovers it from real, cited prior art.
 
 ## Steps
 
@@ -20,28 +20,20 @@ top-down and finds the gap; Precedent discovers it from real, cited prior art an
    - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the doc
      under discussion, the subject of the session). If genuinely ambiguous, ask which artifact —
      otherwise proceed.
-2. **Load the method:** read `prompts/precedent/method.md` from this toolkit (the portable, agent-agnostic
-   method — model-neutral).
-3. **Dispatch an Opus agent** (`Agent`, `model: opus`) with `WebSearch` and `WebFetch` granted, and a
-   prompt containing: the full method **plus the fully embedded artifact** (the real text, not a
-   reference). Instruct it to:
-   - follow the method's **output shape** exactly;
-   - **use WebSearch / WebFetch to ground every exemplar in a real, cited source** — reason from the
-     retrieved source, not from memory; an uncited "the industry standard is X" is a hallucination
-     (this live-retrieval step is what Precedent needs and Catalyst does not);
-   - **verify against the real code/state** if the artifact concerns a system (don't assume);
-   - treat **honest silence as a valid answer** — do not manufacture an exemplar.
-4. **Return the verdict** in the method's shape: the discovered ideal, the cited exemplar(s), the
-   element-by-element gap, the single move to pull in (or honest silence), and the context-fit
-   case-against + falsifiable check.
+2. **Dispatch**: `Agent(subagent_type="precedent", model: opus, prompt: <the resolved artifact,
+   embedded in full>)`.
+3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
 
 ## Notes
-- Improve the method in `prompts/precedent/method.md`, not here — the skill is a thin wrapper (same
-  method-vs-wrapper split as Catalyst and Litmus).
-- Default model is **Opus**, per the Agent model routing rule in `files/global-conventions.md`: a
-  Precedent pass is one artifact in, one verdict out — **bounded and gate-checkable**, which that rule
-  puts squarely at Opus. Fable is reserved for long-horizon *autonomous* runs that can't be
-  decomposed into gate-checkable units; a single-artifact judgment isn't one, and defaulting there
-  pays ~2x for no gain. Escalate to Fable only for an artifact genuinely too large to hold in one
-  pass. The method itself is model-neutral, so any agent with live retrieval can run
-  `prompts/precedent/method.md` directly.
+- The method lives in `prompts/precedent/method.md`, not here — improve it there. This skill is a
+  thin dispatch wrapper; the agent does the work (same method-vs-wrapper split as Catalyst and
+  Litmus).
+- **Model: Opus is stated both here and in `agents/precedent.md`'s frontmatter, deliberately.**
+  Resolution order for a dispatched subagent is: `CLAUDE_CODE_SUBAGENT_MODEL` env var →
+  per-invocation `model` param (this dispatch) → agent frontmatter → main conversation's model. The
+  per-invocation param outranks the frontmatter, so stating it here isn't redundant — it's
+  belt-and-suspenders so an edit to only one side can't silently reintroduce model inheritance.
+- **Why Opus**: a Precedent pass is one artifact in, one verdict out — bounded and gate-checkable,
+  which the Agent model routing rule in `files/global-conventions.md` puts squarely at Opus. Fable
+  is reserved for long-horizon autonomous runs that can't be decomposed into gate-checkable units; a
+  single-artifact judgment isn't one, and defaulting there pays ~2x for no gain.
