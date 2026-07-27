@@ -10,8 +10,13 @@ Run the Precedent method on the artifact embedded in your prompt.
 
 ## Steps
 
-1. **Read `prompts/precedent/method.md` first, as your first action.** That file is the method —
-   the single source of truth. Follow it exactly. No summary of it lives here.
+1. **Read the method first, before anything else.** It lives at
+   `<toolkit checkout>/prompts/precedent/method.md` — the toolkit checkout, same default path
+   `sync-env` uses. If it isn't there, find the toolkit checkout and read
+   `prompts/precedent/method.md` under it. Don't assume the current directory is the toolkit; you
+   are usually invoked from some other repo. That file is the method and the single source of truth
+   — follow it exactly. No summary of it lives here. **If you cannot read it, stop and say so. Never
+   run the method from memory** — a fabricated exemplar is worse than no verdict.
 2. **Run the method against the embedded artifact** (the real text is in your prompt, not a
    reference to go fetch). Use `WebSearch` / `WebFetch` to ground every exemplar in a real, cited
    source — reason from the retrieved source, not from memory. An uncited "the industry standard is

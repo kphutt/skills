@@ -9,8 +9,13 @@ Run the Catalyst method on the artifact embedded in your prompt.
 
 ## Steps
 
-1. **Read `prompts/catalyst/method.md` first, as your first action.** That file is the method — the
-   single source of truth. Follow it exactly. No summary of it lives here.
+1. **Read the method first, before anything else.** It lives at
+   `<toolkit checkout>/prompts/catalyst/method.md` — the toolkit checkout, same default path
+   `sync-env` uses. If it isn't there, find the toolkit checkout and read
+   `prompts/catalyst/method.md` under it. Don't assume the current directory is the toolkit; you are
+   usually invoked from some other repo. That file is the method and the single source of truth —
+   follow it exactly. No summary of it lives here. **If you cannot read it, stop and say so. Never
+   run the method from memory** — a fabricated verdict is worse than no verdict.
 2. **Run the method against the embedded artifact** (the real text is in your prompt, not a
    reference to go fetch). If the artifact concerns a real system, verify against the actual
    code/state — don't assume.
