@@ -4,9 +4,7 @@ Run this method on an **artifact** — a plan, idea, design, roadmap, proposal, 
 the single best move to make the artifact better, or an **honest silence** if none is worth betting on.
 North star: **make it better without making it worse.**
 
-This is the portable, agent-agnostic method — model-neutral, usable by any agent on any artifact. (The
-Catalyst *product's* authoritative design lives in a separate design doc; this
-file is the runnable method distilled from it.)
+This is the portable, agent-agnostic method — model-neutral, usable by any agent on any artifact.
 
 ## Input
 - **The artifact** — embed the *real thing* (the actual text), not a reference to it. Reason from the
