@@ -19,7 +19,7 @@ dispatches — the method itself lives inside `agents/catalyst.md` and runs ther
    - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the
      doc under discussion, the subject of the session). If genuinely ambiguous, ask which artifact
      — otherwise proceed.
-2. **Dispatch**: `Agent(subagent_type="kphutt-catalyst:catalyst", model: opus, prompt: <the resolved
+2. **Dispatch**: `Agent(subagent_type="kphutt:catalyst", model: opus, prompt: <the resolved
    artifact, embedded in full>)`. The plugin-qualified `subagent_type` is deliberate — see Notes.
 3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
 
@@ -27,14 +27,11 @@ dispatches — the method itself lives inside `agents/catalyst.md` and runs ther
 - This is a thin dispatch wrapper; the agent does the work. Improve the method in
   `agents/catalyst.md`, not here.
 - **This skill's own invocation name is `catalyst` (this frontmatter's `name:` field), and Claude
-  Code namespaces a plugin's skills by the plugin they ship in.** So it resolves as
-  `/kphutt-catalyst:catalyst`, keeping authorship visible on every use without repeating the word
-  (verified directly: naming this skill `kphutt-catalyst` instead produced the stuttering
-  `/kphutt-catalyst:kphutt-catalyst`).
-- **`subagent_type` is plugin-qualified (`kphutt-catalyst:catalyst`), not bare (`catalyst`).**
-  Agents are namespaced by the plugin they ship in the same way skills are. Using the bare name
-  risks resolving to a different `catalyst` agent installed from somewhere else on the same
-  machine.
+  Code namespaces a plugin's skills by the plugin they ship in.** This skill ships in the `kphutt`
+  plugin, so it resolves as `/kphutt:catalyst`: the author's name up front, then the tool.
+- **`subagent_type` is plugin-qualified (`kphutt:catalyst`), not bare (`catalyst`).** Agents are
+  namespaced by the plugin they ship in the same way skills are. Using the bare name risks
+  resolving to a different `catalyst` agent installed from somewhere else on the same machine.
 - **Model: Opus is stated both here and in `agents/catalyst.md`'s frontmatter, deliberately.**
   Resolution order for a dispatched subagent is: per-invocation `model` param (this dispatch) →
   agent frontmatter → main conversation's model. The per-invocation param outranks the frontmatter,

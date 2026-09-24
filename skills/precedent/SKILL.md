@@ -19,7 +19,7 @@ dispatches — the method itself lives inside `agents/precedent.md` and runs the
    - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the
      doc under discussion, the subject of the session). If genuinely ambiguous, ask which artifact
      — otherwise proceed.
-2. **Dispatch**: `Agent(subagent_type="kphutt-precedent:precedent", model: opus, prompt: <the
+2. **Dispatch**: `Agent(subagent_type="kphutt:precedent", model: opus, prompt: <the
    resolved artifact, embedded in full>)`. The plugin-qualified `subagent_type` is deliberate — see
    Notes.
 3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
@@ -28,14 +28,11 @@ dispatches — the method itself lives inside `agents/precedent.md` and runs the
 - This is a thin dispatch wrapper; the agent does the work. Improve the method in
   `agents/precedent.md`, not here.
 - **This skill's own invocation name is `precedent` (this frontmatter's `name:` field), and Claude
-  Code namespaces a plugin's skills by the plugin they ship in.** So it resolves as
-  `/kphutt-precedent:precedent`, keeping authorship visible on every use without repeating the word
-  (verified directly: naming this skill `kphutt-precedent` instead produced the stuttering
-  `/kphutt-precedent:kphutt-precedent`).
-- **`subagent_type` is plugin-qualified (`kphutt-precedent:precedent`), not bare (`precedent`).**
-  Agents are namespaced by the plugin they ship in the same way skills are. Using the bare name
-  risks resolving to a different `precedent` agent installed from somewhere else on the same
-  machine.
+  Code namespaces a plugin's skills by the plugin they ship in.** This skill ships in the `kphutt`
+  plugin, so it resolves as `/kphutt:precedent`: the author's name up front, then the tool.
+- **`subagent_type` is plugin-qualified (`kphutt:precedent`), not bare (`precedent`).** Agents are
+  namespaced by the plugin they ship in the same way skills are. Using the bare name risks
+  resolving to a different `precedent` agent installed from somewhere else on the same machine.
 - **Model: Opus is stated both here and in `agents/precedent.md`'s frontmatter, deliberately.**
   Resolution order for a dispatched subagent is: per-invocation `model` param (this dispatch) →
   agent frontmatter → main conversation's model. The per-invocation param outranks the frontmatter,
