@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Karsten Huttelmaier. See this repository's LICENSE.md for terms.
 # SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 name: precedent
+content-id: dfcbf37c-09f4-4292-987b-df6198f56599
 description: Run the Precedent method on an artifact (a plan, idea, or doc) — discover the ideal from real exemplars, cite the closest prior art, commit to the single best move to pull in (or honest silence). Stop reinventing without cargo-culting.
 user-invocable: true
 allowed-tools: [Read, Glob, Grep, Agent]

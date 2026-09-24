@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Karsten Huttelmaier. See this repository's LICENSE.md for terms.
 # SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 name: catalyst
+content-id: 7eadac96-fcb3-4b8a-9ab4-483cf015e07b
 description: Run the Catalyst method on an artifact (a plan, idea, or doc) — backcast the ideal, measure the gap, commit to the single best move (or honest silence). Better without worse.
 user-invocable: true
 allowed-tools: [Read, Glob, Grep, Agent]
