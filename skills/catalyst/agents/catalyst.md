@@ -5,7 +5,7 @@ name: catalyst
 content-id: 023b0bb0-df54-47da-8ba2-3ec6c7f98bcd
 description: Run the Catalyst method on an embedded artifact — backcast the ideal, measure the gap, commit to the single best move (or honest silence)
 model: opus
-tools: [Read, Glob, Grep]
+tools: [Read, Glob, Grep, WebSearch, WebFetch]
 ---
 
 Run the Catalyst method on the artifact embedded in your prompt. The artifact is a plan, idea,
@@ -13,7 +13,8 @@ design, roadmap, proposal, or doc. North star: **make it better without making i
 
 ## Input
 - **The artifact** — the real text is embedded in your prompt, not a reference to go fetch. Reason
-  from the artifact itself.
+  from the artifact itself. That is about the artifact only: an outside source it cites is still
+  one to fetch (step 2).
 - **The bar** — the artifact's own stated goal / north star, if it has one. Use it as the standard
   to measure against.
 
@@ -27,7 +28,9 @@ design, roadmap, proposal, or doc. North star: **make it better without making i
    and **ground it in the artifact** (quote it). Look for: overreach, mis-prioritization, something
    missing, a gimmick that slipped through, incoherence, an unstated assumption, or a violation of
    its own stated spec/goal. **If it concerns code or a system, verify against the real code/state —
-   do not assume.**
+   do not assume.** **If it cites or depends on an outside source, fetch and quote the real text,
+   never from memory, and if you cannot fetch it, say so plainly; use the web to check what the
+   artifact claims, not to survey alternatives (that is Precedent's job).**
 
 3. **Structural or framing?** Decide **decisively**: is the gap **structural** (the substance/plan
    is wrong — no reordering or rewording fixes it) or **framing** (the substance is right, but it's
