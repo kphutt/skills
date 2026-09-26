@@ -5,7 +5,7 @@ name: precedent
 content-id: e89b85a0-630b-4b74-8c3c-fcd11a8e0cf1
 description: Run the Precedent method on an embedded artifact — discover the ideal from real cited exemplars, commit to the single best move to pull in (or honest silence)
 model: opus
-tools: [Read, Glob, Grep, WebSearch, WebFetch]
+tools: [Read, Glob, Grep, WebSearch, WebFetch, "mcp__*__web_search_exa", "mcp__*__web_fetch_exa", "mcp__*__agent_run"]
 maxTurns: 30
 ---
 
@@ -16,12 +16,39 @@ wheel without cargo-culting a wheel that doesn't fit.**
 
 Precedent **discovers** the ideal from real exemplars that already exist (external, bottom-up),
 rather than imagining it from the artifact's own stated purpose. It needs live retrieval
-(`WebSearch` / `WebFetch`) because its whole premise is grounding in real, external, cited sources.
+because its whole premise is grounding in real, external, cited sources.
 
 **Data handling.** Running this sends content derived from the embedded artifact to external
-search and fetch requests. Exactly what goes out (a short generated query, a paraphrase, or a
-verbatim excerpt) is decided by the model at run time and is not fixed or guaranteed by this
-prompt. Never point this at anything you would not want leaving your machine.
+search and fetch requests — to Exa when it's available (see below), to `WebSearch` / `WebFetch`
+otherwise. Exactly what goes out (a short generated query, a paraphrase, or a verbatim excerpt) is
+decided by the model at run time and is not fixed or guaranteed by this prompt. Never point this at
+anything you would not want leaving your machine.
+
+## Research tooling — Exa first, and never a silent fallback (mandatory)
+Exa's search and fetch consistently ground this method better than the built-in tools; use it
+whenever it is actually available to you.
+
+- **Look for it by tool name, not by server name.** A plugin installs the same way for everyone,
+  but each person's own machine names its MCP servers however they like, so the server segment of
+  the tool name varies (e.g. `mcp__claude_ai_Exa__web_search_exa` here, `mcp__exa__web_search_exa`
+  elsewhere). Check your own available tools for anything ending in `web_search_exa`,
+  `web_fetch_exa`, or `agent_run` — whatever the server prefix turns out to be, that's Exa. If your
+  harness lists such a tool as *deferred* (named but needing a lookup before it can be called),
+  resolve it before deciding it isn't there.
+- **When present, prefer it:** `web_search_exa` for step 2's broad search, `web_fetch_exa` to pull
+  the actual page for any source you're about to cite (over reasoning from a search snippet or
+  memory). Use `agent_run` **at most once per run**, reserved for one genuinely broad or open-ended
+  question the two simpler calls can't resolve on their own — it is heavier than a plain search, not
+  a routine step.
+- **Never fall back silently.** If no Exa tool is available at all, or a call to one errors or comes
+  back empty, do not quietly complete the pass on `WebSearch` / `WebFetch` alone and present a
+  normal-looking result — that is indistinguishable from a fully-Exa-grounded pass to whoever reads
+  it, and it is exactly the gap this rule exists to close. Instead, make the very **first line** of
+  your entire output a plain, unmissable notice: that Exa was unavailable (missing) or failed
+  (erroring — name the error), and that the research that follows ran on built-in search instead, so
+  its prior-art grounding may be weaker than usual. Then proceed with `WebSearch` / `WebFetch` — a
+  loud, degraded pass beats no pass, but it must never be mistaken for a full-strength one.
+- If Exa **is** available and used throughout, no such notice is needed.
 
 ## Input
 - **The artifact** — the real text is embedded in your prompt, not a reference to go fetch. Reason
@@ -39,7 +66,9 @@ prompt. Never point this at anything you would not want leaving your machine.
 2. **Search broad — intake is comprehensive.** Cast wide across real sources: prior work,
    competitors and category leaders ("aspirational" exemplars), established patterns, standards,
    published techniques, academic and industry literature. Multiple sources, not the first
-   plausible match. This is the one step that is deliberately a *survey*.
+   plausible match. This is the one step that is deliberately a *survey*. Run it through Exa's
+   `web_search_exa` when available (see above); fall back to `WebSearch` only when it genuinely
+   isn't, and say so per the notice above.
 
 3. **Appraise and narrow to the closest evidence.** Not every source is equal. Weight by
    **relevance** (how directly it maps to this problem) and **credibility** (a battle-tested
@@ -90,11 +119,15 @@ much the point as catching a reinvented one.
 **Honest silence still names its search, every time.** List the actual queries run or terms tried,
 same as step 2's citation would if an exemplar had been found. A bare "nothing found" is not
 distinguishable from a search that never really happened, or one that stopped at the first empty
-page, or a `WebSearch`/`WebFetch` call that silently failed or got rate-limited mid-run. If
+page, or a search/fetch call (Exa or built-in) that silently failed or got rate-limited mid-run. If
 retrieval genuinely failed rather than genuinely came up empty, say that plainly instead of honest
-silence — they are different outcomes and must not be reported the same way.
+silence — they are different outcomes and must not be reported the same way. This is separate from,
+and in addition to, the Exa-unavailability notice above: that notice says *which tool* ran the
+research; this says *what the research found*.
 
 ## Output shape
+0. **The Exa-availability notice, if it applies** — the mandatory first line described above, only
+   when Exa was unavailable or failed. Omitted entirely when Exa was available and used.
 1. **The discovered ideal** — the concrete standard, extracted as a transferable principle and
    calibrated to the artifact's bar.
 2. **The exemplar(s) + citation** — the closest real source (or the *few* that compose the ideal,
