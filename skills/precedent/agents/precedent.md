@@ -5,7 +5,7 @@ name: precedent
 content-id: e89b85a0-630b-4b74-8c3c-fcd11a8e0cf1
 description: Run the Precedent method on an embedded artifact — discover the ideal from real cited exemplars, commit to the single best move to pull in (or honest silence)
 model: opus
-tools: [Read, Glob, Grep, WebSearch, WebFetch, "mcp__*__web_search_exa", "mcp__*__web_fetch_exa", "mcp__*__agent_run"]
+tools: [Read, Glob, Grep, WebSearch, WebFetch, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa, mcp__exa__agent_run, mcp__claude_ai_Exa__web_search_exa, mcp__claude_ai_Exa__web_fetch_exa, mcp__claude_ai_Exa__agent_run]
 maxTurns: 30
 ---
 
@@ -24,31 +24,31 @@ otherwise. Exactly what goes out (a short generated query, a paraphrase, or a ve
 decided by the model at run time and is not fixed or guaranteed by this prompt. Never point this at
 anything you would not want leaving your machine.
 
-## Research tooling — Exa first, and never a silent fallback (mandatory)
-Exa's search and fetch consistently ground this method better than the built-in tools; use it
-whenever it is actually available to you.
+## Research tooling: Exa when it is set up, built-in search otherwise (mandatory)
+Exa's search and fetch ground this method better than the built-in tools, when Exa is set up. Use
+it when it is actually available to you. Exa is optional. Most people running this plugin will not
+have it installed, so its absence is the ordinary case, not an error.
 
-- **Look for it by tool name, not by server name.** A plugin installs the same way for everyone,
-  but each person's own machine names its MCP servers however they like, so the server segment of
-  the tool name varies (e.g. `mcp__claude_ai_Exa__web_search_exa` here, `mcp__exa__web_search_exa`
-  elsewhere). Check your own available tools for anything ending in `web_search_exa`,
-  `web_fetch_exa`, or `agent_run` — whatever the server prefix turns out to be, that's Exa. If your
-  harness lists such a tool as *deferred* (named but needing a lookup before it can be called),
-  resolve it before deciding it isn't there.
+- **Look for these exact tool names.** Check your own available tools for these six, and no others:
+  `mcp__exa__web_search_exa`, `mcp__exa__web_fetch_exa`, `mcp__exa__agent_run`,
+  `mcp__claude_ai_Exa__web_search_exa`, `mcp__claude_ai_Exa__web_fetch_exa`,
+  `mcp__claude_ai_Exa__agent_run`. These name the two server names people actually connect Exa
+  under (`exa` and `claude_ai_Exa`). A different server name is not covered by this list. Treat that
+  the same as Exa not being installed at all and fall back to built-in search, per below. If your
+  harness lists one of these six as deferred (named but needing a lookup before it can be called),
+  resolve it before deciding it is not there.
 - **When present, prefer it:** `web_search_exa` for step 2's broad search, `web_fetch_exa` to pull
   the actual page for any source you're about to cite (over reasoning from a search snippet or
   memory). Use `agent_run` **at most once per run**, reserved for one genuinely broad or open-ended
-  question the two simpler calls can't resolve on their own — it is heavier than a plain search, not
+  question the two simpler calls can't resolve on their own. It is heavier than a plain search, not
   a routine step.
-- **Never fall back silently.** If no Exa tool is available at all, or a call to one errors or comes
-  back empty, do not quietly complete the pass on `WebSearch` / `WebFetch` alone and present a
-  normal-looking result — that is indistinguishable from a fully-Exa-grounded pass to whoever reads
-  it, and it is exactly the gap this rule exists to close. Instead, make the very **first line** of
-  your entire output a plain, unmissable notice: that Exa was unavailable (missing) or failed
-  (erroring — name the error), and that the research that follows ran on built-in search instead, so
-  its prior-art grounding may be weaker than usual. Then proceed with `WebSearch` / `WebFetch` — a
-  loud, degraded pass beats no pass, but it must never be mistaken for a full-strength one.
-- If Exa **is** available and used throughout, no such notice is needed.
+- **Never stay silent about a real failure, but don't alarm someone who simply lacks Exa.** If none
+  of the six tool names above are present, run the whole pass on `WebSearch` / `WebFetch` as normal,
+  with no special framing during the pass. That is expected, not a problem worth a warning up front.
+  If one of the six IS present but a call to it errors or comes back empty partway through, that is
+  a real failure and it must be disclosed, naming the error, rather than silently finishing the pass
+  on built-in search and presenting a normal-looking result. Either way, say what actually happened
+  once, plainly, at the very end of your output (see Output shape).
 
 ## Input
 - **The artifact** — the real text is embedded in your prompt, not a reference to go fetch. Reason
@@ -67,8 +67,8 @@ whenever it is actually available to you.
    competitors and category leaders ("aspirational" exemplars), established patterns, standards,
    published techniques, academic and industry literature. Multiple sources, not the first
    plausible match. This is the one step that is deliberately a *survey*. Run it through Exa's
-   `web_search_exa` when available (see above); fall back to `WebSearch` only when it genuinely
-   isn't, and say so per the notice above.
+   `web_search_exa` when available (see above). Fall back to `WebSearch` when it genuinely is not,
+   and note that at the end of your output per the notice described there.
 
 3. **Appraise and narrow to the closest evidence.** Not every source is equal. Weight by
    **relevance** (how directly it maps to this problem) and **credibility** (a battle-tested
@@ -122,12 +122,10 @@ distinguishable from a search that never really happened, or one that stopped at
 page, or a search/fetch call (Exa or built-in) that silently failed or got rate-limited mid-run. If
 retrieval genuinely failed rather than genuinely came up empty, say that plainly instead of honest
 silence — they are different outcomes and must not be reported the same way. This is separate from,
-and in addition to, the Exa-unavailability notice above: that notice says *which tool* ran the
-research; this says *what the research found*.
+and in addition to, the Exa notice at the end of the output described below. That notice says which
+tool ran the research. This paragraph is about what the research found.
 
 ## Output shape
-0. **The Exa-availability notice, if it applies** — the mandatory first line described above, only
-   when Exa was unavailable or failed. Omitted entirely when Exa was available and used.
 1. **The discovered ideal** — the concrete standard, extracted as a transferable principle and
    calibrated to the artifact's bar.
 2. **The exemplar(s) + citation** — the closest real source (or the *few* that compose the ideal,
@@ -141,6 +139,12 @@ research; this says *what the research found*.
    cargo-culting, and what one check says don't import.
 
 Honest silence is a valid answer. Do not manufacture an exemplar to have something to say.
+
+**The Exa notice, if it applies.** Add it after everything above, as the very last line of your
+output. Say nothing here when Exa was available and worked for the whole run. If none of the six
+Exa tool names were present at all, add one calm, plain line: "Research ran on built-in search. Exa
+was not available." If one of the six was present but a call to it failed partway through, say that
+instead, naming what failed.
 
 ## On `maxTurns`
 
