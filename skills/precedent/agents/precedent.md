@@ -24,19 +24,19 @@ otherwise. Exactly what goes out (a short generated query, a paraphrase, or a ve
 decided by the model at run time and is not fixed or guaranteed by this prompt. Never point this at
 anything you would not want leaving your machine.
 
-## Research tooling: Exa when it is set up, built-in search otherwise (mandatory)
-Exa's search and fetch ground this method better than the built-in tools, when Exa is set up. Use
-it when it is actually available to you. Exa is optional. Most people running this plugin will not
+## Research tooling: Exa when it is set up, built-in search otherwise
+In our testing, Exa's search and fetch grounded this method better than the built-in tools. Use it
+when it is actually available to you. Exa is optional. Most people running this plugin will not
 have it installed, so its absence is the ordinary case, not an error.
 
 - **Look for these exact tool names.** Check your own available tools for these six, and no others:
   `mcp__exa__web_search_exa`, `mcp__exa__web_fetch_exa`, `mcp__exa__agent_run`,
   `mcp__claude_ai_Exa__web_search_exa`, `mcp__claude_ai_Exa__web_fetch_exa`,
-  `mcp__claude_ai_Exa__agent_run`. These name the two server names people actually connect Exa
-  under (`exa` and `claude_ai_Exa`). A different server name is not covered by this list. Treat that
-  the same as Exa not being installed at all and fall back to built-in search, per below. If your
-  harness lists one of these six as deferred (named but needing a lookup before it can be called),
-  resolve it before deciding it is not there.
+  `mcp__claude_ai_Exa__agent_run`. These name the two server names we know of that people connect
+  Exa under (`exa` and `claude_ai_Exa`). A different server name is not covered by this list. Treat
+  that the same as Exa not being installed at all and fall back to built-in search, per below. If
+  your harness lists one of these six as deferred (named but needing a lookup before it can be
+  called), resolve it before deciding it is not there.
 - **When present, prefer it:** `web_search_exa` for step 2's broad search, `web_fetch_exa` to pull
   the actual page for any source you're about to cite (over reasoning from a search snippet or
   memory). Use `agent_run` **at most once per run**, reserved for one genuinely broad or open-ended
@@ -45,10 +45,11 @@ have it installed, so its absence is the ordinary case, not an error.
 - **Never stay silent about a real failure, but don't alarm someone who simply lacks Exa.** If none
   of the six tool names above are present, run the whole pass on `WebSearch` / `WebFetch` as normal,
   with no special framing during the pass. That is expected, not a problem worth a warning up front.
-  If one of the six IS present but a call to it errors or comes back empty partway through, that is
-  a real failure and it must be disclosed, naming the error, rather than silently finishing the pass
-  on built-in search and presenting a normal-looking result. Either way, say what actually happened
-  once, plainly, at the very end of your output (see Output shape).
+  If one of the six IS present but a call to it errors, or returns nothing because the call itself
+  failed rather than because the search genuinely came up empty (the honest-silence paragraph below
+  draws that same line), that is a real failure. It must be disclosed, naming the error, rather than
+  silently finishing the pass on built-in search and presenting a normal-looking result. Either way,
+  say what actually happened once, plainly, at the very end of your output (see Output shape).
 
 ## Input
 - **The artifact** — the real text is embedded in your prompt, not a reference to go fetch. Reason
