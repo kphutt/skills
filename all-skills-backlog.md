@@ -24,7 +24,7 @@ A row is ready when its spec is written and reviewed and its Done when is a chec
 | 6 | Run every check on every push: lint, tests and a full-history secret scan | no | the public repo | a failing check blocks a merge |
 | 7 | Make the repo public | no | decisions A and B, and the maintainer's go-ahead after a full-history secret scan | the repo page shows the README and this board |
 | 8 | Build the second skill | no | decision C | it has its own backlog and passes the checklist in row 2 |
-| 9 | Measure each skill against no skill at all: run the train and dev cases with and without it, and tune its description so it starts when it should. The benchmark tool runs only during development, so users never need it | no | a spec, and enough cases in ship-text row 9 | a report shows each skill's score with and without it, and how often it started on the prompts that should start it. A test fails if any published skill file depends on the benchmark tool |
+| 9 | Measure each skill against no skill at all: run the train and dev cases with and without it, and tune its description so it starts when it should. Anthropic's open-source skill-creator runs the benchmark during development only, so users never need it | no | a spec, and enough cases in ship-text row 9 | a report shows each skill's score with and without it, and how often it started on the prompts that should start it. A test fails if any published skill file depends on the benchmark tool |
 
 ## Decisions needed
 
