@@ -1,0 +1,15 @@
+---
+name: comments
+description: Write or check a PR review comment, a reply to an issue or outside contributor, or a PR description, so every claim is proven, every finding is an ask with a reason, and nothing private leaks. Use when drafting any of those. It never posts. Not for the review loop of lint and outside-reviewer rounds (that is /ship-text).
+license: MIT
+---
+
+Write the text, then stop. Never post it.
+
+- Write as if public: no personal data, private paths, tracker IDs or employer names.
+- Prove every claim against the code at the PR's current head. Cut what can't be proved. No superiority claims, no rival products.
+- Review comment on someone's PR: thank them by @handle, give a verdict ("Looks good", never "LGTM"), one sentence on what the change does, then numbered asks. Every finding is an ask that blocks merge, with where, what and why.
+- Reply to an issue: first reply within 48 hours, and close with what happened.
+- PR description: a one-sentence plain TL;DR, then at most one technical line.
+
+Full rules: [README.md](README.md).

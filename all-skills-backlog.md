@@ -5,6 +5,11 @@ Reviewed 2026-11-10. This repo is a set of AI skills that work in any AI tool, e
 | Skill | What it does | State |
 |---|---|---|
 | [ship-text](skills/ship-text/ship-text-backlog.md) | reviews public text until it is clear, true and ready to post | works, not yet measured |
+| [make-public](skills/make-public/README.md) | takes a repo from private to public after the irreversible checks | imported from draft, not yet measured |
+| [readme-format](skills/readme-format/README.md) | writes a project README in a fixed order | imported from draft, not yet measured |
+| [backlogs](skills/backlogs/README.md) | keeps a repo's backlog in three files with one writer | imported from draft, not yet measured |
+| [comments](skills/comments/README.md) | writes review comments and PR descriptions with every claim proven | imported from draft, not yet measured |
+| [release-notes](skills/release-notes/README.md) | writes release notes and CHANGELOG entries, one short line per change | imported from draft, not yet measured |
 
 ## Next
 

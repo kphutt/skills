@@ -1,0 +1,56 @@
+# <project> backlog
+
+Open work for <project>. Closed work is in [<project>-archive.md](<project>-archive.md). Facts git can't show are in [<project>-notes.md](<project>-notes.md).
+
+## Links
+
+- Repo: https://github.com/<owner>/<repo>
+- Board: this file
+- Releases: [CHANGELOG.md](CHANGELOG.md) <!-- Optional: only for a repo that tags releases. -->
+- Ask for work: [open an issue](https://github.com/<owner>/<repo>/issues/new/choose)
+
+## How this file works
+
+<!-- backlog-rules v2. -->
+
+- One writer. Only the backlog step changes this file, the archive and the notes. It runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
+- Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version.
+- IDs. Every item has a permanent ID that is never reused. The `<PREFIX>-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from `Next ID` below, and raises it in the same commit.
+- Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build.
+- Sections are status. In progress: an open PR, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. Ready to build: defined, with a Done when. Needs definition: not yet ready to build.
+- Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.
+- Who. `agent`: any agent may pick it up. `maintainer`: it needs the maintainer, for example a secret, an account setting or a call on taste.
+- Effort. S: under an hour. M: a few hours. L: a day or more. ?: not sized yet.
+- Public. This file is public. It never holds an unfixed security issue, a private link, personal data or a local path. People appear only by @handle.
+- Seeding. A backlog PR from `main` may add or re-plan many rows at once. It follows every other rule here.
+- Asking for work. Open a GitHub issue. Accepted issues become rows that cite the issue number.
+
+Next ID: <PREFIX>-1
+
+## In progress
+
+| # | Item | Who | Effort | Description | Next step | Done when |
+|---|---|---|---|---|---|---|
+| | Nothing in progress | | | | | |
+
+## Blocked
+
+| # | Item | Who | Effort | Description | Next step | Done when | Since |
+|---|---|---|---|---|---|---|---|
+| | Nothing blocked | | | | Waiting on: ... | | YYYY-MM-DD |
+
+## Ready to build
+
+| # | Item | Who | Effort | Description | Next step | Done when |
+|---|---|---|---|---|---|---|
+
+## Needs definition
+
+| # | Item | Who | Effort | Description | Next step | Done when |
+|---|---|---|---|---|---|---|
+
+<!-- Optional section:
+## Research
+
+Each item ends in tests or a written result, not a feature. Same columns as above.
+-->

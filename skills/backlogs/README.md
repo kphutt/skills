@@ -1,0 +1,66 @@
+# backlogs
+
+Kind: template
+
+Track a repository's work in three Markdown files in the repository itself, kept by one writer so parallel pull requests never conflict over them. Copy the files in [assets/](assets/) and replace `<project>` and `<PREFIX>`.
+
+## The three files
+
+| File | Holds |
+|---|---|
+| `<project>-backlog.md` | Open work, as tables. The section a row sits in is its status |
+| `<project>-archive.md` | Closed work, newest first, with the PR and commit that closed it |
+| `<project>-notes.md` | Facts git can't show that are neither a decision record nor a how-to |
+
+They are named after the project so they stay findable when several repositories' files sit side by side.
+
+## The rules
+
+1. One writer. Only the backlog step writes the three files: a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
+2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the real PR number and commit.
+3. IDs. Every item has a permanent ID that is never reused. The prefix keeps GitHub from reading it as an issue number. Only the backlog step assigns IDs, from the `Next ID` line.
+4. Order. Position is the only order: the next item is the top row of In progress, else of Ready to build. There is no priority column.
+5. Sections are status: In progress, Blocked, Ready to build, Needs definition, and an optional Research. Every open table has the same columns, so a row loses nothing when it moves.
+6. In progress means an open PR, draft allowed, whose body carries the item's `Closes:` line. Check for one before starting. Work done outside the repository, such as a settings change, has no PR. Its row stays in Ready to build until the backlog step archives it, citing where the change can be seen.
+7. Blocked rows carry a `Since` date, set once when the row enters Blocked. An edit to the row does not change it, so the wait is measured from the right day.
+8. A row that is a repository setting is closed only after the setting is read back from the live settings page or API.
+9. Seeding. A backlog PR from `main` may add or re-plan many rows at once, for example to turn design docs into a plan. It follows every other rule.
+10. Public. The files are public. They never hold an unfixed security issue, a private link, personal data or a local path. People appear only by @handle. A reported vulnerability goes to GitHub's private vulnerability reporting, not a row.
+11. Asking for work. Outsiders open an issue. An accepted issue becomes a row that cites the issue number.
+
+## Commit and PR format
+
+The PR body becomes the squash commit body, and ends with the trailers:
+
+```text
+fix(loop): keep the run when temp cleanup recurses on older Python (#382)
+
+One plain line on what changed and why.
+
+- What changed, one bullet each.
+
+Closes: GM-12
+Closes #377
+```
+
+- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none`.
+- `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue, on its own line.
+- A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none`.
+- A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
+- Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.
+
+## Moving an existing backlog in
+
+Read three sources, not one: the old backlog, the open PRs, and the repository's live settings. A change made on a settings page may never have been written down. Map each old item to a row, move nothing private, and check that the count of rows plus items kept private equals the count of items read.
+
+## When one file gets in the way
+
+If the backlog step falls behind (a `Closes:` line on `main` unarchived for more than 7 days, twice in 30 days), or two backlog-step PRs conflict, switch to one file per item and build the tables with a script.
+
+## Sources
+
+- The three-file model, as used in a public repository: [purnell-maneuver-backlog.md](https://github.com/kphutt/purnell-maneuver/blob/main/purnell-maneuver-backlog.md).
+- Conventional Commits, for the title format: https://www.conventionalcommits.org/en/v1.0.0/
+- GitHub Docs, closing an issue with a keyword: https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
+- Maintainer decisions: one set of three project-named files per repository, kept up by agents, one agent at a time, to the public bar (2026-11-21); the one-writer rule and the `Closes:` trailer, proposed 2026-11-26 after closing items inside feature PRs led to conflicts between parallel PRs.
+- Rules 6, 7, 8 and the three-source conversion come from the first conversion to this format, in a private repository (2026-11-26): an item done on a settings page was lost because no file held it, a row with no PR sat in In progress against the rule, and a blocker's wait read as 0 days because every edit reset the date.

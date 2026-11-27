@@ -1,0 +1,14 @@
+---
+name: backlogs
+description: Set up or keep a repository's in-repo backlog (three project-named Markdown files written only by a backlog step after merges, with Closes trailers in PRs). Use when asked to add a backlog to a repo, move a backlog into one, run the backlog step, or write a PR's Closes line. Not for Linear tickets or any other tracker.
+license: MIT
+---
+
+Three files per repo, named for the project: `<project>-backlog.md` (open work), `<project>-archive.md` (closed work), `<project>-notes.md` (facts git can't show). Copy them from [assets/](assets/) and replace `<project>` and `<PREFIX>`.
+
+- Only the backlog step writes them, from fresh `main`, as its own small PR, one open at a time. A feature PR never edits them. It ends its body with `Closes: <PREFIX>-12`, or `Closes: none`.
+- After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused.
+- Position is the order. Sections are status: In progress, Blocked, Ready to build, Needs definition.
+- The files are public: no private links, personal data or local paths.
+
+Details and moving an old backlog in: [README.md](README.md).
