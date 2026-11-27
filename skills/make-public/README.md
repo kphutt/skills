@@ -19,7 +19,16 @@ Every component has the same fields:
 - Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
 - When to use it: a plain trigger.
 
-There are 26 components.
+There are 28 components.
+
+### Commit gate
+
+A check on every commit, so nothing private enters history while the rest of the work goes on.
+
+- Needs: none.
+- Adds: A `.pre-commit-config.yaml` that runs a secret scan and the scrubs on what is being committed: the staged changes and the commit message. The private terms file's path comes from the `PUBLIC_READINESS_WORDS` environment variable, never from a file in the repository. The gate refuses the commit while that variable is unset, so a machine without the list cannot pass by accident. It scans only the new commit: a full-history scan would refuse every commit for a finding that is already in history.
+- Check: A commit that adds a private path, a non-noreply author address or a test secret is refused, and so is any commit made with `PUBLIC_READINESS_WORDS` unset.
+- When to use it: From the first commit of any repository that may go public, and before you work through the scrubs, so history stops collecting new findings while you fix the old ones.
 
 ### README
 
@@ -92,6 +101,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 - Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`.
 - Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`.
 - When to use it: Before any visibility change, if a private tracker was ever used.
+- Pattern: list the tracker's real prefixes, such as `\b(?:ABC|XYZ)-\d+\b`. A generic pattern like `[A-Z]{2,6}-\d+` also matches names such as `SHA-256` and your own public backlog IDs. Example IDs in docs count too: an illustration that borrows a real prefix reads as a real ticket.
 
 ### PR and issue text review
 
@@ -117,7 +127,7 @@ The flip to public, with its guards on the same day.
 
 - Needs: the going-public set below, all done, and the maintainer's explicit go-ahead.
 - Adds: Visibility public, secret scanning and push protection on, fork pull request workflows set to need approval.
-- Check: The repo is public and each of the three settings reads back as set. Read each one after changing it.
+- Check: On the day of the switch, every scan in the going-public set has been run again and is still clean. Then the repo is public and each of the three settings reads back as set. Read each one after changing it.
 - When to use it: Only when the maintainer says go. This kit never flips visibility itself.
 
 ### CONTRIBUTING
@@ -246,6 +256,15 @@ Every merged outside PR is credited by @handle.
 - Check: Every outside PR merged since the last tag appears with a credit.
 - When to use it: The repo takes outside PRs and cuts releases.
 
+### Repository page
+
+The repository's own page settings, which go public with the switch.
+
+- Needs: README (the description repeats its one-line description).
+- Adds: A description, topics, and features that hold nothing switched off, such as an empty wiki or an unused projects tab. An enabled wiki can be edited by anyone with access, and its pages are not covered by the history scans.
+- Check: `gh repo view OWNER/REPO --json description,repositoryTopics,hasWikiEnabled,hasProjectsEnabled` shows the README's one-line description, at least one topic, and only the features the repo uses.
+- When to use it: Before the switch, once the README has its one-line description.
+
 ### Good first issues
 
 A way in for new contributors.
@@ -259,6 +278,7 @@ A way in for new contributors.
 
 Before the Visibility switch, a repo needs these components:
 
+- Commit gate
 - README
 - LICENSE
 - Full-history secret scan
@@ -272,7 +292,7 @@ Before the Visibility switch, a repo needs these components:
 
 Then the Visibility switch, which needs all of them and the maintainer's go-ahead.
 
-A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
+A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite. With history kept, the full-history scan still reports a finding after the file is fixed. The scrub then counts as done when each remaining finding is only in history and the History decision names it as accepted.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
