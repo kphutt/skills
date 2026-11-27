@@ -1,0 +1,30 @@
+# Checks that run on every commit. Set up once per clone:
+#   pre-commit install --hook-type pre-commit --hook-type commit-msg
+# and point PUBLIC_READINESS_WORDS at the private terms file, kept outside the repo.
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: commit-gate
+        name: commit gate (staged changes)
+        entry: python skills/make-public/scripts/commit_gate.py staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: commit-gate-message
+        name: commit gate (commit message)
+        entry: python skills/make-public/scripts/commit_gate.py message
+        language: system
+        stages: [commit-msg]
+      - id: unit-tests
+        name: unit tests
+        entry: python -m unittest discover -s skills/make-public/tests
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
