@@ -1302,7 +1302,7 @@ def test_project_name_outside_the_allowed_form_exits_two(tmp_path, project):
     assert "clean" not in out and "missing:" not in out, out
 
 
-@pytest.mark.parametrize("project", ["gdmutant", "ai-toolkit", "my_project.v2", "P2"])
+@pytest.mark.parametrize("project", ["gdmutant", "example-kit", "my_project.v2", "P2"])
 def test_project_name_in_the_allowed_form_is_read(tmp_path, project):
     (tmp_path / f"{project}-backlog.md").write_text(backlog(ready=ROW_TWO), encoding="utf-8")
     (tmp_path / f"{project}-archive.md").write_text(ARCHIVE, encoding="utf-8")
