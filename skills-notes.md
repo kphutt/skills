@@ -19,20 +19,20 @@ Every backlog in the repo, with its prefix. A prefix is used by one project only
 
 ## SKILL.md front matter evidence
 
-Gathered 2026-11-28 for SK-37.
+Gathered 2026-11-28 for SK-37. It lists what each file uses today, nothing more.
 
-- **What each current file uses.** All five `SKILL.md` files open with the same three fields, in the same order, and nothing else:
+- **What each current file uses.** All five `SKILL.md` files open with the same three fields, in the same order, and no others:
 
   | File | `name` | `description` | `license` |
   |---|---|---|---|
-  | `skills/backlogs/SKILL.md` | line 2 | line 3 (333 characters) | line 4, `MIT` |
-  | `skills/comments/SKILL.md` | line 2 | line 3 (335) | line 4, `MIT` |
-  | `skills/make-public/SKILL.md` | line 2 | line 3 (417) | line 4, `MIT` |
-  | `skills/readme-format/SKILL.md` | line 2 | line 3 (267) | line 4, `MIT` |
-  | `skills/release-notes/SKILL.md` | line 2 | line 3 (343) | line 4, `MIT` |
+  | `skills/backlogs/SKILL.md` | line 2 | line 3 | line 4, `MIT` |
+  | `skills/comments/SKILL.md` | line 2 | line 3 | line 4, `MIT` |
+  | `skills/make-public/SKILL.md` | line 2 | line 3 | line 4, `MIT` |
+  | `skills/readme-format/SKILL.md` | line 2 | line 3 | line 4, `MIT` |
+  | `skills/release-notes/SKILL.md` | line 2 | line 3 | line 4, `MIT` |
 
-- **Where they differ.** Only in the description text and its length. No file has `compatibility`, `metadata` or `allowed-tools`, so no skill states a version yet, although [the v0.1 plan](docs/plans/ship-text-v0.1-release.md) puts the version in `metadata`. ship-text has no `SKILL.md` in this repo yet (ST-1 in its backlog).
-- **The outside format.** [README.md](README.md) line 9 says each `SKILL.md` is "in the open Agent Skills format". Its specification page, https://agentskills.io/specification, read on 2026-11-28, lists `name` and `description` as required, and `license`, `compatibility`, `metadata` and `allowed-tools` as optional. It limits `name` to 64 characters (lowercase letters, digits and single hyphens, matching the folder name) and `description` to 1024. This repo's standard may be stricter than that format, never looser.
+- **Where they differ.** Only in the description text, whose length runs from 254 to 404 characters. No file has `metadata`, so no skill states a version in front matter, although [the v0.1 plan](docs/plans/ship-text-v0.1-release.md) puts the version there. ship-text has no `SKILL.md` in this repo yet (ST-1 in its backlog).
+- **The outside format.** [README.md](README.md) line 9 says each `SKILL.md` is "in the open Agent Skills format". This repo has not yet checked that format's fields against its own source; SK-37 starts with that.
 
 ## Backlog templates
 
