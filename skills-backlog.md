@@ -10,7 +10,7 @@ Open work for skills. Closed work is in [skills-archive.md](skills-archive.md). 
 - Plan for the first release: [ship-text v0.1](docs/plans/ship-text-v0.1-release.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: SK-35
+Next ID: SK-36
 
 ## In progress
 
@@ -38,8 +38,9 @@ Next ID: SK-35
 | SK-9 | Make the backlogs kit agree with itself on columns | agent | Its rules say every open table has the same columns, but its Blocked table adds a Since column. | Reword the rule or the template so they match | The rule and the template say the same thing |
 | SK-10 | Reword make-public's license text as advice to the reader | agent | "The choice is still open" reads as if the kit's author has not decided, when the kit means the reader should pick. | Reword both places it appears | The LICENSE component and "Choosing the license" tell the reader to pick one and record why |
 | SK-11 | Fold the fixes from make-public's first real run into the kit | agent | Running the kit on this repo showed missing steps and wrong Done when lines in its README and its backlog rows. The list is in the Done when. | Apply them, with the Commit gate component describing SK-2's script. Blocked by SK-2 | The kit has a Commit gate and a Repository page component; the tracker-ID scrub says to list real prefixes, not a generic pattern; with history kept, a scrub closes when every remaining finding is history-only and accepted; the employer-name row's Who is `maintainer`; rows the repo already meets go straight to the archive; and the going-public checklist stays out of the repository |
-| SK-12 | Use `<PREFIX>` for every example ID in the backlogs kit | agent | One example in the input table of HOW-TO-START's Check section breaks the kit's own rule to never borrow a real prefix for an example ID. | Replace it with a `<PREFIX>` ID | `git grep -nE '\b[A-Z]{2,3}-[0-9]+\b' skills/backlogs` prints only names that are not IDs, such as `UTF-8` |
+| SK-12 | Use `<PREFIX>` for every example ID in the backlogs kit | agent | One example in the input table of HOW-TO-START's Check section breaks the kit's own rule to never borrow a real prefix for an example ID. | Replace it with a `<PREFIX>` ID | `git grep -nE '\b[A-Z]{2,3}-[0-9]+\b' -- 'skills/backlogs/*.md'` prints only names that are not IDs, such as `UTF-8`. The test file's made-up prefixes are out of scope |
 | SK-13 | Name no hosted tracker product in the backlogs skill's description | agent | The `description` in `skills/backlogs/SKILL.md` names one product where "another tracker" says the same thing. | Reword the description | The description names no tracker product |
+| SK-35 | Add `CONTRIBUTING.md` and a PR template that show the `Closes:` line | agent | The backlogs kit's setup Check wants the `Closes:` format in both, and neither file exists yet. | Write both files | `git grep -n 'Closes:' CONTRIBUTING.md .github/pull_request_template.md` finds the line in both |
 | SK-14 | Run the backlog check in this repo's commit gate | agent | `python skills/backlogs/scripts/check_backlog.py skills SK .` should fail a commit that breaks the board, not only a review. | Add the hook to the gate's config. Blocked by SK-2 | A commit that breaks `skills-backlog.md` is refused |
 
 ## Needs definition
