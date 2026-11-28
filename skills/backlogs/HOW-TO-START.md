@@ -20,6 +20,8 @@ Two rules hold on every path:
 
 - **Forward work is public, and how you got here is private.** The backlog holds what the project will do next. The record of moving items in, the going-public checklist and anything that names a private repo or person stay outside the repository.
 - **If your own written rules name a different tracker for this repo, change that rule first,** or write a named exception for this repo. Don't run two trackers that both claim to be the source of truth.
+- **A split backlog is read from both homes.** When public work lives in the repo and private work stays in a hosted tracker, every reader (orient steps, alert routines, status checks) reads both. An either/or rule such as "read the in-repo file, else the tracker" silently skips the private half. The Check tests that a private item is still found.
+- **A split backlog has one tie-break.** It can show two single next actions: the top in-repo row and an Urgent item in the hosted tracker. An Urgent in the tracker (private or security work) outranks the in-repo top row. Write this in the orient rule.
 - **Moving an existing repo in-repo changes every place that reads the backlog, not just one policy line.** Update the orient steps, the alert routines and any rule that says to look in the old tracker, or a session that follows the rules will never open the in-repo files. Search your written rules for each of those places and change them in the same step.
 
 ## Steps for every path
@@ -78,7 +80,7 @@ Work hides in more than one place. Read all of these, and write the list down ou
 | Live repository settings | A change made on a settings page may never have been written down. Compare branch protection, security settings and the repo page with what the docs say. If a settings-as-code script exists, compare the live settings with it before writing any settings rows. Run its read-only check from a copy of `origin/main`, because a stale checkout can differ. A clean check proves only the settings the script lists, so list what it does not read (rulesets, vulnerability reporting and environment bypass were missed in one pilot) and give that gap its own row |
 | The private findings sink, if there is one | Read it, but move nothing from it. Findings stay in their sink, and a backlog row may only mention an overlapping finding. Record the sink's project name and any per-repo label in the repo's reviewer binding, and read them from there. Unfixed security findings stay private |
 
-Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue. When you count items in a tracker, page past any 100-item limit (follow the cursor until there is no next page, and filter by state where the tool allows), then check your total against the tracker's own count. A first page alone undercounted open items in one pilot.
+Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue. When you count items in a tracker, stop only when there is no next page, never at a fixed number, since page sizes differ between tools and a capped first page undercounts. Filter after paging, not before: a capped page fetched across a wider scope (a whole team) and filtered to the project afterwards loses items. Then check your total against the tracker's own count. A first page alone undercounted open items in one pilot.
 
 ### 2. Sort each item into one of four piles
 
@@ -145,7 +147,7 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 7. No links to a private tracker or a private repo. A private sibling repo counts. The public-readiness scan covers the patterns you give it. Manual otherwise.
 8. Every "Blocks X" has a matching "Blocked by" on X. Script.
 9. Every section's columns match the file's own legend, and every active row (In progress, Blocked, Ready to build) has a Done when. Script.
-10. No HTML comment spans a table row, since a stray `<!--` closed by a later `-->` hides the rows between them. Script.
+10. No HTML comment holds a table row unless it opens with `<!-- sample`, and none touches a table, since a stray `<!--` closed by a later `-->` hides the rows between them. A sample row set apart only by blank lines could look the same as a hidden real row, so the marker makes it explicit. Script.
 
 ## Releases and contributors
 
@@ -160,7 +162,8 @@ The setup is right when all of these hold:
 2. The setup PR and every backlog PR since carry a `Closes:` line, and no other merged PR changed the three files: `git log --format=%s origin/main -- <project>-backlog.md <project>-archive.md <project>-notes.md` lists only the setup PR and `chore(backlog):` commits.
 3. The repo's public-readiness scan, run with the private tracker's ID pattern and the private terms file, finds nothing in the three files.
 4. `AGENTS.md`, `CONTRIBUTING.md` and the PR template each show the `Closes:` format.
-5. For path B: the four counts in the seeding PR add up to the items read, and every old-tracker item that was moved carries a "Moved to" comment.
+5. For a split backlog: a private item in the hosted tracker is still found by the orient steps, and an Urgent item there is chosen over the in-repo top row.
+6. For path B: the four counts in the seeding PR add up to the items read, and every old-tracker item that was moved carries a "Moved to" comment.
 
 Run `python <kit>/scripts/check_backlog.py <project> <PREFIX>` from the repo root, or copy it into the repo's own `scripts/`. It exits 0 when clean, 1 on a finding, and 2 when a file is missing, so a missing file never reads as a pass.
 

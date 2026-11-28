@@ -21,8 +21,11 @@ def main(argv: list[str]) -> int:
         print("missing:", ", ".join(missing))
         return 2
 
-    # A comment that holds table rows and touches a table (a row on the line before or after it, or two rows
-    # side by side inside it) hides rows from readers. A sample row set apart by blank lines is fine.
+    problems = []
+
+    # A comment that holds a table row must say it is a sample (it starts with "<!-- sample"), and even then it
+    # may not touch a table (a row on the line before or after it, or two rows side by side inside it).
+    # Otherwise a stray comment could hide a real row from readers. The finding joins the problem list.
     for k in ("backlog", "archive"):
         raw = files[k].read_text(encoding="utf-8")
         lines = raw.splitlines()
@@ -32,16 +35,14 @@ def main(argv: list[str]) -> int:
             last = raw.count(chr(10), 0, m.end())
             inside = [n for n in range(first, last + 1) if is_row(n)]
             touches = is_row(first - 1) or is_row(last + 1) or any(is_row(n + 1) for n in inside)
-            if inside and touches:
-                print(f"{files[k].name}: the HTML comment at line {first + 1} spans a table row, which hides it from readers")
-                return 1
+            marked = re.match(r"<!--\s*sample\b", m.group(0), re.I) is not None
+            if inside and (touches or not marked):
+                problems.append(f"{files[k].name}: the HTML comment at line {first + 1} holds a table row without a leading '<!-- sample' marker, or touches a table, which can hide rows from readers")
 
     strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)  # sample rows in comments don't count
     backlog = strip(files["backlog"].read_text(encoding="utf-8"))
     archive = strip(files["archive"].read_text(encoding="utf-8"))
     row_id = re.compile(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-(\d+))\s*\|", re.M)
-    problems = []
-
     ids = [m.group(1) for text in (backlog, archive) for m in row_id.finditer(text)]
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
