@@ -56,8 +56,9 @@ ANCHORED_ID = r"(?:<a id=\"([^\"]*)\"></a>)?({prefix}-" + ID_NUMBER + ")"
 OPEN_COLUMNS = ["#", "Item", "Who", "Description", "Next step", "Done when"]
 # The layout version each of the three files declares in a `<!-- backlog-format: N -->` line.
 # Bump it only for a change that makes an old file fail this script. 1 was the layout with an
-# Effort column and the rules block above the tables; 2 drops Effort and puts the rules last.
-SUPPORTED_FORMATS = {2}
+# Effort column and the rules block above the tables; 2 drops Effort and puts the rules last;
+# 3 keeps outside PRs off the board (they reach a row only through a cited issue).
+SUPPORTED_FORMATS = {3}
 KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
 FORMAT_MARKER = re.compile(rf"<!-- backlog-format: ({ID_NUMBER}) -->")
 FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
