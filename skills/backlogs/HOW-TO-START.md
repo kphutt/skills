@@ -176,9 +176,18 @@ The rule: bump the version only for a change that makes an old file fail the scr
 
 Upgrade one version at a time, oldest first. To go from version 1 to 2: delete the Effort header, separator cell and cell in every open table and placeholder row, move the rules block to the end of the backlog and link to it from the top, move the `Next ID` line to the top, just above the In progress section and below the Links, as the template has it, trim any Description over two sentences, and add the marker line to all three files. To go from version 2 to 3: change the marker to `<!-- backlog-format: 3 -->` in all three files, move any In progress row that only an outside PR claims back to Ready to build and drop its "PR #N" citation from the Item cell, copy the template's In progress line ("one of our own open PRs") and its "Outside pull requests" bullet into the rules block, and rewrite the backlog step in `AGENTS.md` to match from our own PRs only. Then, for the last step, upgrade the repo: copy the new `scripts/check_backlog.py` over the repo's copy, and if the repo keeps an adapted copy of the script's tests (`scripts/test_check_backlog.py`), port the kit's new and changed tests into it in the same PR, then update the three files and their markers in the same PR, so the gate never runs a script that disagrees with the files. Running `--help` prints which kit the script came from.
 
-## Reviewing a backlog-step PR
+## Reviewing a backlog
 
 A `chore(backlog):` PR is reviewed for facts and structure: IDs, links, PR states, the Done when lines, and the check script passing. It is not reviewed for prose style. Reviewers do not hold these rows to a prose-style standard; the row bar and the check script are the style gate. Write this as a rule in the repo's review guidelines so it can be audited.
+
+The same ranking applies to an audit of an existing backlog. What helps, in order of value:
+
+1. **The check script.** Structure, IDs, sections, row length, the format version and PR citations in In progress. It is free and fast, so it runs first and on every change.
+2. **A facts check against sources.** Every figure, claim and PR state in a row matches what the row cites. In the pilot this found the most real errors.
+3. **The audit checklist.** The things the script can't judge: each Next step is a condition to check, In progress matches the real open PRs, and conditional blocks sit in Needs definition.
+4. **A review for facts and structure only.** A reader who checks the rows against the sources and the rules above, and nothing else.
+
+What does not help: a document review that judges the backlog as a spec or a design doc, and prose-polishing passes on rows. Both raise findings the row bar already settles, and both cost the most review rounds in the pilot.
 
 ## Releases and contributors
 
