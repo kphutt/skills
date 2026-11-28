@@ -1827,6 +1827,8 @@ def test_in_progress_row_citing_an_outside_pr_is_a_finding(tmp_path, item):
         "#41",
         "Pull 4 levers",
         "Bump PR title lint",
+        "Rework PR 2FA flow",
+        "Add pull request 3-way merge",
     ],
 )
 def test_in_progress_row_without_a_pr_citation_is_clean(tmp_path, item):
