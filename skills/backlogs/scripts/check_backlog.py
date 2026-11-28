@@ -1,9 +1,17 @@
 """Check a repo's three backlog files. Exit 0 clean, 1 on a finding, 2 if a file is missing.
 
 Usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] [--private-host HOST]
-       [--allow-host HOST]
+       [--allow-host HOST] [--private-file PATH]
 
 Each option may repeat, and `--option=value` works too. Any other argument is an error (exit 2).
+
+`--private-file PATH` reads private patterns from a file kept outside the repo, so a public repo
+never has to write them down. One entry per line, `id:REGEX` or `host:HOST`; blank lines and
+lines starting with `#` are skipped; the file is read as UTF-8 and a BOM is ignored. Without the
+option, the path comes from the `CHECK_BACKLOG_PRIVATE_FILE` environment variable. The file adds
+to `--private-id` and `--private-host`. A file inside the checked repo is refused. An
+unreadable file or a bad line exits 2. A finding from a file entry names the file line and
+never prints the pattern or the text it matched.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -21,6 +29,7 @@ and `ruff format --check`, all at 100 columns, so a repo can paste it in unchang
 """
 
 import contextlib
+import os
 import re
 import sys
 from datetime import date
@@ -306,13 +315,18 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
     hosts = [*TRACKER_HOSTS, *opts["private_host"]]
     for line_no, line in enumerate(raw.split("\n"), start=1):
         found = [m.group(0) for r in opts["private_id"] for m in r.finditer(line)]
+        # A rule from the private file is named by its line there, never by what it matched.
+        found += [f"private file line {n}" for r, n in opts["file_id"] if r.search(line)]
         for m in HOSTLIKE.finditer(line):
             before = line[max(0, m.start() - 2) : m.start()]
             if before.endswith("/") and before != "//":
                 continue  # `x/linear.app`: a path segment, not a host
             host = m.group(0).lower()
-            if host_in(host, hosts) and not host_in(host, opts["allow_host"]):
+            if host_in(host, opts["allow_host"]):
+                continue
+            if host_in(host, hosts):
                 found.append(host)
+            found += [f"private file line {n}" for h, n in opts["file_host"] if host_in(host, [h])]
         for what in found:
             problems.append(
                 f"{name}: line {line_no} points at a private tracker item ({what!r}); "
@@ -326,11 +340,60 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
         )
 
 
+def repo_top(root: Path) -> Path | None:
+    """The git work tree holding `root` (a `.git` entry in it or a parent), or None."""
+    here = root.resolve()
+    return next((d for d in (here, *here.parents) if (d / ".git").exists()), None)
+
+
+def load_private_file(path: str, opts: dict, root: Path) -> str | None:
+    """Add the entries of a private file to `opts`, or return the error to print (exit 2).
+
+    A file inside the checked repo is refused, since a committed pattern file is the leak this
+    option exists to prevent. Errors name the file line and never quote it: the line is the
+    private pattern.
+    """
+    top = repo_top(root)
+    try:
+        if top is not None and Path(path).resolve().is_relative_to(top):
+            return "--private-file must be outside the repository, so the list is never committed"
+    except (OSError, ValueError):
+        return "--private-file could not be read"
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):  # ValueError covers UnicodeDecodeError
+        return "--private-file could not be read"
+    for line_no, line in enumerate(text.split("\n"), start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        kind, _, value = line.partition(":")
+        kind, value = kind.strip(), value.strip()
+        if kind == "id" and value:
+            try:
+                opts["file_id"].append((re.compile(value), line_no))
+            except re.error:
+                return f"--private-file line {line_no} has an invalid regular expression"
+        elif kind == "host" and value and "/" not in value and " " not in value:
+            opts["file_host"].append((value.lower(), line_no))
+        else:
+            return f"--private-file line {line_no} must be id:REGEX or host:HOST"
+    return None
+
+
 def parse_args(argv: list[str]) -> tuple[list[str], dict] | str:
     """Split argv into positionals and options, or return the error to print (exit 2)."""
-    opts: dict = {"private_id": [], "private_host": [], "allow_host": []}
+    opts: dict = {
+        "private_id": [],
+        "private_host": [],
+        "allow_host": [],
+        "private_file": [],
+        "file_id": [],
+        "file_host": [],
+    }
     names = {"--private-id": "private_id", "--private-host": "private_host"}
     names["--allow-host"] = "allow_host"
+    names["--private-file"] = "private_file"
     positional = [argv[0]] if argv else []
     rest = iter(argv[1:])
     for arg in rest:
@@ -350,6 +413,10 @@ def parse_args(argv: list[str]) -> tuple[list[str], dict] | str:
                 opts[key].append(re.compile(value))
             except (TypeError, ValueError, re.error):
                 return "--private-id needs a valid regular expression"
+        elif key == "private_file":
+            if not value:
+                return "--private-file needs a path"
+            opts[key].append(value)
         else:
             host = (value or "").strip().lower()
             if not host or "/" in host or " " in host:
@@ -370,7 +437,7 @@ def main(argv: list[str]) -> int:
     if not 3 <= len(args) <= 4:
         print(
             "usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] "
-            "[--private-host HOST] [--allow-host HOST]"
+            "[--private-host HOST] [--allow-host HOST] [--private-file PATH]"
         )
         return 2
     project, prefix = args[1], args[2]
@@ -379,6 +446,12 @@ def main(argv: list[str]) -> int:
         return 2
     prefix = re.escape(prefix)
     root = Path(args[3]) if len(args) > 3 else Path(".")
+    env_file = os.environ.get("CHECK_BACKLOG_PRIVATE_FILE")
+    for path in opts["private_file"] or ([env_file] if env_file else []):
+        error = load_private_file(path, opts, root)
+        if error:
+            print(error)
+            return 2
     files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
     missing = [str(p) for p in files.values() if not p.is_file()]
     if missing:

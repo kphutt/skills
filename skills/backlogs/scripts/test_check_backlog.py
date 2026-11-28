@@ -40,12 +40,15 @@ def write_files(tmp_path, text, archive=ARCHIVE, notes="# p notes\n"):
     (tmp_path / "p-notes.md").write_text(notes, encoding="utf-8")
 
 
-def run_script(*args):
+def run_script(*args, env=None):
+    # The caller's private-file variable never leaks in; a test that wants it passes it in `env`.
+    base = {k: v for k, v in os.environ.items() if k != "CHECK_BACKLOG_PRIVATE_FILE"}
     r = subprocess.run(
         [sys.executable, str(SCRIPT), *map(str, args)],
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env={**base, **(env or {})},
     )
     return r.returncode, r.stdout
 
@@ -661,9 +664,9 @@ def row_saying(text):
     return ROW_TWO.replace("| d |", f"| {text} |")
 
 
-def run_with(tmp_path, text, *flags, archive=ARCHIVE, notes="# p notes\n"):
+def run_with(tmp_path, text, *flags, archive=ARCHIVE, notes="# p notes\n", env=None):
     write_files(tmp_path, text, archive, notes)
-    return run_script("p", "XY", tmp_path, *flags)
+    return run_script("p", "XY", tmp_path, *flags, env=env)
 
 
 POINTER = "points at a private tracker item"
@@ -917,3 +920,116 @@ def test_more_pointer_phrases(tmp_path, hit, miss):
     assert code == 0 and len(check_notes(out)) == 1, out
     code, out = run_with(tmp_path, backlog(ready=row_saying(miss)))
     assert code == 0 and not check_notes(out), out
+
+
+# The private file: patterns kept outside the repo, so a public repo never writes them down.
+SECRET_ID = "ZQV-[0-9]+"
+SECRET_HOST = "tickets.zqv.example"
+
+
+def private_file(tmp_path, text, name="private.txt", encoding="utf-8"):
+    path = tmp_path.parent / f"{tmp_path.name}-{name}"  # outside the backlog root
+    path.write_bytes(text.encode(encoding))
+    return path
+
+
+def test_private_file_adds_an_id_rule_a_host_rule_and_skips_comments(tmp_path):
+    entries = f"# a comment, not an entry\nid:{SECRET_ID}\n\nhost:{SECRET_HOST}\n"
+    pf = private_file(tmp_path, entries)
+    id_text = backlog(ready=row_saying("Follows ZQV-12"))
+    code, out = run_with(tmp_path, id_text, "--private-file", pf)
+    assert_only(code, out, POINTER)
+    host_text = backlog(ready=row_saying(f"See https://{SECRET_HOST}/x"))
+    code, out = run_with(tmp_path, host_text, f"--private-file={pf}")
+    assert_only(code, out, POINTER)
+    # The comment line is not a rule: its words match nothing.
+    code, out = run_with(tmp_path, backlog(ready=row_saying("a comment")), "--private-file", pf)
+    assert code == 0, out
+
+
+def test_private_file_adds_to_the_flags(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    text = backlog(ready=row_saying("ZQV-1 and PRIV-2"))
+    code, out = run_with(tmp_path, text, "--private-file", pf, "--private-id", "PRIV-[0-9]+")
+    assert code == 1, out
+    assert len(findings(out)) == 2, out
+
+
+def test_private_file_env_var_is_the_default(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(pf)}
+    assert_only(*run_with(tmp_path, text, env=env), POINTER)
+    assert run_with(tmp_path, text)[0] == 0  # unset: nothing private to find
+    other = private_file(tmp_path, "id:NOPE-[0-9]+\n", name="other.txt")
+    assert run_with(tmp_path, text, "--private-file", other, env=env)[0] == 0  # the flag wins
+
+
+def test_private_file_unreadable_exits_two(tmp_path):
+    ok = backlog(ready=ROW_TWO)
+    missing = tmp_path.parent / f"{tmp_path.name}-missing.txt"
+    code, out = run_with(tmp_path, ok, "--private-file", missing)
+    assert code == 2 and "could not be read" in out, out
+    latin = private_file(tmp_path, "id:caf\xe9", name="latin.txt", encoding="latin-1")
+    assert run_with(tmp_path, ok, "--private-file", latin)[0] == 2
+    assert run_with(tmp_path, ok, env={"CHECK_BACKLOG_PRIVATE_FILE": str(missing)})[0] == 2
+    assert run_with(tmp_path, ok, "--private-file")[0] == 2
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["zzz no colon", "zzz:value", "id:", "host:", "id:(zzz", "host:zzz/b", "host:zzz b"],
+)
+def test_private_file_bad_line_exits_two_without_quoting_it(tmp_path, bad):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n{bad}\n")
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf)
+    assert code == 2 and "line 2" in out, out
+    assert "zzz" not in out and SECRET_ID not in out, out
+
+
+def test_private_file_with_a_bom_still_applies_its_first_entry(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\nhost:{SECRET_HOST}\n", encoding="utf-8-sig")
+    assert pf.read_bytes().startswith(bytes([0xEF, 0xBB, 0xBF]))
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    assert_only(*run_with(tmp_path, text, "--private-file", pf), POINTER)
+
+
+def test_private_file_findings_never_echo_the_pattern(tmp_path):
+    pf = private_file(tmp_path, f"# note\nid:{SECRET_ID}\nhost:{SECRET_HOST}\n")
+    text = backlog(ready=row_saying(f"ZQV-12 at https://{SECRET_HOST}/ZQV-12"))
+    code, out = run_with(tmp_path, text, "--private-file", pf)
+    assert code == 1, out
+    for leak in ("ZQV", "zqv", SECRET_ID, SECRET_HOST):
+        assert leak not in out, out
+    assert "private file line 2" in out and "private file line 3" in out, out
+
+
+def test_private_file_inside_the_repo_is_refused_and_outside_is_accepted(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    write_files(repo, backlog(ready=row_saying("Follows ZQV-12")))
+    inside = repo / "private.txt"
+    inside.write_text(f"id:{SECRET_ID}\n", encoding="utf-8")
+    outside = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(inside)}
+    for args, kw in ((("--private-file", inside), {}), ((), {"env": env})):
+        code, out = run_script("p", "XY", repo, *args, **kw)
+        assert code == 2 and "outside the repository" in out, out
+        assert SECRET_ID not in out, out
+    code, out = run_script("p", "XY", repo, "--private-file", outside)
+    assert_only(code, out, POINTER)
+
+
+def test_private_file_symlinked_into_the_repo_is_refused(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    write_files(repo, backlog(ready=ROW_TWO))
+    real = repo / "real.txt"
+    real.write_text(f"id:{SECRET_ID}\n", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    try:
+        link.symlink_to(real)
+    except OSError:
+        pytest.skip("symlinks not available")
+    code, out = run_script("p", "XY", repo, "--private-file", link)
+    assert code == 2 and "outside the repository" in out, out
