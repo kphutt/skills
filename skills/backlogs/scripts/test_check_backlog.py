@@ -772,7 +772,9 @@ def test_private_id_flag_may_come_first(tmp_path):
     assert_only(code, out, "('PRIV-12')")
 
 
-@pytest.mark.parametrize("arg", ["--private_id", "--private-ids=X", "-x", "--help", "--unknown=1"])
+@pytest.mark.parametrize(
+    "arg", ["--private_id", "--private-ids=X", "-x", "--helpme", "--unknown=1"]
+)
 def test_unknown_argument_exits_2(tmp_path, arg):
     # Valid files first: otherwise exit 2 could come from the files and not from the argument.
     write_files(tmp_path, backlog(ready=ROW_TWO))
@@ -1033,3 +1035,59 @@ def test_private_file_symlinked_into_the_repo_is_refused(tmp_path):
         pytest.skip("symlinks not available")
     code, out = run_script("p", "XY", repo, "--private-file", link)
     assert code == 2 and "outside the repository" in out, out
+
+
+# A private file that adds no rules would let the gate pass without checking anything.
+
+
+@pytest.mark.parametrize("text", ["", "\n\n", "# only a comment\n\n  # another\n", "\ufeff# bom\n"])
+def test_private_file_with_no_rules_exits_two(tmp_path, text):
+    pf = private_file(tmp_path, text)
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(pf)}
+    for args, kw in ((("--private-file", pf), {}), ((), {"env": env})):
+        code, out = run_script("p", "XY", tmp_path, *args, **kw)
+        assert code == 2 and "no rules" in out, out
+        assert "clean" not in out, out
+
+
+# A host with a port, a wildcard or a scheme can never match a bare host name.
+
+BAD_HOSTS = [
+    ("x.example.com:8443", "port"),
+    ("*.example.com", "wildcard"),
+    ("https://x.example.com", "scheme"),
+    ("http://x.example.com/", "scheme"),
+]
+
+
+@pytest.mark.parametrize(("host", "problem"), BAD_HOSTS)
+@pytest.mark.parametrize("flag", ["--private-host", "--allow-host"])
+def test_host_flag_with_port_wildcard_or_scheme_exits_two(tmp_path, flag, host, problem):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    for args in ((flag, host), (f"{flag}={host}",)):
+        code, out = run_script("p", "XY", tmp_path, *args)
+        assert code == 2 and f"{flag} needs a host name" in out, out
+        assert problem in out and "x.example.com" not in out, out
+
+
+@pytest.mark.parametrize(("host", "problem"), BAD_HOSTS)
+def test_private_file_host_with_port_wildcard_or_scheme_exits_two(tmp_path, host, problem):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\nhost:{host}\n")
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf)
+    assert code == 2 and "line 2" in out and problem in out, out
+    assert "x.example.com" not in out and SECRET_ID not in out, out
+
+
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_help_lists_every_option_and_exits_zero(flag):
+    code, out = run_script(flag)
+    assert code == 0, out
+    for word in (
+        "--private-id",
+        "--private-host",
+        "--allow-host",
+        "--private-file",
+        "CHECK_BACKLOG_PRIVATE_FILE",
+    ):
+        assert word in out, out
