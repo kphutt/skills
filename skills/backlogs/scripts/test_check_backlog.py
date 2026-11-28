@@ -964,7 +964,8 @@ def test_private_file_env_var_is_the_default(tmp_path):
     assert_only(*run_with(tmp_path, text, env=env), POINTER)
     assert run_with(tmp_path, text)[0] == 0  # unset: nothing private to find
     other = private_file(tmp_path, "id:NOPE-[0-9]+\n", name="other.txt")
-    assert run_with(tmp_path, text, "--private-file", other, env=env)[0] == 0  # the flag wins
+    # The flag adds to the variable: the variable's rule still finds ZQV-12.
+    assert_only(*run_with(tmp_path, text, "--private-file", other, env=env), POINTER)
 
 
 def test_private_file_unreadable_exits_two(tmp_path):
@@ -1091,3 +1092,365 @@ def test_help_lists_every_option_and_exits_zero(flag):
         "CHECK_BACKLOG_PRIVATE_FILE",
     ):
         assert word in out, out
+
+
+# Every input is checked against the form it may take, never against a list of known bad forms.
+# A malformed input exits 2: it never loads quietly and then matches nothing.
+
+MALFORMED_HOSTS = [
+    "tracker.example.com.",
+    "user@tracker.example.com",
+    "tracker.example.com?x",
+    "tracker_example.com",
+    ".tracker.example.com",
+    "-tracker.example.com",
+    "tracker-.example.com",
+    "tracker..example.com",
+    "localhost",
+    " tracker.example.com",
+    "tracker.example.com ",
+    "tracker.exämple.com",
+    "Ktracker.example.com",
+]
+
+
+@pytest.mark.parametrize("host", MALFORMED_HOSTS)
+@pytest.mark.parametrize("flag", ["--private-host", "--allow-host"])
+def test_host_flag_outside_the_allowed_form_exits_two(tmp_path, flag, host):
+    text = backlog(ready=row_saying(f"See https://{host.strip()}/x"))
+    for args in ((flag, host), (f"{flag}={host}",)):
+        code, out = run_with(tmp_path, text, *args)
+        assert code == 2 and f"{flag} needs a host name" in out, out
+        assert "tracker" not in out, out
+
+
+@pytest.mark.parametrize("host", MALFORMED_HOSTS)
+def test_private_file_host_outside_the_allowed_form_exits_two(tmp_path, host):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\nhost:{host}\n")
+    text = backlog(ready=row_saying(f"See https://{host.strip()}/x"))
+    code, out = run_with(tmp_path, text, "--private-file", pf)
+    assert code == 2 and "line 2" in out, out
+    assert "tracker" not in out and SECRET_ID not in out, out
+
+
+def test_host_case_is_folded_so_an_upper_case_host_still_matches(tmp_path):
+    text = backlog(ready=row_saying("See https://jira.corp.example/x"))
+    code, out = run_with(tmp_path, text, "--private-host", "JIRA.Corp.EXAMPLE")
+    assert_only(code, out, f"{POINTER} ('jira.corp.example')")
+    pf = private_file(tmp_path, "host:Corp.Example\n")
+    assert_only(*run_with(tmp_path, text, "--private-file", pf), POINTER)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--private-id", "-h"],
+        ["--private-host", "--help"],
+        ["--allow-host", "-h"],
+        ["--private-file", "-h"],
+        ["--bogus", "-h"],
+        ["-h"],
+        ["--help"],
+    ],
+)
+def test_help_beside_other_arguments_exits_two(tmp_path, args):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, *args)
+    assert code == 2, out
+    assert "usage: check_backlog.py <project>" not in out, out
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--private-id", "--allow-host=x.example.com"],
+        ["--private-host", "--private-id=X"],
+        ["--private-file", "--allow-host=x.example.com"],
+    ],
+)
+def test_flag_followed_by_another_flag_is_missing_its_value(tmp_path, args):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, *args)
+    assert code == 2 and f"{args[0]} needs a" in out and f"{args[0]}=VALUE" in out, out
+
+
+def test_a_value_starting_with_a_dash_works_in_the_equals_form(tmp_path):
+    text = backlog(ready=row_saying("Follows -PRIV-12"))
+    code, out = run_with(tmp_path, text, "--private-id=-PRIV-[0-9]+")
+    assert_only(code, out, "('-PRIV-12')")
+
+
+EMPTY_MATCHES = ["a*", "x?", "|", "^", "(?:)", r"\b", r"ZQV-1|\b", r"(?=ZQV)"]
+
+
+@pytest.mark.parametrize("regex", EMPTY_MATCHES)
+def test_private_id_that_matches_empty_text_exits_two(tmp_path, regex):
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    for args in (("--private-id", regex), (f"--private-id={regex}",)):
+        code, out = run_with(tmp_path, text, *args)
+        assert code == 2 and "--private-id matches empty text" in out, out
+
+
+@pytest.mark.parametrize("regex", EMPTY_MATCHES)
+def test_private_file_id_that_matches_empty_text_exits_two(tmp_path, regex):
+    pf = private_file(tmp_path, f"host:{SECRET_HOST}\nid:{regex}\n")
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    code, out = run_with(tmp_path, text, "--private-file", pf)
+    assert code == 2 and "line 2 matches empty text" in out, out
+    assert "ZQV" not in out, out
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"id:{SECRET_ID} ",
+        f"id: {SECRET_ID}",
+        f" id:{SECRET_ID}",
+        f"id :{SECRET_ID}",
+        f"id:{SECRET_ID}\t",
+        f"host:{SECRET_HOST} ",
+        f"host: {SECRET_HOST}",
+    ],
+)
+def test_private_file_line_with_spaces_around_its_parts_exits_two(tmp_path, line):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n{line}\n")
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    code, out = run_with(tmp_path, text, "--private-file", pf)
+    assert code == 2 and "line 2" in out, out
+    assert "ZQV" not in out and "zqv" not in out, out
+
+
+@pytest.mark.parametrize("regex", [f" {SECRET_ID}", f"{SECRET_ID} "])
+def test_private_id_flag_with_spaces_around_it_exits_two(tmp_path, regex):
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    code, out = run_with(tmp_path, text, "--private-id", regex)
+    assert code == 2 and "--private-id" in out, out
+
+
+def test_private_file_with_windows_line_endings_still_applies(tmp_path):
+    pf = private_file(tmp_path, f"# rules\r\nid:{SECRET_ID}\r\nhost:{SECRET_HOST}\r\n")
+    text = backlog(ready=row_saying(f"ZQV-12 at https://{SECRET_HOST}/x"))
+    code, out = run_with(tmp_path, text, "--private-file", pf)
+    assert code == 1 and len(findings(out)) == 2, out
+
+
+def test_private_file_env_var_set_but_empty_exits_two(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, env={"CHECK_BACKLOG_PRIVATE_FILE": ""})
+    assert code == 2 and "CHECK_BACKLOG_PRIVATE_FILE is set but empty" in out, out
+    assert "clean" not in out, out
+
+
+def test_private_file_that_is_a_directory_exits_two(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    folder = tmp_path.parent / f"{tmp_path.name}-folder"
+    folder.mkdir()
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(folder)}
+    for args, kw in ((("--private-file", folder), {}), ((), {"env": env})):
+        code, out = run_script("p", "XY", tmp_path, *args, **kw)
+        assert code == 2 and "could not be read" in out, out
+
+
+@pytest.mark.parametrize("value", ["--private-host=", "--allow-host=", "--private-file="])
+def test_equals_form_with_an_empty_value_exits_two(tmp_path, value):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, value)
+    assert code == 2 and value.rstrip("=") in out, out
+
+
+def run_in(cwd, *args):
+    base = {k: v for k, v in os.environ.items() if k != "CHECK_BACKLOG_PRIVATE_FILE"}
+    r = subprocess.run(
+        [sys.executable, str(SCRIPT), *map(str, args)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=base,
+        cwd=cwd,
+    )
+    return r.returncode, r.stdout
+
+
+def test_empty_root_exits_two_and_never_falls_back_to_the_current_folder(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    assert run_in(tmp_path, "p", "XY")[0] == 0
+    code, out = run_in(tmp_path, "p", "XY", "")
+    assert code == 2 and "root must be an existing directory" in out, out
+
+
+def test_root_that_is_missing_or_a_file_exits_two(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    for root in (tmp_path / "nowhere", tmp_path / "p-notes.md"):
+        code, out = run_script("p", "XY", root)
+        assert code == 2 and "root must be an existing directory" in out, out
+
+
+@pytest.mark.parametrize("project", ["../p", "sub/p", "", ".p", "-p", "p q", "pé"])
+def test_project_name_outside_the_allowed_form_exits_two(tmp_path, project):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    write_files(sub, backlog(ready=ROW_TWO))
+    code, out = run_script(project, "XY", sub)
+    assert code == 2, out
+    assert "clean" not in out and "missing:" not in out, out
+
+
+@pytest.mark.parametrize("project", ["gdmutant", "ai-toolkit", "my_project.v2", "P2"])
+def test_project_name_in_the_allowed_form_is_read(tmp_path, project):
+    (tmp_path / f"{project}-backlog.md").write_text(backlog(ready=ROW_TWO), encoding="utf-8")
+    (tmp_path / f"{project}-archive.md").write_text(ARCHIVE, encoding="utf-8")
+    (tmp_path / f"{project}-notes.md").write_text("# notes\n", encoding="utf-8")
+    assert run_script(project, "XY", tmp_path)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--private-host", "corp.example", "--allow-host", "corp.example"],
+        ["--private-host", "jira.corp.example", "--allow-host", "corp.example"],
+    ],
+)
+def test_private_host_an_allow_host_covers_exits_two(tmp_path, args):
+    text = backlog(ready=row_saying("See https://jira.corp.example/x"))
+    code, out = run_with(tmp_path, text, *args)
+    assert code == 2 and "an --allow-host covers" in out, out
+
+
+def test_private_file_host_an_allow_host_covers_exits_two(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\nhost:{SECRET_HOST}\n")
+    text = backlog(ready=row_saying(f"See https://{SECRET_HOST}/x"))
+    code, out = run_with(tmp_path, text, "--private-file", pf, "--allow-host", "zqv.example")
+    assert code == 2 and "line 2" in out and "an --allow-host covers" in out, out
+    assert SECRET_HOST not in out, out
+
+
+def test_allow_host_below_a_private_host_still_exempts_only_itself(tmp_path):
+    text = backlog(
+        ready=row_saying("See https://docs.corp.example/x and https://jira.corp.example/y")
+    )
+    args = ("--private-host", "corp.example", "--allow-host", "docs.corp.example")
+    assert_only(*run_with(tmp_path, text, *args), f"{POINTER} ('jira.corp.example')")
+
+
+def test_private_id_that_matches_empty_text_is_refused_before_the_files_are_read(tmp_path):
+    code, out = run_script("p", "XY", tmp_path, "--private-id", "a*")
+    assert code == 2 and "--private-id matches empty text" in out, out
+    assert "missing:" not in out, out
+
+
+@pytest.mark.parametrize("line", ["hots:zzz.example.com", "ID:zzz-[0-9]+", "Host:zzz.example.com"])
+def test_private_file_line_with_an_unknown_kind_exits_two_even_with_a_good_value(tmp_path, line):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n{line}\n")
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf)
+    assert code == 2 and "line 2 must be id:REGEX or host:HOST" in out, out
+    assert "zzz" not in out, out
+
+
+# The variable and every --private-file all apply: setting one never switches the other off.
+
+
+def test_private_file_env_var_and_flag_both_apply(tmp_path):
+    env_pf = private_file(tmp_path, f"id:{SECRET_ID}\n", name="env.txt")
+    flag_pf = private_file(tmp_path, "id:NOPE-[0-9]+\n", name="flag.txt")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(env_pf)}
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    assert_only(*run_with(tmp_path, text, "--private-file", flag_pf, env=env), POINTER)
+    both = backlog(ready=row_saying("Follows ZQV-12 and NOPE-3"))
+    code, out = run_with(tmp_path, both, "--private-file", flag_pf, env=env)
+    assert code == 1 and len(findings(out)) == 2, out
+
+
+def test_private_file_named_twice_is_read_once(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(pf)}
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    assert_only(
+        *run_with(tmp_path, text, "--private-file", pf, "--private-file", pf, env=env), POINTER
+    )
+
+
+def test_private_file_env_var_empty_beside_the_flag_exits_two(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": ""}
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf, env=env)
+    assert code == 2 and "CHECK_BACKLOG_PRIVATE_FILE is set but empty" in out, out
+
+
+# A pattern is searched inside each line, so an anchor would let `See ZQV-12.` through.
+
+ANCHORED = [
+    "^ZQV-[0-9]+$",
+    "ZQV-[0-9]+$",
+    "^ZQV-[0-9]+",
+    "\\AZQV-[0-9]+",
+    "ZQV-[0-9]+\\Z",
+    "(?m)^ZQV-[0-9]+",
+    "(?:ZQV-1|^ZQV-2)",
+]
+
+
+@pytest.mark.parametrize("regex", ANCHORED)
+def test_private_id_with_an_anchor_exits_two(tmp_path, regex):
+    text = backlog(ready=row_saying("See ZQV-12."))
+    for args in (("--private-id", regex), (f"--private-id={regex}",)):
+        code, out = run_with(tmp_path, text, *args)
+        assert code == 2 and "--private-id has an anchor" in out, out
+
+
+@pytest.mark.parametrize("regex", ANCHORED)
+def test_private_file_id_with_an_anchor_exits_two(tmp_path, regex):
+    pf = private_file(tmp_path, f"host:{SECRET_HOST}\nid:{regex}\n")
+    code, out = run_with(tmp_path, backlog(ready=row_saying("See ZQV-12.")), "--private-file", pf)
+    assert code == 2 and "line 2 has an anchor" in out, out
+    assert "ZQV" not in out, out
+
+
+@pytest.mark.parametrize(
+    "regex",
+    [
+        "ZQV-[^ .]+",
+        "\\$?ZQV-[0-9]+",
+        "[]^$]?ZQV-[0-9]+",
+        "[$^]?ZQV-[0-9]+",
+        "[^]$]?ZQV-[0-9]+",
+        "\\^?ZQV-12\\b",
+    ],
+)
+def test_caret_or_dollar_that_is_not_an_anchor_is_accepted(tmp_path, regex):
+    code, out = run_with(tmp_path, backlog(ready=row_saying("See ZQV-12.")), "--private-id", regex)
+    assert_only(code, out, POINTER)
+
+
+# The host scan reads a host the way a browser would: fullwidth dots are dots, zero-width
+# characters vanish, and `https:/host` is a URL.
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://linear．app/team/issue/ZZ-7",
+        "https://linear。app/x",
+        "https://linear｡app/x",
+        "linear​.app/team/issue/ZZ-7",
+        "lin‍ear.app/x",
+        "linear.⁠app/x",
+        "linear﻿.app/x",
+        "line­ar.app/x",
+    ],
+)
+def test_host_hidden_by_lookalike_dots_or_zero_width_characters_is_a_finding(tmp_path, link):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+@pytest.mark.parametrize("link", ["https:/linear.app/team/issue/ZZ-7", "HTTP:/linear.app/x"])
+def test_single_slash_url_is_a_finding(tmp_path, link):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+def test_a_host_in_a_path_is_still_skipped(tmp_path):
+    for link in ("github.com/o/linear.app", "docs/:/linear.app", "https:/docs/linear.app"):
+        code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+        assert code == 0, out
