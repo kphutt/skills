@@ -1796,13 +1796,39 @@ def in_progress_row(item):
     )
 
 
-@pytest.mark.parametrize("item", ["Fix it (PR #41)", "PR #7 for the fix", "Fix, see PR #12"])
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Fix it (PR #41)",
+        "PR #7 for the fix",
+        "Fix, see PR #12",
+        "Fix it (pr #4)",
+        "Fix it (PR#4)",
+        "Fix it (PR 4)",
+        "Fix it (PR: #4)",
+        "Fix it (PRs #4, #5)",
+        "Fix it (Pull Request 4)",
+        "Fix it (pull requests #4 and #5)",
+        "Fix it https://github.com/o/r/pull/4",
+        "Fix it o/r/pull/4/files",
+    ],
+)
 def test_in_progress_row_citing_an_outside_pr_is_a_finding(tmp_path, item):
     code, out = run(tmp_path, in_progress_row(item))
     assert_only(code, out, "XY-2 in In progress cites a PR in its Item cell")
 
 
-@pytest.mark.parametrize("item", ["Fix it", "Fix it for issue #41", "Fix the PRNG"])
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Fix it",
+        "Fix it for issue #41",
+        "Fix the PRNG",
+        "#41",
+        "Pull 4 levers",
+        "Bump PR title lint",
+    ],
+)
 def test_in_progress_row_without_a_pr_citation_is_clean(tmp_path, item):
     assert run(tmp_path, in_progress_row(item))[0] == 0
 

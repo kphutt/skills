@@ -81,7 +81,7 @@ SHORT_ABBREVIATIONS = {
 MIN_FLAG_CHARS = 200
 SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
 # Format 2 let an outside PR hold a row in In progress by citing it in the Item cell; 3 does not.
-OUTSIDE_PR = re.compile(r"\bPR #[0-9]+")
+OUTSIDE_PR = re.compile(r"\b(?:PRs?|pull\s+requests?)\b[\s:#-]*#?[0-9]+|/pull/[0-9]+", re.I)
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
