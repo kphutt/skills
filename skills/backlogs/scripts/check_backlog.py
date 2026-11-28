@@ -4,79 +4,85 @@ import re
 import sys
 from pathlib import Path
 
-project, prefix = sys.argv[1], sys.argv[2]
-root = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(".")
-files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
-missing = [str(p) for p in files.values() if not p.is_file()]
-if missing:
-    print("missing:", ", ".join(missing))
-    sys.exit(2)
 
-backlog = files["backlog"].read_text(encoding="utf-8")
-archive = files["archive"].read_text(encoding="utf-8")
-row_id = re.compile(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-(\d+))\s*\|", re.M)
-problems = []
+def main(argv: list[str]) -> int:
+    project, prefix = argv[1], argv[2]
+    root = Path(argv[3]) if len(argv) > 3 else Path(".")
+    files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
+    missing = [str(p) for p in files.values() if not p.is_file()]
+    if missing:
+        print("missing:", ", ".join(missing))
+        return 2
 
-ids = [m.group(1) for text in (backlog, archive) for m in row_id.finditer(text)]
-dupes = sorted({i for i in ids if ids.count(i) > 1})
-if dupes:
-    problems.append(f"an ID is used twice: {dupes}")
+    backlog = files["backlog"].read_text(encoding="utf-8")
+    archive = files["archive"].read_text(encoding="utf-8")
+    row_id = re.compile(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-(\d+))\s*\|", re.M)
+    problems = []
 
-nums = sorted(int(i.split("-")[1]) for i in ids)
-if nums and set(nums) != set(range(1, nums[-1] + 1)):
-    gaps = sorted(set(range(1, nums[-1] + 1)) - set(nums))
-    problems.append(f"IDs missing from both backlog and archive: {gaps}")
+    ids = [m.group(1) for text in (backlog, archive) for m in row_id.finditer(text)]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        problems.append(f"an ID is used twice: {dupes}")
 
-next_ids = re.findall(rf"^Next ID: {prefix}-(\d+)\s*$", backlog, re.M)
-if not next_ids:
-    problems.append("no 'Next ID' line")
-else:
-    if len(set(next_ids)) > 1:
-        problems.append(f"'Next ID' lines disagree: {next_ids}")
-    highest = nums[-1] if nums else 0
-    if int(next_ids[0]) <= highest:
-        problems.append(f"Next ID {next_ids[0]} is not above the highest ID {highest}")
+    nums = sorted(int(i.split("-")[1]) for i in ids)
+    if nums and set(nums) != set(range(1, nums[-1] + 1)):
+        gaps = sorted(set(range(1, nums[-1] + 1)) - set(nums))
+        problems.append(f"IDs missing from both backlog and archive: {gaps}")
 
-# Every active row needs a Done when (the last column, or the one before Since in Blocked).
-active = ("In progress", "Blocked", "Ready to build")
-for sec in re.split(r"^## ", backlog, flags=re.M)[1:]:
-    name = sec.split(chr(10), 1)[0].strip()
-    if name not in active:
-        continue
-    for line in sec.splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not line.startswith("|") or not re.fullmatch(rf"(<a id=\"[^\"]*\"></a>)?{prefix}-\d+", cells[0]):
+    next_ids = re.findall(rf"^Next ID: {prefix}-(\d+)\s*$", backlog, re.M)
+    if not next_ids:
+        problems.append("no 'Next ID' line")
+    else:
+        if len(set(next_ids)) > 1:
+            problems.append(f"'Next ID' lines disagree: {next_ids}")
+        highest = nums[-1] if nums else 0
+        if int(next_ids[0]) <= highest:
+            problems.append(f"Next ID {next_ids[0]} is not above the highest ID {highest}")
+
+    # Every active row needs a Done when (the last column, or the one before Since in Blocked).
+    active = ("In progress", "Blocked", "Ready to build")
+    for sec in re.split(r"^## ", backlog, flags=re.M)[1:]:
+        name = sec.split(chr(10), 1)[0].strip()
+        if name not in active:
             continue
-        done_when = cells[-2] if name == "Blocked" else cells[-1]
-        if not done_when:
-            problems.append(f"{cells[0]} in {name} has no Done when")
+        for line in sec.splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if not line.startswith("|") or not re.fullmatch(rf"(<a id=\"[^\"]*\"></a>)?{prefix}-\d+", cells[0]):
+                continue
+            done_when = cells[-2] if name == "Blocked" else cells[-1]
+            if not done_when:
+                problems.append(f"{cells[0]} in {name} has no Done when")
 
-# Every "Blocks X" needs a matching "Blocked by" on X.
-rows = {m.group(1): m.group(0) for m in re.finditer(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-\d+)\s*\|.*$", backlog, re.M)}
-for rid, line in rows.items():
-    for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
-        if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", rows.get(target, "")):
-            problems.append(f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'")
+    # Every "Blocks X" needs a matching "Blocked by" on X.
+    rows = {m.group(1): m.group(0) for m in re.finditer(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-\d+)\s*\|.*$", backlog, re.M)}
+    for rid, line in rows.items():
+        for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
+            if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", rows.get(target, "")):
+                problems.append(f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'")
 
-# Every open table has the same header row (Blocked adds Since at the end).
-headers = re.findall(r"^## (.+)\n\n(?:(?!## ).*\n)*?(\|.*\|)\n\|[-| ]+\|", backlog, re.M)
-if len(headers) < 4:
-    problems.append(f"found {len(headers)} open tables, expected at least 4")
-base = None
-for section, header in headers:
-    cols = [c.strip() for c in header.strip("|").split("|")]
-    if section.strip() == "Blocked":
-        cols = cols[:-1] if cols[-1] == "Since" else cols + ["<no Since>"]
-    if base is None:
-        base = cols
-    elif cols != base:
-        problems.append(f"section '{section}' has columns {cols}, expected {base}")
+    # Every open table has the same header row (Blocked adds Since at the end).
+    headers = re.findall(r"^## (.+)\n\n(?:(?!## ).*\n)*?(\|.*\|)\n\|[-| ]+\|", backlog, re.M)
+    if len(headers) < 4:
+        problems.append(f"found {len(headers)} open tables, expected at least 4")
+    base = None
+    for section, header in headers:
+        cols = [c.strip() for c in header.strip("|").split("|")]
+        if section.strip() == "Blocked":
+            cols = cols[:-1] if cols[-1] == "Since" else cols + ["<no Since>"]
+        if base is None:
+            base = cols
+        elif cols != base:
+            problems.append(f"section '{section}' has columns {cols}, expected {base}")
 
-for m in re.finditer(r'<a id="([^"]+)"></a>([A-Z]+-\d+)', archive):
-    if m.group(1) != m.group(2).lower():
-        problems.append(f"archive anchor {m.group(1)} does not match {m.group(2)}")
+    for m in re.finditer(r'<a id="([^"]+)"></a>([A-Z]+-\d+)', archive):
+        if m.group(1) != m.group(2).lower():
+            problems.append(f"archive anchor {m.group(1)} does not match {m.group(2)}")
 
-for p in problems:
-    print(p)
-print("clean" if not problems else f"{len(problems)} finding(s)")
-sys.exit(1 if problems else 0)
+    for p in problems:
+        print(p)
+    print("clean" if not problems else f"{len(problems)} finding(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

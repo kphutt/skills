@@ -27,7 +27,7 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
 
 1. **Choose the file name and the prefix.**
    - The name is the project name as it appears in the repo URL, so the files are `<project>-backlog.md`, `<project>-archive.md` and `<project>-notes.md`.
-   - The prefix is two or three capital letters. Check it is free: `git grep -nE '\b<PREFIX>-[0-9]+' $(git for-each-ref --format='%(refname)' refs/remotes)` must print nothing. Requirement IDs, decision record numbers and words like `SHA-256` count as taken.
+   - The prefix is two or three capital letters. Check it is free in the tree and in issue and PR text (`gh search issues` and `gh search prs` for the prefix). The tree check: `git grep -nE '\b<PREFIX>-[0-9]+' $(git for-each-ref --format='%(refname)' refs/remotes)` must print nothing. Requirement IDs, decision record numbers and words like `SHA-256` count as taken.
    - Never reuse the prefix of a private tracker, and never borrow a real prefix for an example ID. Use `<PREFIX>-12` in examples.
 2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, `<owner>` and `<repo>`. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to In progress:
 
@@ -35,15 +35,11 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
    |---|---|---|---|---|---|---|
    | <PREFIX>-1 | Start the backlog | agent | M | The three files, seeded with the open work. | Merge the seeding PR | The Check at the end of this page passes |
 
-3. **Register the files with the repo's own rules.** Many repos have rules that every Markdown file or every shipped file must pass. Look for each of these and handle it in the same PR:
-   - a docs test that classifies every Markdown file, or requires frontmatter;
-   - a package allowlist (an sdist include list, a `files` field). If a shipped doc links to the backlog and the link is checked from the package, ship the backlog too or use an absolute URL;
-   - a link checker, a spell checker or a prose linter;
-   - line-ending or encoding rules.
+3. **Register the files with the repo's own rules, by searching, not from a fixed list.** A new root doc often has to join several lists. Grep every test and config file for where an existing root doc such as `README.md` or `CHANGELOG.md` is named, and for the directory and glob the new files fall under. Add the new files in each place that turns up. Typical places: a docs index or a test that classifies every Markdown file; a package include list (if a shipped doc links to the backlog, ship the backlog too or use an absolute URL); a mutation tool's copy list; workflow path filters; link, spell and prose checkers; line-ending rules. Then run the full test suite before opening the PR.
 4. **Write the PR format where every contributor reads it.**
    - In `AGENTS.md` and `CONTRIBUTING.md`: the `Closes:` line from the [README](README.md#commit-and-pr-format), and one sentence saying that the three files are kept by the backlog step, so a PR never edits them.
    - In the PR template: a last line `Closes: none` with a comment saying to replace it with the item's ID, or leave it for the maintainer to set at merge.
-   - If the repo already has trailers, such as a release-note opt-out, list them together in one fixed order.
+   - The `Closes:` trailer goes in the PR body and must survive into the squash commit body on `main`. Take its place from the repo's own PR template and release-note rules: if the repo has a release-note block or opt-out trailer, put `Closes:` after it, and list all trailers together in one fixed order.
 5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold:
    1. Start from fresh `main`: `git fetch origin` and branch from `origin/main`.
    2. Find the last sync: the newest commit titled `chore(backlog): sync to <hash>`. List the PRs merged since that hash, and read each one's `Closes:` line from its squash commit body.
@@ -53,7 +49,8 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
    6. Turn accepted issues into rows. Each new row takes the `Next ID`, and the same commit raises `Next ID`.
    7. Run the Check at the end of this page, and the repo's public-readiness scan on the three files.
    8. Open the sync PR, titled `chore(backlog): sync to <short hash of main>`, with `Closes: none` and any release-note opt-out the repo uses. Only one sync PR is open at a time.
-6. **Add the Check to the repo's gate**, the same place its other checks run, so a broken table fails before merge.
+6. **Add the Check to the repo's gate**, the same place its other checks run, so a broken table fails before merge. Two things to look at first: if a test compares the CI commands with the local hooks, add the CI step and the matching local hook in one change; and if the script sits outside the coverage and mutation gates' scope, say so in the PR and run a mutation pass by hand. If the package build leaves `scripts/` out, tests that load the script should skip when the tree is an unpacked package.
+7. **If a routine alerts you to blocked work, add this repo to its sources.** This can run first: a repo with no backlog file yet is skipped.
 
 Then follow path A or B.
 

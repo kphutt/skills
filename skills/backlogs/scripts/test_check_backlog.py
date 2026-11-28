@@ -74,3 +74,12 @@ def test_active_row_without_check(tmp_path):
 def test_renamed_column(tmp_path):
     text = backlog(ready=ROW2).replace("Effort", "Size", 1)
     assert run(tmp_path, text)[0] == 1
+
+
+def test_importable_without_running(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # must not run or exit
+    assert mod.main(["x", "p", "X", str(tmp_path)]) == 2  # no files: fails closed
