@@ -28,6 +28,10 @@ They are named after the project so they stay findable when several repositories
 10. Public. The files are public. They never hold an unfixed security issue, a private link, personal data or a local path. People appear only by @handle. A reported vulnerability goes to GitHub's private vulnerability reporting, not a row.
 11. Asking for work. Outsiders open an issue. An accepted issue becomes a row that cites the issue number.
 
+## The check script
+
+`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 at 100 columns (`ruff check` and `ruff format --check`), so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong, and every failing-case test asserts the specific message, not only the exit code.
+
 ## Commit and PR format
 
 The PR body becomes the squash commit body, and ends with the trailers:
