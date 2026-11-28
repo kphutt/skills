@@ -23,13 +23,13 @@ Two rules hold on every path:
 
 ## Steps for every path
 
-Do these in one pull request, the setup PR, titled `chore(backlog): set up the backlog`. Its body says `Closes: none`, because the files don't exist on `main` yet.
+Do these in one pull request, the setup PR, titled `chore(backlog): set up the backlog`. Its body says `Closes: none`, because the files don't exist on `main` yet. The setup PR and the seeding PR are the two stated exceptions to the one-writer rule: they create or fill the three files, and every later change goes through the backlog step.
 
 1. **Choose the file name and the prefix.**
    - The name is the project name as it appears in the repo URL, so the files are `<project>-backlog.md`, `<project>-archive.md` and `<project>-notes.md`.
    - The prefix is two or three capital letters. Check it is free in the tree and in issue and PR text (`gh search issues` and `gh search prs` for the prefix). The tree check: `git grep -nE '\b<PREFIX>-[0-9]+' $(git for-each-ref --format='%(refname)' refs/remotes)` must print nothing. Requirement IDs, decision record numbers and words like `SHA-256` count as taken.
    - Never reuse the prefix of a private tracker, and never borrow a real prefix for an example ID. Use `<PREFIX>-12` in examples.
-2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, `<owner>` and `<repo>`. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to In progress:
+2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, its lowercase form `<prefix>`, `<owner>` and `<repo>`. Delete the placeholder rows (the empty "Nothing in progress" and "Nothing blocked" rows) once a real row sits in the table. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to In progress:
 
    | # | Item | Who | Effort | Description | Next step | Done when |
    |---|---|---|---|---|---|---|

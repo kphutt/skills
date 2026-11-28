@@ -9,25 +9,25 @@ HEAD = "| # | Item | Who | Effort | Description | Next step | Done when |\n|---|
 BLOCKED = "| # | Item | Who | Effort | Description | Next step | Done when | Since |\n|---|---|---|---|---|---|---|---|\n"
 
 
-def backlog(next_id="X-3", ready="", blocked="", extra=""):
+def backlog(next_id="XY-3", ready="", blocked="", extra=""):
     return (
         f"Next ID: {next_id}\n\n## In progress\n\n{HEAD}\n## Blocked\n\n{BLOCKED}{blocked}\n"
         f"## Ready to build\n\n{HEAD}{ready}\n## Needs definition\n\n{HEAD}{extra}"
     )
 
 
-ARCHIVE = "| # | Item |\n|---|---|\n| X-1 | done |\n"
+ARCHIVE = "| # | Item |\n|---|---|\n| XY-1 | done |\n"
 
 
 def run(tmp_path, text, archive=ARCHIVE):
     (tmp_path / "p-backlog.md").write_text(text, encoding="utf-8")
     (tmp_path / "p-archive.md").write_text(archive, encoding="utf-8")
     (tmp_path / "p-notes.md").write_text("", encoding="utf-8")
-    r = subprocess.run([sys.executable, str(SCRIPT), "p", "X", str(tmp_path)], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(SCRIPT), "p", "XY", str(tmp_path)], capture_output=True, text=True)
     return r.returncode, r.stdout
 
 
-ROW2 = "| X-2 | a | agent | S | d | n | it works |\n"
+ROW2 = "| XY-2 | a | agent | S | d | n | it works |\n"
 
 
 def test_clean(tmp_path):
@@ -37,37 +37,37 @@ def test_clean(tmp_path):
 def test_missing_file(tmp_path):
     assert run(tmp_path, backlog(ready=ROW2))[0] == 0
     (tmp_path / "p-notes.md").unlink()
-    r = subprocess.run([sys.executable, str(SCRIPT), "p", "X", str(tmp_path)], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(SCRIPT), "p", "XY", str(tmp_path)], capture_output=True, text=True)
     assert r.returncode == 2
 
 
 def test_gap_in_sequence(tmp_path):
-    code, out = run(tmp_path, backlog(next_id="X-4", ready="| X-3 | a | agent | S | d | n | ok |\n"))
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready="| XY-3 | a | agent | S | d | n | ok |\n"))
     assert code == 1 and "missing" in out
 
 
 def test_low_next_id(tmp_path):
-    assert run(tmp_path, backlog(next_id="X-2", ready=ROW2))[0] == 1
+    assert run(tmp_path, backlog(next_id="XY-2", ready=ROW2))[0] == 1
 
 
 def test_next_lines_disagree(tmp_path):
-    code, out = run(tmp_path, backlog(ready=ROW2) + "\nNext ID: X-9\n")
+    code, out = run(tmp_path, backlog(ready=ROW2) + "\nNext ID: XY-9\n")
     assert code == 1 and "disagree" in out
 
 
 def test_blocks_without_blocked_by(tmp_path):
-    ready = "| X-2 | a | agent | S | Blocks X-3 | n | ok |\n| X-3 | b | agent | S | d | n | ok |\n"
-    code, out = run(tmp_path, backlog(next_id="X-4", ready=ready))
+    ready = "| XY-2 | a | agent | S | Blocks XY-3 | n | ok |\n| XY-3 | b | agent | S | d | n | ok |\n"
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
     assert code == 1 and "Blocked by" in out
 
 
 def test_blocks_with_blocked_by(tmp_path):
-    ready = "| X-2 | a | agent | S | Blocks X-3 | n | ok |\n| X-3 | b | agent | S | Blocked by X-2 | n | ok |\n"
-    assert run(tmp_path, backlog(next_id="X-4", ready=ready))[0] == 0
+    ready = "| XY-2 | a | agent | S | Blocks XY-3 | n | ok |\n| XY-3 | b | agent | S | Blocked by XY-2 | n | ok |\n"
+    assert run(tmp_path, backlog(next_id="XY-4", ready=ready))[0] == 0
 
 
 def test_active_row_without_check(tmp_path):
-    code, out = run(tmp_path, backlog(ready="| X-2 | a | agent | S | d | n |  |\n"))
+    code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | S | d | n |  |\n"))
     assert code == 1 and "no Done when" in out
 
 
@@ -82,4 +82,29 @@ def test_importable_without_running(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # must not run or exit
-    assert mod.main(["x", "p", "X", str(tmp_path)]) == 2  # no files: fails closed
+    assert mod.main(["x", "p", "XY", str(tmp_path)]) == 2  # no files: fails closed
+
+
+def test_usage_and_bad_prefix(tmp_path):
+    r = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+    assert r.returncode == 2 and "usage" in r.stdout
+    r = subprocess.run([sys.executable, str(SCRIPT), "p", "x-1", str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 2
+
+
+def test_templates_followed_as_the_guide_says(tmp_path):
+    assets = SCRIPT.parent.parent / "assets"
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    for kind in ("backlog", "archive", "notes"):
+        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        if kind == "backlog":
+            text = text.replace("Next ID: DM-1", "Next ID: DM-2")
+            text = text.replace(
+                "| | Nothing in progress | | | | | |",
+                "| DM-1 | Start the backlog | agent | M | The three files. | Merge the seeding PR | The check passes |",
+            )
+        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
+    r = subprocess.run([sys.executable, str(SCRIPT), "demo", "DM", str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout

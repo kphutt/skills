@@ -6,7 +6,14 @@ from pathlib import Path
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) < 3:
+        print("usage: check_backlog.py <project> <PREFIX> [root]")
+        return 2
     project, prefix = argv[1], argv[2]
+    if not re.fullmatch(r"[A-Z]{2,3}", prefix):
+        print(f"prefix must be two or three capital letters, got {prefix!r}")
+        return 2
+    prefix = re.escape(prefix)
     root = Path(argv[3]) if len(argv) > 3 else Path(".")
     files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
     missing = [str(p) for p in files.values() if not p.is_file()]
@@ -14,8 +21,9 @@ def main(argv: list[str]) -> int:
         print("missing:", ", ".join(missing))
         return 2
 
-    backlog = files["backlog"].read_text(encoding="utf-8")
-    archive = files["archive"].read_text(encoding="utf-8")
+    strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)  # sample rows in comments don't count
+    backlog = strip(files["backlog"].read_text(encoding="utf-8"))
+    archive = strip(files["archive"].read_text(encoding="utf-8"))
     row_id = re.compile(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-(\d+))\s*\|", re.M)
     problems = []
 
