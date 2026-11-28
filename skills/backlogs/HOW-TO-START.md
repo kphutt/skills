@@ -147,7 +147,7 @@ A private repo that will go public often has a going-public checklist and a pile
 Run this when you inherit a backlog or suspect one has drifted. Items marked script are checked by `scripts/check_backlog.py`. The rest are manual.
 
 1. Every cited commit hash exists, and its date matches `git log`. Manual.
-2. Every open PR and every branch on `origin` appears in some row, and every row's PR or branch exists. Manual.
+2. Every one of our own open PRs (a maintainer-authored PR carrying a Closes: line) appears in In progress, and every In progress row's PR exists. An outside PR appears in no row. Every branch on origin appears in some row or is a known working branch. Manual.
 3. Every ID in the sequence is in exactly one of the backlog or the archive. Script.
 4. The `Next ID` lines (at the top, and at the bottom if there is one) agree with each other and are exactly one above the highest ID, so no ID is skipped. A line that starts `Next ID` but is not exactly `Next ID: <PREFIX>-<number>` is a finding, so a typo never hides a stale value. Script.
 5. A Next step that names a design-doc section or a decision ID points to one that exists on `main`, or on the branch the row names. Manual.
