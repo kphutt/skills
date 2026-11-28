@@ -42,11 +42,11 @@ Each item ends in tests or a written result, not a feature. Same columns as abov
 
 ## How this file works
 
-<!-- backlog-rules v3. -->
+<!-- backlog-rules v2. -->
 
 - One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file, the archive and the notes. The backlog step runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
 - Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version.
-- IDs. Every item has a permanent ID that is never reused. The `<PREFIX>-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from the `Next ID` line at the top of this file, and raises it in the same commit.
+- IDs. Every item has a permanent ID that is never reused. The `<PREFIX>-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from the `Next ID` line near the top of this file, and raises it in the same commit.
 - Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build.
 - Sections are status. In progress: an open PR, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. Ready to build: defined, with a Done when. Needs definition: not yet ready to build.
 - Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.

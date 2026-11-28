@@ -171,7 +171,7 @@ Each of the three files starts with one marker line, `<!-- backlog-format: 2 -->
 
 The rule: bump the version only for a change that makes an old file fail the script. A change old files still pass, such as a new wording in the rules block, needs no bump.
 
-To upgrade a repo: copy the new `scripts/check_backlog.py` over the repo's copy, then update the three files and their markers in the same PR, so the gate never runs a script that disagrees with the files. Running `--help` prints which kit the script came from.
+To go from version 1 to 2: delete the Effort header, separator cell and cell in every open table and placeholder row, move the rules block to the end of the backlog and link to it from the top, trim any Description over two sentences, and add the marker line to all three files. Then upgrade the repo: copy the new `scripts/check_backlog.py` over the repo's copy, then update the three files and their markers in the same PR, so the gate never runs a script that disagrees with the files. Running `--help` prints which kit the script came from.
 
 ## Releases and contributors
 

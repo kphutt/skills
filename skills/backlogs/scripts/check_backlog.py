@@ -65,7 +65,7 @@ FORMAT_WINDOW = 5  # the marker must sit within the first lines of the file
 # A Description holds at most this many sentences; the rest belongs in the linked issue or ADR.
 MAX_SENTENCES = 2
 ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|cf|approx)\.", re.I)
-SENTENCE_END = re.compile(r"[.!?](?=\s+[A-Z0-9\"'(\[])")
+SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
@@ -128,6 +128,7 @@ PRIVATE_POINTER = re.compile(
 def check_format(raw: str, name: str, problems: list[str]) -> None:
     """Every kit file declares its layout version once, near the top, in the one allowed form."""
     want = f"`<!-- backlog-format: {max(SUPPORTED_FORMATS)} -->`"
+    raw = mask_code_spans(raw.removeprefix("﻿"))  # a BOM is not part of the marker line
     lines = [ln.rstrip("\r") for ln in raw.split("\n")]
     found = [(i, ln) for i, ln in enumerate(lines, start=1) if FORMAT_LIKE.search(ln)]
     if not found:

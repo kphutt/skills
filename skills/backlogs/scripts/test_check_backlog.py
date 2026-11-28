@@ -1696,3 +1696,25 @@ def test_sentence_cap_covers_every_open_section(tmp_path, section):
     else:
         code, out = run(tmp_path, described(text, "extra"))
         assert_only(code, out, "XY-2 in Needs definition has a Description of more than 2")
+
+
+def test_bom_before_the_format_marker_is_clean(tmp_path):
+    text = chr(0xFEFF) + backlog(ready=ROW_TWO)
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_marker_shown_in_a_code_span_is_not_a_second_marker(tmp_path):
+    shown = "Write `<!-- backlog-format: 2 -->` first."
+    notes = MARKER + "# p notes" + chr(10) + chr(10) + shown + chr(10)
+    assert run(tmp_path, backlog(ready=ROW_TWO), notes=notes)[0] == 0
+
+
+def test_marker_only_inside_a_code_span_is_missing(tmp_path):
+    text = backlog(ready=ROW_TWO).replace(MARKER, "`" + MARKER.strip() + "`" + chr(10), 1)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "backlog-format marker missing")
+
+
+def test_a_closing_bracket_after_a_full_stop_still_ends_the_sentence(tmp_path):
+    code, out = run(tmp_path, described("It is x (see y.) Then z. Then w"))
+    assert_only(code, out, "has a Description of more than 2 sentences")
