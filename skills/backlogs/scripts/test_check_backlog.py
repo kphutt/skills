@@ -794,10 +794,10 @@ def test_extra_positional_argument_exits_2(tmp_path):
     ("flag", "message"),
     [
         (["--private-id"], "--private-id needs a valid regular expression"),
-        (["--private-id", "("], "--private-id needs a valid regular expression"),
-        (["--private-id="], "--private-id needs a valid regular expression"),
+        (["--private-id", "("], "--private-id #1 needs a valid regular expression"),
+        (["--private-id="], "--private-id #1 needs a valid regular expression"),
         (["--private-host"], "--private-host needs a host name"),
-        (["--private-host=https://x.example/"], "--private-host needs a host name"),
+        (["--private-host=https://x.example/"], "--private-host #1 needs a host name"),
         (["--allow-host"], "--allow-host needs a host name"),
     ],
 )
@@ -929,6 +929,11 @@ SECRET_ID = "ZQV-[0-9]+"
 SECRET_HOST = "tickets.zqv.example"
 
 
+def nth(flag):
+    """A bad `--private-host` value names the flag's position; `--allow-host` has no label."""
+    return " #1" if flag == "--private-host" else ""
+
+
 def private_file(tmp_path, text, name="private.txt", encoding="utf-8"):
     path = tmp_path.parent / f"{tmp_path.name}-{name}"  # outside the backlog root
     path.write_bytes(text.encode(encoding))
@@ -1004,7 +1009,7 @@ def test_private_file_findings_never_echo_the_pattern(tmp_path):
     assert code == 1, out
     for leak in ("ZQV", "zqv", SECRET_ID, SECRET_HOST):
         assert leak not in out, out
-    assert "private file line 2" in out and "private file line 3" in out, out
+    assert "--private-file #1 line 2" in out and "--private-file #1 line 3" in out, out
 
 
 def test_private_file_inside_the_repo_is_refused_and_outside_is_accepted(tmp_path):
@@ -1068,7 +1073,7 @@ def test_host_flag_with_port_wildcard_or_scheme_exits_two(tmp_path, flag, host, 
     write_files(tmp_path, backlog(ready=ROW_TWO))
     for args in ((flag, host), (f"{flag}={host}",)):
         code, out = run_script("p", "XY", tmp_path, *args)
-        assert code == 2 and f"{flag} needs a host name" in out, out
+        assert code == 2 and f"{flag}{nth(flag)} needs a host name" in out, out
         assert problem in out and "x.example.com" not in out, out
 
 
@@ -1120,7 +1125,7 @@ def test_host_flag_outside_the_allowed_form_exits_two(tmp_path, flag, host):
     text = backlog(ready=row_saying(f"See https://{host.strip()}/x"))
     for args in ((flag, host), (f"{flag}={host}",)):
         code, out = run_with(tmp_path, text, *args)
-        assert code == 2 and f"{flag} needs a host name" in out, out
+        assert code == 2 and re.search(rf"{flag}( #1)? needs a host name", out), out
         assert "tracker" not in out, out
 
 
@@ -1188,7 +1193,7 @@ def test_private_id_that_matches_empty_text_exits_two(tmp_path, regex):
     text = backlog(ready=row_saying("Follows ZQV-12"))
     for args in (("--private-id", regex), (f"--private-id={regex}",)):
         code, out = run_with(tmp_path, text, *args)
-        assert code == 2 and "--private-id matches empty text" in out, out
+        assert code == 2 and "--private-id #1 matches empty text" in out, out
 
 
 @pytest.mark.parametrize("regex", EMPTY_MATCHES)
@@ -1224,7 +1229,7 @@ def test_private_file_line_with_spaces_around_its_parts_exits_two(tmp_path, line
 def test_private_id_flag_with_spaces_around_it_exits_two(tmp_path, regex):
     text = backlog(ready=row_saying("Follows ZQV-12"))
     code, out = run_with(tmp_path, text, "--private-id", regex)
-    assert code == 2 and "--private-id" in out, out
+    assert code == 2 and "--private-id #1 " in out, out
 
 
 def test_private_file_with_windows_line_endings_still_applies(tmp_path):
@@ -1335,7 +1340,7 @@ def test_allow_host_below_a_private_host_still_exempts_only_itself(tmp_path):
 
 def test_private_id_that_matches_empty_text_is_refused_before_the_files_are_read(tmp_path):
     code, out = run_script("p", "XY", tmp_path, "--private-id", "a*")
-    assert code == 2 and "--private-id matches empty text" in out, out
+    assert code == 2 and "--private-id #1 matches empty text" in out, out
     assert "missing:" not in out, out
 
 
@@ -1377,6 +1382,48 @@ def test_private_file_env_var_empty_beside_the_flag_exits_two(tmp_path):
     assert code == 2 and "CHECK_BACKLOG_PRIVATE_FILE is set but empty" in out, out
 
 
+def test_findings_name_which_private_file_they_came_from(tmp_path):
+    env_pf = private_file(tmp_path, "id:ENVR-[0-9]+\n", name="env-secret-name.txt")
+    one = private_file(tmp_path, "# c\nid:ONEF-[0-9]+\n", name="one-secret-name.txt")
+    two = private_file(tmp_path, f"host:{SECRET_HOST}\n", name="two-secret-name.txt")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(env_pf)}
+    text = backlog(ready=row_saying(f"ENVR-1, ONEF-2 and https://{SECRET_HOST}/x"))
+    code, out = run_with(tmp_path, text, "--private-file", one, "--private-file", two, env=env)
+    assert code == 1 and len(findings(out)) == 3, out
+    for label in (
+        "CHECK_BACKLOG_PRIVATE_FILE line 1",
+        "--private-file #1 line 2",
+        "--private-file #2 line 1",
+    ):
+        assert label in out, out
+    for leak in ("secret-name", "ENVR", "ONEF", SECRET_HOST):
+        assert leak not in out, out
+
+
+def test_load_error_from_the_env_var_names_the_variable_not_the_flag(tmp_path):
+    empty = private_file(tmp_path, "# nothing here\n", name="empty-secret-name.txt")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(empty)}
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), env=env)
+    assert code == 2 and "CHECK_BACKLOG_PRIVATE_FILE has no rules" in out, out
+    assert "--private-file" not in out and "secret-name" not in out, out
+
+
+def test_load_error_from_the_second_flag_names_its_position(tmp_path):
+    good = private_file(tmp_path, f"id:{SECRET_ID}\n", name="good-secret-name.txt")
+    missing = tmp_path.parent / f"{tmp_path.name}-missing-secret-name.txt"
+    args = ("--private-file", good, "--private-file", missing)
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), *args)
+    assert code == 2 and "--private-file #2 could not be read" in out, out
+    assert "#1" not in out and "secret-name" not in out, out
+
+
+def test_a_file_named_twice_keeps_the_label_of_its_first_mention(tmp_path):
+    pf = private_file(tmp_path, "# nothing here\n")
+    args = ("--private-file", pf, "--private-file", pf)
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), *args)
+    assert code == 2 and "--private-file #1 has no rules" in out, out
+
+
 # A pattern is searched inside each line, so an anchor would let `See ZQV-12.` through.
 
 ANCHORED = [
@@ -1395,7 +1442,7 @@ def test_private_id_with_an_anchor_exits_two(tmp_path, regex):
     text = backlog(ready=row_saying("See ZQV-12."))
     for args in (("--private-id", regex), (f"--private-id={regex}",)):
         code, out = run_with(tmp_path, text, *args)
-        assert code == 2 and "--private-id has an anchor" in out, out
+        assert code == 2 and "--private-id #1 has an anchor" in out, out
 
 
 @pytest.mark.parametrize("regex", ANCHORED)

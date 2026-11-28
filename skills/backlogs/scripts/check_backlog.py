@@ -429,8 +429,8 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
     hosts = [*TRACKER_HOSTS, *opts["private_host"]]
     for line_no, line in enumerate(raw.split("\n"), start=1):
         found = [m.group(0) for r in opts["private_id"] for m in r.finditer(line)]
-        # A rule from the private file is named by its line there, never by what it matched.
-        found += [f"private file line {n}" for r, n in opts["file_id"] if r.search(line)]
+        # A rule from a private file is named by its source and line, never by what it matched.
+        found += [f"{label} line {n}" for r, n, label in opts["file_id"] if r.search(line)]
         seen = line.translate(HOST_SPELLING)  # what a browser would read as the host
         for m in HOSTLIKE.finditer(seen):
             before = seen[: m.start()]
@@ -441,7 +441,7 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
                 continue
             if host_in(host, hosts):
                 found.append(host)
-            found += [f"private file line {n}" for h, n in opts["file_host"] if host_in(host, [h])]
+            found += [f"{lb} line {n}" for h, n, lb in opts["file_host"] if host_in(host, [h])]
         for what in found:
             problems.append(
                 f"{name}: line {line_no} points at a private tracker item ({what!r}); "
@@ -461,41 +461,41 @@ def repo_top(root: Path) -> Path | None:
     return next((d for d in (here, *here.parents) if (d / ".git").exists()), None)
 
 
-def load_private_file(path: str, opts: dict, root: Path) -> str | None:
+def load_private_file(path: str, label: str, opts: dict, root: Path) -> str | None:
     """Add the entries of a private file to `opts`, or return the error to print (exit 2).
 
     A file inside the checked repo is refused, since a committed pattern file is the leak this
-    option exists to prevent. Errors name the file line and never quote it: the line is the
-    private pattern.
+    option exists to prevent. Errors name the source (`label`) and the line, never the path and
+    never the line's text: the path may be private and the line is the private pattern.
     """
     top = repo_top(root)
     try:
         if top is not None and Path(path).resolve().is_relative_to(top):
-            return "--private-file must be outside the repository, so the list is never committed"
+            return f"{label} must be outside the repository, so the list is never committed"
     except (OSError, ValueError):
-        return "--private-file could not be read"
+        return f"{label} could not be read"
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except (OSError, ValueError):  # ValueError covers UnicodeDecodeError
-        return "--private-file could not be read"
+        return f"{label} could not be read"
     before = len(opts["file_id"]) + len(opts["file_host"])
     for line_no, line in enumerate(text.split("\n"), start=1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         kind, _, value = line.partition(":")
-        where = f"--private-file line {line_no}"
+        where = f"{label} line {line_no}"
         if kind not in ("id", "host"):
             return f"{where} must be id:REGEX or host:HOST, with nothing before or after it"
         if kind == "id":
             if problem := id_problem(value):
                 return f"{where} {problem}"
-            opts["file_id"].append((re.compile(value), line_no))
+            opts["file_id"].append((re.compile(value), line_no, label))
         elif problem := host_problem(value):
             return f"{where} needs a host name such as example.com, {problem}"
         else:
-            opts["file_host"].append((value.lower(), line_no))
+            opts["file_host"].append((value.lower(), line_no, label))
     if len(opts["file_id"]) + len(opts["file_host"]) == before:
-        return "--private-file has no rules, so it would check nothing; add id: or host: lines"
+        return f"{label} has no rules, so it would check nothing; add id: or host: lines"
     return None
 
 
@@ -529,7 +529,12 @@ which is an error. Write a value that starts with '-' as --option=value.
 
 environment:
   CHECK_BACKLOG_PRIVATE_FILE  one more --private-file, read as well as every flag;
-                              set but empty is an error"""
+                              set but empty is an error
+
+A finding or an error about a private rule names where the rule came from, never the file's
+path or name and never the pattern: CHECK_BACKLOG_PRIVATE_FILE, or `--private-file #N` for the
+Nth --private-file in argument order, with `line L` for a line in it. A rule from the command
+line is `--private-id #N` or `--private-host #N`."""
 USAGE = (
     "usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] "
     "[--private-host HOST] [--allow-host HOST] [--private-file PATH]"
@@ -578,14 +583,15 @@ def parse_args(argv: list[str]) -> tuple[list[str], dict] | str:
         key = OPTIONS[flag]
         if key == "private_id":
             if problem := id_problem(value):
-                return f"--private-id {problem}"
+                return f"--private-id #{len(opts[key]) + 1} {problem}"
             opts[key].append(re.compile(value))
         elif key == "private_file":
             if not value:
                 return "--private-file needs a path"
             opts[key].append(value)
         elif problem := host_problem(value):
-            return f"{flag} needs a host name such as example.com, {problem}"
+            nth = f" #{len(opts[key]) + 1}" if key == "private_host" else ""
+            return f"{flag}{nth} needs a host name such as example.com, {problem}"
         else:
             opts[key].append(value.lower())
     return positional, opts
@@ -627,15 +633,21 @@ def main(argv: list[str]) -> int:
         print("CHECK_BACKLOG_PRIVATE_FILE is set but empty; unset it or name a file")
         return 2
     # The variable and every --private-file all apply; a path named twice is read once.
-    paths = [*([env_file] if env_file else []), *opts["private_file"]]
-    for path in dict.fromkeys(str(Path(x).resolve()) for x in paths):
-        error = load_private_file(path, opts, root)
+    # Each is labelled by its source, never its path: `--private-file #n` counts the flags in
+    # argument order, so a path named twice keeps the label of its first mention.
+    sources = [("CHECK_BACKLOG_PRIVATE_FILE", env_file)] if env_file else []
+    sources += [(f"--private-file #{i}", x) for i, x in enumerate(opts["private_file"], start=1)]
+    labelled: dict[str, str] = {}
+    for label, x in sources:
+        labelled.setdefault(str(Path(x).resolve()), label)
+    for path, label in labelled.items():
+        error = load_private_file(path, label, opts, root)
         if error:
             print(error)
             return 2
     # A private host inside an allowed one is exempted before it is checked, so it never matches.
-    pairs = [("a --private-host value", h) for h in opts["private_host"]]
-    pairs += [(f"--private-file line {n}", h) for h, n in opts["file_host"]]
+    pairs = [(f"--private-host #{i}", h) for i, h in enumerate(opts["private_host"], start=1)]
+    pairs += [(f"{lb} line {n}", h) for h, n, lb in opts["file_host"]]
     for where, host in pairs:
         if host_in(host, opts["allow_host"]):
             print(f"{where} names a host an --allow-host covers, so it could never match")
@@ -653,8 +665,8 @@ def main(argv: list[str]) -> int:
         except UnicodeDecodeError:
             print(f"{p.name} is not valid UTF-8")
             return 2
-    rules = [("--private-id", r) for r in opts["private_id"]]
-    rules += [(f"--private-file line {n}", r) for r, n in opts["file_id"]]
+    rules = [(f"--private-id #{i}", r) for i, r in enumerate(opts["private_id"], start=1)]
+    rules += [(f"{lb} line {n}", r) for r, n, lb in opts["file_id"]]
     for where, rule in rules:
         if spot := empty_match_line(rule, {files[k].name: raw[k] for k in raw}):
             print(f"{where} {EMPTY_MATCH} (it does at {spot})")
