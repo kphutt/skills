@@ -11,7 +11,7 @@ Open work that spans the whole skills repo: packaging, the commit gate, the READ
 - Skill backlogs: [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md) and [make-public](skills/make-public/make-public-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: SK-37
+Next ID: SK-39
 
 ## In progress
 
@@ -31,17 +31,18 @@ Next ID: SK-37
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
 | SK-3 | Write the four specs the v0.1 plan needs before any build work | agent | The skill checklist, one version number, the skipped-reviewer report and the always-public check each need a short spec first ([v0.1 plan](docs/plans/ship-text-v0.1-release.md), step 1). | Write the specs in `docs/designs/`. Blocks SK-15, SK-16. ST-3 and ST-4 in the ship-text backlog wait on it too | Each spec is in `docs/designs/`, and none of SK-15, SK-16, ST-3 and ST-4 still waits on a spec |
-| SK-36 | Write the repo README in the readme-format order | agent | There is no README yet, so the repo page has nothing to show. The readme-format kit sets the sections and their order. | Write it from the readme-format template | Every required section from the readme-format kit is present, in its order, and every command in it has been run |
 | SK-5 | Package once, install anywhere | agent | One folder per skill in the open Agent Skills format, the version in its `metadata` field, and a format check on every push (v0.1 plan, step 2). Any kit already here can be the trial folder, so the trial does not wait for ST-1 in the ship-text backlog. | Run the plan's trial: load one unchanged, valid folder in two AI tools and run it | One kit installs with one command in two AI tools |
 | SK-7 | Give readme-format, backlogs, comments and release-notes the component shape make-public uses | agent | Each whole kit is one component, with one Needs, Adds, Check and When to use it block near the top. One shape lets every kit be checked the same way. | Add the block to each of the four READMEs | Each of the four READMEs has that block |
 | SK-8 | Store every text file with LF line endings | agent | Add a `.gitattributes`. Two make-public files are stored with CRLF and one with mixed endings today (`git ls-files --eol`, 2026-11-28). | Add the file and renormalize | `git ls-files --eol` shows `i/lf` for every text file |
 | SK-35 | Add `CONTRIBUTING.md` and a PR template that show the `Closes:` line | agent | The backlogs kit's setup Check wants the `Closes:` format in both, and neither file exists yet. | Write both files | `git grep -n 'Closes:' CONTRIBUTING.md .github/pull_request_template.md` finds the line in both |
 | SK-14 | Run the backlog check in this repo's commit gate | agent | `python skills/backlogs/scripts/check_all_backlogs.py skills` should fail a commit that breaks any backlog in the repo, not only a review. | Add the hook to the gate's config. Blocked by SK-2 | A commit that breaks any registered backlog, or adds a backlog the registry does not list, is refused |
+| SK-38 | Run a Precedent pass on each skill | agent | On a skill's first iteration and at a set interval after, compare it with the best outside practice so the kit takes the best of both. The interval is at each minor release of that skill, and at least every six months: a release is when the skill reaches users, and the period covers a quiet skill while outside practice moves on. | Run the first pass on one kit to fix the record's shape. If a skill has no notes file yet, the backlog step creates its three files first | `git grep -L 'Precedent pass 20' -- 'skills/*/*-notes.md'` prints nothing, `git ls-files 'skills/*/*-notes.md'` lists a notes file for every folder under `skills/`, and each entry says what was adopted and what was declined |
 
 ## Needs definition
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
+| SK-37 | Adopt an existing spec for the SKILL.md front matter | agent | No rule says which `SKILL.md` front matter fields are required or allowed, and nothing checks them. Our standard is the open Agent Skills spec the README names, pinned to a version, or a stated subset of it, never a copy; this does not block going public. | Run a Precedent pass to find the established spec and the best current practice, then choose full or subset. Evidence: [notes](skills-notes.md#skillmd-front-matter-evidence) | The standard names the spec and its pinned version, and any subset; `python skills/backlogs/scripts/check_skill_frontmatter.py skills` exits 0 on `main` and exits 1 for a `SKILL.md` that breaks it; and the commit gate runs it beside `check_all_backlogs.py` |
 | SK-15 | Write the checklist every skill must pass | agent | A README that opens with a before and after, a status line, tests, a measured result and a license. | Build it from its spec. Blocked by SK-3 | The checklist exists and ship-text passes it |
 | SK-16 | Keep one version number per skill | agent | Fail a test when any file that states the version differs from it. | Build it from its spec. Blocked by SK-3 | A mismatched version fails the test suite |
 | SK-20 | Write commit messages that report what was done, what could not be done, what comes next and the version | agent | Typed commits such as `feat:` and `fix:`. The release-notes kit already sends commit messages to a `/commit-message` skill that this repo does not have yet. | Write a spec | The commit check rejects a message missing any of the four |

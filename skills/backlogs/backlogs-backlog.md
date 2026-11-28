@@ -29,7 +29,6 @@ Next ID: BL-5
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
 | BL-1 | Make the backlogs kit agree with itself on columns | agent | Its rules say every open table has the same columns, but its Blocked table adds a Since column. | Reword the rule or the template so they match | The rule and the template say the same thing |
-| BL-2 | Use `<PREFIX>` for every example ID in the backlogs kit | agent | One example in the input table of HOW-TO-START's Check section breaks the kit's own rule to never borrow a real prefix for an example ID. | Replace it with a `<PREFIX>` ID | `git grep -nE '\b[A-Z]{2,3}-[0-9]+\b' -- 'skills/backlogs/*.md' ':!skills/backlogs/backlogs-*.md'` prints only names that are not IDs, such as `UTF-8`. The test file's made-up prefixes are out of scope |
 | BL-3 | Name no hosted tracker product in the backlogs skill's description | agent | The `description` in `skills/backlogs/SKILL.md` names one product where "another tracker" says the same thing. | Reword the description | The description names no tracker product |
 
 ## Needs definition
