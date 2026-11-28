@@ -25,12 +25,17 @@ ARCHIVE = (
 ROW_TWO = "| XY-2 | a | agent | d | n | it works |\n"
 ROW_NINE = "| XY-9 | b | agent | d | n | ok |\n"
 COMMENT_FINDING = "holds a table row"
+FEATURE_HEAD = "| Feature | Outcome a user notices | Done when | Rows |\n|---|---|---|---|\n"
+FEATURE_ONE = (
+    "| Search | A visitor finds a page by typing a word | Typing a word lists pages "
+    "| XY-1, XY-2 |\n"
+)
 
 
-def backlog(next_id="XY-3", ready="", blocked="", extra=""):
+def backlog(next_id="XY-3", ready="", blocked="", extra="", features=""):
     return (
-        MARKER
-        + f"Next ID: {next_id}\n\n## In progress\n\n{HEAD}\n## Blocked\n\n{BLOCKED}{blocked}\n"
+        MARKER + f"Next ID: {next_id}\n\n{features}## In progress\n\n{HEAD}\n## Blocked\n\n"
+        f"{BLOCKED}{blocked}\n"
         f"## Ready to build\n\n{HEAD}{ready}\n## Needs definition\n\n{HEAD}{extra}"
     )
 
@@ -1895,3 +1900,180 @@ def test_marker_inside_frontmatter_does_not_count(tmp_path):
 def test_a_dashed_line_that_is_not_the_first_line_is_not_frontmatter(tmp_path):
     text = backlog(ready=ROW_TWO).replace(MARKER, MARKER + "---" + chr(10), 1)
     assert run(tmp_path, text)[0] == 0
+
+
+def features(rows=FEATURE_ONE, head=FEATURE_HEAD):
+    return f"## Features\n\n{head}{rows}\n"
+
+
+ROW_THREE = "| XY-3 | c | agent | d | n | ok |\n"
+
+
+def with_features(tmp_path, section):
+    return run(tmp_path, backlog(next_id="XY-4", ready=ROW_TWO + ROW_THREE, features=section))
+
+
+def test_absent_features_section_is_clean(tmp_path):
+    assert "Features" not in backlog(ready=ROW_TWO)
+    assert run(tmp_path, backlog(ready=ROW_TWO))[0] == 0
+
+
+def test_valid_features_section_is_clean(tmp_path):
+    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2") + (
+        "| Export | A user saves a file | The file opens | XY-3 |\n"
+    )
+    assert with_features(tmp_path, features(rows))[0] == 0
+
+
+def test_feature_with_every_row_archived_is_a_finding(tmp_path):
+    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-1")
+    code, out = with_features(tmp_path, features(rows))
+    assert_only(
+        code,
+        out,
+        "feature 'Search': every listed row is archived "
+        + chr(0x2014)
+        + " archive the feature if its "
+        "Done when holds, or add the missing rows",
+    )
+
+
+def test_feature_with_archived_and_open_rows_is_clean(tmp_path):
+    assert with_features(tmp_path, features())[0] == 0
+
+
+def test_feature_with_every_row_open_is_clean(tmp_path):
+    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-3")
+    assert with_features(tmp_path, features(rows))[0] == 0
+
+
+def test_features_blank_name_is_named_by_its_line(tmp_path):
+    row = "| | An outcome | A check | XY-2 |\n"
+    code, out = with_features(tmp_path, features(row))
+    assert_only(code, out, "the feature at line")
+
+
+def test_commented_sample_features_row_is_clean(tmp_path):
+    sample = "<!-- sample optional section: Features\nOne row.\n" + FEATURE_ONE + "-->\n\n"
+    assert with_features(tmp_path, sample)[0] == 0
+
+
+def test_features_with_two_tables(tmp_path):
+    code, out = with_features(tmp_path, features() + FEATURE_HEAD + FEATURE_ONE + "\n")
+    assert_only(code, out, "section 'Features' has 2 tables, expected 1")
+
+
+def test_features_section_without_a_table(tmp_path):
+    code, out = with_features(tmp_path, "## Features\n\nNone yet.\n\n")
+    assert_only(code, out, "section 'Features' has 0 tables, expected 1")
+
+
+def test_features_table_without_rows(tmp_path):
+    code, out = with_features(tmp_path, features(rows=""))
+    assert_only(code, out, "section 'Features' has no rows; delete the section")
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "| Feature | Outcome | Done when | Rows |\n|---|---|---|---|\n",
+        "| Feature | Outcome a user notices | Done when | Rows | Part of |\n"
+        "|---|---|---|---|---|\n",
+        "| Outcome a user notices | Feature | Done when | Rows |\n|---|---|---|---|\n",
+        "| Feature | Outcome a user notices | Done when |\n|---|---|---|\n",
+    ],
+)
+def test_features_columns_must_match(tmp_path, head):
+    code, out = with_features(tmp_path, features(head=head))
+    assert_only(code, out, "section 'Features' has columns")
+
+
+def test_features_row_with_wrong_cell_count(tmp_path):
+    code, out = with_features(tmp_path, features("| Search | An outcome | Done now |\n"))
+    assert_only(code, out, "feature 'Search' has 3 cells, its header has 4")
+
+
+@pytest.mark.parametrize("column", range(4))
+@pytest.mark.parametrize("blank", ["", " ", "-"])
+def test_features_cell_must_be_filled_in(tmp_path, column, blank):
+    cells = ["Search", "A visitor finds a page", "Typing a word lists pages", "XY-2"]
+    cells[column] = blank
+    code, out = with_features(tmp_path, features("| " + " | ".join(cells) + " |\n"))
+    assert_only(code, out, "has an empty ")
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        "ZZ-2",
+        "xy-2",
+        "XY-2 and XY-1",
+        "XY-2,",
+        "XY-02",
+        "2",
+        "XY-2; XY-1",
+        "`XY-2`",
+        "[XY-2](#xy-2)",
+    ],
+)
+def test_features_rows_must_be_ids_with_the_prefix(tmp_path, rows):
+    row = FEATURE_ONE.replace("XY-1, XY-2", rows)
+    code, out = with_features(tmp_path, features(row))
+    assert_only(code, out, "is not an ID with the prefix XY")
+
+
+def test_features_rows_name_an_existing_row(tmp_path):
+    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-7")
+    code, out = with_features(tmp_path, features(row))
+    assert_only(code, out, "feature 'Search' lists XY-7, which is in neither the backlog nor")
+
+
+def test_features_id_under_two_features(tmp_path):
+    rows = FEATURE_ONE + "| Export | A user saves a file | The file opens | XY-2 |\n"
+    code, out = with_features(tmp_path, features(rows))
+    assert_only(code, out, "XY-2 is listed under more than one feature")
+
+
+def test_features_id_twice_in_one_feature(tmp_path):
+    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-2")
+    code, out = with_features(tmp_path, features(row))
+    assert_only(code, out, "XY-2 is listed under more than one feature")
+
+
+@pytest.mark.parametrize("second", ["Search", "search", " SEARCH "])
+def test_features_name_repeated(tmp_path, second):
+    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2") + (
+        f"| {second} | Another outcome | Another check | XY-3 |\n"
+    )
+    code, out = with_features(tmp_path, features(rows))
+    assert_only(code, out, "feature name 'Search' is used more than once")
+
+
+def test_features_section_twice(tmp_path):
+    code, out = with_features(tmp_path, features() + features())
+    assert code == 1 and "section 'Features' appears 2 times" in out
+
+
+PLACEMENT = "section 'Features' must sit after the Next ID line and before In progress"
+
+
+def test_features_section_after_in_progress(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO) + "\n" + features())
+    assert_only(code, out, PLACEMENT)
+
+
+def test_features_section_before_next_id(tmp_path):
+    text = backlog(ready=ROW_TWO).replace("Next ID: XY-3\n\n", features() + "Next ID: XY-3\n\n")
+    code, out = run(tmp_path, text)
+    assert_only(code, out, PLACEMENT)
+
+
+def test_a_table_under_another_name_is_still_outside(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, extra="\n## Stray\n\n" + FEATURE_HEAD))
+    assert code == 1 and "is outside the open sections" in out
+
+
+def test_features_findings_do_not_hide_other_problems(tmp_path):
+    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-7")
+    code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO, features=features(row)))
+    assert code == 1 and len(findings(out)) == 2
