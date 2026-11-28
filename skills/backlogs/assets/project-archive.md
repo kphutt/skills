@@ -5,7 +5,7 @@ Closed work, newest first. Open work is in [<project>-backlog.md](<project>-back
 | # | Closed | Item | What wrapped up | Shipped in | Release |
 |---|---|---|---|---|---|
 
-<!--
+<!-- sample
 Sample row (copy it for the first closed item; its anchor is the lowercase ID):
 
 | <a id="<prefix>-1"></a><PREFIX>-1 | YYYY-MM-DD | Move the backlog into the repository | One plain line on what changed. | [#NNN](https://github.com/<owner>/<repo>/pull/NNN) ([abc1234](https://github.com/<owner>/<repo>/commit/<full-hash>)) | Unreleased |

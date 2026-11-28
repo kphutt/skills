@@ -113,9 +113,21 @@ def test_templates_followed_as_the_guide_says(tmp_path):
 def test_comment_spanning_a_table_row(tmp_path):
     hidden = backlog(ready=ROW2 + "<!-- stray\n| XY-9 | b | agent | S | d | n | ok |\n-->\n" + ROW2.replace("XY-2", "XY-3"))
     code, out = run(tmp_path, hidden)
-    assert code == 1 and "spans a table row" in out
+    assert code == 1 and "table row" in out
 
 
 def test_comment_beside_a_table_is_fine(tmp_path):
-    ok = backlog(ready=ROW2 + "\n<!-- note\n\n| XY-9 | sample | agent | S | d | n | ok |\n\n-->\n")
+    ok = backlog(ready=ROW2 + "\n<!-- sample\n\n| XY-9 | sample | agent | S | d | n | ok |\n\n-->\n")
     assert run(tmp_path, ok)[0] == 0
+
+
+def test_unmarked_comment_with_a_row_is_a_finding(tmp_path):
+    unmarked = backlog(ready=ROW2 + "\n<!-- note\n\n| XY-9 | hidden | agent | S | d | n | ok |\n\n-->\n")
+    code, out = run(tmp_path, unmarked)
+    assert code == 1 and "sample" in out
+
+
+def test_comment_finding_does_not_hide_other_problems(tmp_path):
+    bad = backlog(next_id="XY-2", ready=ROW2 + "<!-- stray\n| XY-9 | b | agent | S | d | n | ok |\n-->\n")
+    code, out = run(tmp_path, bad)
+    assert code == 1 and "table row" in out and "Next ID" in out
