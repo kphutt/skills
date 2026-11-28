@@ -43,7 +43,7 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
    - In `AGENTS.md` and `CONTRIBUTING.md`: the `Closes:` line from the [README](README.md#commit-and-pr-format), and one sentence saying that only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit the three files, so a contributor's PR never does, whatever its title.
    - In the PR template: a last line `Closes: none` with a comment saying to replace it with the item's ID, or leave it for the maintainer to set at merge.
    - The `Closes:` trailer goes in the PR body and must survive into the squash commit body on `main`. Take its place from the repo's own PR template and release-note rules: if the repo has a release-note block or opt-out trailer, put `Closes:` after it, and list all trailers together in one fixed order.
-5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold:
+5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold. A public repo's `AGENTS.md` and backlog files never link to this kit's guide while the kit is private. They point at the repo's own "How this file works" rules block, which already carries the rules. The steps:
    1. Start from fresh `main`: `git fetch origin` and branch from `origin/main`.
    2. Find the last sync: the newest commit titled `chore(backlog): sync to <hash>`. List the PRs merged since that hash, and read each one's `Closes:` line from its squash commit body.
    3. Move each closed row to the top of the archive, with the PR number and the full commit hash. A PR with no `Closes:` line at all is a finding: report it in the sync PR body.
@@ -176,9 +176,18 @@ The rule: bump the version only for a change that makes an old file fail the scr
 
 Upgrade one version at a time, oldest first. To go from version 1 to 2: delete the Effort header, separator cell and cell in every open table and placeholder row, move the rules block to the end of the backlog and link to it from the top, move the `Next ID` line to the top, just above the In progress section and below the Links, as the template has it, trim any Description over two sentences, and add the marker line to all three files. To go from version 2 to 3: change the marker to `<!-- backlog-format: 3 -->` in all three files, move any In progress row that only an outside PR claims back to Ready to build and drop its "PR #N" citation from the Item cell, copy the template's In progress line ("one of our own open PRs") and its "Outside pull requests" bullet into the rules block, and rewrite the backlog step in `AGENTS.md` to match from our own PRs only. Then, for the last step, upgrade the repo: copy the new `scripts/check_backlog.py` over the repo's copy, and if the repo keeps an adapted copy of the script's tests (`scripts/test_check_backlog.py`), port the kit's new and changed tests into it in the same PR, then update the three files and their markers in the same PR, so the gate never runs a script that disagrees with the files. Running `--help` prints which kit the script came from.
 
-## Reviewing a backlog-step PR
+## Reviewing a backlog
 
 A `chore(backlog):` PR is reviewed for facts and structure: IDs, links, PR states, the Done when lines, and the check script passing. It is not reviewed for prose style. Reviewers do not hold these rows to a prose-style standard; the row bar and the check script are the style gate. Write this as a rule in the repo's review guidelines so it can be audited.
+
+The same ranking applies to an audit of an existing backlog. What helps, in order of value:
+
+1. **The check script.** Structure, IDs, sections, Description length (the conservative form: over 200 characters and three or more sentences), the format version and PR citations in In progress. The audit items marked Script are the full list. It is free and fast, so it runs first and on every change.
+2. **A facts check against sources.** Every figure, claim and PR state in a row matches what the row cites. In the pilot this found the most real errors.
+3. **The audit checklist.** The items marked Manual, which the script can't judge, for example: each Next step is a condition to check, In progress matches the real open PRs, and conditional blocks sit in Needs definition.
+4. **A review for facts and structure only.** A reader who checks the rows against their sources, the row bar and the audit checklist, and nothing else.
+
+What does not help: a document review that judges the backlog as a spec or a design doc, and prose-polishing passes on rows. Both raise findings the row bar already settles, and both cost the most review rounds in the pilot.
 
 ## Releases and contributors
 
