@@ -1,12 +1,19 @@
 """Check a repo's three backlog files. Exit 0 clean, 1 on a finding, 2 if a file is missing.
 
-Usage: check_backlog.py <project> <PREFIX> [root]
+Usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] [--private-host HOST]
+       [--allow-host HOST]
+
+Each option may repeat, and `--option=value` works too. Any other argument is an error (exit 2).
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
 separator rows, each row's cell count, each row's ID and anchor, the Next ID line, the
-Blocks and Blocked by links, and the archive table. Columns are looked up by their header name,
-never by counting from either end. Digits are ASCII only, and lines are split on "\\n" only.
+Blocks and Blocked by links, and the archive table. No file may point at a private tracker: the
+raw text, HTML comments included, is scanned for text matching `--private-id`, and for a URL on
+`--private-host` or a built-in hosted-tracker host (minus `--allow-host`). Those are findings. A
+phrase such as "see the private ticket" only prints a `check:` note and never changes the exit
+code. Columns are looked up by their header name, never by counting from either end. Digits
+are ASCII only, and lines are split on "\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
 tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
@@ -33,6 +40,36 @@ COMMENT = re.compile(r"<!--(?:-?>|.*?-->|.*)", re.S)
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)")
 # A delimiter row of one or more cells, with at least one pipe: `---|---`, `--- |`, `:-: |`.
 DELIMITER_ROW = re.compile(r"(?=[^|]*-)(?=.*\|)[\s:|-]+")
+# Hosted trackers whose URLs are findings unless `--allow-host` exempts them. Not exhaustive:
+# `--private-host` adds more, and `--private-id` catches an ID whatever the host.
+TRACKER_HOSTS = (
+    "linear.app",
+    "atlassian.net",
+    "app.asana.com",
+    "shortcut.com",
+    "clickup.com",
+    "monday.com",
+    "trello.com",
+    "notion.so",
+    "notion.site",
+)
+# A dotted name, with or without a scheme. The lookbehind stops `notlinear.app` from reading as
+# `linear.app`; a name just after a single `/` (a path, not `//host`) is skipped in the code.
+HOSTLIKE = re.compile(r"(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z0-9-]+", re.I)
+# A phrase that reads like a pointer to a private item. Only a prompt to look, never a finding.
+# It spans line breaks and hyphens. Each form needs a lead word or an article, so "skip private
+# items" and "private vulnerability reporting" are not hits.
+_ARTICLE = r"(?:the|a|an|our)[\s-]+"
+_PRIVATE = r"(?:(?:related|linked)[\s-]+)?(?:private|internal)[\s-]+(?:[A-Za-z]+[\s-]+)?"
+PRIVATE_POINTER = re.compile(
+    r"\b(?:"
+    rf"(?:see|per|via|in|at|related|linked|tracked)[\s-]+(?:{_ARTICLE})?{_PRIVATE}"
+    r"(?:ticket|tracker|issue|finding|item)s?"
+    rf"|{_ARTICLE}{_PRIVATE}(?:ticket|tracker|issue|finding|item|repository|repo)s?"
+    rf"|{_ARTICLE}(?:linear|jira|asana|shortcut|clickup|trello|notion)[\s-]+(?:ticket|issue|item)s?"
+    r")\b",
+    re.I,
+)
 
 
 def mask_code_spans(text: str) -> str:
@@ -256,19 +293,92 @@ def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> 
                 )
 
 
+def host_in(host: str, domains) -> bool:
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str], notes: list[str]):
+    """Scan the raw text, comments included, since the file is public as written.
+
+    A match for `--private-id`, or a URL on a private or built-in tracker host that is not
+    allowed, is a finding. A pointer-like phrase is only a note.
+    """
+    hosts = [*TRACKER_HOSTS, *opts["private_host"]]
+    for line_no, line in enumerate(raw.split("\n"), start=1):
+        found = [m.group(0) for r in opts["private_id"] for m in r.finditer(line)]
+        for m in HOSTLIKE.finditer(line):
+            before = line[max(0, m.start() - 2) : m.start()]
+            if before.endswith("/") and before != "//":
+                continue  # `x/linear.app`: a path segment, not a host
+            host = m.group(0).lower()
+            if host_in(host, hosts) and not host_in(host, opts["allow_host"]):
+                found.append(host)
+        for what in found:
+            problems.append(
+                f"{name}: line {line_no} points at a private tracker item ({what!r}); "
+                "a public row must stand on its own"
+            )
+    for m in PRIVATE_POINTER.finditer(raw):
+        line_no = raw.count("\n", 0, m.start()) + 1
+        notes.append(
+            f"check: {name}: line {line_no} reads like a pointer to a private item "
+            f"({' '.join(m.group(0).split())!r}); confirm the row stands on its own"
+        )
+
+
+def parse_args(argv: list[str]) -> tuple[list[str], dict] | str:
+    """Split argv into positionals and options, or return the error to print (exit 2)."""
+    opts: dict = {"private_id": [], "private_host": [], "allow_host": []}
+    names = {"--private-id": "private_id", "--private-host": "private_host"}
+    names["--allow-host"] = "allow_host"
+    positional = [argv[0]] if argv else []
+    rest = iter(argv[1:])
+    for arg in rest:
+        if not arg.startswith("-"):
+            positional.append(arg)
+            continue
+        flag, has_value, value = arg.partition("=")
+        if flag not in names:
+            return f"unknown argument: {arg}"
+        if not has_value:
+            value = next(rest, None)
+        key = names[flag]
+        if key == "private_id":
+            try:
+                if not value:
+                    raise ValueError
+                opts[key].append(re.compile(value))
+            except (TypeError, ValueError, re.error):
+                return "--private-id needs a valid regular expression"
+        else:
+            host = (value or "").strip().lower()
+            if not host or "/" in host or " " in host:
+                return f"{flag} needs a host name such as example.com"
+            opts[key].append(host)
+    return positional, opts
+
+
 def main(argv: list[str]) -> int:
     # Findings quote file text, which may hold characters a Windows console code page lacks.
     with contextlib.suppress(AttributeError, OSError, ValueError):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    if len(argv) < 3:
-        print("usage: check_backlog.py <project> <PREFIX> [root]")
+    parsed = parse_args(argv)
+    if isinstance(parsed, str):
+        print(parsed)
         return 2
-    project, prefix = argv[1], argv[2]
+    args, opts = parsed
+    if not 3 <= len(args) <= 4:
+        print(
+            "usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] "
+            "[--private-host HOST] [--allow-host HOST]"
+        )
+        return 2
+    project, prefix = args[1], args[2]
     if not re.fullmatch(r"[A-Z]{2,3}", prefix):
         print(f"prefix must be two or three capital letters, got {prefix!r}")
         return 2
     prefix = re.escape(prefix)
-    root = Path(argv[3]) if len(argv) > 3 else Path(".")
+    root = Path(args[3]) if len(args) > 3 else Path(".")
     files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
     missing = [str(p) for p in files.values() if not p.is_file()]
     if missing:
@@ -284,6 +394,7 @@ def main(argv: list[str]) -> int:
             return 2
 
     problems: list[str] = []
+    notes: list[str] = []
     for k, p in files.items():
         if not raw[k].strip():
             problems.append(f"{p.name} is empty")
@@ -302,6 +413,8 @@ def main(argv: list[str]) -> int:
 
     backlog = strip_comments(raw["backlog"])
     archive = strip_comments(raw["archive"])
+    for k, p in files.items():
+        check_private_pointers(raw[k], p.name, opts, problems, notes)
     rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
 
     # The backlog: each section by name, each table in the section it sits in.
@@ -406,7 +519,7 @@ def main(argv: list[str]) -> int:
         if m.group(1) != m.group(2).lower():
             problems.append(f"archive anchor {m.group(1)!r} does not match {m.group(2)}")
 
-    for p in problems:
+    for p in [*problems, *notes]:
         print(p)
     print("clean" if not problems else f"{len(problems)} finding(s)")
     return 1 if problems else 0
