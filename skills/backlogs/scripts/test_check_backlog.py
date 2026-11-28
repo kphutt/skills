@@ -1649,6 +1649,13 @@ def test_help_prints_the_kit_version(tmp_path):
 # --- The row bar: a Description is at most two sentences ----------------------------------
 
 
+LEAD = "A long lead-in that keeps this row over the length gate " + "word " * 40
+
+
+def padded(text):
+    return LEAD + text
+
+
 def described(text, section="ready"):
     row = f"| XY-2 | a | agent | {text} | n | ok |" + chr(10)
     return backlog(**{section: row})
@@ -1668,6 +1675,13 @@ def described(text, section="ready"):
         "Add the U.S. Treasury feed. Needs review.",
         "Ship at 3 p.m. Monday. Then stop.",
         "Handles No. 5 case. Okay.",
+        "Fix the build. Needs Prof. Lee to review.",
+        "Fix the build. Mrs. Lee asked for it.",
+        "Fix the build. Due Jan. 5 per Mr. Lee.",
+        "Fix the build. See Sec. 4 and Vol. 2.",
+        "Fix the build. Do it before Sept. 5 because of X.",
+        "One. Two. Three.",
+        "Fix it. Test it. Ship it.",
         "Cover a, b, etc. Then run the check. Then stop",
         "",
     ],
@@ -1686,13 +1700,13 @@ def test_description_of_at_most_two_sentences_is_clean(tmp_path, text):
     ],
 )
 def test_description_of_three_sentences_is_a_finding(tmp_path, text):
-    code, out = run(tmp_path, described(text))
+    code, out = run(tmp_path, described(padded(text)))
     assert_only(code, out, "XY-2 in Ready to build has a Description of more than 2 sentences")
 
 
 @pytest.mark.parametrize("section", ["extra", "blocked"])
 def test_sentence_cap_covers_every_open_section(tmp_path, section):
-    text = "One. Two. Three."
+    text = padded("One. Two. Three.")
     if section == "blocked":
         row = f"| XY-2 | a | agent | {text} | Waiting on: x | ok | 2026-01-02 |" + chr(10)
         code, out = run(tmp_path, backlog(blocked=row))
@@ -1720,7 +1734,7 @@ def test_marker_only_inside_a_code_span_is_missing(tmp_path):
 
 
 def test_a_closing_bracket_after_a_full_stop_still_ends_the_sentence(tmp_path):
-    code, out = run(tmp_path, described("It is done (see the doc.) Then more. Then stop"))
+    code, out = run(tmp_path, described(padded("It is done (see the doc.) Then more. Then stop")))
     assert_only(code, out, "has a Description of more than 2 sentences")
 
 
@@ -1748,3 +1762,16 @@ def test_make_public_rows_meet_the_current_layout_and_row_bar(tmp_path):
     )
     code, out = run(tmp_path, backlog(next_id=f"XY-{len(rows) + 2}", extra=body))
     assert code == 0, out
+
+
+def test_a_short_row_is_never_flagged_whatever_its_punctuation(tmp_path):
+    assert len("One. Two. Three. Four. Five.") <= 200
+    assert run(tmp_path, described("One. Two. Three. Four. Five."))[0] == 0
+
+
+def test_the_length_gate_is_a_strict_greater_than(tmp_path):
+    base = "One. Two. Three."
+    at_gate = base + "x" * (200 - len(base))
+    assert len(at_gate) == 200 and run(tmp_path, described(at_gate))[0] == 0
+    code, out = run(tmp_path, described(at_gate + "x"))
+    assert_only(code, out, "has a Description of more than 2 sentences")

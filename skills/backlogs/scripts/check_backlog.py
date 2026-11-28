@@ -68,7 +68,16 @@ MAX_SENTENCES = 2
 # these. Fail safe: "U.S.", "p.m." and "No." are never counted, so a good row is never flagged,
 # and a short word such as "it." before a new sentence is an accepted miss.
 MIN_WORD = 3
-SHORT_ABBREVIATIONS = {"etc", "approx", "inc", "ltd", "fig", "corp", "est", "dept", "ave"}
+SHORT_ABBREVIATIONS = {
+    *("etc", "approx", "inc", "ltd", "fig", "corp", "est", "dept", "ave"),
+    *("mrs", "prof", "gen", "sen", "rep", "gov", "capt", "sgt", "col", "rev", "hon"),
+    *("jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"),
+    *("mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"),
+    *("sec", "vol", "ver", "ref", "esp", "incl", "avg", "min", "max"),
+}
+# Only a Description longer than this is flagged, whatever its punctuation: a short row is never
+# a false positive, and a row that is really long still is.
+MIN_FLAG_CHARS = 200
 SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
@@ -801,6 +810,7 @@ def main(argv: list[str]) -> int:
             for rid, cells in found:
                 if (
                     cells is not None
+                    and len(cells.get("Description", "")) > MIN_FLAG_CHARS
                     and sentence_count(cells.get("Description", "")) > MAX_SENTENCES
                 ):
                     problems.append(
