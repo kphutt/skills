@@ -31,14 +31,20 @@ PLACEHOLDERS = {"In progress": "Nothing in progress", "Blocked": "Nothing blocke
 # `<!-->` and `<!--->` close themselves; a comment with no `-->` runs to the end of the file.
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->|.*)", re.S)
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)")
-DELIMITER_ROW = re.compile(r"\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*")
+# A delimiter row of one or more cells, with at least one pipe: `---|---`, `--- |`, `:-: |`.
+DELIMITER_ROW = re.compile(r"(?=[^|]*-)(?=.*\|)[\s:|-]+")
+
+
+def mask_code_spans(text: str) -> str:
+    """Blank out inline code spans, keeping every offset, so their text is never read as HTML."""
+    return "\n".join(
+        CODE_SPAN.sub(lambda m: " " * len(m.group(0)), line) for line in text.split("\n")
+    )
 
 
 def comment_spans(raw: str) -> list[tuple[int, int, bool]]:
     """Return (start, end, closed) for every HTML comment, skipping `<!--` inside a code span."""
-    masked = "\n".join(
-        CODE_SPAN.sub(lambda m: " " * len(m.group(0)), line) for line in raw.split("\n")
-    )
+    masked = mask_code_spans(raw)
     return [(m.start(), m.end(), m.group(0).endswith("-->")) for m in COMMENT.finditer(masked)]
 
 
@@ -111,7 +117,7 @@ def parse_tables(text: str, name: str, problems: list[str]) -> list[dict]:
             problems.append(
                 f"{name}: line {i + 1} starts a code fence, which can hide sections and rows"
             )
-        if re.search(r"<table\b", line, re.I):
+        if re.search(r"<table\b", mask_code_spans(line), re.I):
             problems.append(f"{name}: line {i + 1} has an HTML table; use a Markdown table")
         is_table = line.lstrip().startswith("|")
         if is_table and not line.startswith("|"):
@@ -208,11 +214,16 @@ def is_date(text: str) -> bool:
 def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> None:
     """Check every `Blocks <ID>, <ID>` and `Blocked by <ID>, <ID>` both ways.
 
-    A clause ends its cell or its sentence (a period follows it). Any other spelling, such as
-    lowercase, a colon or "and", is a finding, so a link is never silently skipped.
+    A clause ends its cell, its sentence or its brackets (a period or `)` follows it). A link-like
+    word followed by an ID in any other spelling, such as lowercase, a colon, "and", `Blocked-by`,
+    `Blocked on` or `Depends on`, is a finding, so a link is never silently skipped. The word
+    alone, as in "code blocks", is plain prose.
     """
     ref = rf"{prefix}-{ID_NUMBER}"
-    clause = re.compile(rf"\b(Blocks|Blocked by) ({ref}(?:, {ref})*)(?=\.|$)")
+    clause = re.compile(rf"\b(Blocks|Blocked by) ({ref}(?:, {ref})*)(?=[.)]|$)")
+    near_miss = re.compile(
+        rf"\b(?:block(?:s|ed|ing)?|depends?)(?:[\s_-]+(?:by|on))?[\s:_(-]*{prefix}-", re.I
+    )
     links: dict[str, dict[str, list[str]]] = {}
     for rid, cells in rows.items():
         found: dict[str, list[str]] = {"Blocks": [], "Blocked by": []}
@@ -221,11 +232,11 @@ def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> 
             for m in clause.finditer(cell):
                 found[m.group(1)] += m.group(2).split(", ")
             rest = clause.sub("", cell)
-            malformed |= re.search(r"\bblock(?:s|ed\s+by)\b", rest, re.I) is not None
+            malformed |= near_miss.search(rest) is not None
         if malformed:
             problems.append(
                 f"{rid} has a Blocks or Blocked by that is not 'Blocks <ID>, <ID>' or "
-                "'Blocked by <ID>, <ID>' at the end of a cell or sentence"
+                "'Blocked by <ID>, <ID>' at the end of a cell, sentence or brackets"
             )
         links[rid] = found
     for rid, found in links.items():

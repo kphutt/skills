@@ -482,7 +482,19 @@ def test_every_listed_id_is_checked(tmp_path):
     assert run(tmp_path, backlog(next_id="XY-5", ready=ok))[0] == 0
 
 
-@pytest.mark.parametrize("bad", ["blocks XY-3", "Blocks: XY-3", "Blocks XY-3 and XY-4", "BLOCKS"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "blocks XY-3",
+        "Blocks: XY-3",
+        "Blocks XY-3 and XY-4",
+        "BLOCKS XY-3",
+        "Blocked-by XY-9",
+        "Blocked on XY-9",
+        "Depends on XY-9",
+        "depends on XY-9",
+    ],
+)
 def test_variant_blocks_syntax_is_a_finding(tmp_path, bad):
     rows = ready_rows(bad, "Blocked by XY-2", "Blocked by XY-2")
     code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
@@ -576,3 +588,28 @@ def test_code_fence_is_a_finding(tmp_path, fence):
 def test_punctuation_done_when_is_a_finding(tmp_path, dash):
     code, out = run(tmp_path, backlog(ready=ROW_TWO.replace("it works", dash)))
     assert code == 1 and "XY-2 in Ready to build has no Done when" in out
+
+
+# Third pass: plain prose is not a finding, and near-miss shapes are.
+
+
+def test_the_word_blocks_without_an_id_is_fine(tmp_path):
+    ready = ROW_TWO.replace("| d |", "| Cache parsed code blocks. Blocked work waits. |")
+    code, out = run(tmp_path, backlog(ready=ready))
+    assert code == 0, out
+
+
+def test_link_clause_in_brackets_is_fine(tmp_path):
+    rows = ready_rows("Speeds up (Blocks XY-3, XY-4).", "Blocked by XY-2", "Blocked by XY-2")
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
+    assert code == 0, out
+
+
+def test_html_table_in_a_code_span_is_fine(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO.replace("| d |", "| Drop `<table>` tags. |")))
+    assert code == 0, out
+
+
+def test_one_column_pipeless_table_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, extra="\nID |\n--- |\nXY-1 |\n"))
+    assert code == 1 and "is a table row that does not start with '|'" in out
