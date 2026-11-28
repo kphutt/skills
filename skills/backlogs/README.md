@@ -18,7 +18,7 @@ They are named after the project so they stay findable when several repositories
 
 1. One writer. Only the backlog step writes the three files: a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
 2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the real PR number and commit.
-3. IDs. Every item has a permanent ID that is never reused. The prefix keeps GitHub from reading it as an issue number. Only the backlog step assigns IDs, from the `Next ID` line.
+3. IDs. Every item has a permanent ID that is never reused. The prefix is two or three capital letters (`<PREFIX>` stands for them), and it keeps GitHub from reading the ID as an issue number. The check script rejects anything else. Only the backlog step assigns IDs, from the `Next ID` line.
 4. Order. Position is the only order: the next item is the top row of In progress, else of Ready to build. There is no priority column.
 5. Sections are status: In progress, Blocked, Ready to build, Needs definition, and an optional Research. Every open table has the same columns, so a row loses nothing when it moves.
 6. In progress means an open PR, draft allowed, whose body carries the item's `Closes:` line. Check for one before starting. Work done outside the repository, such as a settings change, has no PR. Its row stays in Ready to build until the backlog step archives it, citing where the change can be seen.

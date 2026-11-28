@@ -21,6 +21,21 @@ def main(argv: list[str]) -> int:
         print("missing:", ", ".join(missing))
         return 2
 
+    # A comment that holds table rows and touches a table (a row on the line before or after it, or two rows
+    # side by side inside it) hides rows from readers. A sample row set apart by blank lines is fine.
+    for k in ("backlog", "archive"):
+        raw = files[k].read_text(encoding="utf-8")
+        lines = raw.splitlines()
+        is_row = lambda n: 0 <= n < len(lines) and lines[n].lstrip().startswith("|")
+        for m in re.finditer(r"<!--.*?-->", raw, re.S):
+            first = raw.count(chr(10), 0, m.start())
+            last = raw.count(chr(10), 0, m.end())
+            inside = [n for n in range(first, last + 1) if is_row(n)]
+            touches = is_row(first - 1) or is_row(last + 1) or any(is_row(n + 1) for n in inside)
+            if inside and touches:
+                print(f"{files[k].name}: the HTML comment at line {first + 1} spans a table row, which hides it from readers")
+                return 1
+
     strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)  # sample rows in comments don't count
     backlog = strip(files["backlog"].read_text(encoding="utf-8"))
     archive = strip(files["archive"].read_text(encoding="utf-8"))

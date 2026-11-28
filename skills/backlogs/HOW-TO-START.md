@@ -20,6 +20,7 @@ Two rules hold on every path:
 
 - **Forward work is public, and how you got here is private.** The backlog holds what the project will do next. The record of moving items in, the going-public checklist and anything that names a private repo or person stay outside the repository.
 - **If your own written rules name a different tracker for this repo, change that rule first,** or write a named exception for this repo. Don't run two trackers that both claim to be the source of truth.
+- **Moving an existing repo in-repo changes every place that reads the backlog, not just one policy line.** Update the orient steps, the alert routines and any rule that says to look in the old tracker, or a session that follows the rules will never open the in-repo files. Search your written rules for each of those places and change them in the same step.
 
 ## Steps for every path
 
@@ -74,10 +75,10 @@ Work hides in more than one place. Read all of these, and write the list down ou
 | The old tracker or notes | Every open item, with its title, body, check, priority, labels and links |
 | Open pull requests | Each one is work in progress. It becomes an In progress row. Contributor PRs may say `Refs` or `Fixes` instead of `Closes:`, may be stale, and may conflict with `main`: the maintainer fixes the body and the conflict, and a Refs-only PR gets its own row for the part it doesn't cover |
 | Open issues | Each accepted issue becomes a row that cites the issue number. Close declined ones with a reason |
-| Live repository settings | A change made on a settings page may never have been written down. Compare branch protection, security settings and the repo page with what the docs say |
-| The private findings sink, if there is one | Read it, but move nothing from it. Unfixed security findings stay private |
+| Live repository settings | A change made on a settings page may never have been written down. Compare branch protection, security settings and the repo page with what the docs say. If a settings-as-code script exists, compare the live settings with it before writing any settings rows. Run its read-only check from a copy of `origin/main`, because a stale checkout can differ. A clean check proves only the settings the script lists, so list what it does not read (rulesets, vulnerability reporting and environment bypass were missed in one pilot) and give that gap its own row |
+| The private findings sink, if there is one | Read it, but move nothing from it. Findings stay in their sink, and a backlog row may only mention an overlapping finding. Record the sink's project name and any per-repo label in the repo's reviewer binding, and read them from there. Unfixed security findings stay private |
 
-Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue.
+Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue. When you count items in a tracker, page past any 100-item limit (follow the cursor until there is no next page, and filter by state where the tool allows), then check your total against the tracker's own count. A first page alone undercounted open items in one pilot.
 
 ### 2. Sort each item into one of four piles
 
@@ -144,6 +145,7 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 7. No links to a private tracker or a private repo. A private sibling repo counts. The public-readiness scan covers the patterns you give it. Manual otherwise.
 8. Every "Blocks X" has a matching "Blocked by" on X. Script.
 9. Every section's columns match the file's own legend, and every active row (In progress, Blocked, Ready to build) has a Done when. Script.
+10. No HTML comment spans a table row, since a stray `<!--` closed by a later `-->` hides the rows between them. Script.
 
 ## Releases and contributors
 
