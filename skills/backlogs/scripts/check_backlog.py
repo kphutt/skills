@@ -53,13 +53,21 @@ TRACKER_HOSTS = (
     "notion.so",
     "notion.site",
 )
-URL = re.compile(r"https?://([^\s/<>\"')\]|`?#]+)", re.I)
-# A phrase that reads like a pointer to a private item. Only a prompt to look, never a finding:
-# it spans line breaks and hyphens, and needs a lead word so "skip private items" is not a hit.
+# A dotted name, with or without a scheme. The lookbehind stops `notlinear.app` from reading as
+# `linear.app`; a name just after a single `/` (a path, not `//host`) is skipped in the code.
+HOSTLIKE = re.compile(r"(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z0-9-]+", re.I)
+# A phrase that reads like a pointer to a private item. Only a prompt to look, never a finding.
+# It spans line breaks and hyphens. Each form needs a lead word or an article, so "skip private
+# items" and "private vulnerability reporting" are not hits.
+_ARTICLE = r"(?:the|a|an|our)[\s-]+"
+_PRIVATE = r"(?:(?:related|linked)[\s-]+)?(?:private|internal)[\s-]+(?:[A-Za-z]+[\s-]+)?"
 PRIVATE_POINTER = re.compile(
-    r"\b(?:see|per|via|in|at|related|linked|tracked)[\s-]+(?:(?:the|a|an|our)[\s-]+)?"
-    r"(?:(?:related|linked)[\s-]+)?private[\s-]+(?:[A-Za-z]+[\s-]+)?"
-    r"(?:ticket|tracker|issue|finding|item)s?\b",
+    r"\b(?:"
+    rf"(?:see|per|via|in|at|related|linked|tracked)[\s-]+(?:{_ARTICLE})?{_PRIVATE}"
+    r"(?:ticket|tracker|issue|finding|item)s?"
+    rf"|{_ARTICLE}{_PRIVATE}(?:ticket|tracker|issue|finding|item|repository|repo)s?"
+    rf"|{_ARTICLE}(?:linear|jira|asana|shortcut|clickup|trello|notion)[\s-]+(?:ticket|issue|item)s?"
+    r")\b",
     re.I,
 )
 
@@ -298,8 +306,11 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
     hosts = [*TRACKER_HOSTS, *opts["private_host"]]
     for line_no, line in enumerate(raw.split("\n"), start=1):
         found = [m.group(0) for r in opts["private_id"] for m in r.finditer(line)]
-        for m in URL.finditer(line):
-            host = m.group(1).rsplit("@", 1)[-1].split(":")[0].rstrip(".").lower()
+        for m in HOSTLIKE.finditer(line):
+            before = line[max(0, m.start() - 2) : m.start()]
+            if before.endswith("/") and before != "//":
+                continue  # `x/linear.app`: a path segment, not a host
+            host = m.group(0).lower()
             if host_in(host, hosts) and not host_in(host, opts["allow_host"]):
                 found.append(host)
         for what in found:

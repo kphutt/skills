@@ -846,3 +846,74 @@ def test_note_in_a_row_names_its_line(tmp_path):
     code, out = run_with(tmp_path, text)
     line = next(n for n, t in enumerate(text.split(chr(10)), start=1) if "private ticket" in t)
     assert code == 0 and f"check: p-backlog.md: line {line} " in out
+
+
+# A host written without a scheme is still a host, as a whole word and with its subdomains.
+
+
+@pytest.mark.parametrize(
+    "bare",
+    [
+        "linear.app/team/issue/ZZ-7",
+        "acme.atlassian.net/browse/ZZ-7",
+        "app.asana.com/0/1/2",
+        "shortcut.com/x/story/1",
+        "acme.clickup.com/t/1",
+        "monday.com/boards/1",
+        "trello.com/c/abc",
+        "notion.so/page",
+        "team.notion.site/page",
+        "LINEAR.APP/x",
+    ],
+)
+def test_bare_tracker_host_is_a_finding(tmp_path, bare):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"see {bare}")))
+    assert_only(code, out, POINTER)
+
+
+def test_bare_host_before_a_full_stop_is_a_finding(tmp_path):
+    code, out = run_with(tmp_path, backlog(ready=row_saying("Tracked on linear.app.")))
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+def test_bare_private_host_is_a_finding_only_when_given(tmp_path):
+    text = backlog(ready=row_saying("see jira.example.com/browse/ABC-1"))
+    assert run_with(tmp_path, text)[0] == 0
+    code, out = run_with(tmp_path, text, "--private-host", "jira.example.com")
+    assert_only(code, out, f"{POINTER} ('jira.example.com')")
+    code, out = run_with(tmp_path, text, "--private-host=example.com")
+    assert_only(code, out, f"{POINTER} ('jira.example.com')")
+
+
+@pytest.mark.parametrize(
+    "bare",
+    ["notlinear.app/x", "linear.app.example.org/x", "my-linear.app", "github.com/o/linear.app"],
+)
+def test_lookalike_bare_hosts_are_fine(tmp_path, bare):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"see {bare}")))
+    assert code == 0, out
+
+
+def test_allow_host_exempts_a_bare_host(tmp_path):
+    text = backlog(ready=row_saying("see team.notion.site/page"))
+    assert run_with(tmp_path, text)[0] == 1
+    assert run_with(tmp_path, text, "--allow-host", "notion.site")[0] == 0
+
+
+# More pointer phrases, each with a hit and a non-hit.
+
+
+@pytest.mark.parametrize(
+    ("hit", "miss"),
+    [
+        ("Details are in the internal ticket.", "Keep internal notes short."),
+        ("Details are in the Linear ticket.", "Fix a linear scan issue."),
+        ("Moved from a private repo.", "Keep private repos out of the list."),
+        ("See the internal tracker item", "Internal items sort by effort."),
+    ],
+)
+def test_more_pointer_phrases(tmp_path, hit, miss):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(hit)))
+    assert code == 0 and len(check_notes(out)) == 1, out
+    code, out = run_with(tmp_path, backlog(ready=row_saying(miss)))
+    assert code == 0 and not check_notes(out), out
