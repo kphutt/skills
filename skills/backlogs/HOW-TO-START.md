@@ -163,7 +163,7 @@ Some repos hold several projects that each have their own work, such as a repo o
   - any file under the root whose name ends in `-backlog.md` (in any case) that is in neither the registry nor the templates list, and any listed file that does not exist;
   - any finding from `check_backlog.py` in any registered backlog, run with that row's project and prefix.
 
-  Exit 2 means a missing notes file or `check_backlog.py`, a file that is not UTF-8, or a bad argument. A missing registry is a finding, never a skip.
+  Exit 2 means a missing notes file, `check_backlog.py` or root folder, a notes file that is not UTF-8, a bad argument, or any `check_backlog.py` run that itself exits 2. A missing registry is a finding, never a skip.
 - **One `Closes:` line.** A PR that finishes rows in several backlogs names every ID on one line, such as `Closes: SK-99, ST-99`. Because each prefix belongs to one project, each ID says which backlog it is in.
 - **Moving rows out of an existing board.** When a row moves from one backlog to another, it gets a new ID with the new prefix, and the work is still open.
   1. Add the row to the new backlog with its new ID, and cite the old ID in its text if that helps a reader.
