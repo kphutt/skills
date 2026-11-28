@@ -16,7 +16,7 @@ They are named after the project so they stay findable when several repositories
 
 ## The rules
 
-1. One writer. Only the backlog step writes the three files: a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
+1. One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit the three files. The rule belongs to the role, not the title: anyone can type a prefix, so a PR from anyone else never edits them, whatever it is titled. The backlog step is a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
 2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the real PR number and commit.
 3. IDs. Every item has a permanent ID that is never reused. The prefix is two or three capital letters (`<PREFIX>` stands for them), and it keeps GitHub from reading the ID as an issue number. The check script rejects anything else. Only the backlog step assigns IDs, from the `Next ID` line.
 4. Order. Position is the only order: the next item is the top row of In progress, else of Ready to build. There is no priority column.
@@ -49,7 +49,7 @@ Closes #377
 
 - `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none`.
 - `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue, on its own line.
-- A contributor's PR may say `Fixes` or `Refs` instead of `Closes #NNN`, and has no `Closes:` line. The maintainer adds both lines to the squash message at merge and leaves the contributor's PR body as written.
+- A contributor's PR may say `Fixes`, `Closes`, `Resolves` or `Refs`, followed by `#NNN` or a full issue URL, instead of `Closes #NNN`, and has no `Closes:` line. The maintainer adds both lines to the squash message at merge and leaves the contributor's PR body as written.
 - A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none`.
 - A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
 - Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.

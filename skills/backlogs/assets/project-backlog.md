@@ -13,7 +13,7 @@ Open work for <project>. Closed work is in [<project>-archive.md](<project>-arch
 
 <!-- backlog-rules v2. -->
 
-- One writer. Only the backlog step changes this file, the archive and the notes. It runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
+- One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file, the archive and the notes. The backlog step runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
 - Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version.
 - IDs. Every item has a permanent ID that is never reused. The `<PREFIX>-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from `Next ID` below, and raises it in the same commit.
 - Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build.
