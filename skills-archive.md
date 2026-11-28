@@ -5,6 +5,7 @@ Closed work, newest first. Open work is in [skills-backlog.md](skills-backlog.md
 
 | # | Closed | Item | What wrapped up | Shipped in |
 |---|---|---|---|---|
+| <a id="sk-36"></a>SK-36 | 2026-11-28 | Write the repo README in the readme-format order | The repo has a README in the readme-format order, and its one command was run. | [#26](https://github.com/kphutt/skills/pull/26) ([9e14c12](https://github.com/kphutt/skills/commit/9e14c12c81064d1de2753bda77868a649086910d)) |
 | <a id="sk-4"></a>SK-4 | 2026-11-28 | Move ship-text's skill files into this repo | Still open: moved to the [ship-text backlog](skills/ship-text/ship-text-backlog.md) as ST-1. | Moved by [#25](https://github.com/kphutt/skills/pull/25) |
 | <a id="sk-6"></a>SK-6 | 2026-11-28 | Run ship-text's reviewers inside the user's own AI tool | Still open: moved to the [ship-text backlog](skills/ship-text/ship-text-backlog.md) as ST-2. | Moved by [#25](https://github.com/kphutt/skills/pull/25) |
 | <a id="sk-9"></a>SK-9 | 2026-11-28 | Make the backlogs kit agree with itself on columns | Still open: moved to the [backlogs backlog](skills/backlogs/backlogs-backlog.md) as BL-1. | Moved by [#25](https://github.com/kphutt/skills/pull/25) |

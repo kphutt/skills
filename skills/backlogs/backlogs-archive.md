@@ -5,6 +5,7 @@ Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlo
 
 | # | Closed | Item | What wrapped up | Shipped in |
 |---|---|---|---|---|
+| <a id="bl-2"></a>BL-2 | 2026-11-28 | Use `<PREFIX>` for every example ID in the backlogs kit | HOW-TO-START's example now uses `<PREFIX>`, and a test project name is now a neutral one. | [#27](https://github.com/kphutt/skills/pull/27) ([ec4473e](https://github.com/kphutt/skills/commit/ec4473e13f3fd1ab969871527f25da3a93dff9de)) |
 
 <!-- sample
 Sample row (copy it for the first closed item; its anchor is the lowercase ID):
