@@ -43,7 +43,7 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
    - In `AGENTS.md` and `CONTRIBUTING.md`: the `Closes:` line from the [README](README.md#commit-and-pr-format), and one sentence saying that only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit the three files, so a contributor's PR never does, whatever its title.
    - In the PR template: a last line `Closes: none` with a comment saying to replace it with the item's ID, or leave it for the maintainer to set at merge.
    - The `Closes:` trailer goes in the PR body and must survive into the squash commit body on `main`. Take its place from the repo's own PR template and release-note rules: if the repo has a release-note block or opt-out trailer, put `Closes:` after it, and list all trailers together in one fixed order.
-5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold:
+5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold. A public repo's `AGENTS.md` and backlog files never link to this kit's guide while the kit is private. They point at the repo's own "How this file works" rules block, which already carries the rules. The steps:
    1. Start from fresh `main`: `git fetch origin` and branch from `origin/main`.
    2. Find the last sync: the newest commit titled `chore(backlog): sync to <hash>`. List the PRs merged since that hash, and read each one's `Closes:` line from its squash commit body.
    3. Move each closed row to the top of the archive, with the PR number and the full commit hash. A PR with no `Closes:` line at all is a finding: report it in the sync PR body.
