@@ -1838,3 +1838,60 @@ def test_in_progress_row_without_a_pr_citation_is_clean(tmp_path, item):
 def test_a_pr_citation_outside_in_progress_is_left_alone(tmp_path):
     ready = "| XY-2 | Fix it (PR #41) | agent | d | n | ok |" + chr(10)
     assert run(tmp_path, backlog(ready=ready))[0] == 0
+
+
+# --- YAML frontmatter before the marker -----------------------------------------------------
+
+
+def with_frontmatter(lines, body=None):
+    """A backlog whose first lines are a `---` block of `lines`, then the marker and the rest."""
+    nl = chr(10)
+    front = "---" + nl + "".join(f"{ln}{nl}" for ln in lines) + "---" + nl
+    return front + (body if body is not None else backlog(ready=ROW_TWO))
+
+
+def test_marker_after_five_lines_of_frontmatter_is_clean(tmp_path):
+    text = with_frontmatter(["title: x", "a: 1", "b: 2"])  # 5 lines, so the marker is line 6
+    assert text.split(chr(10))[5] == MARKER.strip()
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_notes_and_archive_may_carry_frontmatter_too(tmp_path):
+    front = "---" + chr(10) + "title: x" + chr(10) + "---" + chr(10)
+    code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=front + ARCHIVE, notes=front + MARKER)
+    assert code == 0, out
+
+
+def test_marker_still_must_be_near_the_top_after_frontmatter(tmp_path):
+    body = backlog(ready=ROW_TWO).replace(MARKER, chr(10) * 5 + MARKER, 1)
+    code, out = run(tmp_path, with_frontmatter(["title: x"], body))
+    assert_only(code, out, "p-backlog.md: backlog-format marker is on line")
+
+
+def test_frontmatter_that_never_closes_is_a_finding(tmp_path):
+    text = "---" + chr(10) + "title: x" + chr(10) + backlog(ready=ROW_TWO)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "p-backlog.md: frontmatter opened on line 1 never closes")
+
+
+def test_frontmatter_longer_than_the_cap_is_a_finding(tmp_path):
+    text = with_frontmatter(["k: v"] * 39)  # closing line is line 41
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "p-backlog.md: frontmatter opened on line 1 never closes")
+
+
+def test_frontmatter_closing_on_the_last_allowed_line_is_clean(tmp_path):
+    text = with_frontmatter(["k: v"] * 38)  # closing line is line 40
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_marker_inside_frontmatter_does_not_count(tmp_path):
+    inside = backlog(ready=ROW_TWO).replace(MARKER, "", 1)
+    text = with_frontmatter([MARKER.strip()], inside)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "p-backlog.md: backlog-format marker missing")
+
+
+def test_a_dashed_line_that_is_not_the_first_line_is_not_frontmatter(tmp_path):
+    text = backlog(ready=ROW_TWO).replace(MARKER, MARKER + "---" + chr(10), 1)
+    assert run(tmp_path, text)[0] == 0
