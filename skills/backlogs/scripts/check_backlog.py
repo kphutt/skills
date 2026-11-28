@@ -56,8 +56,9 @@ ANCHORED_ID = r"(?:<a id=\"([^\"]*)\"></a>)?({prefix}-" + ID_NUMBER + ")"
 OPEN_COLUMNS = ["#", "Item", "Who", "Description", "Next step", "Done when"]
 # The layout version each of the three files declares in a `<!-- backlog-format: N -->` line.
 # Bump it only for a change that makes an old file fail this script. 1 was the layout with an
-# Effort column and the rules block above the tables; 2 drops Effort and puts the rules last.
-SUPPORTED_FORMATS = {2}
+# Effort column and the rules block above the tables; 2 drops Effort and puts the rules last;
+# 3 keeps outside PRs off the board (they reach a row only through a cited issue).
+SUPPORTED_FORMATS = {3}
 KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
 FORMAT_MARKER = re.compile(rf"<!-- backlog-format: ({ID_NUMBER}) -->")
 FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
@@ -79,6 +80,9 @@ SHORT_ABBREVIATIONS = {
 # a false positive, and a row that is really long still is.
 MIN_FLAG_CHARS = 200
 SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
+# Format 2 let an outside PR hold a row in In progress by citing it in the Item cell; 3 does not.
+_NUM = r"[0-9]+(?![0-9A-Za-z-])"  # no trailing word or hyphen: "PR 2FA", "3-way" are not numbers
+OUTSIDE_PR = re.compile(rf"\b(?:PRs?|pull\s+requests?)\b[\s:#-]*#?{_NUM}|/pull/{_NUM}", re.I)
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
@@ -816,6 +820,12 @@ def main(argv: list[str]) -> int:
                     problems.append(
                         f"{rid} in {section} has a Description of more than "
                         f"{MAX_SENTENCES} sentences; move the detail to the issue or ADR"
+                    )
+            for rid, cells in found:
+                if section == "In progress" and cells and OUTSIDE_PR.search(cells.get("Item", "")):
+                    problems.append(
+                        f"{rid} in In progress cites a PR in its Item cell; only our own open "
+                        "PRs put a row there, through their Closes: line"
                     )
             if section not in ACTIVE:
                 continue

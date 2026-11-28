@@ -15,7 +15,7 @@ BLOCKED = (
     "| # | Item | Who | Description | Next step | Done when | Since |\n"
     "|---|---|---|---|---|---|---|\n"
 )
-MARKER = "<!-- backlog-format: 2 -->\n"
+MARKER = "<!-- backlog-format: 3 -->\n"
 ARCHIVE_HEAD = (
     "| # | Closed | Item | What wrapped up | Shipped in | Release |\n|---|---|---|---|---|---|\n"
 )
@@ -1584,12 +1584,12 @@ def test_missing_format_marker_is_a_finding(tmp_path, kind):
     assert_only(
         code,
         out,
-        f"p-{kind}.md: backlog-format marker missing: add `<!-- backlog-format: 2 -->`",
+        f"p-{kind}.md: backlog-format marker missing: add `<!-- backlog-format: 3 -->`",
     )
 
 
 @pytest.mark.parametrize("kind", ["backlog", "archive", "notes"])
-@pytest.mark.parametrize("version", ["1", "3", "20"])
+@pytest.mark.parametrize("version", ["1", "2", "4", "20"])
 def test_unknown_format_version_is_a_finding(tmp_path, kind, version):
     code, out = marker_case(tmp_path, kind, f"<!-- backlog-format: {version} -->")
     assert_only(code, out, f"p-{kind}.md: unknown backlog format {version}")
@@ -1603,11 +1603,11 @@ def test_unknown_format_version_is_a_finding(tmp_path, kind, version):
         "<!-- backlog-format: 2.0 -->",
         "<!-- backlog-format: 02 -->",
         "<!-- backlog-format: 0 -->",
-        "<!--backlog-format: 2-->",
-        "<!-- backlog-format 2 -->",
-        "<!-- Backlog-Format: 2 -->",
-        "<!--  backlog-format: 2 -->",
-        "<!-- backlog-format: 2 --> trailing",
+        "<!--backlog-format: 3-->",
+        "<!-- backlog-format 3 -->",
+        "<!-- Backlog-Format: 3 -->",
+        "<!--  backlog-format: 3 -->",
+        "<!-- backlog-format: 3 --> trailing",
         "<!-- backlog-format: ２ -->",
     ],
 )
@@ -1643,7 +1643,7 @@ def test_templates_carry_the_supported_format_marker():
 
 def test_help_prints_the_kit_version(tmp_path):
     code, out = run_script("--help")
-    assert code == 0 and out.startswith("backlogs kit, backlog format 2"), out
+    assert code == 0 and out.startswith("backlogs kit, backlog format 3"), out
 
 
 # --- The row bar: a Description is at most two sentences ----------------------------------
@@ -1722,7 +1722,7 @@ def test_bom_before_the_format_marker_is_clean(tmp_path):
 
 
 def test_marker_shown_in_a_code_span_is_not_a_second_marker(tmp_path):
-    shown = "Write `<!-- backlog-format: 2 -->` first."
+    shown = "Write `<!-- backlog-format: 3 -->` first."
     notes = MARKER + "# p notes" + chr(10) + chr(10) + shown + chr(10)
     assert run(tmp_path, backlog(ready=ROW_TWO), notes=notes)[0] == 0
 
@@ -1775,3 +1775,66 @@ def test_the_length_gate_is_a_strict_greater_than(tmp_path):
     assert len(at_gate) == 200 and run(tmp_path, described(at_gate))[0] == 0
     code, out = run(tmp_path, described(at_gate + "x"))
     assert_only(code, out, "has a Description of more than 2 sentences")
+
+
+def test_template_keeps_outside_prs_off_the_board():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    assert "An outside PR never edits a row while it is open" in text
+    assert "one of our own open PRs" in text
+
+
+def in_progress_row(item):
+    return backlog().replace(
+        "## In progress" + chr(10) + chr(10) + HEAD,
+        "## In progress"
+        + chr(10)
+        + chr(10)
+        + HEAD
+        + f"| XY-2 | {item} | agent | d | n | ok |"
+        + chr(10),
+        1,
+    )
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Fix it (PR #41)",
+        "PR #7 for the fix",
+        "Fix, see PR #12",
+        "Fix it (pr #4)",
+        "Fix it (PR#4)",
+        "Fix it (PR 4)",
+        "Fix it (PR: #4)",
+        "Fix it (PRs #4, #5)",
+        "Fix it (Pull Request 4)",
+        "Fix it (pull requests #4 and #5)",
+        "Fix it https://github.com/o/r/pull/4",
+        "Fix it o/r/pull/4/files",
+    ],
+)
+def test_in_progress_row_citing_an_outside_pr_is_a_finding(tmp_path, item):
+    code, out = run(tmp_path, in_progress_row(item))
+    assert_only(code, out, "XY-2 in In progress cites a PR in its Item cell")
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Fix it",
+        "Fix it for issue #41",
+        "Fix the PRNG",
+        "#41",
+        "Pull 4 levers",
+        "Bump PR title lint",
+        "Rework PR 2FA flow",
+        "Add pull request 3-way merge",
+    ],
+)
+def test_in_progress_row_without_a_pr_citation_is_clean(tmp_path, item):
+    assert run(tmp_path, in_progress_row(item))[0] == 0
+
+
+def test_a_pr_citation_outside_in_progress_is_left_alone(tmp_path):
+    ready = "| XY-2 | Fix it (PR #41) | agent | d | n | ok |" + chr(10)
+    assert run(tmp_path, backlog(ready=ready))[0] == 0
