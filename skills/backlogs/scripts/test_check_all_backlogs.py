@@ -158,13 +158,14 @@ def test_duplicate_project_and_path_fail(tmp_path):
 
 
 def test_path_both_backlog_and_template_fails(tmp_path):
-    notes = registry(ROOT_ROW, SKILL_ROW, templates=("skills/one/one-backlog.md",))
+    path = "skills/one/assets/one-backlog.md"
+    notes = registry(ROOT_ROW, ("one", "ON", path), templates=(path,))
     clean_repo(tmp_path, notes=notes)
+    project(tmp_path / "skills" / "one" / "assets", "one", "ON")
+    (tmp_path / "skills" / "one" / "one-backlog.md").unlink()
     code, out = run("r", tmp_path)
     assert code == 1
-    assert findings(out) == [
-        "'skills/one/one-backlog.md' is listed both as a backlog and as a template"
-    ]
+    assert findings(out) == [f"{path!r} is listed both as a backlog and as a template"]
 
 
 def test_root_project_must_be_registered(tmp_path):
@@ -436,6 +437,17 @@ def test_separator_with_too_few_cells_fails(tmp_path):
     assert findings(out)[0] == (
         "r-notes.md 'Prefix registry': the table has no separator row under its header"
     )
+
+
+def test_board_listed_as_template_fails(tmp_path):
+    notes = registry(ROOT_ROW, templates=("skills/one/one-backlog.md",))
+    clean_repo(tmp_path, notes=notes)
+    code, out = run("r", tmp_path)
+    assert code == 1
+    assert findings(out) == [
+        "r-notes.md line 14: template 'skills/one/one-backlog.md' is not under an assets/ folder",
+        "skills/one/one-backlog.md is not in the registry or the templates list",
+    ]
 
 
 def test_duplicate_template_fails(tmp_path):

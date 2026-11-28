@@ -15,7 +15,8 @@ separators, ending in `<Project>-backlog.md`. The root project's row points at
 `<project>-backlog.md` in `[root]` itself.
 
 An optional `## Backlog templates` section lists, in a one-column `| Template |` table of the same
-links, files that are named like a backlog but are templates a kit ships, not boards.
+links, files that are named like a backlog but are templates a kit ships, not boards. A template
+must sit under an `assets/` folder, so a real board can't be listed there to skip its check.
 
 The script walks `[root]`, skipping only `.git`, and finds every file whose name ends in
 `-backlog.md` in any case. Each one must be in the registry or in the templates list. Each
@@ -214,7 +215,11 @@ def main(argv: list[str]) -> int:
         where = f"{notes.name} '{TEMPLATES}'"
         for n, (cell,) in read_table(section, TEMPLATE_COLUMNS, where, problems):
             path = link_path(cell, f"{notes.name} line {n}", problems)
-            if path is not None:
+            if path is not None and "assets" not in path.split("/"):
+                problems.append(
+                    f"{notes.name} line {n}: template {path!r} is not under an assets/ folder"
+                )
+            elif path is not None:
                 templates.append(path)
 
     for label, values in (

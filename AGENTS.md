@@ -18,12 +18,12 @@ The repo keeps several backlogs, each with three files: open work in `<project>-
 - Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none`. The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line after it.
 
 ```text
-Closes: SK-12, ST-3
+Closes: SK-99, ST-99
 Closes #377
 ```
 
 - A `chore(backlog):` PR is reviewed for facts and structure only: IDs, links, PR states, the Done when lines, and the check passing. It is not reviewed for prose style; the row bar and the check are the style gate.
-- Check every backlog with `python skills/backlogs/scripts/check_all_backlogs.py skills`, which must exit 0. It fails on a backlog the registry does not list, a registry row with no backlog, a prefix used twice, and any finding from `check_backlog.py` in any backlog.
+- Check every backlog with `python skills/backlogs/scripts/check_all_backlogs.py skills`, which must exit 0. It fails on a backlog the registry does not list, a registry row with no backlog, a prefix used twice, and any finding from `check_backlog.py` in any backlog. A kit template named like a backlog (`*-backlog.md` under an `assets/` folder) goes in the registry's "Backlog templates" table instead.
 
 ### The backlog step
 
@@ -31,7 +31,7 @@ Run it after merges, as its own small PR, one open at a time. One sync covers ev
 
 1. Start from fresh `main`: `git fetch origin` and branch from `origin/main`.
 2. Find the last sync: the newest commit titled `chore(backlog): sync to <hash>`. List the PRs merged since that hash, and read each one's `Closes:` line from its squash commit body.
-3. Move each closed row to the top of its own backlog's archive, found by the ID's prefix in the registry, with the PR number and the full commit hash. A PR with no `Closes:` line at all is a finding: report it in the sync PR body.
+3. Move each closed row to the top of its own backlog's archive, found by the ID's prefix in the registry, with the PR number and the full commit hash. A PR with no `Closes:` line at all is a finding: report it in the sync PR body. So is a `Closes:` line that names an old ID from an "IDs moved" table in `skills-notes.md`: the row to close is its new ID.
 4. If a tag now contains a row's commit (`git merge-base --is-ancestor <commit> <tag>`), add the archive's optional Release column if it has none yet, then set the row's Release cell to that version's CHANGELOG heading.
 5. Mirror In progress from our own open PRs: read `gh pr list --state open --json number,body,author` and match each PR by @kphutt to a row by its `Closes:` line, with a script, never with GitHub's search. A row that line names moves to In progress in its own backlog. A row in In progress that none of our open PRs claims moves back to Ready to build. Outside PRs are never matched: they stay off the board while open. When one merges, the maintainer adds `Closes: <ID>` to the squash message, and the next sync archives the row and credits the @handle.
 6. Turn accepted issues into rows, in the backlog the change belongs to. Each new row takes that backlog's `Next ID`, and the same commit raises it. A row for a skill with no backlog yet first creates that skill's backlog, as above.
