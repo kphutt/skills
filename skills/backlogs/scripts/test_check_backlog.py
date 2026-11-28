@@ -653,86 +653,114 @@ def test_one_column_pipeless_table_is_a_finding(tmp_path):
     assert_only(code, out, "is a table row that does not start with '|'")
 
 
-# Private pointers: a public file never points at a private tracker item, named or not.
+# Private pointers. Hard findings: text matching --private-id, and a URL on a tracker host.
+# Pointer-like phrases only print a "check:" note and never change the exit code.
 
 
 def row_saying(text):
     return ROW_TWO.replace("| d |", f"| {text} |")
 
 
+def run_with(tmp_path, text, *flags, archive=ARCHIVE, notes="# p notes\n"):
+    write_files(tmp_path, text, archive, notes)
+    return run_script("p", "XY", tmp_path, *flags)
+
+
+POINTER = "points at a private tracker item"
+
+
+@pytest.mark.parametrize(
+    ("link", "host"),
+    [
+        ("https://linear.app/team/issue/ZZ-7", "linear.app"),
+        ("https://example.atlassian.net/browse/ZZ-7", "example.atlassian.net"),
+        ("https://app.asana.com/0/1/2", "app.asana.com"),
+        ("https://trello.com/c/abc", "trello.com"),
+        ("https://www.notion.so/page", "www.notion.so"),
+        ("https://team.notion.site/page", "team.notion.site"),
+        ("https://app.shortcut.com/x/story/1", "app.shortcut.com"),
+        ("https://acme.clickup.com/t/1", "acme.clickup.com"),
+        ("https://monday.com/boards/1", "monday.com"),
+        ("https://me@LINEAR.app:443/x", "linear.app"),
+    ],
+)
+def test_tracker_url_in_a_row_is_a_finding(tmp_path, link, host):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"Tracked at {link}")))
+    assert_only(code, out, f"{POINTER} ({host!r})")
+
+
 @pytest.mark.parametrize(
     "link",
     [
-        "https://linear.app/team/issue/ZZ-7",
-        "https://example.atlassian.net/browse/ZZ-7",
-        "https://app.asana.com/0/1/2",
-        "https://trello.com/c/abc",
-        "https://www.notion.so/page",
-        "https://team.notion.site/page",
-        "https://app.shortcut.com/x/story/1",
-        "https://acme.clickup.com/t/1",
-        "https://monday.com/boards/1",
+        "https://github.com/o/r/issues/12",
+        "https://notlinear.app/x",
+        "https://linear.app.example.org/x",
     ],
 )
-def test_tracker_url_in_a_row_is_a_finding(tmp_path, link):
-    code, out = run(tmp_path, backlog(ready=row_saying(f"Tracked at {link}")))
-    assert_only(code, out, "p-backlog.md: line ")
-    assert "points at a private tracker item" in out
-
-
-@pytest.mark.parametrize(
-    "words",
-    [
-        "See the private ticket",
-        "see the Private Tracker",
-        "a private finding covers it",
-        "private issues",
-        "A private task tracks it",
-    ],
-)
-def test_unnamed_private_pointer_is_a_finding(tmp_path, words):
-    code, out = run(tmp_path, backlog(ready=row_saying(words)))
-    assert_only(code, out, "points at a private tracker item")
-
-
-def test_the_word_private_alone_is_fine(tmp_path):
-    ready = row_saying("Keep private keys out. Items stay private until fixed")
-    code, out = run(tmp_path, backlog(ready=ready))
+def test_other_hosts_are_fine(tmp_path, link):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
     assert code == 0, out
 
 
+def test_allow_host_exempts_only_that_host(tmp_path):
+    text = backlog(ready=row_saying("Docs at https://team.notion.site/page"))
+    assert run_with(tmp_path, text)[0] == 1
+    assert run_with(tmp_path, text, "--allow-host", "team.notion.site")[0] == 0
+    assert run_with(tmp_path, text, "--allow-host=notion.site")[0] == 0  # a parent domain too
+    other = backlog(ready=row_saying("At https://linear.app/x and https://team.notion.site/p"))
+    code, out = run_with(tmp_path, other, "--allow-host", "notion.site")
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+def test_private_host_adds_a_host(tmp_path):
+    text = backlog(ready=row_saying("See https://tickets.corp.example/ZZ-7"))
+    assert run_with(tmp_path, text)[0] == 0
+    code, out = run_with(tmp_path, text, "--private-host", "corp.example")
+    assert_only(code, out, f"{POINTER} ('tickets.corp.example')")
+
+
+def test_url_in_a_comment_is_still_a_finding(tmp_path):
+    # The file is public as written, so a comment hides nothing from a reader of the raw file.
+    text = backlog(ready=ROW_TWO + "\n<!-- see https://linear.app/team/issue/ZZ-7 -->\n")
+    code, out = run_with(tmp_path, text)
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+def test_private_id_in_a_sample_comment_is_still_a_finding(tmp_path):
+    sample = f"\n<!-- sample\n\n{row_saying('Follows PRIV-12')}\n-->\n"
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO + sample), "--private-id", "PRIV-[0-9]+")
+    assert_only(code, out, f"{POINTER} ('PRIV-12')")
+
+
 def test_pointer_finding_names_the_file_and_line(tmp_path):
-    text = backlog(ready=row_saying("see the private ticket"))
-    code, out = run(tmp_path, text)
+    text = backlog(ready=row_saying("see https://linear.app/x"))
+    code, out = run_with(tmp_path, text)
     lines = text.split(chr(10))
-    line = next(n for n, t in enumerate(lines, start=1) if "private ticket" in t)
-    assert_only(code, out, f"p-backlog.md: line {line} points at a private tracker item")
+    line = next(n for n, t in enumerate(lines, start=1) if "linear.app" in t)
+    assert_only(code, out, f"p-backlog.md: line {line} {POINTER}")
 
 
-def test_private_pointer_in_the_archive_is_a_finding(tmp_path):
-    archive = ARCHIVE.replace("| d |", "| see the private ticket |")
-    code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert_only(code, out, "p-archive.md: line ")
-
-
-def test_private_pointer_in_the_notes_is_a_finding(tmp_path):
-    code, out = run(
-        tmp_path, backlog(ready=ROW_TWO), notes="# p notes\n\nSee https://linear.app/x\n"
-    )
-    assert_only(code, out, "p-notes.md: line 3 points at a private tracker item")
-
-
-def test_private_pointer_in_a_sample_comment_is_not_read(tmp_path):
-    sample = f"\n<!-- sample\n\n{row_saying('see the private ticket')}\n-->\n"
-    assert run(tmp_path, backlog(ready=ROW_TWO + sample))[0] == 0
+@pytest.mark.parametrize("kind", ["archive", "notes"])
+def test_tracker_url_in_the_other_files_is_a_finding(tmp_path, kind):
+    files = {"archive": ARCHIVE, "notes": "# p notes\n"}
+    files[kind] = files[kind] + "\nSee https://linear.app/x\n"
+    write_files(tmp_path, backlog(ready=ROW_TWO), **files)
+    code, out = run_script("p", "XY", tmp_path)
+    assert_only(code, out, f"p-{kind}.md: line ")
 
 
 def test_private_id_pattern_is_a_finding_only_when_given(tmp_path):
     text = backlog(ready=row_saying("Follows PRIV-12"))
-    write_files(tmp_path, text)
-    assert run_script("p", "XY", tmp_path)[0] == 0
-    code, out = run_script("p", "XY", tmp_path, "--private-id", "PRIV-[0-9]+")
-    assert_only(code, out, "points at a private tracker item ('PRIV-12')")
+    assert run_with(tmp_path, text)[0] == 0
+    code, out = run_with(tmp_path, text, "--private-id", "PRIV-[0-9]+")
+    assert_only(code, out, f"{POINTER} ('PRIV-12')")
+
+
+def test_private_id_may_repeat_and_take_the_equals_form(tmp_path):
+    text = backlog(ready=row_saying("Follows PRIV-12 and LIN-3"))
+    code, out = run_with(tmp_path, text, "--private-id=PRIV-[0-9]+", "--private-id=LIN-[0-9]+")
+    assert code == 1 and len(findings(out)) == 2
+    assert "('PRIV-12')" in out and "('LIN-3')" in out
 
 
 def test_private_id_flag_may_come_first(tmp_path):
@@ -741,8 +769,80 @@ def test_private_id_flag_may_come_first(tmp_path):
     assert_only(code, out, "('PRIV-12')")
 
 
-@pytest.mark.parametrize("flag", [["--private-id"], ["--private-id", "("]])
-def test_bad_private_id_flag_exits_2(tmp_path, flag):
+@pytest.mark.parametrize("arg", ["--private_id", "--private-ids=X", "-x", "--help", "--unknown=1"])
+def test_unknown_argument_exits_2(tmp_path, arg):
+    # Valid files first: otherwise exit 2 could come from the files and not from the argument.
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    code, out = run_script("p", "XY", tmp_path, arg)
+    assert code == 2 and f"unknown argument: {arg}" in out
+    assert "missing:" not in out and "clean" not in out
+
+
+def test_extra_positional_argument_exits_2(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, "extra")
+    assert code == 2 and "usage: check_backlog.py" in out
+
+
+@pytest.mark.parametrize(
+    ("flag", "message"),
+    [
+        (["--private-id"], "--private-id needs a valid regular expression"),
+        (["--private-id", "("], "--private-id needs a valid regular expression"),
+        (["--private-id="], "--private-id needs a valid regular expression"),
+        (["--private-host"], "--private-host needs a host name"),
+        (["--private-host=https://x.example/"], "--private-host needs a host name"),
+        (["--allow-host"], "--allow-host needs a host name"),
+    ],
+)
+def test_bad_option_value_exits_2(tmp_path, flag, message):
     write_files(tmp_path, backlog(ready=ROW_TWO))
     code, out = run_script("p", "XY", tmp_path, *flag)
-    assert code == 2 and "--private-id needs a valid regular expression" in out
+    assert code == 2 and message in out
+
+
+# Phrases only prompt a human to look. They match across line breaks and hyphens.
+
+
+def check_notes(out):
+    return [line for line in out.split("\n") if line.startswith("check:")]
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "See the private ticket for more.",
+        "see the Private Linear issue",
+        "See the related private-ticket.",
+        "tracked in a private finding",
+        "see the private\nticket",
+        "see the\nprivate-tracker item",
+    ],
+)
+def test_pointer_phrase_is_a_note_not_a_finding(tmp_path, words):
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), notes=f"# p notes\n\n{words}\n")
+    assert code == 0 and out.strip().endswith("clean"), out
+    assert len(check_notes(out)) == 1 and "p-notes.md: line 3" in out
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Skip private items when counting.",
+        "Describe a private task queue.",
+        "Use private vulnerability reporting.",
+        "Keep private keys out.",
+        "Items stay private until fixed.",
+    ],
+)
+def test_ordinary_use_of_private_is_not_noted(tmp_path, words):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(words)))
+    assert code == 0 and not check_notes(out), out
+
+
+def test_note_in_a_row_names_its_line(tmp_path):
+    text = backlog(ready=row_saying("see the private ticket"))
+    code, out = run_with(tmp_path, text)
+    line = next(n for n, t in enumerate(text.split(chr(10)), start=1) if "private ticket" in t)
+    assert code == 0 and f"check: p-backlog.md: line {line} " in out
