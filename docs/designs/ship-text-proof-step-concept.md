@@ -1,6 +1,6 @@
 # Concept: a proof step for ship-text
 
-This is the starting brief for SK-19 in [skills-backlog.md](../../skills-backlog.md). It gives the problem, the evidence and the limits, so a design can start from facts.
+This is the starting brief for ST-5 in [ship-text-backlog.md](../../skills/ship-text/ship-text-backlog.md). It gives the problem, the evidence and the limits, so a design can start from facts.
 
 ## The problem
 
