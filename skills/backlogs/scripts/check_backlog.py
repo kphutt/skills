@@ -4,20 +4,23 @@ Usage: check_backlog.py <project> <PREFIX> [root]
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
-separator rows, each row's cell count, each row's ID, the Next ID line and the archive table.
-Columns are looked up by their header name, never by counting from either end.
+separator rows, each row's cell count, each row's ID and anchor, the Next ID line, the
+Blocks and Blocked by links, and the archive table. Columns are looked up by their header name,
+never by counting from either end. Digits are ASCII only, and lines are split on "\\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
 tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
 and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
 """
 
+import contextlib
 import re
 import sys
 from datetime import date
 from pathlib import Path
 
-ANCHOR = r"(?:<a id=\"[^\"]*\"></a>)?"
+ID_NUMBER = r"[1-9][0-9]*"  # ASCII only: `\d` also matches fullwidth and other digits
+ANCHORED_ID = r"(?:<a id=\"([^\"]*)\"></a>)?({prefix}-" + ID_NUMBER + ")"
 OPEN_COLUMNS = ["#", "Item", "Who", "Effort", "Description", "Next step", "Done when"]
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
@@ -25,11 +28,28 @@ REQUIRED = (*ACTIVE, "Needs definition")
 OPTIONAL = ("Research",)
 # The template's empty-table rows: the only rows allowed without an ID, and only in their section.
 PLACEHOLDERS = {"In progress": "Nothing in progress", "Blocked": "Nothing blocked"}
+# `<!-->` and `<!--->` close themselves; a comment with no `-->` runs to the end of the file.
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->|.*)", re.S)
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)")
+DELIMITER_ROW = re.compile(r"\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*")
+
+
+def comment_spans(raw: str) -> list[tuple[int, int, bool]]:
+    """Return (start, end, closed) for every HTML comment, skipping `<!--` inside a code span."""
+    masked = "\n".join(
+        CODE_SPAN.sub(lambda m: " " * len(m.group(0)), line) for line in raw.split("\n")
+    )
+    return [(m.start(), m.end(), m.group(0).endswith("-->")) for m in COMMENT.finditer(masked)]
 
 
 def strip_comments(text: str) -> str:
-    """Drop HTML comments: sample rows inside them don't count. Line numbers are kept."""
-    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+    """Drop closed HTML comments: sample rows inside them don't count. Line numbers are kept."""
+    out, pos = [], 0
+    for start, end, closed in comment_spans(text):
+        if closed:
+            out += [text[pos:start], "\n" * text.count("\n", start, end)]
+            pos = end
+    return "".join([*out, text[pos:]])
 
 
 def comments_hiding_rows(raw: str) -> list[int]:
@@ -39,18 +59,20 @@ def comments_hiding_rows(raw: str) -> list[int]:
     even then it may not touch a table: a row on the line before or after it, or two rows side by
     side inside it. Otherwise a stray comment could hide a real row from readers.
     """
-    lines = raw.splitlines()
+    lines = raw.split("\n")  # not splitlines(): it also splits on form feeds and U+2028
 
     def is_row(n: int) -> bool:
         return 0 <= n < len(lines) and lines[n].lstrip().startswith("|")
 
     found = []
-    for m in re.finditer(r"<!--.*?-->", raw, re.S):
-        first = raw.count("\n", 0, m.start())
-        last = raw.count("\n", 0, m.end())
+    for start, end, closed in comment_spans(raw):
+        if not closed:
+            continue
+        first = raw.count("\n", 0, start)
+        last = raw.count("\n", 0, end)
         inside = [n for n in range(first, last + 1) if is_row(n)]
         touches = is_row(first - 1) or is_row(last + 1) or any(is_row(n + 1) for n in inside)
-        marked = re.match(r"<!--[ \t]*sample\b", m.group(0), re.I) is not None
+        marked = re.match(r"<!--[ \t]*sample\b", raw[start:end], re.I) is not None
         if inside and (touches or not marked):
             found.append(first + 1)
     return found
@@ -58,9 +80,9 @@ def comments_hiding_rows(raw: str) -> list[int]:
 
 def unclosed_comment(raw: str) -> int | None:
     """Return the 1-based line of an HTML comment that never closes, or None."""
-    for m in re.finditer(r"<!--.*?(?:-->|\Z)", raw, re.S):
-        if not m.group(0).endswith("-->"):
-            return raw.count("\n", 0, m.start()) + 1
+    for start, _, closed in comment_spans(raw):
+        if not closed:
+            return raw.count("\n", 0, start) + 1
     return None
 
 
@@ -78,18 +100,30 @@ def parse_tables(text: str, name: str, problems: list[str]) -> list[dict]:
 
     A table is a run of lines that start with `|`. A line the checks would otherwise skip is a
     finding: one indented before its `|`, a non-blank line right after a table (Markdown reads it
-    as another row), and a table with a missing or misshapen separator row.
+    as another row), a table with no leading pipes, an HTML table, a code fence, and a table with
+    a missing or misshapen separator row.
     """
     tables: list[dict] = []
     current: list[tuple[int, str]] = []
     lines = text.split("\n")
     for i, line in enumerate([*lines, ""]):
+        if re.match(r" {0,3}(?:```|~~~)", line):
+            problems.append(
+                f"{name}: line {i + 1} starts a code fence, which can hide sections and rows"
+            )
+        if re.search(r"<table\b", line, re.I):
+            problems.append(f"{name}: line {i + 1} has an HTML table; use a Markdown table")
         is_table = line.lstrip().startswith("|")
         if is_table and not line.startswith("|"):
             problems.append(f"{name}: line {i + 1} starts with spaces before its '|'")
         if is_table:
             current.append((i + 1, line))
             continue
+        if DELIMITER_ROW.fullmatch(line):
+            problems.append(
+                f"{name}: line {i + 1} is a table row that does not start with '|'; "
+                "start every table line with '|'"
+            )
         if current and line.strip():
             problems.append(
                 f"{name}: line {i + 1} continues the table above it without a blank line"
@@ -117,24 +151,38 @@ def parse_table(lines: list[tuple[int, str]], name: str, problems: list[str]) ->
     return {"line": start, "header": header, "rows": [(n, split_cells(t)) for n, t in body]}
 
 
-def check_rows(table: dict, where: str, id_re: str, placeholder: str | None, problems) -> list:
+def check_rows(table: dict, where: str, prefix: str, placeholder, need_anchor, problems) -> list:
     """Return (id, cells by column name) for each row with an ID; report every row that is off.
 
     A row whose cell count differs from its header comes back with None for its cells, since
-    its columns cannot be trusted.
+    its columns cannot be trusted. An archive row needs the anchor `<a id="<lowercase id>"></a>`;
+    a backlog row may carry one, and then it must match too.
     """
     header = table["header"]
     good = []
+    placeholders = 0
     for line_no, cells in table["rows"]:
         id_col = header.index("#") if "#" in header else 0
         first = cells[id_col] if id_col < len(cells) else ""
-        if not re.fullmatch(id_re, first):
+        m = re.fullmatch(ANCHORED_ID.format(prefix=prefix), first)
+        if m is None:
             item_col = header.index("Item") if "Item" in header else -1
             item = cells[item_col] if 0 <= item_col < len(cells) else None
-            if not (first == "" and placeholder is not None and item == placeholder):
+            if first == "" and placeholder is not None and item == placeholder:
+                placeholders += 1
+                if len(cells) != len(header):
+                    problems.append(
+                        f"the placeholder row in {where} has {len(cells)} cells, "
+                        f"its header has {len(header)}"
+                    )
+            else:
                 problems.append(f"a row in {where} has no valid ID: {first!r} (line {line_no})")
             continue
-        rid = re.sub(ANCHOR, "", first, count=1)
+        anchor, rid = m.group(1), m.group(2)
+        if need_anchor and anchor != rid.lower():
+            problems.append(f'{rid} in {where} needs the anchor <a id="{rid.lower()}"></a>')
+        elif anchor is not None and anchor != rid.lower():
+            problems.append(f"{rid} in {where} has the anchor {anchor!r}, expected {rid.lower()!r}")
         if len(cells) != len(header):
             problems.append(
                 f"{rid} in {where} has {len(cells)} cells, its header has {len(header)}"
@@ -142,11 +190,13 @@ def check_rows(table: dict, where: str, id_re: str, placeholder: str | None, pro
             good.append((rid, None))
             continue
         good.append((rid, dict(zip(header, cells, strict=True))))
+    if placeholders and len(table["rows"]) > 1:
+        problems.append(f"{where} has a placeholder row beside real rows; delete the placeholder")
     return good
 
 
 def is_date(text: str) -> bool:
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         return False
     try:
         date.fromisoformat(text)
@@ -155,7 +205,50 @@ def is_date(text: str) -> bool:
     return True
 
 
+def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> None:
+    """Check every `Blocks <ID>, <ID>` and `Blocked by <ID>, <ID>` both ways.
+
+    A clause ends its cell or its sentence (a period follows it). Any other spelling, such as
+    lowercase, a colon or "and", is a finding, so a link is never silently skipped.
+    """
+    ref = rf"{prefix}-{ID_NUMBER}"
+    clause = re.compile(rf"\b(Blocks|Blocked by) ({ref}(?:, {ref})*)(?=\.|$)")
+    links: dict[str, dict[str, list[str]]] = {}
+    for rid, cells in rows.items():
+        found: dict[str, list[str]] = {"Blocks": [], "Blocked by": []}
+        malformed = False
+        for cell in cells.values():
+            for m in clause.finditer(cell):
+                found[m.group(1)] += m.group(2).split(", ")
+            rest = clause.sub("", cell)
+            malformed |= re.search(r"\bblock(?:s|ed\s+by)\b", rest, re.I) is not None
+        if malformed:
+            problems.append(
+                f"{rid} has a Blocks or Blocked by that is not 'Blocks <ID>, <ID>' or "
+                "'Blocked by <ID>, <ID>' at the end of a cell or sentence"
+            )
+        links[rid] = found
+    for rid, found in links.items():
+        for target in found["Blocks"]:
+            if target not in open_ids:
+                problems.append(f"{rid} says it blocks {target}, which is not an open row")
+            elif target in links and rid not in links[target]["Blocked by"]:
+                problems.append(
+                    f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'"
+                )
+        for source in found["Blocked by"]:
+            if source not in open_ids:
+                problems.append(f"{rid} says it is blocked by {source}, which is not an open row")
+            elif source in links and rid not in links[source]["Blocks"]:
+                problems.append(
+                    f"{rid} says it is blocked by {source}, which has no matching 'Blocks {rid}'"
+                )
+
+
 def main(argv: list[str]) -> int:
+    # Findings quote file text, which may hold characters a Windows console code page lacks.
+    with contextlib.suppress(AttributeError, OSError, ValueError):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     if len(argv) < 3:
         print("usage: check_backlog.py <project> <PREFIX> [root]")
         return 2
@@ -198,7 +291,6 @@ def main(argv: list[str]) -> int:
 
     backlog = strip_comments(raw["backlog"])
     archive = strip_comments(raw["archive"])
-    id_re = rf"{ANCHOR}{prefix}-[1-9]\d*"
     rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
 
     # The backlog: each section by name, each table in the section it sits in.
@@ -232,22 +324,24 @@ def main(argv: list[str]) -> int:
                 problems.append(
                     f"section '{section}' has columns {table['header']}, expected {expected}"
                 )
-            found = check_rows(table, section, id_re, PLACEHOLDERS.get(section), problems)
+            placeholder = PLACEHOLDERS.get(section)
+            found = check_rows(table, section, prefix, placeholder, False, problems)
             rows += found
             if section not in ACTIVE:
                 continue
-            # Every active row needs a Done when, and a Blocked row its Since date.
+            # Every active row needs a Done when with words in it, and a Blocked row its Since.
             for rid, cells in found:
                 if cells is None:
                     continue
-                if not cells.get("Done when", "x"):
+                if not re.search(r"\w", cells.get("Done when", "x")):
                     problems.append(f"{rid} in {section} has no Done when")
                 if section == "Blocked" and not is_date(cells.get("Since", "2000-01-01")):
                     problems.append(f"{rid} in Blocked has no Since date (YYYY-MM-DD)")
     for required in REQUIRED:
         if required in names and required not in by_section:
             problems.append(f"section '{required}' has 0 tables, expected 1")
-    backlog_ids = {rid for rid, _ in rows}
+    open_ids = {rid for rid, _ in rows}
+    check_links({r: c for r, c in rows if c is not None}, open_ids, prefix, problems)
 
     # The archive: one table with the template's header (Release is optional), every row dated.
     archive_tables = parse_tables(archive, files["archive"].name, problems)
@@ -259,7 +353,7 @@ def main(argv: list[str]) -> int:
                 f"{files['archive'].name} has columns {table['header']}, "
                 f"expected {ARCHIVE_COLUMNS} (Release is optional)"
             )
-        found = check_rows(table, files["archive"].name, id_re, None, problems)
+        found = check_rows(table, files["archive"].name, prefix, None, True, problems)
         rows += found
         for rid, cells in found:
             if cells is not None and not is_date(cells.get("Closed", "2000-01-01")):
@@ -279,7 +373,7 @@ def main(argv: list[str]) -> int:
     for line in backlog.split("\n"):
         if not re.match(r"[\W_]*next[\W_]*id\b", line, re.I):
             continue
-        m = re.fullmatch(rf"Next ID: {prefix}-([1-9]\d*)\s*", line)
+        m = re.fullmatch(rf"Next ID: {prefix}-({ID_NUMBER})\s*", line)
         if m is None:
             problems.append(f"malformed Next ID line: {line.strip()!r}")
         else:
@@ -292,23 +386,14 @@ def main(argv: list[str]) -> int:
         highest = nums[-1] if nums else 0
         if int(next_ids[0]) <= highest:
             problems.append(f"Next ID {next_ids[0]} is not above the highest ID {highest}")
+        elif int(next_ids[0]) != highest + 1:
+            problems.append(
+                f"Next ID {next_ids[0]} should be {highest + 1}, one above the highest ID {highest}"
+            )
 
-    # Every "Blocks X" needs a matching "Blocked by" on X, both rows open in the backlog.
-    text_of = {
-        rid: " | ".join(cells.values())
-        for rid, cells in rows
-        if cells is not None and rid in backlog_ids
-    }
-    for rid, line in text_of.items():
-        for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
-            if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", text_of.get(target, "")):
-                problems.append(
-                    f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'"
-                )
-
-    for m in re.finditer(r'<a id="([^"]+)"></a>([A-Z]+-\d+)', archive):
+    for m in re.finditer(r'<a id="([^"]*)"></a>([A-Z]+-[0-9]+)', archive):
         if m.group(1) != m.group(2).lower():
-            problems.append(f"archive anchor {m.group(1)} does not match {m.group(2)}")
+            problems.append(f"archive anchor {m.group(1)!r} does not match {m.group(2)}")
 
     for p in problems:
         print(p)

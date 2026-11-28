@@ -1,6 +1,7 @@
 """Tests for check_backlog.py. Run: python -m pytest scripts/test_check_backlog.py"""
 
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ BLOCKED = (
 ARCHIVE_HEAD = (
     "| # | Closed | Item | What wrapped up | Shipped in | Release |\n|---|---|---|---|---|---|\n"
 )
-ARCHIVE = ARCHIVE_HEAD + "| XY-1 | 2026-01-01 | done | d | #1 | Unreleased |\n"
+ARCHIVE = ARCHIVE_HEAD + '| <a id="xy-1"></a>XY-1 | 2026-01-01 | done | d | #1 | Unreleased |\n'
 ROW_TWO = "| XY-2 | a | agent | S | d | n | it works |\n"
 ROW_NINE = "| XY-9 | b | agent | S | d | n | ok |\n"
 COMMENT_FINDING = "holds a table row"
@@ -391,7 +392,7 @@ def test_archive_renamed_header_is_a_finding(tmp_path):
 def test_archive_without_release_column_is_fine(tmp_path):
     archive = (
         "| # | Closed | Item | What wrapped up | Shipped in |\n|---|---|---|---|---|\n"
-        "| XY-1 | 2026-01-01 | done | d | #1 |\n"
+        '| <a id="xy-1"></a>XY-1 | 2026-01-01 | done | d | #1 |\n'
     )
     assert run(tmp_path, backlog(ready=ROW_TWO), archive=archive)[0] == 0
 
@@ -420,3 +421,158 @@ def test_unreadable_file_exits_2(tmp_path):
     (tmp_path / "p-notes.md").write_bytes(bytes([0xFF, 0xFE]) + b" not utf-8")
     code, out = run_script("p", "XY", tmp_path)
     assert code == 2 and "p-notes.md is not valid UTF-8" in out
+
+
+# Second pass: inputs that render one way and read another, and references that point nowhere.
+
+FULLWIDTH_TWO = chr(0xFF12)
+
+
+def test_unicode_digit_in_an_id_is_a_finding(tmp_path):
+    bad = "XY-1" + FULLWIDTH_TWO
+    code, out = run(tmp_path, backlog(ready=ROW_TWO + ROW_NINE.replace("XY-9", bad)))
+    assert code == 1 and f"a row in Ready to build has no valid ID: '{bad}'" in out
+
+
+def test_unicode_digit_in_next_id_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(next_id="XY-" + FULLWIDTH_TWO, ready=""))
+    assert code == 1 and f"malformed Next ID line: 'Next ID: XY-{FULLWIDTH_TWO}'" in out
+
+
+def test_pipeless_table_is_a_finding(tmp_path):
+    pipeless = "\nMore:\n\n# | Item\n---|---\nXY-1 | dup\n"
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, extra=pipeless))
+    assert code == 1 and "is a table row that does not start with '|'" in out
+
+
+def test_html_table_is_a_finding(tmp_path):
+    html = "\n<table><tr><td>XY-1</td></tr></table>\n"
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, extra=html))
+    assert code == 1 and "has an HTML table" in out
+
+
+def ready_rows(*descriptions):
+    return "".join(
+        f"| XY-{i} | a | agent | S | {d} | n | ok |\n" for i, d in enumerate(descriptions, start=2)
+    )
+
+
+def test_blocked_by_a_missing_id_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ready_rows("Blocked by XY-9")))
+    assert code == 1 and "XY-2 says it is blocked by XY-9, which is not an open row" in out
+
+
+def test_blocks_a_missing_id_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ready_rows("Blocks XY-9")))
+    assert code == 1 and "XY-2 says it blocks XY-9, which is not an open row" in out
+
+
+def test_blocked_by_without_blocks_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready_rows("d", "Blocked by XY-2")))
+    assert (
+        code == 1 and "XY-3 says it is blocked by XY-2, which has no matching 'Blocks XY-3'" in out
+    )
+
+
+def test_every_listed_id_is_checked(tmp_path):
+    rows = ready_rows("Blocks XY-3, XY-4", "Blocked by XY-2", "d")
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
+    assert code == 1 and "XY-2 says it blocks XY-4, which has no matching 'Blocked by XY-2'" in out
+    ok = ready_rows("Blocks XY-3, XY-4. Done", "Blocked by XY-2", "Blocked by XY-2")
+    assert run(tmp_path, backlog(next_id="XY-5", ready=ok))[0] == 0
+
+
+@pytest.mark.parametrize("bad", ["blocks XY-3", "Blocks: XY-3", "Blocks XY-3 and XY-4", "BLOCKS"])
+def test_variant_blocks_syntax_is_a_finding(tmp_path, bad):
+    rows = ready_rows(bad, "Blocked by XY-2", "Blocked by XY-2")
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
+    assert code == 1 and "XY-2 has a Blocks or Blocked by that is not" in out
+
+
+def hidden_at_end(text):
+    return text + "\n\n\n\n<!--\n| XY-5 | hidden | agent | S | d | n | x |\n-->\n"
+
+
+@pytest.mark.parametrize("odd", ["\x0c\x0c\x0c", "   "])
+def test_odd_line_breaks_do_not_hide_a_commented_row(tmp_path, odd):
+    text = hidden_at_end(backlog(ready=ROW_TWO.replace("| d |", f"| d{odd} |")))
+    code, out = run(tmp_path, text)
+    assert code == 1 and COMMENT_FINDING in out
+
+
+def test_comment_opener_in_a_code_span_is_not_a_comment(tmp_path):
+    text = backlog(ready=ROW_TWO).replace(
+        "Next ID: XY-3", "Use `<!--` here.\n\nNext ID: XY-1\n\nEnd with `-->`.\n\nNext ID: XY-3"
+    )
+    code, out = run(tmp_path, text)
+    assert code == 1 and "'Next ID' lines disagree" in out
+
+
+@pytest.mark.parametrize("opener", ["<!-->", "<!--->"])
+def test_empty_comment_closes_itself(tmp_path, opener):
+    text = backlog(ready=ROW_TWO).replace(
+        "Next ID: XY-3", f"{opener}\n\nNext ID: XY-1\n\n<!-- x -->\n\nNext ID: XY-3"
+    )
+    code, out = run(tmp_path, text)
+    assert code == 1 and "'Next ID' lines disagree" in out
+
+
+def test_next_id_far_above_the_highest_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(next_id="XY-50", ready=ROW_TWO))
+    assert code == 1 and "Next ID 50 should be 3, one above the highest ID 2" in out
+
+
+def test_empty_archive_anchor_is_a_finding(tmp_path):
+    archive = ARCHIVE.replace('id="xy-1"', 'id=""')
+    code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
+    assert code == 1 and 'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>' in out
+
+
+def test_archive_row_without_an_anchor_is_a_finding(tmp_path):
+    archive = ARCHIVE.replace('<a id="xy-1"></a>', "")
+    code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
+    assert code == 1 and 'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>' in out
+
+
+def test_wrong_backlog_anchor_is_a_finding(tmp_path):
+    ready = ROW_TWO.replace("| XY-2 |", '| <a id="xy-9"></a>XY-2 |')
+    code, out = run(tmp_path, backlog(ready=ready))
+    assert code == 1 and "XY-2 in Ready to build has the anchor 'xy-9', expected 'xy-2'" in out
+    ok = ROW_TWO.replace("| XY-2 |", '| <a id="xy-2"></a>XY-2 |')
+    assert run(tmp_path, backlog(ready=ok))[0] == 0
+
+
+def test_short_placeholder_row_is_a_finding(tmp_path):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, blocked="| | Nothing blocked |\n"))
+    assert code == 1 and "the placeholder row in Blocked has 2 cells, its header has 8" in out
+
+
+def test_placeholder_beside_a_real_row_is_a_finding(tmp_path):
+    placeholder = "| | Nothing blocked | | | | Waiting on: ... | | YYYY-MM-DD |\n"
+    code, out = run(tmp_path, backlog(blocked=placeholder + BLOCKED_ROW))
+    assert code == 1 and "Blocked has a placeholder row beside real rows" in out
+
+
+def test_non_cp1252_finding_prints_on_a_cp1252_console(tmp_path):
+    write_files(tmp_path, backlog(ready=ROW_TWO + ROW_NINE.replace("XY-9", "XY-" + chr(0x4E00))))
+    r = subprocess.run(
+        [sys.executable, str(SCRIPT), "p", "XY", str(tmp_path)],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    out = r.stdout.decode("utf-8", errors="replace")
+    assert r.returncode == 1 and "has no valid ID" in out and "Traceback" not in r.stderr.decode()
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~", "   ```"])
+def test_code_fence_is_a_finding(tmp_path, fence):
+    text = backlog(ready=ROW_TWO).replace("## Blocked\n", f"{fence}\n## Blocked\n", 1)
+    text = text.replace("## Ready to build\n", f"{fence}\n\n## Ready to build\n", 1)
+    code, out = run(tmp_path, text)
+    assert code == 1 and "starts a code fence, which can hide sections and rows" in out
+
+
+@pytest.mark.parametrize("dash", ["-", "...", chr(0x2014)])
+def test_punctuation_done_when_is_a_finding(tmp_path, dash):
+    code, out = run(tmp_path, backlog(ready=ROW_TWO.replace("it works", dash)))
+    assert code == 1 and "XY-2 in Ready to build has no Done when" in out
