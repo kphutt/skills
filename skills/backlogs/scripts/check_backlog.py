@@ -3,8 +3,8 @@
 Usage: check_backlog.py <project> <PREFIX> [root]
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
-tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501
-at 100 columns, so a repo can paste it in unchanged.
+tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
+and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
 """
 
 import re
@@ -92,7 +92,12 @@ def main(argv: list[str]) -> int:
 
     # Every active row needs a Done when (the last column, or the one before Since in Blocked).
     active = ("In progress", "Blocked", "Ready to build")
-    for sec in re.split(r"^## ", backlog, flags=re.M)[1:]:
+    sections = re.split(r"^## ", backlog, flags=re.M)[1:]
+    present = {sec.split("\n", 1)[0].strip() for sec in sections}
+    for required in (*active, "Needs definition"):
+        if required not in present:
+            problems.append(f"required section '{required}' is missing or renamed")
+    for sec in sections:
         name = sec.split("\n", 1)[0].strip()
         if name not in active:
             continue

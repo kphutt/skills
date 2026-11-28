@@ -1,9 +1,12 @@
 """Tests for check_backlog.py. Run: python -m pytest scripts/test_check_backlog.py"""
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).with_name("check_backlog.py")
 HEAD = (
@@ -138,7 +141,8 @@ def test_templates_followed_as_the_guide_says(tmp_path):
             text = text.replace(k, v)
         if kind == "backlog":
             text = text.replace("Next ID: DM-1", "Next ID: DM-2")
-            text = text.replace("| | Nothing in progress | | | | | |", first_row)
+            ready = "## Ready to build\n\n" + HEAD
+            text = text.replace(ready, ready + first_row + "\n")
         (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
     code, out = run_script("demo", "DM", tmp_path)
     assert code == 0, out
@@ -179,3 +183,27 @@ def test_comment_finding_does_not_hide_other_problems(tmp_path):
     stray = f"<!-- stray\n{ROW_NINE}-->\n"
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO + stray))
     assert code == 1 and COMMENT_FINDING in out and "Next ID 2 is not above" in out
+
+
+SECTIONS = ["In progress", "Blocked", "Ready to build", "Needs definition"]
+
+
+def drop_section(text, name):
+    return re.sub(rf"^## {name}\n.*?(?=^## |\Z)", "", text, flags=re.M | re.S)
+
+
+@pytest.mark.parametrize("name", SECTIONS)
+def test_renamed_required_section_is_a_finding(tmp_path, name):
+    text = backlog(ready=ROW_TWO).replace(f"## {name}\n", f"## {name} (renamed)\n")
+    code, out = run(tmp_path, text)
+    assert code == 1 and f"required section '{name}' is missing or renamed" in out
+    assert "clean" not in out
+
+
+@pytest.mark.parametrize("name", SECTIONS)
+def test_removed_required_section_is_a_finding(tmp_path, name):
+    text = drop_section(backlog(ready=ROW_TWO), name)
+    assert f"## {name}\n" not in text
+    code, out = run(tmp_path, text)
+    assert code == 1 and f"required section '{name}' is missing or renamed" in out
+    assert "clean" not in out
