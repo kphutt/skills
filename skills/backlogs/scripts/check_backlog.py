@@ -92,6 +92,7 @@ OUTSIDE_PR = re.compile(rf"\b(?:PRs?|pull\s+requests?)\b[\s:#-]*#?{_NUM}|/pull/{
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 # The optional Features section sits between the Next ID line and In progress. Its one table
 # groups open rows by the user-visible feature they serve. A row no feature lists is hardening.
+EM_DASH = chr(0x2014)
 FEATURES = "Features"
 FEATURE_COLUMNS = ["Feature", "Outcome a user notices", "Done when", "Rows"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
@@ -429,7 +430,7 @@ def check_features(
             listed[token] = listed.get(token, 0) + 1
         if sound and not open_ids.intersection(tokens):
             problems.append(
-                f"feature {name!r}: every listed row is archived — archive the feature if "
+                f"feature {name!r}: every listed row is archived {EM_DASH} archive the feature if "
                 "its Done when holds, or add the missing rows"
             )
     for name in repeated:

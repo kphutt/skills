@@ -1931,7 +1931,9 @@ def test_feature_with_every_row_archived_is_a_finding(tmp_path):
     assert_only(
         code,
         out,
-        "feature 'Search': every listed row is archived — archive the feature if its "
+        "feature 'Search': every listed row is archived "
+        + chr(0x2014)
+        + " archive the feature if its "
         "Done when holds, or add the missing rows",
     )
 
@@ -2001,7 +2003,18 @@ def test_features_cell_must_be_filled_in(tmp_path, column, blank):
 
 
 @pytest.mark.parametrize(
-    "rows", ["ZZ-2", "xy-2", "XY-2 and XY-1", "XY-2,", "XY-02", "2", "XY-2; XY-1"]
+    "rows",
+    [
+        "ZZ-2",
+        "xy-2",
+        "XY-2 and XY-1",
+        "XY-2,",
+        "XY-02",
+        "2",
+        "XY-2; XY-1",
+        "`XY-2`",
+        "[XY-2](#xy-2)",
+    ],
 )
 def test_features_rows_must_be_ids_with_the_prefix(tmp_path, rows):
     row = FEATURE_ONE.replace("XY-1, XY-2", rows)

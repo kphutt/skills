@@ -10,13 +10,13 @@ Use the kit's set: In progress, Blocked, Ready to build, Needs definition. Some 
 
 A flat list of one-PR rows hides which rows serve which feature a user would notice. When that matters, add one `## Features` section after the `Next ID` line and before In progress. A backlog without it stays valid.
 
-It holds exactly one table:
+It holds one table, with no second table in the section:
 
 | Feature | Outcome a user notices | Done when | Rows |
 |---|---|---|---|
-| Search | A visitor finds a page by typing a word | Typing a word on the search page lists the matching pages | `<PREFIX>-3, <PREFIX>-5` |
+| Search | A visitor finds a page by typing a word | Typing a word on the search page lists the matching pages | <PREFIX>-3, <PREFIX>-5 |
 
-- Feature is a short name, used once. Outcome is one sentence a user would notice. Done when is a check someone can run and see. Rows are comma-separated IDs with this backlog's prefix, each in the backlog or the archive, each under one feature only. Every cell is filled in.
+- Feature is a short name, used once. Outcome is one sentence a user would notice. Done when is a check someone can run and see. Rows are comma-separated plain IDs with this backlog's prefix (no backticks or links), each in the backlog or the archive, each under one feature only. Every cell is filled in.
 - There is no `Part of` column on the rows. The feature's Rows cell is the one home for that fact.
 - An open row that no feature lists is hardening (proofs, docs, process). Hardening is the default and is never a named group.
 - A feature is archived when its Done when holds. Row order still decides what is next. A feature whose listed rows are all archived is a finding: archive the feature if its Done when holds, or add the missing rows. Delete the section when no feature is open.
@@ -212,7 +212,7 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 15. No row sits in Blocked that reads "blocked, then only if X": that is a decision, not a wait, so it belongs in Needs definition with Who set to the person who decides. Manual.
 16. A row set to `maintainer` only for a policy decision that `AGENTS.md` or a decision record already settles is set back to `agent`. Manual.
 17. Each claim about third-party source code cites the file and line at a named version, and the cited file shows it. Manual.
-18. If a `## Features` section is present, it sits after the `Next ID` line and before In progress, holds exactly one table with the columns `Feature`, `Outcome a user notices`, `Done when` and `Rows`, and has at least one row. Every cell is filled in, every listed ID has the backlog's prefix and is in the backlog or the archive, no ID is listed twice, and no feature name repeats. A feature whose listed rows are all archived is a finding. A missing section passes. Whether an Outcome is something a user would notice and a Done when is runnable is manual. Script.
+18. If a `## Features` section is present, it sits after the `Next ID` line and before In progress, holds one table with the columns `Feature`, `Outcome a user notices`, `Done when` and `Rows`, and has at least one row. Every cell is filled in, every listed ID has the backlog's prefix and is in the backlog or the archive, no ID is listed twice, and no feature name repeats. A feature whose listed rows are all archived is a finding. A missing section passes. Whether an Outcome is something a user would notice and a Done when is runnable is manual. Script.
 
 Known limits of the script. Any first line of `---` opens a frontmatter block, so a Markdown rule on line 1 with another `---` before line 40 moves the marker window down to follow it. The PR-citation check reads the spellings in audit item 14 only: a PR named some other way, such as "the contributor's patch", passes. It checks shape, not content, and its sentence cap is built to miss rather than to over-flag. It flags only a row that is both long (over 200 characters) and multi-sentence, so a short row with three sentences passes, and the strict two-sentence rule is checked in the audit. A sentence that ends after a word of one or two letters ("it."), starts in lowercase, or is split by a line break is not counted, so some Descriptions over the cap pass. It does not check that Item and Who hold real values (an empty cell passes), that a Done when is a check someone can run (it only needs a word), or that a Since date is in the past. It also checks structure written in good faith, not hostile input: a regex reader can't match a Markdown renderer exactly. It reads an escaped `\<!--`, or a `<!--` in an indented code block, as a comment; a backtick inside a comment that starts a line can confuse its code-span masking; it does not look inside `<pre>` blocks; it accepts a row that links to itself both ways; and it does not catch look-alike letters, such as a Cyrillic `е`, in a `Next ID` line.
 
@@ -223,8 +223,7 @@ Each of the three files starts with one marker line, `<!-- backlog-format: 3 -->
 - Version 1: the layout before this marker existed. An Effort column in every open table, and the "How this file works" rules block above the tables. Files in this layout have no marker, so the script reports it missing.
 - Version 2: no Effort column, the rules block last with a link to it at the top, and a two-sentence cap on a Description. An outside PR held a row in In progress by its issue reference and a `PR #N` citation in the Item cell.
 - Version 3: the script fails an In progress Item cell that cites `PR #N`. Outside PRs stay off the board. In progress holds only our own open PRs that carry `Closes: <PREFIX>-NN`. A contributor's PR never edits a row while it is open. At merge the maintainer's squash message adds the `Closes:` line, and the next sync archives the row and credits the @handle.
-
-- No bump for the optional `## Features` section. A file without it passes, so every version 3 file still passes and the version stays 3. Adding the section makes the script take more files, not fewer.
+- No bump for the optional `## Features` section. A file without it passes, so every version 3 file still passes and the version stays 3. Adding the section makes the script take more files, not fewer. A backlog that has the section needs this version of the script or a later one, since an older copy reads its table as outside the open sections.
 
 The rule: bump the version only for a change that makes an old file fail the script. A wording change to the rules block, such as the Who bullet, needs no bump; a repo that already adopted the kit copies the new bullet into its own rules block by hand.
 
