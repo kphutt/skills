@@ -10,6 +10,7 @@ Three files per repo, named for the project: `<project>-backlog.md` (open work),
 - After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused. The prefix is two or three capital letters.
 - Position is the order. Sections are status: In progress, Blocked, Ready to build, Needs definition.
 - The files are public: no private links, personal data or local paths.
+- A Description is at most two sentences. A Next step names a condition to check, not a snapshot. Each file keeps its `<!-- backlog-format: 2 -->` line.
 
 Details and moving an old backlog in: [README.md](README.md).
 

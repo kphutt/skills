@@ -27,6 +27,8 @@ They are named after the project so they stay findable when several repositories
 9. Seeding. A backlog PR from `main` may add or re-plan many rows at once, for example to turn design docs into a plan. It follows every other rule.
 10. Public. The files are public. They never hold an unfixed security issue, a private link, personal data or a local path. People appear only by @handle. A reported vulnerability goes to GitHub's private vulnerability reporting, not a row. A row never points at a private tracker item, not even unnamed ("see the private ticket"): it stands on its own, and the private item stays private.
 11. Asking for work. Outsiders open an issue. An accepted issue becomes a row that cites the issue number.
+12. Row bar. A Description is at most two sentences, what and why, with detail in the linked issue or decision record. A Next step names the condition to check, not a snapshot ("update the branch if it conflicts", not "it is behind main"). The script checks the two-sentence cap. The condition rule is an audit item.
+13. Format. Each of the three files carries one `<!-- backlog-format: 2 -->` line near the top. The check script fails a missing, malformed or unknown version. See [Format versions](HOW-TO-START.md#format-versions).
 
 ## The check script
 
