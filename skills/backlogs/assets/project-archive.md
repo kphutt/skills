@@ -1,3 +1,4 @@
+<!-- backlog-format: 2 -->
 # <project> archive
 
 Closed work, newest first. Open work is in [<project>-backlog.md](<project>-backlog.md). Written only by the backlog step.

@@ -32,11 +32,11 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
    - The name is the project name as it appears in the repo URL, so the files are `<project>-backlog.md`, `<project>-archive.md` and `<project>-notes.md`.
    - The prefix is two or three capital letters. Check it is free in the tree and in issue and PR text (`gh search issues` and `gh search prs` for the prefix). The tree check: `git grep -nE '\b<PREFIX>-[0-9]+' $(git for-each-ref --format='%(refname)' refs/remotes)` must print nothing. Requirement IDs, decision record numbers and words like `SHA-256` count as taken.
    - Never reuse the prefix of a private tracker, and never borrow a real prefix for an example ID. Use `<PREFIX>-12` in examples.
-2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, its lowercase form `<prefix>`, `<owner>` and `<repo>`. Delete the placeholder rows (the empty "Nothing in progress" and "Nothing blocked" rows) once a real row sits in the table. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to Ready to build. It starts there, not in In progress, because In progress mirrors open PRs that carry a `Closes:` line, and the setup PR closes nothing. The seeding PR carries `Closes: <PREFIX>-1`, so the first backlog step moves the row to In progress while that PR is open:
+2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, its lowercase form `<prefix>`, `<owner>` and `<repo>`. Keep the `<!-- backlog-format: 2 -->` line at the top of each file; the check script fails without it (see [Format versions](#format-versions)). Delete the placeholder rows (the empty "Nothing in progress" and "Nothing blocked" rows) once a real row sits in the table. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to Ready to build. It starts there, not in In progress, because In progress mirrors open PRs that carry a `Closes:` line, and the setup PR closes nothing. The seeding PR carries `Closes: <PREFIX>-1`, so the first backlog step moves the row to In progress while that PR is open:
 
-   | # | Item | Who | Effort | Description | Next step | Done when |
-   |---|---|---|---|---|---|---|
-   | <PREFIX>-1 | Start the backlog | agent | M | The three files, seeded with the open work. | Merge the seeding PR | The Check at the end of this page passes |
+   | # | Item | Who | Description | Next step | Done when |
+   |---|---|---|---|---|---|
+   | <PREFIX>-1 | Start the backlog | agent | The three files, seeded with the open work. | Merge the seeding PR | The Check at the end of this page passes |
 
 3. **Register the files with the repo's own rules, by searching, not from a fixed list.** A new root doc often has to join several lists. Grep every test and config file for where an existing root doc such as `README.md` or `CHANGELOG.md` is named, and for the directory and glob the new files fall under. Add the new files in each place that turns up. Typical places: a docs index or a test that classifies every Markdown file; a package include list (if a shipped doc links to the backlog, ship the backlog too or use an absolute URL); a mutation tool's copy list; workflow path filters; link, spell and prose checkers; line-ending rules. Add the new prefix to the repo's allowed public ticket-ID prefixes, since its ID scanner may flag it. In your own new tests, avoid test constants that end in digits (such as a name like `ROW2`). Also avoid made-up IDs that look like ticket IDs. Never change directory inside a test: run the script as a subprocess with its own working directory, and decode its output explicitly as UTF-8. A failing full test run after the first edit is the fastest way to find each list you missed. Then run the full test suite before opening the PR.
 4. **Write the PR format where every contributor reads it.**
@@ -104,10 +104,10 @@ When the rows are drafted, run the private-terms scan and a company-name check o
 | Old field | Backlog |
 |---|---|
 | Title | Item, rewritten |
-| Body | A one-line Description. The body itself is not copied |
+| Body | A Description of at most two sentences ([the row bar](#the-row-bar)). The body itself is not copied |
 | A runnable check | Done when. With none, the row goes in Needs definition |
 | Priority | Row order only. Highest first, ties by created date, oldest first. There is no priority column |
-| Estimate | Effort, or `?` |
+| Estimate | Dropped. Row order and Who already carry what it would inform |
 | Blocked, waiting on a person | Blocked, with Since set to the date it started waiting, if known, else today |
 | Needs a person (a secret, an account setting, a call on taste) | Who `maintainer` |
 | Anything an agent may pick up | Who `agent` |
@@ -137,6 +137,11 @@ A private repo that will go public often has a going-public checklist and a pile
 3. Keep only forward work in the open tables.
 4. Run the repo's full-history public-readiness scan. If history is kept, the old checklist stays in history, so the history decision has to accept it, or the checklist never enters the repo in the first place. Keeping it out from the start is the cheaper choice.
 
+## The row bar
+
+- A Description is at most two sentences: what the item is and why it matters. The detail lives in the linked issue or decision record, or in the notes file when the row has neither, never in the row. The strict two-sentence rule is a written rule, checked in the audit. The script flags only a Description that is both longer than 200 characters and counts three or more sentences. It counts a full stop as a sentence end only after a word of three or more letters that is not a known abbreviation (titles, months, weekdays, reference words).
+- A Next step names the condition to check, not a snapshot of today. Write "update the branch if it conflicts with main", not "it is behind main": the first stays true when `main` moves, the second goes stale the next day. No script can tell the two apart, so this is an audit item (below), not a check.
+
 ## Audit an existing backlog
 
 Run this when you inherit a backlog or suspect one has drifted. Items marked script are checked by `scripts/check_backlog.py`. The rest are manual.
@@ -151,8 +156,22 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 8. Links between open rows are written `Blocks <PREFIX>-3, <PREFIX>-4` or `Blocked by <PREFIX>-2`, exactly so: capital B, a comma-separated list, and the clause ends its cell, its sentence or its brackets. Every link goes both ways (a `Blocks X` on A needs `Blocked by A` on X, and the reverse), and every ID it names is an open row. A link-like word followed by an ID in any other spelling, such as lowercase, a colon, "and", `Blocked-by`, `Blocked on` or `Depends on`, is a finding. The word alone, as in "code blocks", is plain prose. Script.
 9. Every section's columns match the template's, in its order (Blocked adds Since), with a separator row under the header and the header's number of cells in every row. Columns are read by header name, so a short row is a finding, never a read of the wrong column. Every active row (In progress, Blocked, Ready to build) has a Done when, and every Blocked row a Since date. Every row has a valid ID with ASCII digits, except the template's two placeholder rows, which stay in their own sections, have the full row of cells and are deleted once a real row joins them. Every archive row's ID carries its anchor, `<a id="<prefix>-12"></a>`; a backlog row may carry one, and then it must match too. Each required section appears once with one table, and a table anywhere else is a finding. The archive has exactly one table, with the template's header (Release is optional), and every archive row a Closed date. Every table line starts with `|`: a table without leading pipes, an HTML `<table>`, an indented table line, a line that runs on from a table without a blank line, and a code fence are findings, as are empty files. Script.
 10. No HTML comment holds a table row unless it opens with `<!-- sample`, and none touches a table, since a stray `<!--` closed by a later `-->` hides the rows between them. A sample row set apart only by blank lines could look the same as a hidden real row, so the marker makes it explicit. The marker must sit on the comment's opening line, after at most spaces or tabs. Older sample comments that open a plain `<!--` and put "Sample" on the next line must be changed to open `<!-- sample`. A comment that never closes is a finding. `<!--` inside a code span is not a comment, and `<!-->` closes itself, as Markdown renders them. Script.
+11. Every Description is at most two sentences. Script.
+12. Every Next step names a condition to check, not a snapshot of today ("update the branch if it conflicts", not "it is behind main"). Manual.
+13. Each of the three files has exactly one `<!-- backlog-format: N -->` line in its first five lines, and N is a version the script supports. Script.
 
-Known limits of the script. It checks shape, not content: it does not check that Item, Who and Effort hold real values (an empty cell passes), that a Done when is a check someone can run (it only needs a word), or that a Since date is in the past. It also checks structure written in good faith, not hostile input: a regex reader can't match a Markdown renderer exactly. It reads an escaped `\<!--`, or a `<!--` in an indented code block, as a comment; a backtick inside a comment that starts a line can confuse its code-span masking; it does not look inside `<pre>` blocks; it accepts a row that links to itself both ways; and it does not catch look-alike letters, such as a Cyrillic `е`, in a `Next ID` line.
+Known limits of the script. It checks shape, not content, and its sentence cap is built to miss rather than to over-flag. It flags only a row that is both long (over 200 characters) and multi-sentence, so a short row with three sentences passes, and the strict two-sentence rule is checked in the audit. A sentence that ends after a word of one or two letters ("it."), starts in lowercase, or is split by a line break is not counted, so some Descriptions over the cap pass. It does not check that Item and Who hold real values (an empty cell passes), that a Done when is a check someone can run (it only needs a word), or that a Since date is in the past. It also checks structure written in good faith, not hostile input: a regex reader can't match a Markdown renderer exactly. It reads an escaped `\<!--`, or a `<!--` in an indented code block, as a comment; a backtick inside a comment that starts a line can confuse its code-span masking; it does not look inside `<pre>` blocks; it accepts a row that links to itself both ways; and it does not catch look-alike letters, such as a Cyrillic `е`, in a `Next ID` line.
+
+## Format versions
+
+Each of the three files starts with one marker line, `<!-- backlog-format: 2 -->`. The number is a plain integer. The script holds the set of versions it supports and fails a missing marker, a malformed one, a second one, one past the first five lines and an unknown version.
+
+- Version 1: the layout before this marker existed. An Effort column in every open table, and the "How this file works" rules block above the tables. Files in this layout have no marker, so the script reports it missing.
+- Version 2: no Effort column, the rules block last with a link to it at the top, and a two-sentence cap on a Description.
+
+The rule: bump the version only for a change that makes an old file fail the script. A change old files still pass, such as a new wording in the rules block, needs no bump.
+
+To go from version 1 to 2: delete the Effort header, separator cell and cell in every open table and placeholder row, move the rules block to the end of the backlog and link to it from the top, trim any Description over two sentences, and add the marker line to all three files. Then upgrade the repo: copy the new `scripts/check_backlog.py` over the repo's copy, then update the three files and their markers in the same PR, so the gate never runs a script that disagrees with the files. Running `--help` prints which kit the script came from.
 
 ## Releases and contributors
 

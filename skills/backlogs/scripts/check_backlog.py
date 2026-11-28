@@ -25,6 +25,10 @@ is an error. Every file named, by the variable or by the option, adds to `--priv
 refused. An unreadable file or a bad line exits 2. A finding from a file entry names the file
 line and never prints the pattern or the text it matched.
 
+Each of the three files must carry one `<!-- backlog-format: N -->` line in its first five
+lines, with N in SUPPORTED_FORMATS. A Description may hold at most two sentences. `--help` prints
+the kit version.
+
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
 separator rows, each row's cell count, each row's ID and anchor, the Next ID line, the
@@ -49,7 +53,32 @@ from pathlib import Path
 
 ID_NUMBER = r"[1-9][0-9]*"  # ASCII only: `\d` also matches fullwidth and other digits
 ANCHORED_ID = r"(?:<a id=\"([^\"]*)\"></a>)?({prefix}-" + ID_NUMBER + ")"
-OPEN_COLUMNS = ["#", "Item", "Who", "Effort", "Description", "Next step", "Done when"]
+OPEN_COLUMNS = ["#", "Item", "Who", "Description", "Next step", "Done when"]
+# The layout version each of the three files declares in a `<!-- backlog-format: N -->` line.
+# Bump it only for a change that makes an old file fail this script. 1 was the layout with an
+# Effort column and the rules block above the tables; 2 drops Effort and puts the rules last.
+SUPPORTED_FORMATS = {2}
+KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
+FORMAT_MARKER = re.compile(rf"<!-- backlog-format: ({ID_NUMBER}) -->")
+FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
+FORMAT_WINDOW = 5  # the marker must sit within the first lines of the file
+# A Description holds at most this many sentences; the rest belongs in the linked issue or ADR.
+MAX_SENTENCES = 2
+# A full stop ends a sentence only after a word of at least MIN_WORD letters that is not one of
+# these. Fail safe: "U.S.", "p.m." and "No." are never counted, so a good row is never flagged,
+# and a short word such as "it." before a new sentence is an accepted miss.
+MIN_WORD = 3
+SHORT_ABBREVIATIONS = {
+    *("etc", "approx", "inc", "ltd", "fig", "corp", "est", "dept", "ave"),
+    *("mrs", "prof", "gen", "sen", "rep", "gov", "capt", "sgt", "col", "rev", "hon"),
+    *("jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"),
+    *("mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"),
+    *("sec", "vol", "ver", "ref", "esp", "incl", "avg", "min", "max"),
+}
+# Only a Description longer than this is flagged, whatever its punctuation: a short row is never
+# a false positive, and a row that is really long still is.
+MIN_FLAG_CHARS = 200
+SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
@@ -107,6 +136,50 @@ PRIVATE_POINTER = re.compile(
     r")\b",
     re.I,
 )
+
+
+def check_format(raw: str, name: str, problems: list[str]) -> None:
+    """Every kit file declares its layout version once, near the top, in the one allowed form."""
+    want = f"`<!-- backlog-format: {max(SUPPORTED_FORMATS)} -->`"
+    raw = mask_code_spans(raw.removeprefix("﻿"))  # a BOM is not part of the marker line
+    lines = [ln.rstrip("\r") for ln in raw.split("\n")]
+    found = [(i, ln) for i, ln in enumerate(lines, start=1) if FORMAT_LIKE.search(ln)]
+    if not found:
+        problems.append(f"{name}: backlog-format marker missing: add {want} near the top")
+        return
+    if len(found) > 1:
+        problems.append(f"{name}: {len(found)} backlog-format markers, expected exactly 1")
+        return
+    line_no, line = found[0]
+    m = FORMAT_MARKER.fullmatch(line)
+    if m is None:
+        problems.append(f"{name}: malformed backlog-format marker {line.strip()!r}; write {want}")
+    elif int(m.group(1)) not in SUPPORTED_FORMATS:
+        problems.append(
+            f"{name}: unknown backlog format {m.group(1)}; this script supports "
+            f"{sorted(SUPPORTED_FORMATS)}. Re-sync the script or the files from the same kit"
+        )
+    elif line_no > FORMAT_WINDOW:
+        problems.append(
+            f"{name}: backlog-format marker is on line {line_no}; "
+            f"move it into the first {FORMAT_WINDOW} lines"
+        )
+
+
+def sentence_count(text: str) -> int:
+    """Count sentences in a cell, ignoring links, code spans and doubtful full stops."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = CODE_SPAN.sub(" x ", text)
+    if not text.strip():
+        return 0
+    ends = 1
+    for m in SENTENCE_END.finditer(text):
+        if text[m.start()] == ".":
+            word = re.search("[A-Za-z]+$", text[: m.start()])
+            if not word or len(word[0]) < MIN_WORD or word[0].lower() in SHORT_ABBREVIATIONS:
+                continue
+        ends += 1
+    return ends
 
 
 def mask_code_spans(text: str) -> str:
@@ -499,7 +572,9 @@ def load_private_file(path: str, label: str, opts: dict, root: Path) -> str | No
     return None
 
 
-HELP = """usage: check_backlog.py <project> <PREFIX> [root] [options]
+HELP = f"""{KIT_VERSION}
+
+usage: check_backlog.py <project> <PREFIX> [root] [options]
 
 Checks <project>-backlog.md, <project>-archive.md and <project>-notes.md in [root] (default .).
 Exit 0 when clean, 1 on findings, 2 on a usage or input error.
@@ -683,6 +758,8 @@ def main(argv: list[str]) -> int:
                 f"{p.name}: the HTML comment at line {line_no} never closes, which hides "
                 "everything after it"
             )
+    for k, p in files.items():
+        check_format(raw[k], p.name, problems)
     for k in ("backlog", "archive"):
         for line_no in comments_hiding_rows(raw[k]):
             problems.append(
@@ -730,6 +807,16 @@ def main(argv: list[str]) -> int:
             placeholder = PLACEHOLDERS.get(section)
             found = check_rows(table, section, prefix, placeholder, False, problems)
             rows += found
+            for rid, cells in found:
+                if (
+                    cells is not None
+                    and len(cells.get("Description", "")) > MIN_FLAG_CHARS
+                    and sentence_count(cells.get("Description", "")) > MAX_SENTENCES
+                ):
+                    problems.append(
+                        f"{rid} in {section} has a Description of more than "
+                        f"{MAX_SENTENCES} sentences; move the detail to the issue or ADR"
+                    )
             if section not in ACTIVE:
                 continue
             # Every active row needs a Done when with words in it, and a Blocked row its Since.
