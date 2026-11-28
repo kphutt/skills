@@ -9,8 +9,9 @@ Each option may repeat, and `--option=value` works too. Any other argument is an
 never has to write them down. One entry per line, `id:REGEX` or `host:HOST`; blank lines and
 lines starting with `#` are skipped; the file is read as UTF-8 and a BOM is ignored. Without the
 option, the path comes from the `CHECK_BACKLOG_PRIVATE_FILE` environment variable. The file adds
-to `--private-id` and `--private-host`. A file inside the checked repo is refused. An unreadable file or a bad line exits 2. A finding from
-a file entry names the file line and never prints the pattern or the text it matched.
+to `--private-id` and `--private-host`. A file inside the checked repo is refused. An
+unreadable file or a bad line exits 2. A finding from a file entry names the file line and
+never prints the pattern or the text it matched.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
