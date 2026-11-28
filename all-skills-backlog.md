@@ -13,27 +13,26 @@ Reviewed 2026-11-27. This repo is a set of AI skills that work in any AI tool, e
 
 ## Next
 
-Review and merge [#1](https://github.com/kphutt/skills/pull/1), so the make-public readiness script never calls a scrub it skipped clean. Then row 12.
+All-skills row 12: write the four specs the v0.1 plan needs before any build work.
 
 ## Board
 
-The order of the rows is the order of the work: the next item is the top row that is not waiting. A row's number is a permanent ID, never reused, so links to it stay right when rows move.
+The order of the rows is the order of the work: the next item is the top row that is not waiting. A row's number is a permanent ID, never reused, so links to it stay right when rows move. The ship-text backlog numbers its own rows, so a reference always names the backlog: "all-skills row 3" or "ship-text row 3".
 
 A row is ready when its spec is written and reviewed and its Done when is a check that can run. An agent may then pick it up unattended. A row that is not ready says what it waits on.
 
 | # | Item | Ready | Waits on | Done when |
 |---|---|---|---|---|
-| 10 | Stop the make-public readiness script from printing "clean" for a scrub it had nothing to search for, and give the script its first tests | in review, [#1](https://github.com/kphutt/skills/pull/1) | a merge | the tests pass, and some of them fail against the old script |
-| 12 | Write the four specs the v0.1 plan needs before any build work: rows 2 and 4 here, and ship-text rows 3 and 11 ([v0.1 plan](docs/plans/ship-text-v0.1-release.md), step 1) | yes | nothing | each spec is in `docs/designs/`, and none of those four rows still waits on a spec |
-| 11 | Check every commit before it is made: a pre-commit config that runs the full-history secret scan and the readiness script, so history meets the public bar from now on (v0.1 plan, step 0). The private terms file's path comes from an environment variable, and the check refuses the commit while it is unset | yes | nothing | a commit that adds a private path, a personal email or a test secret is refused, and so is one run without the private terms file |
-| 13 | Move ship-text into this repo: its `SKILL.md`, its round script and its lint styles, with private paths, incident references and tracker IDs removed (v0.1 plan, step 7). The test set stays out until each case is rewritten | no | row 11, so nothing private lands in history before the gate exists | the files are here, and the readiness script and the secret scan are clean on full history |
-| 1 | Package once, install anywhere: one folder per skill in the open Agent Skills format, the version in its `metadata` field, and a format check on every push (v0.1 plan, step 2) | no | row 13, and a trial that loads one unchanged folder in two AI tools | ship-text installs with one command in two AI tools |
+| 12 | Write the four specs the v0.1 plan needs before any build work: all-skills rows 2 and 4, and ship-text rows 3 and 11 ([v0.1 plan](docs/plans/ship-text-v0.1-release.md), step 1) | yes | nothing | each spec is in `docs/designs/`, and none of those four rows still waits on a spec |
+| 11 | Check every commit before it is made: a pre-commit config that runs the full-history secret scan and the readiness script, so history meets the public bar from now on (v0.1 plan, step 0). The private terms file's path comes from an environment variable, and the check refuses the commit while it is unset | in review, [#4](https://github.com/kphutt/skills/pull/4) | a merge | a commit that adds a private path, a personal email or a test secret is refused, and so is one run without the private terms file |
+| 13 | Move ship-text into this repo: its `SKILL.md`, its round script and its lint styles, with private paths, incident references and tracker IDs removed (v0.1 plan, step 7). The test set stays out until each case is rewritten | no | all-skills row 11, so nothing private lands in history before the gate exists | the files are here, and the readiness script and the secret scan are clean on full history |
+| 1 | Package once, install anywhere: one folder per skill in the open Agent Skills format, the version in its `metadata` field, and a format check on every push (v0.1 plan, step 2) | no | the plan's trial: load one unchanged, valid folder in two AI tools and run it. A kit already in this repo can be that folder, so the trial does not wait for ship-text to move in | one kit installs with one command in two AI tools. ship-text uses the same layout when it moves in (all-skills row 13) |
 | 14 | Give readme-format, backlogs, comments and release-notes the component shape that make-public uses. Each whole kit is one component, with one Needs, Adds, Check and When to use it block near the top | yes | nothing | each of the four READMEs has that block |
 | 15 | Store every text file with LF line endings: add a `.gitattributes`. Three make-public files are stored with CRLF today | yes | nothing | `git ls-files --eol` shows `i/lf` for every text file |
 | 16 | Make the backlogs kit agree with itself: its rules say every open table has the same columns, but its Blocked table adds a Since column | yes | nothing | the rule and the template say the same thing |
 | 17 | Reword make-public's license text as advice to the reader. "The choice is still open" reads as if the kit's author has not decided, when the kit means the reader should pick | yes | nothing | the LICENSE component and "Choosing the license" tell the reader to pick one and record why |
-| 2 | Write the checklist every skill must pass: a README that opens with a before and after, a status line, tests, a measured result and a license | no | a spec (row 12) | the checklist exists and ship-text passes it |
-| 4 | Keep one version number per skill, and fail a test when any file that states it differs | no | a spec (row 12) | a mismatched version fails the test suite |
+| 2 | Write the checklist every skill must pass: a README that opens with a before and after, a status line, tests, a measured result and a license | no | a spec (all-skills row 12) | the checklist exists and ship-text passes it |
+| 4 | Keep one version number per skill, and fail a test when any file that states it differs | no | a spec (all-skills row 12) | a mismatched version fails the test suite |
 | 3 | Write commit messages that report what was done, what it could not do, what comes next and the version, with typed commits such as `feat:` and `fix:`. The release-notes kit already sends commit messages to this skill | no | a spec | the commit check rejects a message missing any of the four |
 | 5 | Flag a stale backlog: fail a check when a Reviewed date is more than 30 days old | no | a spec | the check runs on every push |
 | 9 | Measure each skill against no skill at all: run the train and dev cases with and without it, and tune its description so it starts when it should. Anthropic's open-source skill-creator runs the benchmark during development only, so users never need it | no | a spec, and enough cases in ship-text row 9 | a report shows each skill's score with and without it, and how often it started on the prompts that should start it. A test fails if any published skill file depends on the benchmark tool |
@@ -55,6 +54,7 @@ Only the maintainer can answer these. Answer them before an unattended run, so t
 
 Newest first. Older entries move to `archive/done-YYYY-MM.md`, one file per month.
 
+- 2026-11-27: all-skills row 10, the make-public readiness script no longer reports a scrub it skipped as clean. Merged as [#1](https://github.com/kphutt/skills/pull/1) (f2b6b35).
 - 2026-11-27: decisions D to G settled. D: the commit gate reads the private terms file's path from an environment variable and refuses a commit while it is unset. E: ship-text's reviewers run inside the user's own AI tool. F: each guide or template kit is one component. G: this repo moves to its own backlogs kit during v0.1.
-- 2026-11-26: five kits imported from drafts: make-public, readme-format, backlogs, comments and release-notes. This closes row 8 (build the second skill) and decision C (which skill comes second).
+- 2026-11-26: five kits imported from drafts: make-public, readme-format, backlogs, comments and release-notes. This closes all-skills row 8 (build the second skill) and decision C (which skill comes second).
 - 2026-11-26: the repo is named `skills` and licensed MIT, which closes decisions A and B.

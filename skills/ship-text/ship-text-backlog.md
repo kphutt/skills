@@ -6,9 +6,11 @@ ship-text takes a draft of public text, such as a pull request body, a release n
 
 ## Next
 
-Prove every claim, the first row. In real use, every false sentence that got through was a claim nobody had run against the code.
+Prove every claim, ship-text row 1. In real use, every false sentence that got through was a claim nobody had run against the code.
 
 ## Board
+
+The rows here are ship-text rows. A reference to the repo-wide backlog says "all-skills row N".
 
 A row is ready when its spec is written and reviewed and its Done when is a check that can run. An agent may then pick it up unattended. A row that is not ready says what it waits on.
 
@@ -19,18 +21,18 @@ A row is ready when its spec is written and reviewed and its Done when is a chec
 | 3 | Report a skipped reviewer in the first line of the report | no | a spec | a run with a missing reviewer cannot open with a clean summary |
 | 4 | Review the edits made after the last round | no | a spec | the report shows a review of each late edit, or lists it as unreviewed |
 | 5 | Set a length budget for each kind of text | no | a spec | the lint flags a draft over its budget |
-| 6 | Run reviewers inside the user's own AI tool, with outside tools as optional extras | no | a spec | a run with no outside tools installed still gets two reviews |
+| 6 | Run reviewers inside the user's own AI tool, with outside tools as optional extras. The spec is step 3 of the [v0.1 plan](../../docs/plans/ship-text-v0.1-release.md) | yes | nothing | a run with no outside tools installed still gets two reviews |
 | 7 | Stop counting a code-blind reviewer's unchecked claims as findings | no | decision B | a round with only unchecked claims can end clean, and the claims appear in the proof table |
 | 8 | Merge the 53 playbook rules into fewer | no | decision C | the playbook is shorter and every test case still scores the same or better |
 | 9 | Score the skill against its bars | no | more cases: 20 fix and 15 keep per scoring set, from 8 or more threads | a scored result is published with the test set it used |
-| 10 | Publish the skill | no | the shared repo in the cross-skill backlog | it installs with one command |
+| 10 | Publish the skill | no | the shared repo in the all-skills backlog | it installs with one command |
 | 11 | Treat every draft as public, as a check that is always on. Flag personal email addresses, other personal data, private paths, tracker references and the names of private people. The one exception is the operator's own content in a repo he has named private by design | no | a spec | each kind of leak in a test draft is flagged, and the exception case passes |
 
 ## Decisions needed
 
 Answer these before an unattended run, so the agent never stops to ask.
 
-- B. Should a reviewer that cannot see the code count its unchecked claims as findings? Recommended: no. The proof step in row 1 checks them instead.
+- B. Should a reviewer that cannot see the code count its unchecked claims as findings? Recommended: no. The proof step in ship-text row 1 checks them instead.
 - C. Should the playbook drop from 53 rules to fewer, merged rules? Recommended: yes, because a reviser applies only the rules it remembers.
 
 ## Not doing
