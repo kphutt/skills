@@ -1,0 +1,167 @@
+# Starting a backlog
+
+How to give a repository its three backlog files, whether the project is new or already has work tracked somewhere else. The rules for keeping the files once they exist are in the [README](README.md). This page covers the first day.
+
+## Section names
+
+Use the kit's set: In progress, Blocked, Ready to build, Needs definition. Some older backlogs use other names, such as Research for the last one. Rename them to the kit's set when you adopt this guide, so the check script and the backlog step find the same sections everywhere. The kit's template keeps Research only as an optional extra section.
+
+## Pick your path
+
+| The repository | It tracks work today in | Path | What stays out of the files |
+|---|---|---|---|
+| New | Nothing | [A. New project](#a-new-project) | Nothing yet. Write every row to the public bar from the first commit |
+| Existing | Nothing, or loose notes (a TODO file, an old backlog file, a roadmap with status in it) | [B. Existing project](#b-existing-project) | Notes that name private things, and the notes about the move itself |
+| Existing | A hosted tracker | [B. Existing project](#b-existing-project) | Items that can't meet the public bar stay in the tracker. So do unfixed security findings |
+| Private, and will go public later | Any of the above | A or B, then [the split before going public](#the-split-before-going-public) | The going-public checklist and the move notes, before the switch |
+| Private, and will never go public | Any of the above | A or B. The files still meet the public bar, so the repo never needs cleaning if plans change | Nothing extra |
+
+Two rules hold on every path:
+
+- **Forward work is public, and how you got here is private.** The backlog holds what the project will do next. The record of moving items in, the going-public checklist and anything that names a private repo or person stay outside the repository.
+- **If your own written rules name a different tracker for this repo, change that rule first,** or write a named exception for this repo. Don't run two trackers that both claim to be the source of truth.
+
+## Steps for every path
+
+Do these in one pull request, the setup PR, titled `chore(backlog): set up the backlog`. Its body says `Closes: none`, because the files don't exist on `main` yet. The setup PR and the seeding PR are the two stated exceptions to the one-writer rule: they create or fill the three files, and every later change goes through the backlog step.
+
+1. **Choose the file name and the prefix.**
+   - The name is the project name as it appears in the repo URL, so the files are `<project>-backlog.md`, `<project>-archive.md` and `<project>-notes.md`.
+   - The prefix is two or three capital letters. Check it is free in the tree and in issue and PR text (`gh search issues` and `gh search prs` for the prefix). The tree check: `git grep -nE '\b<PREFIX>-[0-9]+' $(git for-each-ref --format='%(refname)' refs/remotes)` must print nothing. Requirement IDs, decision record numbers and words like `SHA-256` count as taken.
+   - Never reuse the prefix of a private tracker, and never borrow a real prefix for an example ID. Use `<PREFIX>-12` in examples.
+2. **Copy the three templates** from [assets/](assets/). Replace `<project>`, `<PREFIX>`, its lowercase form `<prefix>`, `<owner>` and `<repo>`. Delete the placeholder rows (the empty "Nothing in progress" and "Nothing blocked" rows) once a real row sits in the table. Delete the `Releases:` link if the repo doesn't tag releases. Set `Next ID: <PREFIX>-2` and add one row to In progress:
+
+   | # | Item | Who | Effort | Description | Next step | Done when |
+   |---|---|---|---|---|---|---|
+   | <PREFIX>-1 | Start the backlog | agent | M | The three files, seeded with the open work. | Merge the seeding PR | The Check at the end of this page passes |
+
+3. **Register the files with the repo's own rules, by searching, not from a fixed list.** A new root doc often has to join several lists. Grep every test and config file for where an existing root doc such as `README.md` or `CHANGELOG.md` is named, and for the directory and glob the new files fall under. Add the new files in each place that turns up. Typical places: a docs index or a test that classifies every Markdown file; a package include list (if a shipped doc links to the backlog, ship the backlog too or use an absolute URL); a mutation tool's copy list; workflow path filters; link, spell and prose checkers; line-ending rules. Then run the full test suite before opening the PR.
+4. **Write the PR format where every contributor reads it.**
+   - In `AGENTS.md` and `CONTRIBUTING.md`: the `Closes:` line from the [README](README.md#commit-and-pr-format), and one sentence saying that the three files are kept by the backlog step, so a PR never edits them.
+   - In the PR template: a last line `Closes: none` with a comment saying to replace it with the item's ID, or leave it for the maintainer to set at merge.
+   - The `Closes:` trailer goes in the PR body and must survive into the squash commit body on `main`. Take its place from the repo's own PR template and release-note rules: if the repo has a release-note block or opt-out trailer, put `Closes:` after it, and list all trailers together in one fixed order.
+5. **Write the backlog step down** in `AGENTS.md`, so any agent can run it cold:
+   1. Start from fresh `main`: `git fetch origin` and branch from `origin/main`.
+   2. Find the last sync: the newest commit titled `chore(backlog): sync to <hash>`. List the PRs merged since that hash, and read each one's `Closes:` line from its squash commit body.
+   3. Move each closed row to the top of the archive, with the PR number and the full commit hash. A PR with no `Closes:` line at all is a finding: report it in the sync PR body.
+   4. If a tag now contains a row's commit (`git merge-base --is-ancestor <commit> <tag>`), set its Release cell to that version's CHANGELOG heading.
+   5. Mirror In progress from open PRs: read `gh pr list --state open --json number,body` and pick out each `Closes:` line with a script. Don't rely on GitHub's search to match an ID exactly. A row with an open PR moves to In progress. A row in In progress with no open PR moves back to Ready to build.
+   6. Turn accepted issues into rows. Each new row takes the `Next ID`, and the same commit raises `Next ID`.
+   7. Run the Check at the end of this page, and the repo's public-readiness scan on the three files.
+   8. Open the sync PR, titled `chore(backlog): sync to <short hash of main>`, with `Closes: none` and any release-note opt-out the repo uses. Only one sync PR is open at a time.
+6. **Add the Check to the repo's gate**, the same place its other checks run, so a broken table fails before merge. Two things to look at first: if a test compares the CI commands with the local hooks, add the CI step and the matching local hook in one change; and if the script sits outside the coverage and mutation gates' scope, say so in the PR and run a mutation pass by hand. If the package build leaves `scripts/` out, tests that load the script should skip when the tree is an unpacked package.
+7. **If a routine alerts you to blocked work, add this repo to its sources.** This can run first: a repo with no backlog file yet is skipped.
+
+On Windows, put long text in a script file rather than a heredoc, and force UTF-8 on `gh` output.
+
+Then follow path A or B.
+
+## A. New project
+
+1. Merge the setup PR.
+2. Seed the backlog in one backlog PR from `main`, titled `chore(backlog): seed`. Turn the design doc, plan or README's roadmap into rows: each defined item with a check anyone can run goes in Ready to build, in the order to build it. Anything without a check goes in Needs definition. Items that wait on someone go in Blocked with today's date in Since. The seeding PR says `Closes: <PREFIX>-1`.
+3. Remove status from other docs. A roadmap or README keeps its plan and its reasons, and links to the backlog for what is next.
+4. Run the Check.
+
+## B. Existing project
+
+### 1. Read every source
+
+Work hides in more than one place. Read all of these, and write the list down outside the repository, in the move notes:
+
+| Source | What to read |
+|---|---|
+| The old tracker or notes | Every open item, with its title, body, check, priority, labels and links |
+| Open pull requests | Each one is work in progress. It becomes an In progress row. Contributor PRs may say `Refs` or `Fixes` instead of `Closes:`, may be stale, and may conflict with `main`: the maintainer fixes the body and the conflict, and a Refs-only PR gets its own row for the part it doesn't cover |
+| Open issues | Each accepted issue becomes a row that cites the issue number. Close declined ones with a reason |
+| Live repository settings | A change made on a settings page may never have been written down. Compare branch protection, security settings and the repo page with what the docs say |
+| The private findings sink, if there is one | Read it, but move nothing from it. Unfixed security findings stay private |
+
+Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue.
+
+### 2. Sort each item into one of four piles
+
+Check each item against `main` (the tree, the decision index) and the live repository settings before you sort it. A sort by title alone got 8 of 53 items wrong in one pilot, because the work had already shipped as a decision record, a file or a setting. Judge done-ness by the item's intent, not by whether its old Check passes: old Checks go stale (renamed targets, outdated spec versions), so flag the ones that need rewriting. Read the comments for open decisions before you map labels: an item with an unresolved question goes to Needs definition, whatever its label says.
+
+| Pile | Test | Where it goes |
+|---|---|---|
+| Public row | A stranger could read it, and it describes work they can see | A row in the backlog |
+| Stays private | It names a private repo, a person who isn't on the project by @handle, an account detail, an unfixed security issue, or a personal task such as outreach or job search | Stays where it is, marked "Kept private" |
+| Done already | The work shipped. Check the commit or the setting | Not copied. The old tracker records it |
+| Dropped | Out of date, a duplicate, or no longer wanted | Closed in the old tracker with a reason |
+
+A row is rewritten, not copied. Its Item and Description are new text written to the public bar. A private ID never appears in the repository, in a PR or in a commit message.
+
+### 3. Map the fields
+
+When the rows are drafted, run the private-terms scan and a company-name check on them. Source bodies carry company names in paper citations, and also local paths, commit IDs and private repo names.
+
+
+| Old field | Backlog |
+|---|---|
+| Title | Item, rewritten |
+| Body | A one-line Description. The body itself is not copied |
+| A runnable check | Done when. With none, the row goes in Needs definition |
+| Priority | Row order only. Highest first, ties by created date, oldest first. There is no priority column |
+| Estimate | Effort, or `?` |
+| Blocked, waiting on a person | Blocked, with Since set to the date it started waiting, if known, else today |
+| Needs a person (a secret, an account setting, a call on taste) | Who `maintainer` |
+| Anything an agent may pick up | Who `agent` |
+| A parent item with children (an epic) | Folds into its children: one row per child. The parent's goal goes in the children's Description |
+| A record of shipped work, or a note of measured results | The notes file, not a row |
+| Assignee, cycle, type label | Dropped. The commit type carries the kind of change |
+
+### 4. Seed and count
+
+1. Merge the setup PR.
+2. Open the seeding PR from `main`, titled `chore(backlog): seed`, a backlog PR that adds every public row. It says `Closes: <PREFIX>-1`.
+3. Count. Define the count base first (tracker items only, or tracker items plus GitHub issues and PRs) and how folded items count. Public rows plus items kept private plus done plus dropped must equal the items read in step 1. Put the four numbers in the PR body. Write the item-by-item mapping in the move notes, not in the PR.
+4. In the old tracker, comment on each moved item with its new ID, for example "Moved to <PREFIX>-7", and close it. Close rather than delete, so the old record stays readable.
+
+### 5. Optionally, set a measure
+
+If you want to judge the move, write down a measure and an end date in the move notes before the seeding PR merges. Useful signals: no feature PR edited the three files; no merge conflict on them; every `Closes:` line on `main` was archived within 7 days; at least one release filled its rows' Release cells; no private ID or private name reached the files or a PR. A way back to the old tracker is optional and up to the project.
+
+## The split before going public
+
+A private repo that will go public often has a going-public checklist and a pile of move notes. Both describe work a public reader can't see, and the checklist names exactly what a scan found. Before the visibility switch:
+
+1. Move the going-public checklist and the move notes to a private place outside the repository.
+2. Archive the finished move and going-public rows with neutral wording, or drop them if they would only make sense with the private notes.
+3. Keep only forward work in the open tables.
+4. Run the repo's full-history public-readiness scan. If history is kept, the old checklist stays in history, so the history decision has to accept it, or the checklist never enters the repo in the first place. Keeping it out from the start is the cheaper choice.
+
+## Audit an existing backlog
+
+Run this when you inherit a backlog or suspect one has drifted. Items marked script are checked by `scripts/check_backlog.py`. The rest are manual.
+
+1. Every cited commit hash exists, and its date matches `git log`. Manual.
+2. Every open PR and every branch on `origin` appears in some row, and every row's PR or branch exists. Manual.
+3. Every ID in the sequence is in exactly one of the backlog or the archive. Script.
+4. The `Next ID` lines (at the top, and at the bottom if there is one) agree with each other and sit above the highest ID. Script.
+5. A Next step that names a design-doc section or a decision ID points to one that exists on `main`, or on the branch the row names. Manual.
+6. Size and version claims match the file or the release page. Manual.
+7. No links to a private tracker or a private repo. A private sibling repo counts. The public-readiness scan covers the patterns you give it. Manual otherwise.
+8. Every "Blocks X" has a matching "Blocked by" on X. Script.
+9. Every section's columns match the file's own legend, and every active row (In progress, Blocked, Ready to build) has a Done when. Script.
+
+## Releases and contributors
+
+- **Release notes.** The CHANGELOG stays the release record. The archive's Release cell links to it and never copies its text. Sync PRs change nothing a user sees, so they carry the repo's release-note opt-out if it has one. A `Release-note: none` trailer is enough to keep a sync or backlog PR out of the release notes, with no exclusions list. The trailer has to survive into the squash commit body on `main`: a hand-written squash message that drops it makes the PR count as unmentioned. Copy the trailers over when you write the squash message. Run the backlog step after each tag, so the Release cells fill in.
+- **Contributors.** Outside contributors ask for work by opening an issue. They never need to know a backlog ID: they write `Closes #NNN` for the issue, and the maintainer adds `Closes: <PREFIX>-12` to the squash message at merge. If a contributor PR edits the three files, the maintainer removes that change before merge, never hands it back as work, and credits the contributor by @handle in the archive row.
+
+## Check
+
+The setup is right when all of these hold:
+
+1. The check script exits 0 on `main`.
+2. The setup PR and every backlog PR since carry a `Closes:` line, and no other merged PR changed the three files: `git log --format=%s origin/main -- <project>-backlog.md <project>-archive.md <project>-notes.md` lists only the setup PR and `chore(backlog):` commits.
+3. The repo's public-readiness scan, run with the private tracker's ID pattern and the private terms file, finds nothing in the three files.
+4. `AGENTS.md`, `CONTRIBUTING.md` and the PR template each show the `Closes:` format.
+5. For path B: the four counts in the seeding PR add up to the items read, and every old-tracker item that was moved carries a "Moved to" comment.
+
+Run `python <kit>/scripts/check_backlog.py <project> <PREFIX>` from the repo root, or copy it into the repo's own `scripts/`. It exits 0 when clean, 1 on a finding, and 2 when a file is missing, so a missing file never reads as a pass.
+
+The script is in this kit at [scripts/check_backlog.py](scripts/check_backlog.py).
+
+The script was run against a real three-file backlog: it passed, and it caught a reused ID, a `Next ID` below the highest ID, a renamed column and a missing file. It checks structure only. The private-ID scan stays in the public-readiness scan, so the private pattern never has to be written into the repository.
