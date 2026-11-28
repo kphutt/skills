@@ -52,6 +52,8 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
 6. **Add the Check to the repo's gate**, the same place its other checks run, so a broken table fails before merge. Two things to look at first: if a test compares the CI commands with the local hooks, add the CI step and the matching local hook in one change; and if the script sits outside the coverage and mutation gates' scope, say so in the PR and run a mutation pass by hand. If the package build leaves `scripts/` out, tests that load the script should skip when the tree is an unpacked package.
 7. **If a routine alerts you to blocked work, add this repo to its sources.** This can run first: a repo with no backlog file yet is skipped.
 
+On Windows, put long text in a script file rather than a heredoc, and force UTF-8 on `gh` output.
+
 Then follow path A or B.
 
 ## A. New project
@@ -70,12 +72,16 @@ Work hides in more than one place. Read all of these, and write the list down ou
 | Source | What to read |
 |---|---|
 | The old tracker or notes | Every open item, with its title, body, check, priority, labels and links |
-| Open pull requests | Each one is work in progress. It becomes an In progress row |
+| Open pull requests | Each one is work in progress. It becomes an In progress row. Contributor PRs may say `Refs` or `Fixes` instead of `Closes:`, may be stale, and may conflict with `main`: the maintainer fixes the body and the conflict, and a Refs-only PR gets its own row for the part it doesn't cover |
 | Open issues | Each accepted issue becomes a row that cites the issue number. Close declined ones with a reason |
 | Live repository settings | A change made on a settings page may never have been written down. Compare branch protection, security settings and the repo page with what the docs say |
 | The private findings sink, if there is one | Read it, but move nothing from it. Unfixed security findings stay private |
 
+Fetch each issue's full body and its comments one at a time; a list view truncates bodies and leaves comments out. Budget about two calls per issue.
+
 ### 2. Sort each item into one of four piles
+
+Check each item against `main` (the tree, the decision index) and the live repository settings before you sort it. A sort by title alone got 8 of 53 items wrong in one pilot, because the work had already shipped as a decision record, a file or a setting. Judge done-ness by the item's intent, not by whether its old Check passes: old Checks go stale (renamed targets, outdated spec versions), so flag the ones that need rewriting. Read the comments for open decisions before you map labels: an item with an unresolved question goes to Needs definition, whatever its label says.
 
 | Pile | Test | Where it goes |
 |---|---|---|
@@ -88,6 +94,9 @@ A row is rewritten, not copied. Its Item and Description are new text written to
 
 ### 3. Map the fields
 
+When the rows are drafted, run the private-terms scan and a company-name check on them. Source bodies carry company names in paper citations, and also local paths, commit IDs and private repo names.
+
+
 | Old field | Backlog |
 |---|---|
 | Title | Item, rewritten |
@@ -98,14 +107,15 @@ A row is rewritten, not copied. Its Item and Description are new text written to
 | Blocked, waiting on a person | Blocked, with Since set to the date it started waiting, if known, else today |
 | Needs a person (a secret, an account setting, a call on taste) | Who `maintainer` |
 | Anything an agent may pick up | Who `agent` |
-| A parent item with children | One row per child. The parent's goal goes in the children's Description |
+| A parent item with children (an epic) | Folds into its children: one row per child. The parent's goal goes in the children's Description |
+| A record of shipped work, or a note of measured results | The notes file, not a row |
 | Assignee, cycle, type label | Dropped. The commit type carries the kind of change |
 
 ### 4. Seed and count
 
 1. Merge the setup PR.
 2. Open the seeding PR from `main`, titled `chore(backlog): seed`, a backlog PR that adds every public row. It says `Closes: <PREFIX>-1`.
-3. Count. Public rows plus items kept private plus done plus dropped must equal the items read in step 1. Put the four numbers in the PR body. Write the item-by-item mapping in the move notes, not in the PR.
+3. Count. Define the count base first (tracker items only, or tracker items plus GitHub issues and PRs) and how folded items count. Public rows plus items kept private plus done plus dropped must equal the items read in step 1. Put the four numbers in the PR body. Write the item-by-item mapping in the move notes, not in the PR.
 4. In the old tracker, comment on each moved item with its new ID, for example "Moved to <PREFIX>-7", and close it. Close rather than delete, so the old record stays readable.
 
 ### 5. Optionally, set a measure
