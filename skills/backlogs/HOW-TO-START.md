@@ -2,6 +2,10 @@
 
 How to give a repository its three backlog files, whether the project is new or already has work tracked somewhere else. The rules for keeping the files once they exist are in the [README](README.md). This page covers the first day.
 
+## Section names
+
+Use the kit's set: In progress, Blocked, Ready to build, Needs definition. Some older backlogs use other names, such as Research for the last one. Rename them to the kit's set when you adopt this guide, so the check script and the backlog step find the same sections everywhere. The kit's template keeps Research only as an optional extra section.
+
 ## Pick your path
 
 | The repository | It tracks work today in | Path | What stays out of the files |
@@ -120,9 +124,23 @@ A private repo that will go public often has a going-public checklist and a pile
 3. Keep only forward work in the open tables.
 4. Run the repo's full-history public-readiness scan. If history is kept, the old checklist stays in history, so the history decision has to accept it, or the checklist never enters the repo in the first place. Keeping it out from the start is the cheaper choice.
 
+## Audit an existing backlog
+
+Run this when you inherit a backlog or suspect one has drifted. Items marked script are checked by `scripts/check_backlog.py`. The rest are manual.
+
+1. Every cited commit hash exists, and its date matches `git log`. Manual.
+2. Every open PR and every branch on `origin` appears in some row, and every row's PR or branch exists. Manual.
+3. Every ID in the sequence is in exactly one of the backlog or the archive. Script.
+4. The `Next ID` lines (at the top, and at the bottom if there is one) agree with each other and sit above the highest ID. Script.
+5. A Next step that names a design-doc section or a decision ID points to one that exists on `main`, or on the branch the row names. Manual.
+6. Size and version claims match the file or the release page. Manual.
+7. No links to a private tracker or a private repo. A private sibling repo counts. The public-readiness scan covers the patterns you give it. Manual otherwise.
+8. Every "Blocks X" has a matching "Blocked by" on X. Script.
+9. Every section's columns match the file's own legend, and every active row (In progress, Blocked, Ready to build) has a Done when. Script.
+
 ## Releases and contributors
 
-- **Release notes.** The CHANGELOG stays the release record. The archive's Release cell links to it and never copies its text. Sync PRs change nothing a user sees, so they carry the repo's release-note opt-out if it has one. Run the backlog step after each tag, so the Release cells fill in.
+- **Release notes.** The CHANGELOG stays the release record. The archive's Release cell links to it and never copies its text. Sync PRs change nothing a user sees, so they carry the repo's release-note opt-out if it has one. A `Release-note: none` trailer is enough to keep a sync or backlog PR out of the release notes, with no exclusions list. The trailer has to survive into the squash commit body on `main`: a hand-written squash message that drops it makes the PR count as unmentioned. Copy the trailers over when you write the squash message. Run the backlog step after each tag, so the Release cells fill in.
 - **Contributors.** Outside contributors ask for work by opening an issue. They never need to know a backlog ID: they write `Closes #NNN` for the issue, and the maintainer adds `Closes: <PREFIX>-12` to the squash message at merge. If a contributor PR edits the three files, the maintainer removes that change before merge, never hands it back as work, and credits the contributor by @handle in the archive row.
 
 ## Check

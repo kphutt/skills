@@ -22,13 +22,41 @@ dupes = sorted({i for i in ids if ids.count(i) > 1})
 if dupes:
     problems.append(f"an ID is used twice: {dupes}")
 
-next_id = re.search(rf"^Next ID: {prefix}-(\d+)\s*$", backlog, re.M)
-if not next_id:
+nums = sorted(int(i.split("-")[1]) for i in ids)
+if nums and set(nums) != set(range(1, nums[-1] + 1)):
+    gaps = sorted(set(range(1, nums[-1] + 1)) - set(nums))
+    problems.append(f"IDs missing from both backlog and archive: {gaps}")
+
+next_ids = re.findall(rf"^Next ID: {prefix}-(\d+)\s*$", backlog, re.M)
+if not next_ids:
     problems.append("no 'Next ID' line")
 else:
-    highest = max((int(i.split("-")[1]) for i in ids), default=0)
-    if int(next_id.group(1)) <= highest:
-        problems.append(f"Next ID {next_id.group(1)} is not above the highest ID {highest}")
+    if len(set(next_ids)) > 1:
+        problems.append(f"'Next ID' lines disagree: {next_ids}")
+    highest = nums[-1] if nums else 0
+    if int(next_ids[0]) <= highest:
+        problems.append(f"Next ID {next_ids[0]} is not above the highest ID {highest}")
+
+# Every active row needs a Done when (the last column, or the one before Since in Blocked).
+active = ("In progress", "Blocked", "Ready to build")
+for sec in re.split(r"^## ", backlog, flags=re.M)[1:]:
+    name = sec.split(chr(10), 1)[0].strip()
+    if name not in active:
+        continue
+    for line in sec.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or not re.fullmatch(rf"(<a id=\"[^\"]*\"></a>)?{prefix}-\d+", cells[0]):
+            continue
+        done_when = cells[-2] if name == "Blocked" else cells[-1]
+        if not done_when:
+            problems.append(f"{cells[0]} in {name} has no Done when")
+
+# Every "Blocks X" needs a matching "Blocked by" on X.
+rows = {m.group(1): m.group(0) for m in re.finditer(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-\d+)\s*\|.*$", backlog, re.M)}
+for rid, line in rows.items():
+    for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
+        if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", rows.get(target, "")):
+            problems.append(f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'")
 
 # Every open table has the same header row (Blocked adds Since at the end).
 headers = re.findall(r"^## (.+)\n\n(?:(?!## ).*\n)*?(\|.*\|)\n\|[-| ]+\|", backlog, re.M)
