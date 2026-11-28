@@ -21,16 +21,16 @@ They are named after the project so they stay findable when several repositories
 3. IDs. Every item has a permanent ID that is never reused. The prefix is two or three capital letters (`<PREFIX>` stands for them), and it keeps GitHub from reading the ID as an issue number. The check script rejects anything else. Only the backlog step assigns IDs, from the `Next ID` line.
 4. Order. Position is the only order: the next item is the top row of In progress, else of Ready to build. There is no priority column.
 5. Sections are status: In progress, Blocked, Ready to build, Needs definition, and an optional Research. Every open table has the same columns, so a row loses nothing when it moves.
-6. In progress means an open PR, draft allowed, whose body carries the item's `Closes:` line. Check for one before starting. Work done outside the repository, such as a settings change, has no PR. Its row stays in Ready to build until the backlog step archives it, citing where the change can be seen.
+6. In progress means an open PR, draft allowed, claims the item. A PR claims it by a `Closes:` line in its body, or, for an outside contributor's PR, which has none, by the row's Item cell citing the PR. Check for a claim before starting. Work done outside the repository, such as a settings change, has no PR. Its row stays in Ready to build until the backlog step archives it, citing where the change can be seen.
 7. Blocked rows carry a `Since` date, set once when the row enters Blocked. An edit to the row does not change it, so the wait is measured from the right day.
 8. A row that is a repository setting is closed only after the setting is read back from the live settings page or API.
 9. Seeding. A backlog PR from `main` may add or re-plan many rows at once, for example to turn design docs into a plan. It follows every other rule.
-10. Public. The files are public. They never hold an unfixed security issue, a private link, personal data or a local path. People appear only by @handle. A reported vulnerability goes to GitHub's private vulnerability reporting, not a row.
+10. Public. The files are public. They never hold an unfixed security issue, a private link, personal data or a local path. People appear only by @handle. A reported vulnerability goes to GitHub's private vulnerability reporting, not a row. A row never points at a private tracker item, not even unnamed ("see the private ticket"): it stands on its own, and the private item stays private.
 11. Asking for work. Outsiders open an issue. An accepted issue becomes a row that cites the issue number.
 
 ## The check script
 
-`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 (`ruff check --select E,B --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns, so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong, and every failing-case test asserts the specific message, not only the exit code.
+`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 (`ruff check --select E,B --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns, so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong, Every structural rule has a test where only that one thing is wrong, and it asserts the exact single finding, not only the exit code, so it cannot pass because another check failed first. A rule that always brings a second finding (an empty file, a renamed section) asserts the whole list.
 
 ## Commit and PR format
 
@@ -49,6 +49,7 @@ Closes #377
 
 - `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none`.
 - `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue, on its own line.
+- A contributor's PR may say `Fixes` or `Refs` instead of `Closes #NNN`, and has no `Closes:` line. The maintainer adds both lines to the squash message at merge and leaves the contributor's PR body as written.
 - A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none`.
 - A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
 - Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.

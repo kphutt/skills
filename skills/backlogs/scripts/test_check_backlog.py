@@ -55,6 +55,22 @@ def run(tmp_path, text, archive=ARCHIVE, notes="# p notes\n"):
     return run_script("p", "XY", tmp_path)
 
 
+def findings(out):
+    """The finding lines of a run: everything except the closing summary line."""
+    return out.strip().split("\n")[:-1]
+
+
+def assert_only(code, out, message):
+    """The run failed with exactly one finding, and it contains `message`.
+
+    Counting the findings is what keeps a test honest: if another check also fails, the test
+    could pass without ever proving its own rule.
+    """
+    assert code == 1, out
+    assert len(findings(out)) == 1, out
+    assert message in findings(out)[0], out
+
+
 def test_clean(tmp_path):
     assert run(tmp_path, backlog(ready=ROW_TWO))[0] == 0
 
@@ -69,17 +85,17 @@ def test_missing_file(tmp_path):
 def test_gap_in_sequence(tmp_path):
     ready = "| XY-3 | a | agent | S | d | n | ok |\n"
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
-    assert code == 1 and "IDs missing from both backlog and archive: [2]" in out
+    assert_only(code, out, "IDs missing from both backlog and archive: [2]")
 
 
 def test_low_next_id(tmp_path):
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO))
-    assert code == 1 and "Next ID 2 is not above the highest ID 2" in out
+    assert_only(code, out, "Next ID 2 is not above the highest ID 2")
 
 
 def test_next_lines_disagree(tmp_path):
     code, out = run(tmp_path, backlog(ready=ROW_TWO) + "\nNext ID: XY-9\n")
-    assert code == 1 and "'Next ID' lines disagree" in out
+    assert_only(code, out, "'Next ID' lines disagree")
 
 
 def test_blocks_without_blocked_by(tmp_path):
@@ -87,7 +103,7 @@ def test_blocks_without_blocked_by(tmp_path):
         "| XY-2 | a | agent | S | Blocks XY-3 | n | ok |\n| XY-3 | b | agent | S | d | n | ok |\n"
     )
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
-    assert code == 1 and "XY-2 says it blocks XY-3, which has no matching 'Blocked by XY-2'" in out
+    assert_only(code, out, "XY-2 says it blocks XY-3, which has no matching 'Blocked by XY-2'")
 
 
 def test_blocks_with_blocked_by(tmp_path):
@@ -100,13 +116,14 @@ def test_blocks_with_blocked_by(tmp_path):
 
 def test_active_row_without_check(tmp_path):
     code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | S | d | n |  |\n"))
-    assert code == 1 and "XY-2 in Ready to build has no Done when" in out
+    assert_only(code, out, "XY-2 in Ready to build has no Done when")
 
 
 def test_renamed_column(tmp_path):
     text = backlog(ready=ROW_TWO).replace("Effort", "Size", 1)
     code, out = run(tmp_path, text)
-    assert code == 1 and "has columns" in out and "Size" in out
+    assert_only(code, out, "has columns")
+    assert "Size" in out
 
 
 def test_importable_without_running(tmp_path):
@@ -152,11 +169,11 @@ def test_templates_followed_as_the_guide_says(tmp_path):
     assert code == 0, out
 
 
-def test_comment_spanning_a_table_row(tmp_path):
-    stray = f"<!-- stray\n{ROW_NINE}-->\n"
-    hidden = backlog(ready=ROW_TWO + stray + ROW_TWO.replace("XY-2", "XY-3"))
-    code, out = run(tmp_path, hidden)
-    assert code == 1 and COMMENT_FINDING in out
+def test_comment_touching_a_table_row(tmp_path):
+    # Marked as a sample, so touching the table is the only fault.
+    touching = backlog(ready=ROW_TWO + f"<!-- sample\n{ROW_NINE}-->\n")
+    code, out = run(tmp_path, touching)
+    assert_only(code, out, COMMENT_FINDING)
 
 
 def test_comment_beside_a_table_is_fine(tmp_path):
@@ -167,7 +184,7 @@ def test_comment_beside_a_table_is_fine(tmp_path):
 def test_unmarked_comment_with_a_row_is_a_finding(tmp_path):
     unmarked = backlog(ready=ROW_TWO + f"\n<!-- note\n\n{ROW_NINE}\n-->\n")
     code, out = run(tmp_path, unmarked)
-    assert code == 1 and COMMENT_FINDING in out
+    assert_only(code, out, COMMENT_FINDING)
 
 
 def test_sample_word_on_the_next_line_is_not_a_marker(tmp_path):
@@ -175,7 +192,7 @@ def test_sample_word_on_the_next_line_is_not_a_marker(tmp_path):
     # on the opening line, so `\s*` crossing the newline would wrongly accept this.
     plain = backlog(ready=ROW_TWO + f"\n<!--\nSample note\n\n{ROW_NINE}\n-->\n")
     code, out = run(tmp_path, plain)
-    assert code == 1 and COMMENT_FINDING in out
+    assert_only(code, out, COMMENT_FINDING)
 
 
 def test_marker_may_follow_spaces_or_tabs_on_the_same_line(tmp_path):
@@ -186,7 +203,8 @@ def test_marker_may_follow_spaces_or_tabs_on_the_same_line(tmp_path):
 def test_comment_finding_does_not_hide_other_problems(tmp_path):
     stray = f"<!-- stray\n{ROW_NINE}-->\n"
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO + stray))
-    assert code == 1 and COMMENT_FINDING in out and "Next ID 2 is not above" in out
+    assert code == 1 and len(findings(out)) == 2  # the comment, and the Next ID, both reported
+    assert COMMENT_FINDING in out and "Next ID 2 is not above the highest ID 2" in out
 
 
 SECTIONS = ["In progress", "Blocked", "Ready to build", "Needs definition"]
@@ -198,19 +216,21 @@ def drop_section(text, name):
 
 @pytest.mark.parametrize("name", SECTIONS)
 def test_renamed_required_section_is_a_finding(tmp_path, name):
-    text = backlog(ready=ROW_TWO).replace(f"## {name}\n", f"## {name} (renamed)\n")
+    text = backlog(next_id="XY-2").replace(f"## {name}\n", f"## {name} (renamed)\n")
     code, out = run(tmp_path, text)
-    assert code == 1 and f"required section '{name}' is missing or renamed" in out
-    assert "clean" not in out
+    # Renaming a section also leaves its table outside every open section: two findings.
+    assert code == 1
+    first, second = findings(out)
+    assert first == f"required section '{name}' is missing or renamed"
+    assert second.startswith(f"a table in section '{name} (renamed)' is outside the open sections")
 
 
 @pytest.mark.parametrize("name", SECTIONS)
 def test_removed_required_section_is_a_finding(tmp_path, name):
-    text = drop_section(backlog(ready=ROW_TWO), name)
+    text = drop_section(backlog(next_id="XY-2"), name)
     assert f"## {name}\n" not in text
     code, out = run(tmp_path, text)
-    assert code == 1 and f"required section '{name}' is missing or renamed" in out
-    assert "clean" not in out
+    assert_only(code, out, f"required section '{name}' is missing or renamed")
 
 
 # Fail-closed structure checks: a missing, renamed or misshapen part must fail, never be skipped.
@@ -237,23 +257,23 @@ def test_escaped_pipe_in_a_cell_is_not_an_extra_column(tmp_path):
 
 def test_short_row_in_ready_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | S | d | n |\n"))
-    assert code == 1 and "XY-2 in Ready to build has 6 cells, its header has 7" in out
+    assert_only(code, out, "XY-2 in Ready to build has 6 cells, its header has 7")
 
 
 def test_long_row_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | S | d | n | ok | extra |\n"))
-    assert code == 1 and "XY-2 in Ready to build has 8 cells, its header has 7" in out
+    assert_only(code, out, "XY-2 in Ready to build has 8 cells, its header has 7")
 
 
 def test_short_row_in_blocked_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(blocked="| XY-2 | b | agent | S | d | n |  |\n"))
-    assert code == 1 and "XY-2 in Blocked has 7 cells, its header has 8" in out
+    assert_only(code, out, "XY-2 in Blocked has 7 cells, its header has 8")
 
 
 @pytest.mark.parametrize("since", ["", "soon", "2026-13-01"])
 def test_blocked_row_without_since_is_a_finding(tmp_path, since):
     code, out = run(tmp_path, backlog(blocked=BLOCKED_ROW.replace("2026-01-02", since)))
-    assert code == 1 and "XY-2 in Blocked has no Since date (YYYY-MM-DD)" in out
+    assert_only(code, out, "XY-2 in Blocked has no Since date (YYYY-MM-DD)")
 
 
 def test_done_when_is_found_by_header_name(tmp_path):
@@ -261,25 +281,29 @@ def test_done_when_is_found_by_header_name(tmp_path):
     text = backlog(ready="| XY-2 | a | agent | S | d |  | n |\n")
     text = text.replace("| Next step | Done when |", "| Done when | Next step |")
     code, out = run(tmp_path, text)
-    assert code == 1 and "XY-2 in Ready to build has no Done when" in out
+    # Each of the four swapped headers is a finding too; the row's own finding proves the lookup.
+    assert code == 1 and "XY-2 in Ready to build has no Done when" in findings(out)
+    assert len(findings(out)) == 5
+    assert sum("has columns" in f for f in findings(out)) == 4
 
 
 def test_header_renamed_in_every_table_is_a_finding(tmp_path):
     text = backlog(ready=ROW_TWO).replace("Done when", "Done")
     code, out = run(tmp_path, text)
-    assert code == 1 and "section 'Ready to build' has columns" in out and "'Done'" in out
+    assert code == 1 and len(findings(out)) == 4  # one per table
+    assert all("has columns" in f and "'Done'" in f for f in findings(out))
 
 
 @pytest.mark.parametrize("bad", ["XY2", "ZZ-2", "XY-02", "XY-0", "see XY-2"])
 def test_row_without_a_valid_id_is_a_finding(tmp_path, bad):
     code, out = run(tmp_path, backlog(ready=ROW_TWO + ROW_NINE.replace("XY-9", bad)))
-    assert code == 1 and f"a row in Ready to build has no valid ID: {bad!r}" in out
+    assert_only(code, out, f"a row in Ready to build has no valid ID: {bad!r}")
 
 
 def test_row_without_an_id_is_a_finding(tmp_path):
     row = "| | real work | agent | S | d | n | ok |\n"
     code, out = run(tmp_path, backlog(ready=ROW_TWO + row))
-    assert code == 1 and "a row in Ready to build has no valid ID: ''" in out
+    assert_only(code, out, "a row in Ready to build has no valid ID: ''")
 
 
 def test_placeholder_rows_are_allowed_only_where_the_template_puts_them(tmp_path):
@@ -287,59 +311,59 @@ def test_placeholder_rows_are_allowed_only_where_the_template_puts_them(tmp_path
     assert run(tmp_path, backlog(ready=ROW_TWO, blocked=placeholder))[0] == 0
     moved = backlog(ready=ROW_TWO + "| | Nothing blocked | | | | | |\n")
     code, out = run(tmp_path, moved)
-    assert code == 1 and "a row in Ready to build has no valid ID: ''" in out
+    assert_only(code, out, "a row in Ready to build has no valid ID: ''")
 
 
 def test_short_separator_row_is_a_finding(tmp_path):
     code, out = run(tmp_path, ready_header(HEAD.splitlines()[0] + "\n|---|---|\n"))
-    assert code == 1 and "separator row has 2 cells, its header has 7" in out
+    assert_only(code, out, "separator row has 2 cells, its header has 7")
 
 
 def test_missing_separator_row_is_a_finding(tmp_path):
     code, out = run(tmp_path, ready_header(HEAD.splitlines()[0] + "\n"))
-    assert code == 1 and "has no separator row under its header" in out
+    assert_only(code, out, "has no separator row under its header")
 
 
 def test_duplicate_section_is_a_finding(tmp_path):
-    text = backlog(ready=ROW_TWO) + f"\n## Ready to build\n\n{HEAD}"
+    text = backlog(ready=ROW_TWO) + "\n## Ready to build\n"  # a heading with no table
     code, out = run(tmp_path, text)
-    assert code == 1 and "section 'Ready to build' appears 2 times" in out
+    assert_only(code, out, "section 'Ready to build' appears 2 times")
 
 
 def test_required_section_without_a_table_is_a_finding(tmp_path):
     text = backlog(ready=ROW_TWO).replace("## Needs definition\n\n" + HEAD, "## Needs definition\n")
     code, out = run(tmp_path, text)
-    assert code == 1 and "section 'Needs definition' has 0 tables, expected 1" in out
+    assert_only(code, out, "section 'Needs definition' has 0 tables, expected 1")
 
 
 def test_second_table_in_a_section_is_a_finding(tmp_path):
-    second = "\n| # | Item |\n|---|---|\n| XY-3 | x |\n"
+    second = f"\n{HEAD}| XY-3 | b | agent | S | d | n | ok |\n"
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ROW_TWO + second))
-    assert code == 1 and "section 'Ready to build' has 2 tables, expected 1" in out
+    assert_only(code, out, "section 'Ready to build' has 2 tables, expected 1")
 
 
 def test_table_after_the_open_sections_is_a_finding(tmp_path):
-    late = f"\n## Done\n\n{HEAD}| XY-3 | x | a | S | d | n | |\n"
-    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ROW_TWO) + late)
-    assert code == 1 and "a table in section 'Done' is outside the open sections" in out
+    late = f"\n## Done\n\n{HEAD}| XY-3 | x | a | S | d | n | ok |\n"  # rows here don't count
+    code, out = run(tmp_path, backlog(next_id="XY-3", ready=ROW_TWO) + late)
+    assert_only(code, out, "a table in section 'Done' is outside the open sections")
 
 
 def test_table_before_the_first_section_is_a_finding(tmp_path):
-    early = "| XY-3 | x |\n|---|---|\n\n" + backlog(next_id="XY-4", ready=ROW_TWO)
+    early = "| XY-3 | x |\n|---|---|\n\n" + backlog(next_id="XY-3", ready=ROW_TWO)
     code, out = run(tmp_path, early)
-    assert code == 1 and "a table before the first section is outside the open sections" in out
+    assert_only(code, out, "a table before the first section is outside the open sections")
 
 
 def test_indented_table_line_is_a_finding(tmp_path):
-    indented = "  | XY-3 | b | a | S | d | n | |\n"
+    indented = "  | XY-3 | b | a | S | d | n | ok |\n"
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ROW_TWO + indented))
-    assert code == 1 and "starts with spaces before its '|'" in out
+    assert_only(code, out, "starts with spaces before its '|'")
 
 
 def test_line_continuing_a_table_is_a_finding(tmp_path):
-    bare = "XY-3 | b | a | S | d | n |\n"
-    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ROW_TWO + bare))
-    assert code == 1 and "continues the table above it without a blank line" in out
+    bare = "XY-3 | b | a | S | d | n |\n"  # not a row, so Next ID stays one above XY-2
+    code, out = run(tmp_path, backlog(next_id="XY-3", ready=ROW_TWO + bare))
+    assert_only(code, out, "continues the table above it without a blank line")
 
 
 @pytest.mark.parametrize(
@@ -356,13 +380,14 @@ def test_line_continuing_a_table_is_a_finding(tmp_path):
 )
 def test_malformed_next_id_line_is_a_finding(tmp_path, bad):
     code, out = run(tmp_path, backlog(ready=ROW_TWO) + f"\n{bad}\n")
-    assert code == 1 and f"malformed Next ID line: {bad!r}" in out
+    assert_only(code, out, f"malformed Next ID line: {bad!r}")
 
 
 def test_unclosed_comment_is_a_finding(tmp_path):
     text = backlog(ready=ROW_TWO).replace("## Needs definition", "<!-- note\n\n## Needs definition")
     code, out = run(tmp_path, text)
-    assert code == 1 and "p-backlog.md: the HTML comment at line" in out and "never closes" in out
+    assert_only(code, out, "p-backlog.md: the HTML comment at line")
+    assert "never closes" in out
 
 
 @pytest.mark.parametrize("kind", ["backlog", "archive", "notes"])
@@ -370,23 +395,27 @@ def test_empty_file_is_a_finding(tmp_path, kind):
     files = {"text": backlog(ready=ROW_TWO), "archive": ARCHIVE, "notes": "# p notes\n"}
     files["text" if kind == "backlog" else kind] = " \n"
     code, out = run(tmp_path, **files)
-    assert code == 1 and f"p-{kind}.md is empty" in out
+    # An empty file also lacks everything the other checks look for, so more findings follow.
+    extra = {"backlog": 5, "archive": 2, "notes": 0}[kind]
+    assert code == 1 and findings(out)[0] == f"p-{kind}.md is empty"
+    assert len(findings(out)) == 1 + extra, out
 
 
 def test_archive_without_a_table_is_a_finding(tmp_path):
     ready = "| XY-1 | a | agent | S | d | n | ok |\n"
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ready), archive="# p archive\n")
-    assert code == 1 and "p-archive.md has 0 tables, expected 1" in out
+    assert_only(code, out, "p-archive.md has 0 tables, expected 1")
 
 
 def test_archive_with_two_tables_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=ARCHIVE + "\n" + ARCHIVE_HEAD)
-    assert code == 1 and "p-archive.md has 2 tables, expected 1" in out
+    assert_only(code, out, "p-archive.md has 2 tables, expected 1")
 
 
 def test_archive_renamed_header_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=ARCHIVE.replace("Closed", "Date"))
-    assert code == 1 and "p-archive.md has columns" in out and "'Date'" in out
+    assert_only(code, out, "p-archive.md has columns")
+    assert "'Date'" in out
 
 
 def test_archive_without_release_column_is_fine(tmp_path):
@@ -398,22 +427,22 @@ def test_archive_without_release_column_is_fine(tmp_path):
 
 
 def test_archive_short_row_is_a_finding(tmp_path):
-    archive = ARCHIVE_HEAD + "| XY-1 | 2026-01-01 | done | d | #1 |\n"
+    archive = ARCHIVE_HEAD + '| <a id="xy-1"></a>XY-1 | 2026-01-01 | done | d | #1 |\n'
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert code == 1 and "XY-1 in p-archive.md has 5 cells, its header has 6" in out
+    assert_only(code, out, "XY-1 in p-archive.md has 5 cells, its header has 6")
 
 
 def test_archive_row_without_a_valid_id_is_a_finding(tmp_path):
     archive = ARCHIVE + "| XY-x | 2026-01-01 | done | d | #1 | Unreleased |\n"
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert code == 1 and "a row in p-archive.md has no valid ID: 'XY-x'" in out
+    assert_only(code, out, "a row in p-archive.md has no valid ID: 'XY-x'")
 
 
 @pytest.mark.parametrize("closed", ["", "2026-02-30", "last week"])
 def test_archive_row_without_a_closed_date_is_a_finding(tmp_path, closed):
     archive = ARCHIVE.replace("2026-01-01", closed)
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert code == 1 and "XY-1 in p-archive.md has no Closed date (YYYY-MM-DD)" in out
+    assert_only(code, out, "XY-1 in p-archive.md has no Closed date (YYYY-MM-DD)")
 
 
 def test_unreadable_file_exits_2(tmp_path):
@@ -431,24 +460,29 @@ FULLWIDTH_TWO = chr(0xFF12)
 def test_unicode_digit_in_an_id_is_a_finding(tmp_path):
     bad = "XY-1" + FULLWIDTH_TWO
     code, out = run(tmp_path, backlog(ready=ROW_TWO + ROW_NINE.replace("XY-9", bad)))
-    assert code == 1 and f"a row in Ready to build has no valid ID: '{bad}'" in out
+    assert_only(code, out, f"a row in Ready to build has no valid ID: '{bad}'")
 
 
 def test_unicode_digit_in_next_id_is_a_finding(tmp_path):
-    code, out = run(tmp_path, backlog(next_id="XY-" + FULLWIDTH_TWO, ready=""))
-    assert code == 1 and f"malformed Next ID line: 'Next ID: XY-{FULLWIDTH_TWO}'" in out
+    code, out = run(tmp_path, backlog(next_id="XY-" + FULLWIDTH_TWO, ready=ROW_TWO))
+    # The malformed line is reported, and then there is no valid Next ID line at all.
+    assert code == 1
+    assert findings(out) == [
+        f"malformed Next ID line: 'Next ID: XY-{FULLWIDTH_TWO}'",
+        "no 'Next ID' line",
+    ]
 
 
 def test_pipeless_table_is_a_finding(tmp_path):
     pipeless = "\nMore:\n\n# | Item\n---|---\nXY-1 | dup\n"
     code, out = run(tmp_path, backlog(ready=ROW_TWO, extra=pipeless))
-    assert code == 1 and "is a table row that does not start with '|'" in out
+    assert_only(code, out, "is a table row that does not start with '|'")
 
 
 def test_html_table_is_a_finding(tmp_path):
     html = "\n<table><tr><td>XY-1</td></tr></table>\n"
     code, out = run(tmp_path, backlog(ready=ROW_TWO, extra=html))
-    assert code == 1 and "has an HTML table" in out
+    assert_only(code, out, "has an HTML table")
 
 
 def ready_rows(*descriptions):
@@ -459,12 +493,12 @@ def ready_rows(*descriptions):
 
 def test_blocked_by_a_missing_id_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ready_rows("Blocked by XY-9")))
-    assert code == 1 and "XY-2 says it is blocked by XY-9, which is not an open row" in out
+    assert_only(code, out, "XY-2 says it is blocked by XY-9, which is not an open row")
 
 
 def test_blocks_a_missing_id_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ready_rows("Blocks XY-9")))
-    assert code == 1 and "XY-2 says it blocks XY-9, which is not an open row" in out
+    assert_only(code, out, "XY-2 says it blocks XY-9, which is not an open row")
 
 
 def test_blocked_by_without_blocks_is_a_finding(tmp_path):
@@ -477,7 +511,7 @@ def test_blocked_by_without_blocks_is_a_finding(tmp_path):
 def test_every_listed_id_is_checked(tmp_path):
     rows = ready_rows("Blocks XY-3, XY-4", "Blocked by XY-2", "d")
     code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
-    assert code == 1 and "XY-2 says it blocks XY-4, which has no matching 'Blocked by XY-2'" in out
+    assert_only(code, out, "XY-2 says it blocks XY-4, which has no matching 'Blocked by XY-2'")
     ok = ready_rows("Blocks XY-3, XY-4. Done", "Blocked by XY-2", "Blocked by XY-2")
     assert run(tmp_path, backlog(next_id="XY-5", ready=ok))[0] == 0
 
@@ -496,9 +530,9 @@ def test_every_listed_id_is_checked(tmp_path):
     ],
 )
 def test_variant_blocks_syntax_is_a_finding(tmp_path, bad):
-    rows = ready_rows(bad, "Blocked by XY-2", "Blocked by XY-2")
-    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows))
-    assert code == 1 and "XY-2 has a Blocks or Blocked by that is not" in out
+    rows = ready_rows(bad, "d")  # the other row names no link, so the spelling is the fault
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=rows))
+    assert_only(code, out, "XY-2 has a Blocks or Blocked by that is not")
 
 
 def hidden_at_end(text):
@@ -509,60 +543,65 @@ def hidden_at_end(text):
 def test_odd_line_breaks_do_not_hide_a_commented_row(tmp_path, odd):
     text = hidden_at_end(backlog(ready=ROW_TWO.replace("| d |", f"| d{odd} |")))
     code, out = run(tmp_path, text)
-    assert code == 1 and COMMENT_FINDING in out
+    assert_only(code, out, COMMENT_FINDING)
 
 
 def test_comment_opener_in_a_code_span_is_not_a_comment(tmp_path):
     text = backlog(ready=ROW_TWO).replace(
-        "Next ID: XY-3", "Use `<!--` here.\n\nNext ID: XY-1\n\nEnd with `-->`.\n\nNext ID: XY-3"
+        "Next ID: XY-3", "Next ID: XY-3\n\nUse `<!--` here.\n\nNext ID: XY-4\n\nEnd with `-->`."
     )
     code, out = run(tmp_path, text)
-    assert code == 1 and "'Next ID' lines disagree" in out
+    assert_only(code, out, "'Next ID' lines disagree")
 
 
 @pytest.mark.parametrize("opener", ["<!-->", "<!--->"])
 def test_empty_comment_closes_itself(tmp_path, opener):
     text = backlog(ready=ROW_TWO).replace(
-        "Next ID: XY-3", f"{opener}\n\nNext ID: XY-1\n\n<!-- x -->\n\nNext ID: XY-3"
+        "Next ID: XY-3", f"Next ID: XY-3\n\n{opener}\n\nNext ID: XY-4\n\n<!-- x -->"
     )
     code, out = run(tmp_path, text)
-    assert code == 1 and "'Next ID' lines disagree" in out
+    assert_only(code, out, "'Next ID' lines disagree")
 
 
 def test_next_id_far_above_the_highest_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(next_id="XY-50", ready=ROW_TWO))
-    assert code == 1 and "Next ID 50 should be 3, one above the highest ID 2" in out
+    assert_only(code, out, "Next ID 50 should be 3, one above the highest ID 2")
 
 
 def test_empty_archive_anchor_is_a_finding(tmp_path):
     archive = ARCHIVE.replace('id="xy-1"', 'id=""')
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert code == 1 and 'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>' in out
+    # The empty anchor is also caught by the archive-wide anchor check: two findings.
+    assert code == 1
+    assert findings(out) == [
+        'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>',
+        "archive anchor '' does not match XY-1",
+    ]
 
 
 def test_archive_row_without_an_anchor_is_a_finding(tmp_path):
     archive = ARCHIVE.replace('<a id="xy-1"></a>', "")
     code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
-    assert code == 1 and 'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>' in out
+    assert_only(code, out, 'XY-1 in p-archive.md needs the anchor <a id="xy-1"></a>')
 
 
 def test_wrong_backlog_anchor_is_a_finding(tmp_path):
     ready = ROW_TWO.replace("| XY-2 |", '| <a id="xy-9"></a>XY-2 |')
     code, out = run(tmp_path, backlog(ready=ready))
-    assert code == 1 and "XY-2 in Ready to build has the anchor 'xy-9', expected 'xy-2'" in out
+    assert_only(code, out, "XY-2 in Ready to build has the anchor 'xy-9', expected 'xy-2'")
     ok = ROW_TWO.replace("| XY-2 |", '| <a id="xy-2"></a>XY-2 |')
     assert run(tmp_path, backlog(ready=ok))[0] == 0
 
 
 def test_short_placeholder_row_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ROW_TWO, blocked="| | Nothing blocked |\n"))
-    assert code == 1 and "the placeholder row in Blocked has 2 cells, its header has 8" in out
+    assert_only(code, out, "the placeholder row in Blocked has 2 cells, its header has 8")
 
 
 def test_placeholder_beside_a_real_row_is_a_finding(tmp_path):
     placeholder = "| | Nothing blocked | | | | Waiting on: ... | | YYYY-MM-DD |\n"
     code, out = run(tmp_path, backlog(blocked=placeholder + BLOCKED_ROW))
-    assert code == 1 and "Blocked has a placeholder row beside real rows" in out
+    assert_only(code, out, "Blocked has a placeholder row beside real rows")
 
 
 def test_non_cp1252_finding_prints_on_a_cp1252_console(tmp_path):
@@ -579,15 +618,14 @@ def test_non_cp1252_finding_prints_on_a_cp1252_console(tmp_path):
 @pytest.mark.parametrize("fence", ["```", "~~~", "   ```"])
 def test_code_fence_is_a_finding(tmp_path, fence):
     text = backlog(ready=ROW_TWO).replace("## Blocked\n", f"{fence}\n## Blocked\n", 1)
-    text = text.replace("## Ready to build\n", f"{fence}\n\n## Ready to build\n", 1)
     code, out = run(tmp_path, text)
-    assert code == 1 and "starts a code fence, which can hide sections and rows" in out
+    assert_only(code, out, "starts a code fence, which can hide sections and rows")
 
 
 @pytest.mark.parametrize("dash", ["-", "...", chr(0x2014)])
 def test_punctuation_done_when_is_a_finding(tmp_path, dash):
     code, out = run(tmp_path, backlog(ready=ROW_TWO.replace("it works", dash)))
-    assert code == 1 and "XY-2 in Ready to build has no Done when" in out
+    assert_only(code, out, "XY-2 in Ready to build has no Done when")
 
 
 # Third pass: plain prose is not a finding, and near-miss shapes are.
@@ -612,4 +650,99 @@ def test_html_table_in_a_code_span_is_fine(tmp_path):
 
 def test_one_column_pipeless_table_is_a_finding(tmp_path):
     code, out = run(tmp_path, backlog(ready=ROW_TWO, extra="\nID |\n--- |\nXY-1 |\n"))
-    assert code == 1 and "is a table row that does not start with '|'" in out
+    assert_only(code, out, "is a table row that does not start with '|'")
+
+
+# Private pointers: a public file never points at a private tracker item, named or not.
+
+
+def row_saying(text):
+    return ROW_TWO.replace("| d |", f"| {text} |")
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://linear.app/team/issue/ZZ-7",
+        "https://example.atlassian.net/browse/ZZ-7",
+        "https://app.asana.com/0/1/2",
+        "https://trello.com/c/abc",
+        "https://www.notion.so/page",
+        "https://team.notion.site/page",
+        "https://app.shortcut.com/x/story/1",
+        "https://acme.clickup.com/t/1",
+        "https://monday.com/boards/1",
+    ],
+)
+def test_tracker_url_in_a_row_is_a_finding(tmp_path, link):
+    code, out = run(tmp_path, backlog(ready=row_saying(f"Tracked at {link}")))
+    assert_only(code, out, "p-backlog.md: line ")
+    assert "points at a private tracker item" in out
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "See the private ticket",
+        "see the Private Tracker",
+        "a private finding covers it",
+        "private issues",
+        "A private task tracks it",
+    ],
+)
+def test_unnamed_private_pointer_is_a_finding(tmp_path, words):
+    code, out = run(tmp_path, backlog(ready=row_saying(words)))
+    assert_only(code, out, "points at a private tracker item")
+
+
+def test_the_word_private_alone_is_fine(tmp_path):
+    ready = row_saying("Keep private keys out. Items stay private until fixed")
+    code, out = run(tmp_path, backlog(ready=ready))
+    assert code == 0, out
+
+
+def test_pointer_finding_names_the_file_and_line(tmp_path):
+    text = backlog(ready=row_saying("see the private ticket"))
+    code, out = run(tmp_path, text)
+    lines = text.split(chr(10))
+    line = next(n for n, t in enumerate(lines, start=1) if "private ticket" in t)
+    assert_only(code, out, f"p-backlog.md: line {line} points at a private tracker item")
+
+
+def test_private_pointer_in_the_archive_is_a_finding(tmp_path):
+    archive = ARCHIVE.replace("| d |", "| see the private ticket |")
+    code, out = run(tmp_path, backlog(ready=ROW_TWO), archive=archive)
+    assert_only(code, out, "p-archive.md: line ")
+
+
+def test_private_pointer_in_the_notes_is_a_finding(tmp_path):
+    code, out = run(
+        tmp_path, backlog(ready=ROW_TWO), notes="# p notes\n\nSee https://linear.app/x\n"
+    )
+    assert_only(code, out, "p-notes.md: line 3 points at a private tracker item")
+
+
+def test_private_pointer_in_a_sample_comment_is_not_read(tmp_path):
+    sample = f"\n<!-- sample\n\n{row_saying('see the private ticket')}\n-->\n"
+    assert run(tmp_path, backlog(ready=ROW_TWO + sample))[0] == 0
+
+
+def test_private_id_pattern_is_a_finding_only_when_given(tmp_path):
+    text = backlog(ready=row_saying("Follows PRIV-12"))
+    write_files(tmp_path, text)
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    code, out = run_script("p", "XY", tmp_path, "--private-id", "PRIV-[0-9]+")
+    assert_only(code, out, "points at a private tracker item ('PRIV-12')")
+
+
+def test_private_id_flag_may_come_first(tmp_path):
+    write_files(tmp_path, backlog(ready=row_saying("Follows PRIV-12")))
+    code, out = run_script("p", "XY", "--private-id", "PRIV-[0-9]+", tmp_path)
+    assert_only(code, out, "('PRIV-12')")
+
+
+@pytest.mark.parametrize("flag", [["--private-id"], ["--private-id", "("]])
+def test_bad_private_id_flag_exits_2(tmp_path, flag):
+    write_files(tmp_path, backlog(ready=ROW_TWO))
+    code, out = run_script("p", "XY", tmp_path, *flag)
+    assert code == 2 and "--private-id needs a valid regular expression" in out

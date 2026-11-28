@@ -1,12 +1,14 @@
 """Check a repo's three backlog files. Exit 0 clean, 1 on a finding, 2 if a file is missing.
 
-Usage: check_backlog.py <project> <PREFIX> [root]
+Usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX]
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
 separator rows, each row's cell count, each row's ID and anchor, the Next ID line, the
-Blocks and Blocked by links, and the archive table. Columns are looked up by their header name,
-never by counting from either end. Digits are ASCII only, and lines are split on "\\n" only.
+Blocks and Blocked by links, and the archive table. No file may point at a private tracker: a
+tracker URL, a phrase such as "the private ticket", or an ID matching `--private-id`. Columns are
+looked up by their header name, never by counting from either end. Digits are ASCII only, and
+lines are split on "\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
 tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
@@ -33,6 +35,14 @@ COMMENT = re.compile(r"<!--(?:-?>|.*?-->|.*)", re.S)
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)")
 # A delimiter row of one or more cells, with at least one pipe: `---|---`, `--- |`, `:-: |`.
 DELIMITER_ROW = re.compile(r"(?=[^|]*-)(?=.*\|)[\s:|-]+")
+# A hosted tracker's address. Not every tracker is listed; `--private-id` covers the rest.
+TRACKER_URL = re.compile(
+    r"(?:linear\.app|atlassian\.net|app\.asana\.com|shortcut\.com|clickup\.com"
+    r"|monday\.com|trello\.com|notion\.(?:so|site))\b",
+    re.I,
+)
+# A pointer to a private tracker item, even an unnamed one: "see the private ticket".
+PRIVATE_POINTER = re.compile(r"\bprivate\s+(?:ticket|tracker|issue|finding|item|task)s?\b", re.I)
 
 
 def mask_code_spans(text: str) -> str:
@@ -256,19 +266,42 @@ def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> 
                 )
 
 
+def check_private_pointers(text: str, name: str, private_id, problems: list[str]) -> None:
+    """Report each line that points a public reader at a private tracker item."""
+    for line_no, line in enumerate(text.split("\n"), start=1):
+        found = [m.group(0) for m in (TRACKER_URL.search(line), PRIVATE_POINTER.search(line)) if m]
+        if private_id is not None and (m := private_id.search(line)):
+            found.append(m.group(0))
+        for what in found:
+            problems.append(
+                f"{name}: line {line_no} points at a private tracker item ({what!r}); "
+                "a public row must stand on its own"
+            )
+
+
 def main(argv: list[str]) -> int:
     # Findings quote file text, which may hold characters a Windows console code page lacks.
     with contextlib.suppress(AttributeError, OSError, ValueError):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    if len(argv) < 3:
-        print("usage: check_backlog.py <project> <PREFIX> [root]")
+    args = list(argv)
+    private_id = None
+    if "--private-id" in args:
+        at = args.index("--private-id")
+        try:
+            private_id = re.compile(args[at + 1])
+        except (IndexError, re.error):
+            print("--private-id needs a valid regular expression")
+            return 2
+        del args[at : at + 2]
+    if len(args) < 3:
+        print("usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX]")
         return 2
-    project, prefix = argv[1], argv[2]
+    project, prefix = args[1], args[2]
     if not re.fullmatch(r"[A-Z]{2,3}", prefix):
         print(f"prefix must be two or three capital letters, got {prefix!r}")
         return 2
     prefix = re.escape(prefix)
-    root = Path(argv[3]) if len(argv) > 3 else Path(".")
+    root = Path(args[3]) if len(args) > 3 else Path(".")
     files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
     missing = [str(p) for p in files.values() if not p.is_file()]
     if missing:
@@ -302,6 +335,8 @@ def main(argv: list[str]) -> int:
 
     backlog = strip_comments(raw["backlog"])
     archive = strip_comments(raw["archive"])
+    for k, p in files.items():
+        check_private_pointers(strip_comments(raw[k]), p.name, private_id, problems)
     rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
 
     # The backlog: each section by name, each table in the section it sits in.
