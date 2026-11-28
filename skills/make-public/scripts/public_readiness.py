@@ -16,8 +16,10 @@ change publishes those too.
 It does not look for secrets. Run a full-history secret scanner for that, such
 as `gitleaks git --log-opts="--all" .`. The summary says so every time.
 
-Exit codes: 0 nothing found, 1 something found, 2 a check could not run.
-A check that could not run is never reported as clean.
+Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
+was not requested. A check that did not run is never reported as clean: the
+tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
+needs --words, and the PR and issue text review needs --github.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
@@ -43,9 +45,12 @@ DEFAULT_PATHS = [
 ]
 SNIPPET = 120
 # Each history finding kind belongs to one component of the make-public kit.
-COMPONENTS = [("private path scrub", "path"),
-              ("tracker ID scrub", "id"),
-              ("personal data and employer-name scrub", "word")]
+# The flag is the input a component needs before it searches for anything;
+# None means it always runs.
+COMPONENTS = [("private path scrub", "path", None),
+              ("tracker ID scrub", "id", "--id-pattern REGEX"),
+              ("personal data and employer-name scrub", "word", "--words FILE")]
+NOT_REQUESTED = 3
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -152,9 +157,9 @@ def check_github(slug: str, pats) -> tuple[int, dict]:
     return 0, found
 
 
-def report(name: str, code: int, found: dict) -> None:
-    if code == 3:
-        print(f"[{name}] NOT CHECKED: not requested (pass --github OWNER/REPO)")
+def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
+    if code == NOT_REQUESTED:
+        print(f"[{name}] NOT CHECKED: not requested (pass {needs})")
         return
     if code == 2:
         print(f"[{name}] NOT CHECKED: the check could not run")
@@ -193,24 +198,31 @@ def main() -> int:
         return 2
     pats = build_patterns(args, repo)
 
-    results = [("personal email scrub", *check_emails(repo, {e.lower() for e in args.allow_email}))]
+    # A scrub counts as requested only when it has something to search for,
+    # so a --words file holding only comments is not a pass either.
+    kinds = {kind for kind, _ in pats}
+    given = {"--id-pattern REGEX": "id" in kinds, "--words FILE": "word" in kinds}
+    results = [("personal email scrub",
+                *check_emails(repo, {e.lower() for e in args.allow_email}), None)]
     hcode, hfound = check_history(repo, pats, args.exclude_path)
-    for name, kind in COMPONENTS:
-        results.append((name, hcode, {k: v for k, v in hfound.items() if k[0] == kind}))
+    for name, kind, needs in COMPONENTS:
+        if needs and not given[needs]:
+            # Nothing to search for, so a clean result would be a false pass.
+            results.append((name, NOT_REQUESTED, {}, needs))
+            continue
+        results.append((name, hcode, {k: v for k, v in hfound.items() if k[0] == kind}, None))
     if args.github:
-        results.append(("PR and issue text review", *check_github(args.github, pats)))
+        results.append(("PR and issue text review", *check_github(args.github, pats), None))
     else:
-        results.append(("PR and issue text review", 3, {}))
+        results.append(("PR and issue text review", NOT_REQUESTED, {}, "--github OWNER/REPO"))
 
-    for name, code, found in results:
-        report(name, code, found)
+    for name, code, found, needs in results:
+        report(name, code, found, needs)
     print("[secrets] NOT CHECKED by this script: run a full-history secret scanner")
-    if not args.words:
-        print("[words] NOT CHECKED: no --words file, so names and employer terms were not searched")
 
-    if any(code in (2, 3) for _, code, _ in results) or not args.words:
+    if any(code in (2, NOT_REQUESTED) for _, code, _, _ in results):
         return 2
-    return 1 if any(found for _, _, found in results) else 0
+    return 1 if any(found for _, _, found, _ in results) else 0
 
 
 if __name__ == "__main__":

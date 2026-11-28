@@ -6,9 +6,12 @@ license: MIT
 
 Three files per repo, named for the project: `<project>-backlog.md` (open work), `<project>-archive.md` (closed work), `<project>-notes.md` (facts git can't show). Copy them from [assets/](assets/) and replace `<project>` and `<PREFIX>`.
 
-- Only the backlog step writes them, from fresh `main`, as its own small PR, one open at a time. A feature PR never edits them. It ends its body with `Closes: <PREFIX>-12`, or `Closes: none`.
-- After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused.
+- Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit them, from fresh `main`, one open at a time. The rule belongs to the role, not the title. A feature PR or contributor PR never edits them. Our own PR ends its body with `Closes: <PREFIX>-12`, or `Closes: none`. An outside PR is never matched to a row while it is open: the maintainer adds `Closes: <PREFIX>-12` to the squash message at merge.
+- After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused. The prefix is two or three capital letters.
 - Position is the order. Sections are status: In progress, Blocked, Ready to build, Needs definition.
 - The files are public: no private links, personal data or local paths.
+- A Description is at most two sentences, with detail in the linked issue or decision record, or in the notes file when the row has neither. A Next step names a condition to check, not a snapshot. Each file keeps its `<!-- backlog-format: 3 -->` line.
 
 Details and moving an old backlog in: [README.md](README.md).
+
+Starting from nothing, or moving an existing backlog in: [HOW-TO-START.md](HOW-TO-START.md).
