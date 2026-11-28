@@ -7,7 +7,7 @@ license: MIT
 Three files per repo, named for the project: `<project>-backlog.md` (open work), `<project>-archive.md` (closed work), `<project>-notes.md` (facts git can't show). Copy them from [assets/](assets/) and replace `<project>` and `<PREFIX>`.
 
 - Only the backlog step writes them, from fresh `main`, as its own small PR, one open at a time. A feature PR never edits them. It ends its body with `Closes: <PREFIX>-12`, or `Closes: none`.
-- After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused.
+- After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused. The prefix is two or three capital letters.
 - Position is the order. Sections are status: In progress, Blocked, Ready to build, Needs definition.
 - The files are public: no private links, personal data or local paths.
 

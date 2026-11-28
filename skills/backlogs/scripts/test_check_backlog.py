@@ -108,3 +108,14 @@ def test_templates_followed_as_the_guide_says(tmp_path):
         (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
     r = subprocess.run([sys.executable, str(SCRIPT), "demo", "DM", str(tmp_path)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
+
+
+def test_comment_spanning_a_table_row(tmp_path):
+    hidden = backlog(ready=ROW2 + "<!-- stray\n| XY-9 | b | agent | S | d | n | ok |\n-->\n" + ROW2.replace("XY-2", "XY-3"))
+    code, out = run(tmp_path, hidden)
+    assert code == 1 and "spans a table row" in out
+
+
+def test_comment_beside_a_table_is_fine(tmp_path):
+    ok = backlog(ready=ROW2 + "\n<!-- note\n\n| XY-9 | sample | agent | S | d | n | ok |\n\n-->\n")
+    assert run(tmp_path, ok)[0] == 0
