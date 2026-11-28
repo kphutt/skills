@@ -30,7 +30,7 @@ They are named after the project so they stay findable when several repositories
 
 ## The check script
 
-`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 at 100 columns (`ruff check` and `ruff format --check`), so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong, and every failing-case test asserts the specific message, not only the exit code.
+`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 (`ruff check --select E,B --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns, so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong, and every failing-case test asserts the specific message, not only the exit code.
 
 ## Commit and PR format
 
