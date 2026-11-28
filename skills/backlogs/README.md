@@ -51,6 +51,8 @@ Closes #377
 
 ## Moving an existing backlog in
 
+For the full first-day walkthrough, new or existing, see [HOW-TO-START.md](HOW-TO-START.md).
+
 Read three sources, not one: the old backlog, the open PRs, and the repository's live settings. A change made on a settings page may never have been written down. Map each old item to a row, move nothing private, and check that the count of rows plus items kept private equals the count of items read.
 
 ## When one file gets in the way

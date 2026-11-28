@@ -12,3 +12,5 @@ Three files per repo, named for the project: `<project>-backlog.md` (open work),
 - The files are public: no private links, personal data or local paths.
 
 Details and moving an old backlog in: [README.md](README.md).
+
+Starting from nothing, or moving an existing backlog in: [HOW-TO-START.md](HOW-TO-START.md).
