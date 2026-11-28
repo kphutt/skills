@@ -141,13 +141,13 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 1. Every cited commit hash exists, and its date matches `git log`. Manual.
 2. Every open PR and every branch on `origin` appears in some row, and every row's PR or branch exists. Manual.
 3. Every ID in the sequence is in exactly one of the backlog or the archive. Script.
-4. The `Next ID` lines (at the top, and at the bottom if there is one) agree with each other and sit above the highest ID. Script.
+4. The `Next ID` lines (at the top, and at the bottom if there is one) agree with each other and sit above the highest ID. A line that starts `Next ID` but is not exactly `Next ID: <PREFIX>-<number>` is a finding, so a typo never hides a stale value. Script.
 5. A Next step that names a design-doc section or a decision ID points to one that exists on `main`, or on the branch the row names. Manual.
 6. Size and version claims match the file or the release page. Manual.
 7. No links to a private tracker or a private repo. A private sibling repo counts. The public-readiness scan covers the patterns you give it. Manual otherwise.
 8. Every "Blocks X" has a matching "Blocked by" on X. Script.
-9. Every section's columns match the file's own legend, and every active row (In progress, Blocked, Ready to build) has a Done when. Script.
-10. No HTML comment holds a table row unless it opens with `<!-- sample`, and none touches a table, since a stray `<!--` closed by a later `-->` hides the rows between them. A sample row set apart only by blank lines could look the same as a hidden real row, so the marker makes it explicit. The marker must sit on the comment's opening line, after at most spaces or tabs. Older sample comments that open a plain `<!--` and put "Sample" on the next line must be changed to open `<!-- sample`. Script.
+9. Every section's columns match the template's, in its order (Blocked adds Since), with a separator row under the header and the header's number of cells in every row. Columns are read by header name, so a short row is a finding, never a read of the wrong column. Every active row (In progress, Blocked, Ready to build) has a Done when, and every Blocked row a Since date. Every row has a valid ID, except the template's two placeholder rows in their own sections. Each required section appears once with one table, and a table anywhere else is a finding. The archive has exactly one table, with the template's header (Release is optional), and every archive row a Closed date. Empty files, indented table lines and a line that runs on from a table without a blank line are findings too. Script.
+10. No HTML comment holds a table row unless it opens with `<!-- sample`, and none touches a table, since a stray `<!--` closed by a later `-->` hides the rows between them. A sample row set apart only by blank lines could look the same as a hidden real row, so the marker makes it explicit. The marker must sit on the comment's opening line, after at most spaces or tabs. Older sample comments that open a plain `<!--` and put "Sample" on the next line must be changed to open `<!-- sample`. A comment that never closes is a finding. Script.
 
 ## Releases and contributors
 

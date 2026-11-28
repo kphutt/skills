@@ -2,6 +2,11 @@
 
 Usage: check_backlog.py <project> <PREFIX> [root]
 
+Every structural assumption the checks rely on is itself checked, so a missing, renamed or
+misshapen part is a finding, never a silent skip: section names and counts, table headers and
+separator rows, each row's cell count, each row's ID, the Next ID line and the archive table.
+Columns are looked up by their header name, never by counting from either end.
+
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
 tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
 and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
@@ -9,14 +14,22 @@ and `ruff format --check`, all at 100 columns, so a repo can paste it in unchang
 
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 ANCHOR = r"(?:<a id=\"[^\"]*\"></a>)?"
+OPEN_COLUMNS = ["#", "Item", "Who", "Effort", "Description", "Next step", "Done when"]
+ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
+ACTIVE = ("In progress", "Blocked", "Ready to build")
+REQUIRED = (*ACTIVE, "Needs definition")
+OPTIONAL = ("Research",)
+# The template's empty-table rows: the only rows allowed without an ID, and only in their section.
+PLACEHOLDERS = {"In progress": "Nothing in progress", "Blocked": "Nothing blocked"}
 
 
 def strip_comments(text: str) -> str:
-    """Drop HTML comments: sample rows inside them don't count."""
-    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    """Drop HTML comments: sample rows inside them don't count. Line numbers are kept."""
+    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
 
 
 def comments_hiding_rows(raw: str) -> list[int]:
@@ -43,6 +56,105 @@ def comments_hiding_rows(raw: str) -> list[int]:
     return found
 
 
+def unclosed_comment(raw: str) -> int | None:
+    """Return the 1-based line of an HTML comment that never closes, or None."""
+    for m in re.finditer(r"<!--.*?(?:-->|\Z)", raw, re.S):
+        if not m.group(0).endswith("-->"):
+            return raw.count("\n", 0, m.start()) + 1
+    return None
+
+
+def split_cells(line: str) -> list[str]:
+    """Split a table line into cells: one outer pipe off each end, `\\|` is not a divider."""
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    return [c.strip() for c in re.split(r"(?<!\\)\|", body)]
+
+
+def parse_tables(text: str, name: str, problems: list[str]) -> list[dict]:
+    """Return every table in `text` as {line, header, rows}, each row as (line, cells).
+
+    A table is a run of lines that start with `|`. A line the checks would otherwise skip is a
+    finding: one indented before its `|`, a non-blank line right after a table (Markdown reads it
+    as another row), and a table with a missing or misshapen separator row.
+    """
+    tables: list[dict] = []
+    current: list[tuple[int, str]] = []
+    lines = text.split("\n")
+    for i, line in enumerate([*lines, ""]):
+        is_table = line.lstrip().startswith("|")
+        if is_table and not line.startswith("|"):
+            problems.append(f"{name}: line {i + 1} starts with spaces before its '|'")
+        if is_table:
+            current.append((i + 1, line))
+            continue
+        if current and line.strip():
+            problems.append(
+                f"{name}: line {i + 1} continues the table above it without a blank line"
+            )
+        if current:
+            tables.append(parse_table(current, name, problems))
+            current = []
+    return tables
+
+
+def parse_table(lines: list[tuple[int, str]], name: str, problems: list[str]) -> dict:
+    start, header_line = lines[0]
+    header = split_cells(header_line)
+    body = lines[1:]
+    sep = split_cells(body[0][1]) if body else []
+    if not body or not all(re.fullmatch(r":?-+:?", c) for c in sep):
+        problems.append(f"{name}: the table at line {start} has no separator row under its header")
+    else:
+        if len(sep) != len(header):
+            problems.append(
+                f"{name}: the table at line {start}'s separator row has {len(sep)} cells, "
+                f"its header has {len(header)}"
+            )
+        body = body[1:]
+    return {"line": start, "header": header, "rows": [(n, split_cells(t)) for n, t in body]}
+
+
+def check_rows(table: dict, where: str, id_re: str, placeholder: str | None, problems) -> list:
+    """Return (id, cells by column name) for each row with an ID; report every row that is off.
+
+    A row whose cell count differs from its header comes back with None for its cells, since
+    its columns cannot be trusted.
+    """
+    header = table["header"]
+    good = []
+    for line_no, cells in table["rows"]:
+        id_col = header.index("#") if "#" in header else 0
+        first = cells[id_col] if id_col < len(cells) else ""
+        if not re.fullmatch(id_re, first):
+            item_col = header.index("Item") if "Item" in header else -1
+            item = cells[item_col] if 0 <= item_col < len(cells) else None
+            if not (first == "" and placeholder is not None and item == placeholder):
+                problems.append(f"a row in {where} has no valid ID: {first!r} (line {line_no})")
+            continue
+        rid = re.sub(ANCHOR, "", first, count=1)
+        if len(cells) != len(header):
+            problems.append(
+                f"{rid} in {where} has {len(cells)} cells, its header has {len(header)}"
+            )
+            good.append((rid, None))
+            continue
+        good.append((rid, dict(zip(header, cells, strict=True))))
+    return good
+
+
+def is_date(text: str) -> bool:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
         print("usage: check_backlog.py <project> <PREFIX> [root]")
@@ -59,18 +171,101 @@ def main(argv: list[str]) -> int:
         print("missing:", ", ".join(missing))
         return 2
 
-    problems = []
+    raw = {}
+    for k, p in files.items():
+        try:
+            raw[k] = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            print(f"{p.name} is not valid UTF-8")
+            return 2
+
+    problems: list[str] = []
+    for k, p in files.items():
+        if not raw[k].strip():
+            problems.append(f"{p.name} is empty")
+        line_no = unclosed_comment(raw[k])
+        if line_no is not None:
+            problems.append(
+                f"{p.name}: the HTML comment at line {line_no} never closes, which hides "
+                "everything after it"
+            )
     for k in ("backlog", "archive"):
-        for line_no in comments_hiding_rows(files[k].read_text(encoding="utf-8")):
+        for line_no in comments_hiding_rows(raw[k]):
             problems.append(
                 f"{files[k].name}: the HTML comment at line {line_no} holds a table row without "
                 "a leading '<!-- sample' marker, or touches a table, which can hide rows"
             )
 
-    backlog = strip_comments(files["backlog"].read_text(encoding="utf-8"))
-    archive = strip_comments(files["archive"].read_text(encoding="utf-8"))
-    row_id = re.compile(rf"^\|\s*{ANCHOR}({prefix}-(\d+))\s*\|", re.M)
-    ids = [m.group(1) for text in (backlog, archive) for m in row_id.finditer(text)]
+    backlog = strip_comments(raw["backlog"])
+    archive = strip_comments(raw["archive"])
+    id_re = rf"{ANCHOR}{prefix}-[1-9]\d*"
+    rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
+
+    # The backlog: each section by name, each table in the section it sits in.
+    headings = [
+        (i, line[3:].strip())
+        for i, line in enumerate(backlog.split("\n"), start=1)
+        if line.startswith("## ")
+    ]
+    names = [n for _, n in headings]
+    for name in sorted(set(names)):
+        if names.count(name) > 1:
+            problems.append(f"section '{name}' appears {names.count(name)} times")
+    for required in REQUIRED:
+        if required not in names:
+            problems.append(f"required section '{required}' is missing or renamed")
+    by_section: dict[str, list[dict]] = {}
+    for table in parse_tables(backlog, files["backlog"].name, problems):
+        above = [n for i, n in headings if i < table["line"]]
+        section = above[-1] if above else None
+        if section not in (*REQUIRED, *OPTIONAL):
+            place = f"in section '{section}'" if section else "before the first section"
+            problems.append(f"a table {place} is outside the open sections (line {table['line']})")
+            continue
+        by_section.setdefault(section, []).append(table)
+    for section, tables in by_section.items():
+        if len(tables) > 1:
+            problems.append(f"section '{section}' has {len(tables)} tables, expected 1")
+        expected = [*OPEN_COLUMNS, "Since"] if section == "Blocked" else OPEN_COLUMNS
+        for table in tables:
+            if table["header"] != expected:
+                problems.append(
+                    f"section '{section}' has columns {table['header']}, expected {expected}"
+                )
+            found = check_rows(table, section, id_re, PLACEHOLDERS.get(section), problems)
+            rows += found
+            if section not in ACTIVE:
+                continue
+            # Every active row needs a Done when, and a Blocked row its Since date.
+            for rid, cells in found:
+                if cells is None:
+                    continue
+                if not cells.get("Done when", "x"):
+                    problems.append(f"{rid} in {section} has no Done when")
+                if section == "Blocked" and not is_date(cells.get("Since", "2000-01-01")):
+                    problems.append(f"{rid} in Blocked has no Since date (YYYY-MM-DD)")
+    for required in REQUIRED:
+        if required in names and required not in by_section:
+            problems.append(f"section '{required}' has 0 tables, expected 1")
+    backlog_ids = {rid for rid, _ in rows}
+
+    # The archive: one table with the template's header (Release is optional), every row dated.
+    archive_tables = parse_tables(archive, files["archive"].name, problems)
+    if len(archive_tables) != 1:
+        problems.append(f"{files['archive'].name} has {len(archive_tables)} tables, expected 1")
+    for table in archive_tables:
+        if table["header"] not in (ARCHIVE_COLUMNS, ARCHIVE_COLUMNS[:-1]):
+            problems.append(
+                f"{files['archive'].name} has columns {table['header']}, "
+                f"expected {ARCHIVE_COLUMNS} (Release is optional)"
+            )
+        found = check_rows(table, files["archive"].name, id_re, None, problems)
+        rows += found
+        for rid, cells in found:
+            if cells is not None and not is_date(cells.get("Closed", "2000-01-01")):
+                problems.append(f"{rid} in {files['archive'].name} has no Closed date (YYYY-MM-DD)")
+
+    ids = [rid for rid, _ in rows]
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         problems.append(f"an ID is used twice: {dupes}")
@@ -80,7 +275,15 @@ def main(argv: list[str]) -> int:
         gaps = sorted(set(range(1, nums[-1] + 1)) - set(nums))
         problems.append(f"IDs missing from both backlog and archive: {gaps}")
 
-    next_ids = re.findall(rf"^Next ID: {prefix}-(\d+)\s*$", backlog, re.M)
+    next_ids = []
+    for line in backlog.split("\n"):
+        if not re.match(r"[\W_]*next[\W_]*id\b", line, re.I):
+            continue
+        m = re.fullmatch(rf"Next ID: {prefix}-([1-9]\d*)\s*", line)
+        if m is None:
+            problems.append(f"malformed Next ID line: {line.strip()!r}")
+        else:
+            next_ids.append(m.group(1))
     if not next_ids:
         problems.append("no 'Next ID' line")
     else:
@@ -90,50 +293,18 @@ def main(argv: list[str]) -> int:
         if int(next_ids[0]) <= highest:
             problems.append(f"Next ID {next_ids[0]} is not above the highest ID {highest}")
 
-    # Every active row needs a Done when (the last column, or the one before Since in Blocked).
-    active = ("In progress", "Blocked", "Ready to build")
-    sections = re.split(r"^## ", backlog, flags=re.M)[1:]
-    present = {sec.split("\n", 1)[0].strip() for sec in sections}
-    for required in (*active, "Needs definition"):
-        if required not in present:
-            problems.append(f"required section '{required}' is missing or renamed")
-    for sec in sections:
-        name = sec.split("\n", 1)[0].strip()
-        if name not in active:
-            continue
-        for line in sec.splitlines():
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if not line.startswith("|") or not re.fullmatch(rf"{ANCHOR}{prefix}-\d+", cells[0]):
-                continue
-            done_when = cells[-2] if name == "Blocked" else cells[-1]
-            if not done_when:
-                problems.append(f"{cells[0]} in {name} has no Done when")
-
-    # Every "Blocks X" needs a matching "Blocked by" on X.
-    rows = {
-        m.group(1): m.group(0)
-        for m in re.finditer(rf"^\|\s*{ANCHOR}({prefix}-\d+)\s*\|.*$", backlog, re.M)
+    # Every "Blocks X" needs a matching "Blocked by" on X, both rows open in the backlog.
+    text_of = {
+        rid: " | ".join(cells.values())
+        for rid, cells in rows
+        if cells is not None and rid in backlog_ids
     }
-    for rid, line in rows.items():
+    for rid, line in text_of.items():
         for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
-            if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", rows.get(target, "")):
+            if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", text_of.get(target, "")):
                 problems.append(
                     f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'"
                 )
-
-    # Every open table has the same header row (Blocked adds Since at the end).
-    headers = re.findall(r"^## (.+)\n\n(?:(?!## ).*\n)*?(\|.*\|)\n\|[-| ]+\|", backlog, re.M)
-    if len(headers) < 4:
-        problems.append(f"found {len(headers)} open tables, expected at least 4")
-    base = None
-    for section, header in headers:
-        cols = [c.strip() for c in header.strip("|").split("|")]
-        if section.strip() == "Blocked":
-            cols = cols[:-1] if cols[-1] == "Since" else [*cols, "<no Since>"]
-        if base is None:
-            base = cols
-        elif cols != base:
-            problems.append(f"section '{section}' has columns {cols}, expected {base}")
 
     for m in re.finditer(r'<a id="([^"]+)"></a>([A-Z]+-\d+)', archive):
         if m.group(1) != m.group(2).lower():
