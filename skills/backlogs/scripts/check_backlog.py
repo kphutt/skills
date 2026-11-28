@@ -9,19 +9,21 @@ a malformed value exits 2 instead of loading and then matching nothing. `<projec
 letters, digits, `.`, `_` and `-`, starting with a letter or digit; `<PREFIX>` is two or three
 capital letters; `[root]` is an existing directory. A HOST is two or more dot-separated labels of
 ASCII letters, digits and hyphens, with no hyphen at either end of a label; case is folded. A
-REGEX must compile, have no space at either end, and never match empty text. A private host
-that an `--allow-host` covers is an error, since it could never match. `-h` or `--help` prints
-help only as the lone argument, and a flag whose next argument starts with `-` is missing its
-value: write such a value as `--option=-value`.
+REGEX must compile, have no space at either end, never match empty text, and hold no anchor
+(`^`, `$`, `\\A`, `\\Z`), since it is searched inside each line. A private host that an
+`--allow-host` covers is an error, since it could never match. `-h` or `--help` prints help
+only as the lone argument, and a flag whose next argument starts with `-` is missing its value:
+write such a value as `--option=-value`.
 
 `--private-file PATH` reads private patterns from a file kept outside the repo, so a public repo
 never has to write them down. One entry per line, `id:REGEX` or `host:HOST`; blank lines and
 lines starting with `#` are skipped. The file is read as UTF-8, a BOM and Windows line endings
-are ignored, and a space before or after an entry's kind or value is an error. Without the
-option, the path comes from the `CHECK_BACKLOG_PRIVATE_FILE` environment variable; set but
-empty, the variable is an error. The file adds to `--private-id` and `--private-host`. A file
-inside the checked repo is refused. An unreadable file or a bad line exits 2. A finding from a
-file entry names the file line and never prints the pattern or the text it matched.
+are ignored, and a space before or after an entry's kind or value is an error. The
+`CHECK_BACKLOG_PRIVATE_FILE` environment variable names one more such file; set but empty, it
+is an error. Every file named, by the variable or by the option, adds to `--private-id` and
+`--private-host`, and a path named twice is read once. A file inside the checked repo is
+refused. An unreadable file or a bad line exits 2. A finding from a file entry names the file
+line and never prints the pattern or the text it matched.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -75,6 +77,14 @@ TRACKER_HOSTS = (
 # A dotted name, with or without a scheme. The lookbehind stops `notlinear.app` from reading as
 # `linear.app`; a name just after a single `/` (a path, not `//host`) is skipped in the code.
 HOSTLIKE = re.compile(r"(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z0-9-]+", re.I)
+# Before the host scan, as a browser reads a host: the IDNA dots (fullwidth, ideographic and
+# halfwidth) become `.`, and zero-width characters and the soft hyphen are dropped.
+HOST_SPELLING = str.maketrans(
+    {"\uff0e": ".", "\u3002": ".", "\uff61": "."}
+    | dict.fromkeys(["\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"])
+)
+# `https:/linear.app`: one slash after a scheme still reads as a URL, unlike a path segment.
+SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:/\Z")
 # The one accepted form of a `--private-host`, `--allow-host` or `host:` value: a name HOSTLIKE
 # can read, with real DNS label rules. ASCII only, and checked before the value is lowercased,
 # since `str.lower()` turns the Kelvin sign into `k`. Case is then folded, as HOSTLIKE ignores it.
@@ -357,7 +367,40 @@ def id_problem(value: str) -> str | None:
         return "needs a valid regular expression"
     if rule.search("") is not None:
         return EMPTY_MATCH
+    if has_anchor(value):
+        return (
+            "has an anchor (^, $, \\A or \\Z); patterns are searched inside each line, "
+            "so an anchor would miss an ID with text around it"
+        )
     return None
+
+
+def has_anchor(pattern: str) -> bool:
+    """True if `pattern` holds `^`, `$`, `\\A`, `\\Z` or `\\z` outside a character class.
+
+    An escaped `\\^` or `\\$` and a `^` or `$` inside `[...]` are literal text, so they pass.
+    `\\A` and `\\Z` do not compile inside a class, so any one found is an anchor.
+    """
+    i, in_class = 0, False
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            if pattern[i + 1 : i + 2] in ("A", "Z", "z"):
+                return True
+            i += 2
+            continue
+        if in_class:
+            in_class = c != "]"
+        elif c == "[":
+            i += 1
+            i += pattern.startswith("^", i)  # a negated class
+            i += pattern.startswith("]", i)  # a `]` first in a class is literal
+            in_class = True
+            continue
+        elif c in "^$":
+            return True
+        i += 1
+    return False
 
 
 def empty_match_line(rule: re.Pattern, raw: dict) -> str | None:
@@ -388,9 +431,10 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
         found = [m.group(0) for r in opts["private_id"] for m in r.finditer(line)]
         # A rule from the private file is named by its line there, never by what it matched.
         found += [f"private file line {n}" for r, n in opts["file_id"] if r.search(line)]
-        for m in HOSTLIKE.finditer(line):
-            before = line[max(0, m.start() - 2) : m.start()]
-            if before.endswith("/") and before != "//":
+        seen = line.translate(HOST_SPELLING)  # what a browser would read as the host
+        for m in HOSTLIKE.finditer(seen):
+            before = seen[: m.start()]
+            if before.endswith("/") and not before.endswith("//") and not SCHEME.search(before):
                 continue  # `x/linear.app`: a path segment, not a host
             host = m.group(0).lower()
             if host_in(host, opts["allow_host"]):
@@ -467,22 +511,24 @@ arguments:
 
 options (each may repeat; --option=value works too):
   -h, --help           print this help and exit 0; only on its own, with no other argument
-  --private-id REGEX   fail on text matching REGEX, a valid pattern that cannot match empty
-                       text and has no space at either end
+  --private-id REGEX   fail on text matching REGEX anywhere in a line: a valid pattern with
+                       no anchor (^, $, \\A, \\Z), no space at either end, and no match on
+                       empty text
   --private-host HOST  fail on a URL on HOST or a subdomain of it; no --allow-host may cover it
   --allow-host HOST    exempt a public page on HOST or a subdomain of it
   --private-file PATH  read id:REGEX and host:HOST lines from a file outside the repository;
-                       a file with no rules is an error
+                       a file with no rules is an error; adds to CHECK_BACKLOG_PRIVATE_FILE
 
 A HOST is two or more labels joined by dots, such as example.com. Each label is ASCII letters,
 digits and hyphens, with no hyphen at either end. Case does not matter. Anything else, such as
-a scheme, a port, a path, a wildcard, a trailing dot or a space, is an error.
+a scheme, a port, a path, a wildcard, a trailing dot or a space, is an error. A one-word
+intranet host such as jira is not a HOST: match it with --private-id instead.
 
 A flag's value is the next argument unless that starts with '-'; then the value is missing,
 which is an error. Write a value that starts with '-' as --option=value.
 
 environment:
-  CHECK_BACKLOG_PRIVATE_FILE  the --private-file path, used when the flag is not given;
+  CHECK_BACKLOG_PRIVATE_FILE  one more --private-file, read as well as every flag;
                               set but empty is an error"""
 USAGE = (
     "usage: check_backlog.py <project> <PREFIX> [root] [--private-id REGEX] "
@@ -577,10 +623,12 @@ def main(argv: list[str]) -> int:
         print(f"root must be an existing directory, got {root_arg!r}")
         return 2
     env_file = os.environ.get("CHECK_BACKLOG_PRIVATE_FILE")
-    if not opts["private_file"] and env_file == "":
+    if env_file == "":
         print("CHECK_BACKLOG_PRIVATE_FILE is set but empty; unset it or name a file")
         return 2
-    for path in opts["private_file"] or ([env_file] if env_file else []):
+    # The variable and every --private-file all apply; a path named twice is read once.
+    paths = [*([env_file] if env_file else []), *opts["private_file"]]
+    for path in dict.fromkeys(str(Path(x).resolve()) for x in paths):
         error = load_private_file(path, opts, root)
         if error:
             print(error)

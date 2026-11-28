@@ -964,7 +964,8 @@ def test_private_file_env_var_is_the_default(tmp_path):
     assert_only(*run_with(tmp_path, text, env=env), POINTER)
     assert run_with(tmp_path, text)[0] == 0  # unset: nothing private to find
     other = private_file(tmp_path, "id:NOPE-[0-9]+\n", name="other.txt")
-    assert run_with(tmp_path, text, "--private-file", other, env=env)[0] == 0  # the flag wins
+    # The flag adds to the variable: the variable's rule still finds ZQV-12.
+    assert_only(*run_with(tmp_path, text, "--private-file", other, env=env), POINTER)
 
 
 def test_private_file_unreadable_exits_two(tmp_path):
@@ -1344,3 +1345,112 @@ def test_private_file_line_with_an_unknown_kind_exits_two_even_with_a_good_value
     code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf)
     assert code == 2 and "line 2 must be id:REGEX or host:HOST" in out, out
     assert "zzz" not in out, out
+
+
+# The variable and every --private-file all apply: setting one never switches the other off.
+
+
+def test_private_file_env_var_and_flag_both_apply(tmp_path):
+    env_pf = private_file(tmp_path, f"id:{SECRET_ID}\n", name="env.txt")
+    flag_pf = private_file(tmp_path, "id:NOPE-[0-9]+\n", name="flag.txt")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(env_pf)}
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    assert_only(*run_with(tmp_path, text, "--private-file", flag_pf, env=env), POINTER)
+    both = backlog(ready=row_saying("Follows ZQV-12 and NOPE-3"))
+    code, out = run_with(tmp_path, both, "--private-file", flag_pf, env=env)
+    assert code == 1 and len(findings(out)) == 2, out
+
+
+def test_private_file_named_twice_is_read_once(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(pf)}
+    text = backlog(ready=row_saying("Follows ZQV-12"))
+    assert_only(
+        *run_with(tmp_path, text, "--private-file", pf, "--private-file", pf, env=env), POINTER
+    )
+
+
+def test_private_file_env_var_empty_beside_the_flag_exits_two(tmp_path):
+    pf = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": ""}
+    code, out = run_with(tmp_path, backlog(ready=ROW_TWO), "--private-file", pf, env=env)
+    assert code == 2 and "CHECK_BACKLOG_PRIVATE_FILE is set but empty" in out, out
+
+
+# A pattern is searched inside each line, so an anchor would let `See ZQV-12.` through.
+
+ANCHORED = [
+    "^ZQV-[0-9]+$",
+    "ZQV-[0-9]+$",
+    "^ZQV-[0-9]+",
+    "\\AZQV-[0-9]+",
+    "ZQV-[0-9]+\\Z",
+    "(?m)^ZQV-[0-9]+",
+    "(?:ZQV-1|^ZQV-2)",
+]
+
+
+@pytest.mark.parametrize("regex", ANCHORED)
+def test_private_id_with_an_anchor_exits_two(tmp_path, regex):
+    text = backlog(ready=row_saying("See ZQV-12."))
+    for args in (("--private-id", regex), (f"--private-id={regex}",)):
+        code, out = run_with(tmp_path, text, *args)
+        assert code == 2 and "--private-id has an anchor" in out, out
+
+
+@pytest.mark.parametrize("regex", ANCHORED)
+def test_private_file_id_with_an_anchor_exits_two(tmp_path, regex):
+    pf = private_file(tmp_path, f"host:{SECRET_HOST}\nid:{regex}\n")
+    code, out = run_with(tmp_path, backlog(ready=row_saying("See ZQV-12.")), "--private-file", pf)
+    assert code == 2 and "line 2 has an anchor" in out, out
+    assert "ZQV" not in out, out
+
+
+@pytest.mark.parametrize(
+    "regex",
+    [
+        "ZQV-[^ .]+",
+        "\\$?ZQV-[0-9]+",
+        "[]^$]?ZQV-[0-9]+",
+        "[$^]?ZQV-[0-9]+",
+        "[^]$]?ZQV-[0-9]+",
+        "\\^?ZQV-12\\b",
+    ],
+)
+def test_caret_or_dollar_that_is_not_an_anchor_is_accepted(tmp_path, regex):
+    code, out = run_with(tmp_path, backlog(ready=row_saying("See ZQV-12.")), "--private-id", regex)
+    assert_only(code, out, POINTER)
+
+
+# The host scan reads a host the way a browser would: fullwidth dots are dots, zero-width
+# characters vanish, and `https:/host` is a URL.
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://linear．app/team/issue/ZZ-7",
+        "https://linear。app/x",
+        "https://linear｡app/x",
+        "linear​.app/team/issue/ZZ-7",
+        "lin‍ear.app/x",
+        "linear.⁠app/x",
+        "linear﻿.app/x",
+        "line­ar.app/x",
+    ],
+)
+def test_host_hidden_by_lookalike_dots_or_zero_width_characters_is_a_finding(tmp_path, link):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+@pytest.mark.parametrize("link", ["https:/linear.app/team/issue/ZZ-7", "HTTP:/linear.app/x"])
+def test_single_slash_url_is_a_finding(tmp_path, link):
+    code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+    assert_only(code, out, f"{POINTER} ('linear.app')")
+
+
+def test_a_host_in_a_path_is_still_skipped(tmp_path):
+    for link in ("github.com/o/linear.app", "docs/:/linear.app", "https:/docs/linear.app"):
+        code, out = run_with(tmp_path, backlog(ready=row_saying(f"See {link}")))
+        assert code == 0, out
