@@ -80,6 +80,8 @@ SHORT_ABBREVIATIONS = {
 # a false positive, and a row that is really long still is.
 MIN_FLAG_CHARS = 200
 SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
+# Format 2 let an outside PR hold a row in In progress by citing it in the Item cell; 3 does not.
+OUTSIDE_PR = re.compile(r"\bPR #[0-9]+")
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
@@ -817,6 +819,12 @@ def main(argv: list[str]) -> int:
                     problems.append(
                         f"{rid} in {section} has a Description of more than "
                         f"{MAX_SENTENCES} sentences; move the detail to the issue or ADR"
+                    )
+            for rid, cells in found:
+                if section == "In progress" and cells and OUTSIDE_PR.search(cells.get("Item", "")):
+                    problems.append(
+                        f"{rid} in In progress cites a PR in its Item cell; only our own open "
+                        "PRs put a row there, through their Closes: line"
                     )
             if section not in ACTIVE:
                 continue

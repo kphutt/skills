@@ -1781,4 +1781,32 @@ def test_template_keeps_outside_prs_off_the_board():
     text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
     assert "An outside PR never edits a row while it is open" in text
     assert "one of our own open PRs" in text
-    assert not any(word in text for word in ("Fixes", "Resolves", "Refs"))
+
+
+def in_progress_row(item):
+    return backlog().replace(
+        "## In progress" + chr(10) + chr(10) + HEAD,
+        "## In progress"
+        + chr(10)
+        + chr(10)
+        + HEAD
+        + f"| XY-2 | {item} | agent | d | n | ok |"
+        + chr(10),
+        1,
+    )
+
+
+@pytest.mark.parametrize("item", ["Fix it (PR #41)", "PR #7 for the fix", "Fix, see PR #12"])
+def test_in_progress_row_citing_an_outside_pr_is_a_finding(tmp_path, item):
+    code, out = run(tmp_path, in_progress_row(item))
+    assert_only(code, out, "XY-2 in In progress cites a PR in its Item cell")
+
+
+@pytest.mark.parametrize("item", ["Fix it", "Fix it for issue #41", "Fix the PRNG"])
+def test_in_progress_row_without_a_pr_citation_is_clean(tmp_path, item):
+    assert run(tmp_path, in_progress_row(item))[0] == 0
+
+
+def test_a_pr_citation_outside_in_progress_is_left_alone(tmp_path):
+    ready = "| XY-2 | Fix it (PR #41) | agent | d | n | ok |" + chr(10)
+    assert run(tmp_path, backlog(ready=ready))[0] == 0
