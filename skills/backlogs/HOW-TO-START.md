@@ -182,10 +182,10 @@ A `chore(backlog):` PR is reviewed for facts and structure: IDs, links, PR state
 
 The same ranking applies to an audit of an existing backlog. What helps, in order of value:
 
-1. **The check script.** Structure, IDs, sections, row length, the format version and PR citations in In progress. It is free and fast, so it runs first and on every change.
+1. **The check script.** Structure, IDs, sections, Description length (the conservative form: over 200 characters and three or more sentences), the format version and PR citations in In progress. The audit items marked Script are the full list. It is free and fast, so it runs first and on every change.
 2. **A facts check against sources.** Every figure, claim and PR state in a row matches what the row cites. In the pilot this found the most real errors.
-3. **The audit checklist.** The things the script can't judge: each Next step is a condition to check, In progress matches the real open PRs, and conditional blocks sit in Needs definition.
-4. **A review for facts and structure only.** A reader who checks the rows against the sources and the rules above, and nothing else.
+3. **The audit checklist.** The items marked Manual, which the script can't judge, for example: each Next step is a condition to check, In progress matches the real open PRs, and conditional blocks sit in Needs definition.
+4. **A review for facts and structure only.** A reader who checks the rows against their sources, the row bar and the audit checklist, and nothing else.
 
 What does not help: a document review that judges the backlog as a spec or a design doc, and prose-polishing passes on rows. Both raise findings the row bar already settles, and both cost the most review rounds in the pilot.
 
