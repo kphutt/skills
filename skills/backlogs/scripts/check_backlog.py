@@ -1,8 +1,46 @@
-"""Check a repo's three backlog files. Exit 0 clean, 1 on a finding, 2 if a file is missing."""
+"""Check a repo's three backlog files. Exit 0 clean, 1 on a finding, 2 if a file is missing.
+
+Usage: check_backlog.py <project> <PREFIX> [root]
+
+`main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
+tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501
+at 100 columns, so a repo can paste it in unchanged.
+"""
 
 import re
 import sys
 from pathlib import Path
+
+ANCHOR = r"(?:<a id=\"[^\"]*\"></a>)?"
+
+
+def strip_comments(text: str) -> str:
+    """Drop HTML comments: sample rows inside them don't count."""
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+
+def comments_hiding_rows(raw: str) -> list[int]:
+    """Return the 1-based line of every HTML comment that could hide a table row.
+
+    A comment that holds a table row must say it is a sample (it starts with `<!-- sample`), and
+    even then it may not touch a table: a row on the line before or after it, or two rows side by
+    side inside it. Otherwise a stray comment could hide a real row from readers.
+    """
+    lines = raw.splitlines()
+
+    def is_row(n: int) -> bool:
+        return 0 <= n < len(lines) and lines[n].lstrip().startswith("|")
+
+    found = []
+    for m in re.finditer(r"<!--.*?-->", raw, re.S):
+        first = raw.count("\n", 0, m.start())
+        last = raw.count("\n", 0, m.end())
+        inside = [n for n in range(first, last + 1) if is_row(n)]
+        touches = is_row(first - 1) or is_row(last + 1) or any(is_row(n + 1) for n in inside)
+        marked = re.match(r"<!--[ \t]*sample\b", m.group(0), re.I) is not None
+        if inside and (touches or not marked):
+            found.append(first + 1)
+    return found
 
 
 def main(argv: list[str]) -> int:
@@ -22,27 +60,16 @@ def main(argv: list[str]) -> int:
         return 2
 
     problems = []
-
-    # A comment that holds a table row must say it is a sample (it starts with "<!-- sample"), and even then it
-    # may not touch a table (a row on the line before or after it, or two rows side by side inside it).
-    # Otherwise a stray comment could hide a real row from readers. The finding joins the problem list.
     for k in ("backlog", "archive"):
-        raw = files[k].read_text(encoding="utf-8")
-        lines = raw.splitlines()
-        is_row = lambda n: 0 <= n < len(lines) and lines[n].lstrip().startswith("|")
-        for m in re.finditer(r"<!--.*?-->", raw, re.S):
-            first = raw.count(chr(10), 0, m.start())
-            last = raw.count(chr(10), 0, m.end())
-            inside = [n for n in range(first, last + 1) if is_row(n)]
-            touches = is_row(first - 1) or is_row(last + 1) or any(is_row(n + 1) for n in inside)
-            marked = re.match(r"<!--\s*sample\b", m.group(0), re.I) is not None
-            if inside and (touches or not marked):
-                problems.append(f"{files[k].name}: the HTML comment at line {first + 1} holds a table row without a leading '<!-- sample' marker, or touches a table, which can hide rows from readers")
+        for line_no in comments_hiding_rows(files[k].read_text(encoding="utf-8")):
+            problems.append(
+                f"{files[k].name}: the HTML comment at line {line_no} holds a table row without "
+                "a leading '<!-- sample' marker, or touches a table, which can hide rows"
+            )
 
-    strip = lambda s: re.sub(r"<!--.*?-->", "", s, flags=re.S)  # sample rows in comments don't count
-    backlog = strip(files["backlog"].read_text(encoding="utf-8"))
-    archive = strip(files["archive"].read_text(encoding="utf-8"))
-    row_id = re.compile(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-(\d+))\s*\|", re.M)
+    backlog = strip_comments(files["backlog"].read_text(encoding="utf-8"))
+    archive = strip_comments(files["archive"].read_text(encoding="utf-8"))
+    row_id = re.compile(rf"^\|\s*{ANCHOR}({prefix}-(\d+))\s*\|", re.M)
     ids = [m.group(1) for text in (backlog, archive) for m in row_id.finditer(text)]
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
@@ -66,23 +93,28 @@ def main(argv: list[str]) -> int:
     # Every active row needs a Done when (the last column, or the one before Since in Blocked).
     active = ("In progress", "Blocked", "Ready to build")
     for sec in re.split(r"^## ", backlog, flags=re.M)[1:]:
-        name = sec.split(chr(10), 1)[0].strip()
+        name = sec.split("\n", 1)[0].strip()
         if name not in active:
             continue
         for line in sec.splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if not line.startswith("|") or not re.fullmatch(rf"(<a id=\"[^\"]*\"></a>)?{prefix}-\d+", cells[0]):
+            if not line.startswith("|") or not re.fullmatch(rf"{ANCHOR}{prefix}-\d+", cells[0]):
                 continue
             done_when = cells[-2] if name == "Blocked" else cells[-1]
             if not done_when:
                 problems.append(f"{cells[0]} in {name} has no Done when")
 
     # Every "Blocks X" needs a matching "Blocked by" on X.
-    rows = {m.group(1): m.group(0) for m in re.finditer(rf"^\|\s*(?:<a id=\"[^\"]*\"></a>)?({prefix}-\d+)\s*\|.*$", backlog, re.M)}
+    rows = {
+        m.group(1): m.group(0)
+        for m in re.finditer(rf"^\|\s*{ANCHOR}({prefix}-\d+)\s*\|.*$", backlog, re.M)
+    }
     for rid, line in rows.items():
         for target in re.findall(rf"\bBlocks ({prefix}-\d+)", line):
             if not re.search(rf"\bBlocked by [^|]*\b{rid}\b", rows.get(target, "")):
-                problems.append(f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'")
+                problems.append(
+                    f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'"
+                )
 
     # Every open table has the same header row (Blocked adds Since at the end).
     headers = re.findall(r"^## (.+)\n\n(?:(?!## ).*\n)*?(\|.*\|)\n\|[-| ]+\|", backlog, re.M)
@@ -92,7 +124,7 @@ def main(argv: list[str]) -> int:
     for section, header in headers:
         cols = [c.strip() for c in header.strip("|").split("|")]
         if section.strip() == "Blocked":
-            cols = cols[:-1] if cols[-1] == "Since" else cols + ["<no Since>"]
+            cols = cols[:-1] if cols[-1] == "Since" else [*cols, "<no Since>"]
         if base is None:
             base = cols
         elif cols != base:
