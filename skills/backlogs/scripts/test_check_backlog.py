@@ -1665,6 +1665,10 @@ def described(text, section="ready"):
         "Bump to v1.2.3 now. It is old",
         "Read [the ADR](https://example.com/a.b/C) first. Then go",
         "Run `a. B. C. D` first. Then go",
+        "Add the U.S. Treasury feed. Needs review.",
+        "Ship at 3 p.m. Monday. Then stop.",
+        "Handles No. 5 case. Okay.",
+        "Cover a, b, etc. Then run the check. Then stop",
         "",
     ],
 )
@@ -1678,7 +1682,7 @@ def test_description_of_at_most_two_sentences_is_clean(tmp_path, text):
         "One. Two. Three.",
         "One. Two! Three? Four",
         "One. Two.  Three",
-        "Fix it. Test it. Ship it",
+        "Fix the bug. Test the fix. Ship the fix",
     ],
 )
 def test_description_of_three_sentences_is_a_finding(tmp_path, text):
@@ -1716,5 +1720,31 @@ def test_marker_only_inside_a_code_span_is_missing(tmp_path):
 
 
 def test_a_closing_bracket_after_a_full_stop_still_ends_the_sentence(tmp_path):
-    code, out = run(tmp_path, described("It is x (see y.) Then z. Then w"))
+    code, out = run(tmp_path, described("It is done (see the doc.) Then more. Then stop"))
     assert_only(code, out, "has a Description of more than 2 sentences")
+
+
+def test_make_public_rows_meet_the_current_layout_and_row_bar(tmp_path):
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    path = SCRIPT.parents[2] / "make-public" / "assets" / "make-public-backlog.md"
+    problems = []
+    tables = mod.parse_tables(path.read_text(encoding="utf-8"), path.name, problems)
+    assert problems == [] and len(tables) == 2
+    rows = []
+    for table in tables:
+        assert table["header"] == mod.OPEN_COLUMNS
+        for line, cells in table["rows"][1:]:
+            assert len(cells) == len(table["header"]), line
+            rows.append(dict(zip(table["header"], cells, strict=True)))
+    assert len(rows) > 20
+    for row in rows:
+        assert mod.sentence_count(row["Description"]) <= mod.MAX_SENTENCES, row["Item"]
+    # Filled in with real IDs, the rows pass the whole check, in Needs definition.
+    body = "".join(
+        f"| XY-{i} | " + " | ".join(r[c] for c in mod.OPEN_COLUMNS[1:]) + " |" + chr(10)
+        for i, r in enumerate(rows, start=2)
+    )
+    code, out = run(tmp_path, backlog(next_id=f"XY-{len(rows) + 2}", extra=body))
+    assert code == 0, out

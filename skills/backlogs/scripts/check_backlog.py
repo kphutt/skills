@@ -64,7 +64,11 @@ FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
 FORMAT_WINDOW = 5  # the marker must sit within the first lines of the file
 # A Description holds at most this many sentences; the rest belongs in the linked issue or ADR.
 MAX_SENTENCES = 2
-ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|cf|approx)\.", re.I)
+# A full stop ends a sentence only after a word of at least MIN_WORD letters that is not one of
+# these. Fail safe: "U.S.", "p.m." and "No." are never counted, so a good row is never flagged,
+# and a short word such as "it." before a new sentence is an accepted miss.
+MIN_WORD = 3
+SHORT_ABBREVIATIONS = {"etc", "approx", "inc", "ltd", "fig", "corp", "est", "dept", "ave"}
 SENTENCE_END = re.compile(r"[.!?][)\]\"']*(?=\s+[A-Z0-9\"'(\[])")
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 ACTIVE = ("In progress", "Blocked", "Ready to build")
@@ -154,13 +158,19 @@ def check_format(raw: str, name: str, problems: list[str]) -> None:
 
 
 def sentence_count(text: str) -> int:
-    """Count sentences in a cell, ignoring links, code spans, abbreviations and version dots."""
+    """Count sentences in a cell, ignoring links, code spans and doubtful full stops."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = CODE_SPAN.sub(" x ", text)
-    text = ABBREVIATIONS.sub("x", text)
     if not text.strip():
         return 0
-    return len(SENTENCE_END.findall(text)) + 1
+    ends = 1
+    for m in SENTENCE_END.finditer(text):
+        if text[m.start()] == ".":
+            word = re.search("[A-Za-z]+$", text[: m.start()])
+            if not word or len(word[0]) < MIN_WORD or word[0].lower() in SHORT_ABBREVIATIONS:
+                continue
+        ends += 1
+    return ends
 
 
 def mask_code_spans(text: str) -> str:

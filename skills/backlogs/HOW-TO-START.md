@@ -139,7 +139,7 @@ A private repo that will go public often has a going-public checklist and a pile
 
 ## The row bar
 
-- A Description is at most two sentences: what the item is and why it matters. The detail lives in the linked issue or decision record, never in the row. The script counts sentences and fails a Description with three or more. It ignores code spans, link targets, version numbers and abbreviations such as `e.g.`.
+- A Description is at most two sentences: what the item is and why it matters. The detail lives in the linked issue or decision record, or in the notes file when the row has neither, never in the row. The script counts sentences and fails a Description with three or more. It counts a full stop as a sentence end only after a word of three or more letters that is not a known abbreviation, so `U.S.`, `p.m.` and `No. 5` never trip it.
 - A Next step names the condition to check, not a snapshot of today. Write "update the branch if it conflicts with main", not "it is behind main": the first stays true when `main` moves, the second goes stale the next day. No script can tell the two apart, so this is an audit item (below), not a check.
 
 ## Audit an existing backlog
@@ -160,7 +160,7 @@ Run this when you inherit a backlog or suspect one has drifted. Items marked scr
 12. Every Next step names a condition to check, not a snapshot of today ("update the branch if it conflicts", not "it is behind main"). Manual.
 13. Each of the three files has exactly one `<!-- backlog-format: N -->` line in its first five lines, and N is a version the script supports. Script.
 
-Known limits of the script. It checks shape, not content, and counts sentences by their ending punctuation, so a Description that breaks its sentences oddly can slip past or trip it: it does not check that Item and Who hold real values (an empty cell passes), that a Done when is a check someone can run (it only needs a word), or that a Since date is in the past. It also checks structure written in good faith, not hostile input: a regex reader can't match a Markdown renderer exactly. It reads an escaped `\<!--`, or a `<!--` in an indented code block, as a comment; a backtick inside a comment that starts a line can confuse its code-span masking; it does not look inside `<pre>` blocks; it accepts a row that links to itself both ways; and it does not catch look-alike letters, such as a Cyrillic `е`, in a `Next ID` line.
+Known limits of the script. It checks shape, not content, and its sentence count is built to miss rather than to over-flag: a sentence that ends after a word of one or two letters ("it."), starts in lowercase, or is split by a line break is not counted, so some Descriptions over the cap pass. It does not check that Item and Who hold real values (an empty cell passes), that a Done when is a check someone can run (it only needs a word), or that a Since date is in the past. It also checks structure written in good faith, not hostile input: a regex reader can't match a Markdown renderer exactly. It reads an escaped `\<!--`, or a `<!--` in an indented code block, as a comment; a backtick inside a comment that starts a line can confuse its code-span masking; it does not look inside `<pre>` blocks; it accepts a row that links to itself both ways; and it does not catch look-alike letters, such as a Cyrillic `е`, in a `Next ID` line.
 
 ## Format versions
 

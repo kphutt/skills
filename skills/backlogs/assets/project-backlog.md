@@ -51,7 +51,7 @@ Each item ends in tests or a written result, not a feature. Same columns as abov
 - Sections are status. In progress: an open PR, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. Ready to build: defined, with a Done when. Needs definition: not yet ready to build.
 - Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.
 - Who. `agent`: any agent may pick it up. `maintainer`: it needs the maintainer, for example a secret, an account setting or a call on taste.
-- Row bar. A Description is at most two sentences: what the item is and why it matters. Detail goes in the linked issue or decision record. A Next step names the condition to check, not a snapshot of today: "update the branch if it conflicts with main", not "it is behind main".
+- Row bar. A Description is at most two sentences: what the item is and why it matters. Detail goes in the linked issue or decision record, or in the notes file when the row has neither. A Next step names the condition to check, not a snapshot of today: "update the branch if it conflicts with main", not "it is behind main".
 - Public. This file is public. It never holds an unfixed security issue, a private link, personal data or a local path. People appear only by @handle.
 - Seeding. A backlog PR from `main` may add or re-plan many rows at once. It follows every other rule here.
 - Asking for work. Open a GitHub issue. Accepted issues become rows that cite the issue number.
