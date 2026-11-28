@@ -9,7 +9,7 @@ Each option may repeat, and `--option=value` works too. Any other argument is an
 never has to write them down. One entry per line, `id:REGEX` or `host:HOST`; blank lines and
 lines starting with `#` are skipped; the file is read as UTF-8 and a BOM is ignored. Without the
 option, the path comes from the `CHECK_BACKLOG_PRIVATE_FILE` environment variable. The file adds
-to `--private-id` and `--private-host`. An unreadable file or a bad line exits 2. A finding from
+to `--private-id` and `--private-host`. A file inside the checked repo is refused. An unreadable file or a bad line exits 2. A finding from
 a file entry names the file line and never prints the pattern or the text it matched.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
@@ -339,11 +339,25 @@ def check_private_pointers(raw: str, name: str, opts: dict, problems: list[str],
         )
 
 
-def load_private_file(path: str, opts: dict) -> str | None:
+def repo_top(root: Path) -> Path | None:
+    """The git work tree holding `root` (a `.git` entry in it or a parent), or None."""
+    here = root.resolve()
+    return next((d for d in (here, *here.parents) if (d / ".git").exists()), None)
+
+
+def load_private_file(path: str, opts: dict, root: Path) -> str | None:
     """Add the entries of a private file to `opts`, or return the error to print (exit 2).
 
-    Errors name the file line and never quote it, since the line is the private pattern.
+    A file inside the checked repo is refused, since a committed pattern file is the leak this
+    option exists to prevent. Errors name the file line and never quote it: the line is the
+    private pattern.
     """
+    top = repo_top(root)
+    try:
+        if top is not None and Path(path).resolve().is_relative_to(top):
+            return "--private-file must be outside the repository, so the list is never committed"
+    except (OSError, ValueError):
+        return "--private-file could not be read"
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except (OSError, ValueError):  # ValueError covers UnicodeDecodeError
@@ -407,11 +421,6 @@ def parse_args(argv: list[str]) -> tuple[list[str], dict] | str:
             if not host or "/" in host or " " in host:
                 return f"{flag} needs a host name such as example.com"
             opts[key].append(host)
-    env_file = os.environ.get("CHECK_BACKLOG_PRIVATE_FILE")
-    for path in opts["private_file"] or ([env_file] if env_file else []):
-        error = load_private_file(path, opts)
-        if error:
-            return error
     return positional, opts
 
 
@@ -436,6 +445,12 @@ def main(argv: list[str]) -> int:
         return 2
     prefix = re.escape(prefix)
     root = Path(args[3]) if len(args) > 3 else Path(".")
+    env_file = os.environ.get("CHECK_BACKLOG_PRIVATE_FILE")
+    for path in opts["private_file"] or ([env_file] if env_file else []):
+        error = load_private_file(path, opts, root)
+        if error:
+            print(error)
+            return 2
     files = {k: root / f"{project}-{k}.md" for k in ("backlog", "archive", "notes")}
     missing = [str(p) for p in files.values() if not p.is_file()]
     if missing:

@@ -1002,3 +1002,34 @@ def test_private_file_findings_never_echo_the_pattern(tmp_path):
     for leak in ("ZQV", "zqv", SECRET_ID, SECRET_HOST):
         assert leak not in out, out
     assert "private file line 2" in out and "private file line 3" in out, out
+
+
+def test_private_file_inside_the_repo_is_refused_and_outside_is_accepted(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    write_files(repo, backlog(ready=row_saying("Follows ZQV-12")))
+    inside = repo / "private.txt"
+    inside.write_text(f"id:{SECRET_ID}\n", encoding="utf-8")
+    outside = private_file(tmp_path, f"id:{SECRET_ID}\n")
+    env = {"CHECK_BACKLOG_PRIVATE_FILE": str(inside)}
+    for args, kw in ((("--private-file", inside), {}), ((), {"env": env})):
+        code, out = run_script("p", "XY", repo, *args, **kw)
+        assert code == 2 and "outside the repository" in out, out
+        assert SECRET_ID not in out, out
+    code, out = run_script("p", "XY", repo, "--private-file", outside)
+    assert_only(code, out, POINTER)
+
+
+def test_private_file_symlinked_into_the_repo_is_refused(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    write_files(repo, backlog(ready=ROW_TWO))
+    real = repo / "real.txt"
+    real.write_text(f"id:{SECRET_ID}\n", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    try:
+        link.symlink_to(real)
+    except OSError:
+        pytest.skip("symlinks not available")
+    code, out = run_script("p", "XY", repo, "--private-file", link)
+    assert code == 2 and "outside the repository" in out, out
