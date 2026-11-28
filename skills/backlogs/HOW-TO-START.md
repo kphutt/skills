@@ -56,7 +56,7 @@ Do these in one pull request, the setup PR, titled `chore(backlog): set up the b
 7. **If a routine alerts you to blocked work, add this repo to its sources.** This can run first: a repo with no backlog file yet is skipped.
 8. **Resolve a review thread only after its fix is pushed.** Applies to the setup PR, the seeding PR and every backlog PR. Push the fix first, then reply on the thread naming the commit, then resolve it. A reply that only explains, sent before the push, is not a reason to resolve.
 
-On Windows, put long text in a script file rather than a heredoc, and force UTF-8 on `gh` output.
+On Windows, put long text in a script file rather than a heredoc, and force UTF-8 on `gh` output. Run each git command in its own call, never chained with `&&` or `;`, so a failure is not hidden behind the next command. Start the full local gate as a background job that writes to an output file, and read that file: the file is the check, not the job's silence.
 
 Then follow path A or B.
 
@@ -85,7 +85,7 @@ Fetch each issue's full body and its comments one at a time; a list view truncat
 
 ### 2. Sort each item into one of four piles
 
-Check each item against `main` (the tree, the decision index) and the live repository settings before you sort it. A sort by title alone got 8 of 53 items wrong in one pilot, because the work had already shipped as a decision record, a file or a setting. Judge done-ness by the item's intent, not by whether its old Check passes: old Checks go stale (renamed targets, outdated spec versions), so flag the ones that need rewriting. Read the comments for open decisions before you map labels: an item with an unresolved question goes to Needs definition, whatever its label says.
+Check each item against `main` (the tree, the decision index) and the live repository settings before you sort it. A sort by title alone got 8 of 53 items wrong in one pilot, because the work had already shipped as a decision record, a file or a setting. Judge done-ness by the item's intent, not by whether its old Check passes: old Checks go stale (renamed targets, outdated spec versions), so flag the ones that need rewriting. Check a multi-part issue part by part, and search merged PRs by the issue number: a PR that only refers to an issue leaves the rest of it open. Read the comments for open decisions before you map labels: an item with an unresolved question goes to Needs definition, whatever its label says.
 
 | Pile | Test | Where it goes |
 |---|---|---|
@@ -94,11 +94,11 @@ Check each item against `main` (the tree, the decision index) and the live repos
 | Done already | The work shipped. Check the commit or the setting | Not copied. The old tracker records it |
 | Dropped | Out of date, a duplicate, or no longer wanted | Closed in the old tracker with a reason |
 
-A row is rewritten, not copied. Its Item and Description are new text written to the public bar. A private ID never appears in the repository, in a PR or in a commit message. Neither does a pointer to a private item, even an unnamed one such as "see the related private ticket": the row must make sense without it, and the private item stays private. A row for an item that is done already holds its final public-safe pointer text (the commit, the decision record or the setting), written once in the mapping, so the writer never turns a hint into text later. The check script treats IDs and hosts as the gate: a match for a `--private-id` pattern, or a URL on a hosted-tracker host, fails it. A phrase such as "see the private ticket" only prints a `check:` note, which is a prompt for a person or an agent to look at that row. It never changes the exit code.
+A row is rewritten, not copied. Its Item and Description are new text written to the public bar. Every number in a public row must be found in the repo or in the cited source. Re-run any command a row describes and quote its current output, not the old one. A private ID never appears in the repository, in a PR or in a commit message. Neither does a pointer to a private item, even an unnamed one such as "see the related private ticket": the row must make sense without it, and the private item stays private. A row for an item that is done already holds its final public-safe pointer text (the commit, the decision record or the setting), written once in the mapping, so the writer never turns a hint into text later. The check script treats IDs and hosts as the gate: a match for a `--private-id` pattern, or a URL on a hosted-tracker host, fails it. A phrase such as "see the private ticket" only prints a `check:` note, which is a prompt for a person or an agent to look at that row. It never changes the exit code.
 
 ### 3. Map the fields
 
-When the rows are drafted, run the private-terms scan and a company-name check on them. Source bodies carry company names in paper citations, and also local paths, commit IDs and private repo names.
+When the rows are drafted, run the private-terms scan and a company-name check on them. Cite a paper by its title and arXiv ID only. Describe another project's issue in words, never as a bare `#N`, which would link to an issue in this repo. Source bodies carry company names in paper citations, and also local paths, commit IDs and private repo names.
 
 
 | Old field | Backlog |

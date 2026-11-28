@@ -43,7 +43,7 @@ One plain line on what changed and why.
 
 - What changed, one bullet each.
 
-Closes: GM-12
+Closes: <PREFIX>-12
 Closes #377
 ```
 
