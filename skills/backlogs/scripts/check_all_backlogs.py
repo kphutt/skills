@@ -16,7 +16,8 @@ separators, ending in `<Project>-backlog.md`. The root project's row points at
 
 An optional `## Backlog templates` section lists, in a one-column `| Template |` table of the same
 links, files that are named like a backlog but are templates a kit ships, not boards. A template
-must sit under an `assets/` folder, so a real board can't be listed there to skip its check.
+must sit under an `assets/` folder. A real board under `assets/` can still be listed there to skip
+its check; the script can't tell, so review catches it.
 
 The script walks `[root]`, skipping only `.git`, and finds every file whose name ends in
 `-backlog.md` in any case. Each one must be in the registry or in the templates list. Each

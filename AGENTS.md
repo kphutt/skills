@@ -23,7 +23,7 @@ Closes #377
 ```
 
 - A `chore(backlog):` PR is reviewed for facts and structure only: IDs, links, PR states, the Done when lines, and the check passing. It is not reviewed for prose style; the row bar and the check are the style gate.
-- Check every backlog with `python skills/backlogs/scripts/check_all_backlogs.py skills`, which must exit 0. It fails on a backlog the registry does not list, a registry row with no backlog, a prefix used twice, and any finding from `check_backlog.py` in any backlog. A kit template named like a backlog (`*-backlog.md` under an `assets/` folder) goes in the registry's "Backlog templates" table instead.
+- Check every backlog with `python skills/backlogs/scripts/check_all_backlogs.py skills`, which must exit 0. It fails on a missing or misshapen registry or templates table, a backlog the registry does not list, a registry row with no backlog file, a project, prefix or path used twice, no row for the root project, a template outside `assets/`, and any finding from `check_backlog.py` in any backlog. A kit template named like a backlog (`*-backlog.md` under an `assets/` folder) goes in the registry's "Backlog templates" table instead.
 
 ### The backlog step
 
