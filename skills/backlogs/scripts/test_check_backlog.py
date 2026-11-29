@@ -1621,8 +1621,8 @@ def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
         out,
         f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, set "
         "the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog has a "
-        "Features table, list every open row under exactly one feature, drop archived IDs from the "
-        "Rows cells, and write each Rows cell in board order",
+        "Features table, list every open row under exactly one feature, and drop archived IDs from "
+        "the Rows cells",
     )
 
 
@@ -2024,29 +2024,20 @@ def test_every_open_section_needs_its_rows_in_a_feature(tmp_path, section):
     assert_only(code, out, "XY-4 is an open row that no feature lists")
 
 
-def test_rows_out_of_board_order_is_a_finding(tmp_path):
-    code, out = with_features(tmp_path, features(FEATURE_ONE.replace("XY-2, XY-3", "XY-3, XY-2")))
-    assert_only(
-        code, out, "feature 'Search' lists its rows out of board order; write them as XY-2, XY-3"
-    )
-
-
-def test_board_order_runs_across_sections(tmp_path):
-    # XY-3 sits in Needs definition, below XY-4 and XY-2 in Ready to build, whatever its number.
-    early = "| XY-4 | d | agent | d | n | ok |\n"
-    later = "| XY-3 | c | agent | d | n | ok |\n"
-    good = "| Search | An outcome | A check | XY-4, XY-2, XY-3 |\n"
-    text = backlog(next_id="XY-5", ready=early + ROW_TWO, extra=later, features=features(good))
-    assert run(tmp_path, text)[0] == 0
-    bad = good.replace("XY-4, XY-2, XY-3", "XY-2, XY-3, XY-4")
-    text = backlog(next_id="XY-5", ready=early + ROW_TWO, extra=later, features=features(bad))
-    code, out = run(tmp_path, text)
-    assert_only(code, out, "out of board order; write them as XY-4, XY-2, XY-3")
-
-
-def test_rows_split_across_features_each_keep_board_order(tmp_path):
+def test_rows_cell_order_is_free(tmp_path):
+    reversed_rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-3, XY-2")
+    assert with_features(tmp_path, features(reversed_rows))[0] == 0
     rows = "| Search | An outcome | A check | XY-3 |\n| Export | Another | Another check | XY-2 |\n"
     assert with_features(tmp_path, features(rows))[0] == 0
+
+
+def test_research_row_that_no_feature_lists_is_a_finding(tmp_path):
+    research = "\n## Research\n\n" + HEAD + "| XY-4 | d | agent | d | n | a written result |\n"
+    text = backlog(next_id="XY-5", ready=ROW_TWO + ROW_THREE, features=features()) + research
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "XY-4 is an open row that no feature lists")
+    listed = text.replace("| XY-2, XY-3 |", "| XY-2, XY-3, XY-4 |", 1)
+    assert run(tmp_path, listed)[0] == 0
 
 
 def test_features_blank_name_is_named_by_its_line(tmp_path):
@@ -2458,7 +2449,7 @@ def test_template_rules_block_states_the_format_4_rules():
     for needle in (
         "Next step starts `Missing: `",
         "is listed under exactly one feature",
-        "never archived ones, in the order they appear in this file",
+        "A Rows cell lists only open rows, never archived ones.",
         "Decide before measuring (optional)",
     ):
         assert needle in rules, needle

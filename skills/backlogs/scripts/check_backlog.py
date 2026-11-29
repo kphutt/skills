@@ -35,8 +35,8 @@ starts `Ready: ` or `Needs definition: ` (a `Ready:` row's Done when never start
 are open rows for every other check, and a file without it passes. An optional `## Features`
 section, after the Next ID line and before In progress, must hold one table
 `Feature | Outcome | Done when | Rows`, every cell filled in and each name once. A Rows cell lists
-only open rows, in the order they appear in the backlog, and every open row is listed under
-exactly one feature; a file without the section passes. `--help` prints the kit version.
+only open rows, and every open row is listed under exactly one feature; a file without the
+section passes. `--help` prints the kit version.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -67,14 +67,14 @@ OPEN_COLUMNS = ["#", "Item", "Who", "Description", "Next step", "Done when"]
 # Bump it only for a change that makes an old file fail this script. 1 was the layout with an
 # Effort column and the rules block above the tables; 2 drops Effort and puts the rules last;
 # 3 keeps outside PRs off the board (they reach a row only through a cited issue); with 4, a
-# Features table lists every open row once, in board order, and no archived row.
+# Features table lists every open row once, and no archived row.
 SUPPORTED_FORMATS = {4}
 # What to change in a file of an older format, so an old file gets steps, not just a refusal.
 UPGRADE_STEPS = {
     3: (
         "set the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog "
-        "has a Features table, list every open row under exactly one feature, drop archived IDs "
-        "from the Rows cells, and write each Rows cell in board order"
+        "has a Features table, list every open row under exactly one feature, and drop archived "
+        "IDs from the Rows cells"
     ),
 }
 KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
@@ -408,8 +408,8 @@ def check_rows(table: dict, where: str, prefix: str, placeholder, need_anchor, p
 def check_features(table: dict, prefix: str, board: list, known: set, problems: list[str]) -> None:
     """Check the Features table: columns, filled cells, listed IDs, and names used once.
 
-    `board` is every open row's ID in the order the rows appear in the backlog. A Rows cell lists
-    only open rows of this backlog, in that order, and every open row is listed under exactly
+    `board` is every open row's ID, in the order the rows appear in the backlog. A Rows cell
+    lists only open rows of this backlog, in any order, and every open row is listed under exactly
     one feature. A row with the wrong cell count is reported and its cells are not read. A table
     with no rows is one finding, never one more per open row.
     """
@@ -427,7 +427,7 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
     if not table["rows"]:
         problems.append(f"section '{FEATURES}' has no rows; delete the section")
         return
-    position = {rid: i for i, rid in enumerate(board)}
+    open_rows = set(board)
     first_name: dict[str, str] = {}
     repeated: list[str] = []
     listed: dict[str, int] = {}
@@ -454,19 +454,16 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
             )
             continue
         tokens = [t.strip() for t in cells[3].split(",")]
-        sound = True
         for token in tokens:
             if not re.fullmatch(rf"{prefix}-{ID_NUMBER}", token):
                 problems.append(
                     f"{who} lists {token!r}, which is not an ID with the prefix {prefix}"
                 )
-                sound = False
                 unread = True
                 continue
             listed[token] = listed.get(token, 0) + 1
-            if token in position:
+            if token in open_rows:
                 continue
-            sound = False
             if token in known:
                 problems.append(
                     f"{who} lists {token}, which is archived; a Rows cell lists only open rows, "
@@ -476,11 +473,6 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
                 problems.append(
                     f"{who} lists {token}, which is in neither the backlog nor the archive"
                 )
-        in_order = sorted(dict.fromkeys(tokens), key=position.__getitem__) if sound else []
-        if sound and in_order != list(dict.fromkeys(tokens)):
-            problems.append(
-                f"{who} lists its rows out of board order; write them as {', '.join(in_order)}"
-            )
     for name in repeated:
         problems.append(f"feature name {name!r} is used more than once")
     for rid, count in listed.items():
