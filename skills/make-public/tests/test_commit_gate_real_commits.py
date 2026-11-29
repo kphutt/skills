@@ -197,6 +197,21 @@ class RealCommitTest(unittest.TestCase):
         self.write(".gitattributes", b"*.dat filter=lfs diff=lfs merge=lfs -text\n")
         self.assertBlocked(self.commit_file("notes.dat", f"{TERM}\n".encode()))
 
+    def test_lfs_pointer_staged_without_its_gitattributes(self) -> None:
+        # .gitattributes is written but never staged, so `check-attr --cached`
+        # sees no filter; only the staged pointer blob gives the file away.
+        clean = self.root / "lfs_clean.py"
+        pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"0" * 64 + b"\nsize 1\n"
+        clean.write_text(
+            f"import sys\nsys.stdin.buffer.read()\nsys.stdout.buffer.write({pointer!r})\n",
+            encoding="utf-8",
+        )
+        self.git("config", "filter.lfs.clean", f'"{Path(sys.executable).as_posix()}" "{clean.as_posix()}"')
+        self.write(".gitattributes", b"*.dat filter=lfs diff=lfs merge=lfs -text\n")
+        self.write("notes.dat", f"{TERM}\n".encode())
+        self.git("add", "notes.dat")
+        self.assertBlocked(self.attempt("commit", "-m", "add file"))
+
     def test_term_in_a_new_file_name(self) -> None:
         self.assertBlocked(self.commit_file("notes-Zanzibar-Widgets.txt", b"hello\n"))
 

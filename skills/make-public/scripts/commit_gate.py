@@ -202,6 +202,20 @@ def check_filters(labels: dict[bytes, str], found: list[str]) -> None:
             found.append(f"filtered content not scanned at {labels.get(name, WITHHELD)}")
 
 
+LFS_POINTER = b"version https://git-lfs.github.com/spec/v1\n"
+
+
+def check_pointers(labels: dict[bytes, str], found: list[str]) -> None:
+    """Report each staged blob that is an LFS pointer, whatever the attributes say."""
+    for name, label in labels.items():
+        code, blob = git_bytes("cat-file", "--batch", data=b":" + name + b"\n")
+        _, _, blob = blob.partition(b"\n")
+        if code == 0 and blob.startswith(LFS_POINTER):
+            msg = f"filtered content not scanned at {label}"
+            if msg not in found:
+                found.append(msg)
+
+
 def header_name(field: bytes) -> bytes:
     """The file name from a "+++ " header field, C-quoting undone."""
     if field.startswith(b'"') and field.endswith(b'"'):
@@ -240,6 +254,7 @@ def scan_utf16(name: bytes, label: str, pats, found: list[str]) -> bool:
 def check_staged(pats) -> list[str]:
     found: list[str] = []
     labels = file_labels(pats, found)
+    check_pointers(labels, found)
     code, diff = git_bytes("-c", "core.quotePath=false", *DIFF)
     if code != 0:
         raise GateError("could not read the staged changes")
