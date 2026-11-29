@@ -19,21 +19,29 @@ class CommitGateTest(unittest.TestCase):
         root = Path(self.tmp.name)
         self.repo = root / "repo"
         self.repo.mkdir()
+        self.env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith("GIT_") and k != "PUBLIC_READINESS_WORDS"
+        }
         self.git("init", "-q")
         self.git("config", "user.name", "Someone")
         self.git("config", "user.email", NOREPLY)
         self.terms = root / "terms.txt"
         self.terms.write_text("# private terms\nZanzibar Widgets\n" + r"re:\bQQX-\d+\b" + "\n",
                               encoding="utf-8")
-        self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith("GIT_") and k != "PUBLIC_READINESS_WORDS"}
         self.env["PUBLIC_READINESS_WORDS"] = str(self.terms)
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
     def git(self, *args: str) -> None:
-        subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True
+        )
+
+    def commit(self) -> None:
+        self.git("-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "old")
 
     def stage(self, text: str) -> None:
         (self.repo / "notes.md").write_text(text, encoding="utf-8")
@@ -125,7 +133,10 @@ class CommitGateTest(unittest.TestCase):
         inside.write_text("Zanzibar Widgets\n", encoding="utf-8")
         self.env["PUBLIC_READINESS_WORDS"] = str(inside)
         self.stage("Nothing private here.\n")
-        self.assertEqual(self.gate("staged")[0], 2)
+        code, err = self.gate("staged")
+        self.assertEqual(code, 2)
+        self.assertIn("inside the repository", err)
+        self.assertNotIn(self.tmp.name, err)
 
     def test_refuses_a_terms_file_with_no_terms(self) -> None:
         self.terms.write_text("# only a comment\n\n", encoding="utf-8")
@@ -157,7 +168,7 @@ class CommitGateTest(unittest.TestCase):
 
     def test_only_added_lines_count(self) -> None:
         self.stage("Built at Zanzibar Widgets.\n")
-        self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "old")
+        self.commit()
         self.stage("Fixed.\n")
         self.assertEqual(self.gate("staged")[0], 0)
 
@@ -186,8 +197,24 @@ class CommitGateTest(unittest.TestCase):
     def test_message_diff_below_the_cut_line_is_skipped(self) -> None:
         cut = "# " + "-" * 24 + " >8 " + "-" * 24
         msg = self.repo / "MSG"
-        msg.write_text(f"Fix the gate\n{cut}\n-Zanzibar Widgets\n", encoding="utf-8")
+        msg.write_text(f"Fix the gate\n{cut}\n-Zanzibar Widgets\n Zanzibar Widgets\n",
+                       encoding="utf-8")
         self.assertEqual(self.gate("message", str(msg))[0], 0)
+
+    def test_message_text_after_a_cut_line_is_still_scanned(self) -> None:
+        # `git commit -m` or -F keeps a cut line and everything after it.
+        cut = "# " + "-" * 24 + " >8 " + "-" * 24
+        msg = self.repo / "MSG"
+        msg.write_text(f"Fix the gate\n{cut}\nZanzibar Widgets\n", encoding="utf-8")
+        self.assertEqual(self.gate("message", str(msg))[0], 1)
+
+    def test_message_checks_the_author_address(self) -> None:
+        msg = self.repo / "MSG"
+        msg.write_text("Fix the gate\n", encoding="utf-8")
+        self.env["GIT_AUTHOR_EMAIL"] = "someone@example.com"
+        code, err = self.gate("message", str(msg))
+        self.assertEqual(code, 1)
+        self.assertIn("GIT_AUTHOR_IDENT", err)
 
     def test_added_line_that_looks_like_a_file_header_is_scanned(self) -> None:
         self.stage("++ Zanzibar Widgets\n")
@@ -197,7 +224,7 @@ class CommitGateTest(unittest.TestCase):
 
     def test_finding_names_the_line_of_a_later_hunk(self) -> None:
         self.stage("one\ntwo\nthree\nfour\n")
-        self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "old")
+        self.commit()
         self.stage("one\ntwo\nthree\nZanzibar Widgets\n")
         code, err = self.gate("staged")
         self.assertEqual(code, 1)
@@ -209,12 +236,127 @@ class CommitGateTest(unittest.TestCase):
         self.stage("Built at Zanzibar Widgets.\n")
         self.assertEqual(self.gate("staged")[0], 1)
 
-    def test_file_git_calls_binary_is_scanned(self) -> None:
-        (self.repo / "blob.bin").write_bytes(b"\x00\x01Zanzibar Widgets\n")
+    def test_binary_content_is_reported_as_not_scanned(self) -> None:
+        (self.repo / "blob.bin").write_bytes(b"\x00\x01nothing here\n")
         self.git("add", "blob.bin")
+        self.assertEqual(self.gate("staged"), (1, (
+            "commit gate: binary content not scanned at blob.bin\n"
+            "commit gate: refused, 1 finding(s)\n")))
+
+    def test_utf16_file_is_decoded_and_scanned(self) -> None:
+        (self.repo / "notes.md").write_bytes("ok\nBuilt at Zanzibar Widgets\n".encode("utf-16"))
+        self.git("add", "notes.md")
         code, err = self.gate("staged")
         self.assertEqual(code, 1)
-        self.assertIn("term at blob.bin:1", err)
+        self.assertIn("term at notes.md:2", err)
+        self.assertNotIn("not scanned", err)
+
+    def test_clean_utf16_file_passes(self) -> None:
+        (self.repo / "notes.md").write_bytes("Nothing private here.\n".encode("utf-16"))
+        self.git("add", "notes.md")
+        self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_lone_carriage_return_does_not_hide_text(self) -> None:
+        (self.repo / "notes.md").write_bytes(b"progress 10%\rZanzibar Widgets\n")
+        self.git("add", "notes.md")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_carriage_return_before_a_fake_header_does_not_hide_later_lines(self) -> None:
+        (self.repo / "notes.md").write_bytes(b"ok\rdiff --git a/x b/x\nZanzibar Widgets\n")
+        self.git("add", "notes.md")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("term at notes.md:2", err)
+
+    def test_lowercase_windows_path_is_refused(self) -> None:
+        self.stage("Saved in c:" + chr(92).join(["", "users", "someone", "notes.\n"]))
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_posix_home_without_a_trailing_slash_is_refused(self) -> None:
+        for text in ("cd /home/" + "someone\n", 'cwd = "/Users/' + 'someone"\n'):
+            with self.subTest(text=text):
+                self.stage(text)
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_ci_runner_home_passes(self) -> None:
+        self.stage("Checked out at /home/runner/work\n")
+        self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_every_file_and_hunk_is_scanned_with_its_own_name(self) -> None:
+        (self.repo / "a.md").write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")
+        self.git("add", "a.md")
+        self.commit()
+        (self.repo / "a.md").write_text("QQX-1\ntwo\nthree\nQQX-2\n", encoding="utf-8")
+        (self.repo / "b.md").write_text("fine\nZanzibar Widgets\n", encoding="utf-8")
+        self.git("add", "a.md", "b.md")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        for where in ("a.md:1", "a.md:4", "b.md:2"):
+            self.assertIn(f"term at {where}\n", err)
+
+    def test_private_file_name_is_refused_and_withheld(self) -> None:
+        (self.repo / "zanzibar widgets.md").write_text("QQX-9\n", encoding="utf-8")
+        self.git("add", ".")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("term in the name of file #1 (name withheld)", err)
+        self.assertIn("term at file #1 (name withheld):1", err)
+        self.assertNotIn("anzibar", err)
+
+    def test_empty_private_file_name_is_refused(self) -> None:
+        (self.repo / "QQX-3.md").write_bytes(b"")
+        self.git("add", ".")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_personal_committer_address_is_refused(self) -> None:
+        self.stage("Nothing private here.\n")
+        self.env["GIT_COMMITTER_EMAIL"] = "someone@example.com"
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("GIT_COMMITTER_IDENT", err)
+
+    def test_address_ending_in_a_noreply_address_is_refused(self) -> None:
+        self.stage("Nothing private here.\n")
+        self.env["GIT_AUTHOR_EMAIL"] = "me@example.com+1@users.noreply.github.com"
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_bot_noreply_address_passes(self) -> None:
+        self.stage("Nothing private here.\n")
+        self.env["GIT_AUTHOR_EMAIL"] = "41898282+github-actions[bot]@users.noreply.github.com"
+        self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_private_term_in_the_author_name_is_refused(self) -> None:
+        self.stage("Nothing private here.\n")
+        self.env["GIT_AUTHOR_NAME"] = "Zanzibar Widgets"
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("term at GIT_AUTHOR_IDENT name", err)
+
+    def test_inline_comment_after_a_term_stops_the_gate(self) -> None:
+        self.terms.write_text("Zanzibar Widgets  # employer\n", encoding="utf-8")
+        self.stage("Nothing private here.\n")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 2)
+        self.assertIn("line 1 of the terms file", err)
+        self.assertNotIn("employer", err)
+
+    def test_regex_that_matches_empty_text_stops_the_gate(self) -> None:
+        for line in ("re:", "re:(QQX)?"):
+            with self.subTest(line=line):
+                self.terms.write_text(line + "\n", encoding="utf-8")
+                self.stage("Nothing private here.\n")
+                self.assertEqual(self.gate("staged")[0], 2)
+
+    def test_bad_usage_stops_the_gate(self) -> None:
+        for args in ((), ("staged", "x"), ("staged", "x", "y"), ("message",), ("message", "a", "b"), ("other",)):
+            with self.subTest(args=args):
+                self.assertEqual(self.gate(*args)[0], 2)
+
+    def test_git_failure_stops_the_gate(self) -> None:
+        self.env["GIT_DIR"] = str(Path(self.tmp.name) / "no-such-git-dir")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 2)
+        self.assertNotIn("Traceback", err)
 
     def test_user_diff_prefix_config_does_not_change_the_file_name(self) -> None:
         self.git("config", "diff.noprefix", "true")
