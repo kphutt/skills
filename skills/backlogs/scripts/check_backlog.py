@@ -502,14 +502,19 @@ def is_date(text: str) -> bool:
     return True
 
 
-def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> None:
+def check_links(
+    rows: dict, open_ids: set, prefix: str, problems: list[str], sections: dict | None = None
+) -> None:
     """Check every `Blocks <ID>, <ID>` and `Blocked by <ID>, <ID>` both ways.
 
     A clause ends its cell, its sentence or its brackets (a period or `)` follows it). A link-like
     word followed by an ID in any other spelling, such as lowercase, a colon, "and", `Blocked-by`,
     `Blocked on` or `Depends on`, is a finding, so a link is never silently skipped. The word
-    alone, as in "code blocks", is plain prose.
+    alone, as in "code blocks", is plain prose. With `sections` (row ID to section name), a row in
+    In progress or Ready to build that is Blocked by an On hold row is a finding, since agents
+    must never wait on a row they cannot pick.
     """
+    sections = sections or {}
     ref = rf"{prefix}-{ID_NUMBER}"
     clause = re.compile(rf"\b(Blocks|Blocked by) ({ref}(?:, {ref})*)(?=[.)]|$)")
     near_miss = re.compile(
@@ -539,6 +544,14 @@ def check_links(rows: dict, open_ids: set, prefix: str, problems: list[str]) -> 
                     f"{rid} says it blocks {target}, which has no matching 'Blocked by {rid}'"
                 )
         for source in found["Blocked by"]:
+            if sections.get(source) == ON_HOLD and sections.get(rid) in (
+                "In progress",
+                "Ready to build",
+            ):
+                problems.append(
+                    f"{rid} is Blocked by {source}, which is on hold: move {rid} to On hold too, "
+                    "or drop the link"
+                )
             if source not in open_ids:
                 problems.append(f"{rid} says it is blocked by {source}, which is not an open row")
             elif source in links and rid not in links[source]["Blocks"]:
@@ -916,6 +929,7 @@ def main(argv: list[str]) -> int:
     for k, p in files.items():
         check_private_pointers(raw[k], p.name, opts, problems, notes)
     rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
+    section_of: dict[str, str] = {}
 
     # The backlog: each section by name, each table in the section it sits in.
     headings = [
@@ -954,6 +968,7 @@ def main(argv: list[str]) -> int:
             placeholder = PLACEHOLDERS.get(section)
             found = check_rows(table, section, prefix, placeholder, False, problems)
             rows += found
+            section_of.update({rid: section for rid, _ in found})
             for rid, cells in found:
                 if (
                     cells is not None
@@ -986,7 +1001,7 @@ def main(argv: list[str]) -> int:
         if required in names and required not in by_section:
             problems.append(f"section '{required}' has 0 tables, expected 1")
     open_ids = {rid for rid, _ in rows}
-    check_links({r: c for r, c in rows if c is not None}, open_ids, prefix, problems)
+    check_links({r: c for r, c in rows if c is not None}, open_ids, prefix, problems, section_of)
 
     # The archive: one table with the template's header (Release is optional), every row dated.
     archive_tables = parse_tables(archive, files["archive"].name, problems)

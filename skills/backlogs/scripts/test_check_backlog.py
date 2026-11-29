@@ -2294,3 +2294,35 @@ def test_template_rules_block_states_the_on_hold_rules():
 def test_on_hold_ready_row_open_done_when_in_any_spelling(tmp_path, done):
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(done=done))
     assert_only(code, out, "XY-3 in On hold says Ready: but its Done when is Open:")
+
+
+READY_BLOCKED = "| XY-2 | a | agent | Blocked by XY-3 | n | it works |\n"
+HELD_BLOCKS = "| XY-3 | c | maintainer | Blocks XY-2 | Ready: go | ok | 2026-11-01 |\n"
+LINK_FINDING = (
+    "XY-2 is Blocked by XY-3, which is on hold: move XY-2 to On hold too, or drop the link"
+)
+
+
+def test_ready_row_blocked_by_an_on_hold_row_is_a_finding(tmp_path):
+    text = backlog(next_id="XY-4", ready=READY_BLOCKED, on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, LINK_FINDING)
+
+
+def test_in_progress_row_blocked_by_an_on_hold_row_is_a_finding(tmp_path):
+    text = backlog(next_id="XY-4", on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    text = text.replace(f"## In progress\n\n{HEAD}", f"## In progress\n\n{HEAD}{READY_BLOCKED}", 1)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, LINK_FINDING)
+
+
+def test_needs_definition_row_blocked_by_an_on_hold_row_is_clean(tmp_path):
+    text = backlog(next_id="XY-4", extra=READY_BLOCKED, on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_on_hold_row_blocked_by_a_ready_row_is_clean(tmp_path):
+    ready = "| XY-2 | a | agent | Blocks XY-3 | n | it works |\n"
+    held = "| XY-3 | c | maintainer | Blocked by XY-2 | Ready: go | ok | 2026-11-01 |\n"
+    text = backlog(next_id="XY-4", ready=ready, on_hold=ON_HOLD_HEAD + held)
+    assert run(tmp_path, text)[0] == 0
