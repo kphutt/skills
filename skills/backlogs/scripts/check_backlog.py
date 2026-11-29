@@ -479,13 +479,13 @@ def check_on_hold(table: dict, found: list, problems: list[str]) -> None:
         if not is_date(cells.get("Since", "")):
             problems.append(f"{rid} in {ON_HOLD} has no Since date (YYYY-MM-DD)")
         step = cells.get("Next step", "")
-        kind = next((k for k in ON_HOLD_STEPS if re.match(rf"{k}: *\S", step)), None)
+        kind = next((k for k in ON_HOLD_STEPS if re.match(rf"{k}: +\w", step)), None)
         if kind is None and re.search(r"\w", step):
             problems.append(
                 f"{rid} in {ON_HOLD} has a Next step that starts with neither "
                 "'Ready: ' nor 'Needs definition: ' followed by text"
             )
-        elif kind == "Ready" and cells.get("Done when", "").startswith("Open:"):
+        elif kind == "Ready" and re.match(r"\W*open\s*:", cells.get("Done when", ""), re.I):
             problems.append(
                 f"{rid} in {ON_HOLD} says Ready: but its Done when is Open:, "
                 "which is not a runnable check; say Needs definition: instead"

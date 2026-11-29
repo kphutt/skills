@@ -31,9 +31,9 @@ Add one `## On hold` section after Needs definition. A backlog without it stays 
 
 - It holds one table with the Blocked columns: `#`, `Item`, `Who`, `Description`, `Next step`, `Done when`, `Since`. Since is its own column, set once to the date the row was parked, and an edit to the row does not change it. Every cell is filled in.
 - Who is always `maintainer`.
-- Next step says whether the row is ready, and starts with exactly one of two prefixes. `Ready: <the first concrete step>` means the row could be built as soon as the maintainer says go, and its Done when is a runnable check, never one that starts `Open:`. `Needs definition: <what is missing>` means the row needs grooming first, and its Done when may still start `Open:`.
+- Next step says whether the row is ready, and starts with exactly one of two prefixes. `Ready: <the first concrete step>` means the row could be built as soon as the maintainer says go, and its Done when is a runnable check, never one that starts `Open:` (the marker for a Done when that is still a question, not a check, in any case or with markup around it). `Needs definition: <what is missing>` means the row needs grooming first, and its Done when may still start `Open:`.
 - Agents never pick a row from On hold, even when the row says `Ready:`. Only the maintainer moves a row out, in a `chore(backlog):` PR that lists the move under "Features for review", or, for a row that no feature lists, says it in the PR body.
-- On hold rows are not blockers. A cross-repo view counts Blocked rows as needing attention and does not count On hold rows.
+- On hold rows are not blockers: Blocked rows need attention, and On hold rows wait only for the maintainer's say-so.
 - On hold rows are open rows for every other rule. A feature whose open rows are all in On hold is a held feature: it stays in the Features table, normally ordered last, and is not a finding. There is no extra table and no extra column for it.
 
 ## Pick your path

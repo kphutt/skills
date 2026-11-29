@@ -2136,7 +2136,7 @@ def test_on_hold_commented_sample_is_clean(tmp_path):
 def test_on_hold_section_twice(tmp_path):
     table = ON_HOLD_HEAD + HELD + "\n## On hold\n\n" + ON_HOLD_HEAD
     code, out = with_on_hold(tmp_path, table)
-    assert code == 1 and "section 'On hold' appears 2 times" in out
+    assert code == 1 and findings(out)[0] == "section 'On hold' appears 2 times"
 
 
 def test_on_hold_section_without_a_table(tmp_path):
@@ -2199,6 +2199,8 @@ def test_on_hold_since_must_be_a_date(tmp_path, since):
         "Waiting on: the maintainer says go",
         "ready: go",
         "Ready go",
+        "Ready:go",
+        "Ready: !!!",
         "Ready:",
         "Needs definition:",
         "Needs definition go",
@@ -2218,14 +2220,14 @@ def test_on_hold_ready_row_needs_a_runnable_done_when(tmp_path):
 
 
 def test_on_hold_row_needs_an_id(tmp_path):
-    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(id=""))
-    assert code == 1 and "a row in On hold has no valid ID" in out
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(id=""), next_id="XY-3")
+    assert_only(code, out, "a row in On hold has no valid ID")
 
 
 def test_on_hold_has_no_placeholder_row(tmp_path):
     row = "| | Nothing on hold | | | | | YYYY-MM-DD |\n"
-    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row)
-    assert code == 1 and "a row in On hold has no valid ID" in out
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, next_id="XY-3")
+    assert_only(code, out, "a row in On hold has no valid ID")
 
 
 def test_on_hold_before_needs_definition(tmp_path):
@@ -2286,3 +2288,9 @@ def test_template_rules_block_states_the_on_hold_rules():
     rules = text[text.index("## How this file works") :]
     for needle in ("Ready: ", "Needs definition: ", "Features for review", "Features done"):
         assert needle in rules, needle
+
+
+@pytest.mark.parametrize("done", ["open: which", "OPEN : which", "**Open:** which", " Open: which"])
+def test_on_hold_ready_row_open_done_when_in_any_spelling(tmp_path, done):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(done=done))
+    assert_only(code, out, "XY-3 in On hold says Ready: but its Done when is Open:")
