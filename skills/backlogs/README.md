@@ -37,7 +37,7 @@ They are named after the project so they stay findable when several repositories
 
 ## The check script
 
-`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B and E501 (`ruff check --select E,B --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns, so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong. Every structural rule has a test where only that one thing is wrong, and it asserts the exact single finding, not only the exit code, so it cannot pass because another check failed first. A rule that always brings a second finding (an empty file, a renamed section) asserts the whole list.
+`scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B, F, SIM, UP and I (`ruff check skills/backlogs/scripts --select E,B,F,SIM,UP,I --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns (run both on every change to `scripts/`), so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong. Every structural rule has a test where only that one thing is wrong, and it asserts the exact single finding, not only the exit code, so it cannot pass because another check failed first. A rule that always brings a second finding (an empty file, a renamed section) asserts the whole list.
 
 ## Commit and PR format
 

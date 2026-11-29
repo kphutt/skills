@@ -49,8 +49,8 @@ code. Columns are looked up by their header name, never by counting from either 
 are ASCII only, and lines are split on "\\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
-tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
-and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
+tests can call it directly. The script is lint-clean under ruff's default rules plus E, B, F,
+SIM, UP and I, and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
 """
 
 import contextlib
@@ -1056,15 +1056,22 @@ def main(argv: list[str]) -> int:
             )
 
     first_heading = {n: i for i, n in reversed(headings)}
-    if FEATURES in first_heading and next_lines and "In progress" in first_heading:
-        if not next_lines[0] < first_heading[FEATURES] < first_heading["In progress"]:
-            problems.append(
-                f"section '{FEATURES}' must sit after the Next ID line and before In progress"
-            )
+    if (
+        FEATURES in first_heading
+        and next_lines
+        and "In progress" in first_heading
+        and not next_lines[0] < first_heading[FEATURES] < first_heading["In progress"]
+    ):
+        problems.append(
+            f"section '{FEATURES}' must sit after the Next ID line and before In progress"
+        )
 
-    if ON_HOLD in first_heading and "Needs definition" in first_heading:
-        if first_heading[ON_HOLD] < first_heading["Needs definition"]:
-            problems.append(f"section '{ON_HOLD}' must sit after Needs definition")
+    if (
+        ON_HOLD in first_heading
+        and "Needs definition" in first_heading
+        and first_heading[ON_HOLD] < first_heading["Needs definition"]
+    ):
+        problems.append(f"section '{ON_HOLD}' must sit after Needs definition")
 
     for m in re.finditer(r'<a id="([^"]*)"></a>([A-Z]+-[0-9]+)', archive):
         if m.group(1) != m.group(2).lower():

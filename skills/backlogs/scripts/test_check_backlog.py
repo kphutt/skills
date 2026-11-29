@@ -2279,7 +2279,15 @@ def test_template_rules_block_is_self_contained():
     # A repo copies the template, so its rules can never point at a kit file the repo lacks.
     text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
     rules = text[text.index("## How this file works") :]
-    for needle in ("HOW-TO-START", "README", "SKILL.md", "the kit", "backlogs/"):
+    for needle in (
+        "HOW-TO",
+        "README",
+        "SKILL.md",
+        "the kit",
+        "this kit",
+        "check_backlog",
+        "backlogs/",
+    ):
         assert needle not in rules, needle
 
 
