@@ -194,12 +194,29 @@ class CommitGateTest(unittest.TestCase):
         msg.write_text("Fix the gate\n# Zanzibar Widgets\n", encoding="utf-8")
         self.assertEqual(self.gate("message", str(msg))[0], 1)
 
-    def test_message_diff_below_the_cut_line_is_skipped(self) -> None:
+    def test_message_diff_below_the_cut_line_is_scanned(self) -> None:
+        # The hook runs before git's cleanup, and `git commit -F` keeps every line.
         cut = "# " + "-" * 24 + " >8 " + "-" * 24
         msg = self.repo / "MSG"
-        msg.write_text(f"Fix the gate\n{cut}\n-Zanzibar Widgets\n Zanzibar Widgets\n",
-                       encoding="utf-8")
-        self.assertEqual(self.gate("message", str(msg))[0], 0)
+        for body in ("-Zanzibar Widgets", " Zanzibar Widgets"):
+            with self.subTest(body=body):
+                msg.write_text(f"Fix the gate\n{cut}\n{body}\n", encoding="utf-8")
+                self.assertEqual(self.gate("message", str(msg))[0], 1)
+
+    def test_commit_f_keeps_a_fake_diff_below_a_cut_line(self) -> None:
+        # Proof that the exemption was a real hole: git stores these lines.
+        cut = "# " + "-" * 24 + " >8 " + "-" * 24
+        msg = self.repo / "MSG"
+        text = (f"Remove it\n{cut}\n# Do not modify or remove the line above.\n"
+                "diff --git a/a.txt b/a.txt\n@@ -2 +1,0 @@\n-Zanzibar Widgets\n")
+        msg.write_bytes(text.encode("utf-8"))
+        self.stage("x\n")
+        self.git("-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                 "commit", "-q", "--cleanup=whitespace", "-F", str(msg))
+        stored = subprocess.run(["git", "log", "-1", "--format=%B"], cwd=self.repo,
+                                env=self.env, capture_output=True, text=True).stdout
+        self.assertIn("-Zanzibar Widgets", stored)
+        self.assertEqual(self.gate("message", str(msg))[0], 1)
 
     def test_message_text_after_a_cut_line_is_still_scanned(self) -> None:
         # `git commit -m` or -F keeps a cut line and everything after it.
@@ -250,6 +267,86 @@ class CommitGateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("term at notes.md:2", err)
         self.assertNotIn("not scanned", err)
+
+    def test_utf32_file_is_not_passed(self) -> None:
+        (self.repo / "notes.md").write_bytes("Zanzibar Widgets\n".encode("utf-32"))
+        self.git("add", "notes.md")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_misaligned_utf16_bom_is_not_passed(self) -> None:
+        (self.repo / "notes.md").write_bytes(b"\xff\xfe\x00Zanzibar Widgets\n")
+        self.git("add", "notes.md")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_cp1252_content_is_scanned(self) -> None:
+        self.terms.write_text("M\u00fcller\n", encoding="utf-8")
+        (self.repo / "notes.md").write_bytes("Herr M\u00fcller\n".encode("cp1252"))
+        self.git("add", "notes.md")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("term at notes.md:1", err)
+
+    def test_cp1252_message_is_scanned(self) -> None:
+        self.terms.write_text("M\u00fcller\n", encoding="utf-8")
+        msg = self.repo / "MSG"
+        msg.write_bytes("Thanks Herr M\u00fcller\n".encode("cp1252"))
+        self.assertEqual(self.gate("message", str(msg))[0], 1)
+
+    def stage_name(self, name: bytes, content: bytes) -> None:
+        """Stage a file under a raw byte name, with no file on disk."""
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo,
+                              env=self.env, input=content, capture_output=True,
+                              check=True).stdout.strip()
+        entry = b"100644 " + blob + b"\t" + name + b"\n"
+        # protectNTFS (on by default on Windows) would silently skip a name with
+        # a quote or a control character, leaving nothing staged.
+        subprocess.run(["git", "-c", "core.protectNTFS=false", "update-index", "--add",
+                        "--index-info"], cwd=self.repo, env=self.env, input=entry,
+                       capture_output=True, check=True)
+        staged = subprocess.run(["git", "ls-files", "-z"], cwd=self.repo, env=self.env,
+                                capture_output=True, check=True).stdout
+        self.assertIn(name, staged.split(b"\0"))
+
+    def test_cp1252_file_name_is_scanned(self) -> None:
+        self.terms.write_text("M\u00fcller\n", encoding="utf-8")
+        self.stage_name("M\u00fcller.md".encode("cp1252"), b"x\n")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("term in the name of file #1 (name withheld)", err)
+
+    def test_quoted_file_name_is_never_printed_holding_a_term(self) -> None:
+        # A quote or a tab in the name makes git C-quote it in the diff header.
+        for name in (b'Zanzibar Widgets".md', b"Zanzibar Widgets\t.md"):
+            with self.subTest(name=name):
+                self.git("rm", "-q", "--cached", "-r", "--ignore-unmatch", ".")
+                self.stage_name(name, b"QQX-4\n")
+                code, err = self.gate("staged")
+                self.assertEqual(code, 1)
+                self.assertNotIn("anzibar", err)
+                self.assertIn("term at file #1 (name withheld):1", err)
+
+    def test_quoted_file_name_without_a_term_is_printed_unquoted(self) -> None:
+        self.stage_name(b'say "hi".md', b"QQX-4\n")
+        self.assertIn('term at say "hi".md:1', self.gate("staged")[1])
+
+    def test_lfs_content_is_reported_as_not_scanned(self) -> None:
+        (self.repo / ".gitattributes").write_text("*.bin filter=lfs\n", encoding="utf-8")
+        (self.repo / "data.bin").write_text("nothing here\n", encoding="utf-8")
+        self.git("add", ".")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        self.assertIn("filtered content not scanned at data.bin", err)
+
+    def test_color_config_cannot_hide_added_text(self) -> None:
+        self.git("config", "color.diff", "always")
+        self.git("config", "color.ui", "always")
+        self.stage("Built at Zanzibar Widgets.\n")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_external_diff_config_cannot_hide_added_text(self) -> None:
+        self.git("config", "diff.external", "true")
+        self.stage("Built at Zanzibar Widgets.\n")
+        self.assertEqual(self.gate("staged")[0], 1)
 
     def test_clean_utf16_file_passes(self) -> None:
         (self.repo / "notes.md").write_bytes("Nothing private here.\n".encode("utf-16"))

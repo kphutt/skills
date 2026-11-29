@@ -7,9 +7,10 @@ every later commit. public_readiness.py covers history.
 
   staged         the staged changes, their file names, and the author and
                  committer (address and name)
-  message FILE   the commit message in FILE (the commit-msg hook passes it),
-                 and the author and committer again, since by then git knows
-                 an --author or amended author
+  message FILE   every line of the commit message in FILE (the commit-msg
+                 hook passes it, before git's cleanup), and the author and
+                 committer again, since by then git knows an --author or
+                 amended author
 
 It looks for private local paths, addresses that are not GitHub noreply
 addresses, and the private terms. It does not look for secrets; run a secret
@@ -17,7 +18,10 @@ scanner beside it, such as `gitleaks git --pre-commit --staged`.
 
 Added content it cannot read as text is a finding, never a silent pass: a
 UTF-16 file (with a byte order mark) is decoded and scanned, and any other
-file whose added lines hold NUL bytes is reported as not scanned.
+file whose added lines hold NUL bytes is reported as not scanned. So is a file
+with a Git LFS filter, whose content goes to the LFS store, not into the diff.
+A line, message or file name that is not valid UTF-8 is scanned as UTF-8 and
+again as cp1252.
 
 The private terms file is named by the PUBLIC_READINESS_WORDS environment
 variable and must live outside the repository. One term per line. A line whose
@@ -43,6 +47,7 @@ Exit codes: 0 nothing found, 1 something found, 2 the gate could not run.
 
 from __future__ import annotations
 
+import codecs
 import os
 import re
 import subprocess
@@ -59,9 +64,10 @@ PATHS = [
     r"/Users/[A-Za-z0-9._-]+" + END,  # macOS home folders
     r"/home/(?!runner" + END + r")[A-Za-z0-9._-]+" + END,  # Linux homes, CI runner excluded
 ]
-SCISSORS = re.compile(r"^\S -{24} >8 -{24}$")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
+UTF32_BOMS = (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")
+WITHHELD = "a file (name withheld)"
 # Pin every diff option a user's config could change, so the output always has
 # the shape the parser expects and shows the real added bytes.
 DIFF = [
@@ -74,9 +80,14 @@ class GateError(Exception):
     """The gate could not run. Exit 2."""
 
 
-def git_bytes(*args: str) -> tuple[int, bytes]:
+def git_bytes(*args: str, data: bytes | None = None) -> tuple[int, bytes]:
     try:
-        p = subprocess.run(["git", *args], capture_output=True)
+        p = subprocess.run(
+            ["git", *args],
+            input=data,
+            stdin=None if data is not None else subprocess.DEVNULL,
+            capture_output=True,
+        )
     except OSError:
         raise GateError("could not run git") from None
     return p.returncode, p.stdout
@@ -131,72 +142,124 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
     return pats
 
 
-def matches(text: str, pats) -> list[str]:
-    return [kind for kind, pat in pats if pat.search(text)]
+def decodings(raw: bytes) -> list[str]:
+    """The texts to scan for raw bytes: UTF-8, plus cp1252 when UTF-8 fails."""
+    try:
+        return [raw.decode("utf-8")]
+    except UnicodeDecodeError:
+        return [raw.decode("utf-8", "replace"), raw.decode("cp1252", "replace")]
 
 
-def scan(line: str, where: str, pats, found: list[str]) -> None:
+def matches(text: str | bytes, pats) -> list[str]:
+    texts = decodings(text) if isinstance(text, bytes) else [text]
+    return [kind for kind, pat in pats if any(pat.search(t) for t in texts)]
+
+
+def scan(line: str | bytes, where: str, pats, found: list[str]) -> None:
     found.extend(f"{kind} at {where}" for kind in matches(line, pats))
 
 
 def check_ident(pats, found: list[str]) -> None:
     for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
-        code, ident = git("var", var)
-        m = re.match(r"(.*?)\s*<([^>]*)>", ident)
+        code, ident = git_bytes("var", var)
+        m = re.match(rb"(.*?)\s*<([^>]*)>", ident)
         if code != 0 or not m:
             raise GateError(f"could not read {var}")
-        if not NOREPLY.fullmatch(m.group(2)):
+        if not NOREPLY.fullmatch(m.group(2).decode("utf-8", "replace")):
             found.append(f"email: {var} is not a GitHub noreply address")
         scan(m.group(1), f"{var} name", pats, found)
 
 
-def file_labels(pats, found: list[str]) -> dict[str, str]:
+def file_labels(pats, found: list[str]) -> dict[bytes, str]:
     """Scan each staged file name; return the label to print for each one."""
-    code, out = git("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=d")
+    code, out = git_bytes(
+        "diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=d"
+    )
     if code != 0:
         raise GateError("could not read the staged file names")
     labels = {}
-    for n, name in enumerate(filter(None, out.split("\0")), 1):
+    for n, name in enumerate(filter(None, out.split(b"\0")), 1):
         kinds = matches(name, pats)
-        labels[name] = f"file #{n} (name withheld)" if kinds else name
+        labels[name] = f"file #{n} (name withheld)" if kinds else name.decode("utf-8", "replace")
         found.extend(f"{kind} in the name of {labels[name]}" for kind in kinds)
+    check_filters(labels, found)
     return labels
 
 
-def scan_utf16(name: str, label: str, pats, found: list[str]) -> bool:
+def check_filters(labels: dict[bytes, str], found: list[str]) -> None:
+    """Report each staged file whose content Git LFS keeps out of the diff."""
+    if not labels:
+        return
+    code, out = git_bytes(
+        "check-attr", "--cached", "-z", "--stdin", "filter", data=b"\0".join(labels) + b"\0"
+    )
+    if code != 0:
+        raise GateError("could not read the staged files' filter attributes")
+    fields = out.split(b"\0")
+    for i in range(0, len(fields) - 2, 3):
+        name, _, value = fields[i : i + 3]
+        if value == b"lfs":
+            found.append(f"filtered content not scanned at {labels.get(name, WITHHELD)}")
+
+
+def header_name(field: bytes) -> bytes:
+    """The file name from a "+++ " header field, C-quoting undone."""
+    if field.startswith(b'"') and field.endswith(b'"'):
+        field = codecs.escape_decode(field[1:-1])[0]
+    return field[2:] if field.startswith(b"b/") else field
+
+
+def scan_utf16(name: bytes, label: str, pats, found: list[str]) -> bool:
     """Scan a staged UTF-16 file whole. False when the blob is not UTF-16."""
-    code, blob = git_bytes("cat-file", "blob", f":{name}")
-    if code != 0 or not blob.startswith(UTF16_BOMS):
+    code, blob = git_bytes("cat-file", "--batch", data=b":" + name + b"\n")
+    header, _, blob = blob.partition(b"\n")
+    if code != 0 or header.endswith(b" missing"):
+        return False
+    blob = blob[: int(header.rsplit(b" ", 1)[-1])]
+    if blob.startswith(UTF32_BOMS) or not blob.startswith(UTF16_BOMS):
         return False
     try:
         text = blob.decode("utf-16")
     except UnicodeDecodeError:
         return False
+    if "\0" in text:
+        # Real UTF-16 text holds no NUL characters; this is something else.
+        return False
     for number, line in enumerate(text.split("\n"), 1):
         scan(line, f"{label}:{number}", pats, found)
+    # Bytes that only look like UTF-16 (a misaligned BOM, say) decode to other
+    # characters. So also scan the bytes with their NULs taken out, and report
+    # anything that the decoded text did not show.
+    seen = set(matches(text, pats))
+    for kind in matches(blob.replace(b"\0", b""), pats):
+        if kind not in seen:
+            found.append(f"{kind} in content not readable as UTF-16 at {label}")
     return True
 
 
 def check_staged(pats) -> list[str]:
     found: list[str] = []
     labels = file_labels(pats, found)
-    code, diff = git("-c", "core.quotePath=false", *DIFF)
+    code, diff = git_bytes("-c", "core.quotePath=false", *DIFF)
     if code != 0:
         raise GateError("could not read the staged changes")
-    name, number, in_hunk, skip = "?", 0, False, False
-    for line in diff.split("\n"):
+    name, label, number, in_hunk, skip = b"", WITHHELD, 0, False, False
+    # Work on raw bytes and split only on newlines, so a lone carriage return or
+    # a byte that is not UTF-8 stays inside its line.
+    for line in diff.split(b"\n"):
         # A file's header runs from "diff --git" to its first hunk. Inside a hunk
         # every line starting "+" is added content, even one that reads "+++ x".
-        if line.startswith("diff --git "):
-            name, in_hunk, skip = "?", False, False
-        elif not in_hunk and line.startswith("+++ "):
+        if line.startswith(b"diff --git "):
+            name, label, in_hunk, skip = b"", WITHHELD, False, False
+        elif not in_hunk and line.startswith(b"+++ "):
             # Git ends a name holding a space with a tab, so the name ends there.
-            name = (line[6:] if line.startswith("+++ b/") else line[4:]).rstrip("	")
-        elif m := HUNK.match(line):
+            name = header_name(line[4:].rstrip(b"\t"))
+            # A name the list does not know is never printed.
+            label = labels.get(name, WITHHELD)
+        elif m := HUNK.match(line.decode("ascii", "replace")):
             number, in_hunk = int(m.group(1)), True
-        elif in_hunk and line.startswith("+") and not skip:
-            label = labels.get(name) or ("a file (name withheld)" if matches(name, pats) else name)
-            if "\0" in line:
+        elif in_hunk and line.startswith(b"+") and not skip:
+            if b"\0" in line:
                 # Not text. Scan it as UTF-16 if it is, else say it was not scanned.
                 skip = True
                 if not scan_utf16(name, label, pats, found):
@@ -210,20 +273,16 @@ def check_staged(pats) -> list[str]:
 
 def check_message(file: str, pats) -> list[str]:
     try:
-        text = Path(file).read_bytes().decode("utf-8-sig", "replace")
+        raw = Path(file).read_bytes()
     except OSError:
         raise GateError("could not read the commit message file") from None
     found: list[str] = []
-    below_cut = False
-    # Comment lines are scanned too: with `git commit -m` or --cleanup=verbatim
-    # git keeps them in the commit. Below a cut line, the diff `git commit -v`
-    # adds is skipped only for its removed and context lines; every other line
-    # is still scanned, because with -m or -F git keeps the text after a cut line.
-    for number, line in enumerate(re.split(r"\r\n|\n|\r", text), 1):
-        if SCISSORS.match(line):
-            below_cut = True
-        elif not (below_cut and line[:1] in ("-", " ")):
-            scan(line, f"commit message:{number}", pats, found)
+    # Every line is scanned, comments and anything below a cut line included:
+    # the hook runs before git's cleanup, and with -m, -F or --cleanup=verbatim
+    # git keeps those lines in the commit.
+    raw = raw.removeprefix(codecs.BOM_UTF8)
+    for number, line in enumerate(re.split(rb"\r\n|\n|\r", raw), 1):
+        scan(line, f"commit message:{number}", pats, found)
     check_ident(pats, found)
     return found
 

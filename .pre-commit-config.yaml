@@ -10,6 +10,10 @@
 # change and the commit being made, so it has nothing to check in CI, and a
 # pushed range needs its own mode first.
 #
+# What the gate does not see: commits made without commit hooks (git revert,
+# rebase, cherry-pick, git am), and annotated tags, whose message and tagger
+# are never checked.
+#
 # Commits stay fast. The two test suites (about 75 seconds together) run at
 # pre-push, and only when their kit or this file changed.
 #
