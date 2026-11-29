@@ -38,6 +38,14 @@ Next ID: <PREFIX>-1
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
 
+<!-- sample optional section: On hold, one row that is ready. To use it, add a `## On hold` section here, after Needs definition, with a table that has the Blocked columns (the open columns plus Since). Delete the section when nothing is on hold.
+| <PREFIX>-40 | Cache layer | maintainer | Cache repeated lookups. | Ready: add the cache behind a flag | <the runnable check> | YYYY-MM-DD |
+-->
+
+<!-- sample on hold row that needs grooming first:
+| <PREFIX>-41 | Plugin hooks | maintainer | Let others extend the tool. | Needs definition: which extension points are wanted | Open: the question is settled | YYYY-MM-DD |
+-->
+
 <!-- Optional section:
 ## Research
 
@@ -52,8 +60,12 @@ Each item ends in tests or a written result, not a feature. Same columns as abov
 - Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version.
 - IDs. Every item has a permanent ID that is never reused. The `<PREFIX>-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from the `Next ID` line near the top of this file, and raises it in the same commit.
 - Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build. A Features table ranks Ready to build (see Features).
-- Sections are status. In progress: one of our own open PRs, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. A row that reads "blocked, then only if X" is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Ready to build: defined, with a Done when. Needs definition: not yet ready to build.
-- Features. An optional `## Features` section holds one table that says which open rows serve which feature: a short name, the outcome in one sentence that says who notices it, a runnable Done when, and the row IDs in the Rows cell, the only place that link is written. Every open row should belong to a feature. The maintainer reviews features and sets their order; the review list, feature order and finishing rules are in the Features section of HOW-TO-START.
+- Sections are status. In progress: one of our own open PRs, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. A row that reads "blocked, then only if X" is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Ready to build: defined, with a Done when. Needs definition: not yet ready to build. On hold: parked by the maintainer (see On hold).
+- Features. An optional `## Features` section holds one table that says which open rows serve which feature: a short name, the outcome in one sentence that says who notices it, a runnable Done when, and the row IDs in the Rows cell, the only place that link is written. Every open row should belong to one feature. The maintainer reviews features and sets their order.
+- Features for review. The sync PR lists each feature whose rows are all archived, any reordering and any row moved out of On hold, and is held until the maintainer answers.
+- Feature order. The top feature comes first, and Ready to build rows follow it, except where a Blocks or Blocked by link says otherwise.
+- Finishing a feature. Once the maintainer confirms its Done when held, the same PR adds one dated line under `## Features done` in the notes file and removes the feature's row from the table.
+- On hold. An optional `## On hold` section, after Needs definition, parks work until the maintainer says go. It is not Blocked: nobody else is being waited on. Columns are the Blocked ones, Who is always `maintainer`, and Since is the date it was parked. Next step starts `Ready: ` and the first concrete step (Done when is then a runnable check, never `Open:`) or `Needs definition: ` and what is missing. Agents never pick an On hold row. Only the maintainer moves one out, in a `chore(backlog):` PR listed under Features for review, or stated in the PR body for a row in no feature. A feature whose open rows are all On hold stays in the Features table, last.
 - Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.
 - Who. Whoever must act now. `agent`: any agent may pick it up. `maintainer`: it needs the maintainer, for example a secret, an account setting or a call on taste. A row set to `maintainer` only for a policy decision goes back to `agent` once that decision is written down, for example in AGENTS.md.
 - Row bar. A Description is at most two sentences: what the item is and why it matters. Detail goes in the linked issue or decision record, or in the notes file when the row has neither. A Next step names the condition to check, not a snapshot of today: "update the branch if it conflicts with main", not "it is behind main".

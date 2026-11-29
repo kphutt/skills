@@ -14,6 +14,8 @@ The repo keeps several backlogs, each with three files: open work in `<project>-
 - **A skill gets its backlog on its first real work.** Until then it has no backlog files. The backlog step that adds its first row creates its three files from the backlogs kit's templates, picks a prefix that is free in the tree and in issue and PR text, adds a row to the prefix registry and adds a link to the root backlog's Links list.
 - **The prefix registry** is a table in [skills-notes.md](skills-notes.md#prefix-registry). It lists every backlog and its prefix, and a prefix belongs to one project only.
 
+- Never pick a row from a backlog's `## On hold` section, and never move a row into or out of it unless the maintainer says so. The rules are in [HOW-TO-START](skills/backlogs/HOW-TO-START.md#on-hold-section-optional).
+
 - Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit any backlog's three files, so a contributor's PR never does, whatever its title.
 - Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none`. The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line after it.
 

@@ -10,6 +10,7 @@ Three files per repo, named for the project: `<project>-backlog.md` (open work),
 - After merge, move the row to the archive with the real PR and commit. IDs are permanent and never reused. The prefix is two or three capital letters.
 - Position is the order, except that a Features table's order ranks Ready to build. Sections are status: In progress, Blocked, Ready to build, Needs definition.
 - An optional `## Features` table (after `Next ID`, before In progress) lists which open rows serve each feature, in its Rows cell. Any outcome can be a feature; every open row should belong to one. The maintainer reviews features and sets their order; see the Features section of HOW-TO-START for the rules. A missing section is valid; the format stays 3.
+- An optional `## On hold` section (after Needs definition) parks work until the maintainer says go. It is not Blocked, and agents never pick its rows. The rules are in the On hold section of HOW-TO-START. A missing section is valid; the format stays 3.
 - The files are public: no private links, personal data or local paths.
 - A Description is at most two sentences, with detail in the linked issue or decision record, or in the notes file when the row has neither. A Next step names a condition to check, not a snapshot. Each file keeps its `<!-- backlog-format: 3 -->` line.
 
