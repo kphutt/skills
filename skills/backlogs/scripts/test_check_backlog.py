@@ -1622,7 +1622,8 @@ def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
         f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, set "
         "the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog has a "
         "Features table, list every open row under exactly one feature, and drop archived IDs from "
-        "the Rows cells",
+        "the Rows cells, then copy the rules-block bullets, the notes opening line and the "
+        "Decisions section, and the AGENTS.md step, per HOW-TO-START Format versions",
     )
 
 
@@ -1965,7 +1966,7 @@ def test_valid_features_section_is_clean(tmp_path):
 
 
 ARCHIVED_ROW = (
-    "feature 'Search' lists XY-1, which is archived; a Rows cell lists only open rows, "
+    "feature 'Search' lists XY-1, which is archived: a Rows cell lists only open rows, "
     "so drop it, and archive the feature if no open row is left"
 )
 
@@ -2001,7 +2002,7 @@ def test_feature_with_an_empty_rows_cell_says_to_archive_it(tmp_path):
 
 def test_open_row_that_no_feature_lists_is_a_finding(tmp_path):
     code, out = with_features(tmp_path, features(FEATURE_ONE.replace("XY-2, XY-3", "XY-2")))
-    assert_only(code, out, "XY-3 is an open row that no feature lists; add it to one feature")
+    assert_only(code, out, "XY-3 is an open row that no feature lists: add it to one feature")
 
 
 def unlisted_row_in(section):
@@ -2127,7 +2128,7 @@ def test_features_id_under_two_features(tmp_path):
     rows = FEATURE_ONE + "| Export | A user saves a file | The file opens | XY-2 |\n"
     code, out = with_features(tmp_path, features(rows))
     assert_only(
-        code, out, "XY-2 is listed 2 times; each open row belongs to exactly one feature, once"
+        code, out, "XY-2 is listed 2 times, but each open row belongs to exactly one feature, once"
     )
 
 

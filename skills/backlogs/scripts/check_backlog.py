@@ -35,7 +35,7 @@ starts `Ready: ` or `Needs definition: ` (a `Ready:` row's Done when never start
 are open rows for every other check, and a file without it passes. An optional `## Features`
 section, after the Next ID line and before In progress, must hold one table
 `Feature | Outcome | Done when | Rows`, every cell filled in and each name once. A Rows cell lists
-only open rows, and every open row is listed under exactly one feature; a file without the
+only open rows, and every open row is listed under exactly one feature. A file without the
 section passes. `--help` prints the kit version.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
@@ -66,7 +66,7 @@ OPEN_COLUMNS = ["#", "Item", "Who", "Description", "Next step", "Done when"]
 # The layout version each of the three files declares in a `<!-- backlog-format: N -->` line.
 # Bump it only for a change that makes an old file fail this script. 1 was the layout with an
 # Effort column and the rules block above the tables; 2 drops Effort and puts the rules last;
-# 3 keeps outside PRs off the board (they reach a row only through a cited issue); with 4, a
+# 3 keeps outside PRs off the board (they reach a row only through a cited issue). With 4, a
 # Features table lists every open row once, and no archived row.
 SUPPORTED_FORMATS = {4}
 # What to change in a file of an older format, so an old file gets steps, not just a refusal.
@@ -74,7 +74,8 @@ UPGRADE_STEPS = {
     3: (
         "set the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog "
         "has a Features table, list every open row under exactly one feature, and drop archived "
-        "IDs from the Rows cells"
+        "IDs from the Rows cells, then copy the rules-block bullets, the notes opening line and "
+        "the Decisions section, and the AGENTS.md step, per HOW-TO-START Format versions"
     ),
 }
 KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
@@ -466,7 +467,7 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
                 continue
             if token in known:
                 problems.append(
-                    f"{who} lists {token}, which is archived; a Rows cell lists only open rows, "
+                    f"{who} lists {token}, which is archived: a Rows cell lists only open rows, "
                     "so drop it, and archive the feature if no open row is left"
                 )
             else:
@@ -478,13 +479,14 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
     for rid, count in listed.items():
         if count > 1:
             problems.append(
-                f"{rid} is listed {count} times; each open row belongs to exactly one feature, once"
+                f"{rid} is listed {count} times, but each open row belongs to exactly one "
+                "feature, once"
             )
     if unread:
         return
     for rid in board:
         if rid not in listed:
-            problems.append(f"{rid} is an open row that no feature lists; add it to one feature")
+            problems.append(f"{rid} is an open row that no feature lists: add it to one feature")
 
 
 def check_on_hold(table: dict, found: list, problems: list[str]) -> None:

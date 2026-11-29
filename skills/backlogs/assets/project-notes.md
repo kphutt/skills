@@ -8,4 +8,4 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
-One line per decision, newest first: the date, the decision in one sentence, and the data it rests on (the source and the number), or "judgment call" when there is none.
+Optional: keep this section when a project decision is worth a dated line, and delete it otherwise. One line per decision, newest first: the date, the decision in one sentence, and the data it rests on (the source and the number), or "judgment call" when there is none.
