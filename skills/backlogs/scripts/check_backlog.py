@@ -30,7 +30,7 @@ lines, with N in SUPPORTED_FORMATS. A leading `---` frontmatter block is skipped
 starts on the line after its closing `---`, a block that does not close within 40 lines is a
 finding, and a marker inside the block does not count. A Description may hold at most two
 sentences. An optional `## Features` section, after the Next ID line and before In progress, must
-hold one table `Feature | Outcome a user notices | Done when | Rows`, every cell filled in, each
+hold one table `Feature | Outcome | Done when | Rows`, every cell filled in, each
 listed ID in the backlog or archive and under one feature, each name once, and at least one listed
 row open; a file without it passes. `--help` prints the kit version.
 
@@ -91,10 +91,11 @@ _NUM = r"[0-9]+(?![0-9A-Za-z-])"  # no trailing word or hyphen: "PR 2FA", "3-way
 OUTSIDE_PR = re.compile(rf"\b(?:PRs?|pull\s+requests?)\b[\s:#-]*#?{_NUM}|/pull/{_NUM}", re.I)
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]
 # The optional Features section sits between the Next ID line and In progress. Its one table
-# groups open rows by the user-visible feature they serve. A row no feature lists is hardening.
+# groups open rows by the feature they serve. A row no feature lists is the exception.
 EM_DASH = chr(0x2014)
 FEATURES = "Features"
-FEATURE_COLUMNS = ["Feature", "Outcome a user notices", "Done when", "Rows"]
+FEATURE_COLUMNS = ["Feature", "Outcome", "Done when", "Rows"]
+OLD_OUTCOME = "Outcome a user notices"
 ACTIVE = ("In progress", "Blocked", "Ready to build")
 REQUIRED = (*ACTIVE, "Needs definition")
 OPTIONAL = ("Research",)
@@ -387,6 +388,12 @@ def check_features(
     Every listed ID has this backlog's prefix, is in the backlog or the archive, and sits under
     one feature only. A row with the wrong cell count is reported and its cells are not read.
     """
+    if OLD_OUTCOME in table["header"]:
+        problems.append(
+            f"section '{FEATURES}' uses the old column '{OLD_OUTCOME}'; rename it to 'Outcome', "
+            "so the header is Feature | Outcome | Done when | Rows"
+        )
+        return
     if table["header"] != FEATURE_COLUMNS:
         problems.append(
             f"section '{FEATURES}' has columns {table['header']}, expected {FEATURE_COLUMNS}"

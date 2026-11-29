@@ -25,7 +25,7 @@ ARCHIVE = (
 ROW_TWO = "| XY-2 | a | agent | d | n | it works |\n"
 ROW_NINE = "| XY-9 | b | agent | d | n | ok |\n"
 COMMENT_FINDING = "holds a table row"
-FEATURE_HEAD = "| Feature | Outcome a user notices | Done when | Rows |\n|---|---|---|---|\n"
+FEATURE_HEAD = "| Feature | Outcome | Done when | Rows |\n|---|---|---|---|\n"
 FEATURE_ONE = (
     "| Search | A visitor finds a page by typing a word | Typing a word lists pages "
     "| XY-1, XY-2 |\n"
@@ -1976,11 +1976,10 @@ def test_features_table_without_rows(tmp_path):
 @pytest.mark.parametrize(
     "head",
     [
-        "| Feature | Outcome | Done when | Rows |\n|---|---|---|---|\n",
-        "| Feature | Outcome a user notices | Done when | Rows | Part of |\n"
-        "|---|---|---|---|---|\n",
-        "| Outcome a user notices | Feature | Done when | Rows |\n|---|---|---|---|\n",
-        "| Feature | Outcome a user notices | Done when |\n|---|---|---|\n",
+        "| Feature | Result | Done when | Rows |\n|---|---|---|---|\n",
+        "| Feature | Outcome | Done when | Rows | Part of |\n|---|---|---|---|---|\n",
+        "| Outcome | Feature | Done when | Rows |\n|---|---|---|---|\n",
+        "| Feature | Outcome | Done when |\n|---|---|---|\n",
     ],
 )
 def test_features_columns_must_match(tmp_path, head):
@@ -2077,3 +2076,10 @@ def test_features_findings_do_not_hide_other_problems(tmp_path):
     row = FEATURE_ONE.replace("XY-1, XY-2", "XY-7")
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO, features=features(row)))
     assert code == 1 and len(findings(out)) == 2
+
+
+def test_features_old_outcome_header_names_the_new_one(tmp_path):
+    old = "| Feature | Outcome a user notices | Done when | Rows |\n|---|---|---|---|\n"
+    code, out = with_features(tmp_path, features(head=old))
+    assert_only(code, out, "uses the old column 'Outcome a user notices'; rename it to 'Outcome'")
+    assert "Feature | Outcome | Done when | Rows" in out
