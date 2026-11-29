@@ -33,8 +33,8 @@ worst of the registry check and every run: 2 if any run exits 2 (or exits with a
 than 0 or 1), else 1 if anything found a problem, else 0.
 
 `main` takes the full argv, program name first, so tests can call it directly. The script is
-lint-clean under ruff's default rules plus E, B and E501, and `ruff format --check`, all at 100
-columns.
+lint-clean under ruff's default rules plus E, B, F, SIM, UP and I, and `ruff format --check`, all
+at 100 columns.
 """
 
 import contextlib

@@ -49,8 +49,8 @@ code. Columns are looked up by their header name, never by counting from either 
 are ASCII only, and lines are split on "\\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
-tests can call it directly. The script is lint-clean under ruff's default rules plus E, B and E501,
-and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
+tests can call it directly. The script is lint-clean under ruff's default rules plus E, B, F,
+SIM, UP and I, and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
 """
 
 import contextlib
