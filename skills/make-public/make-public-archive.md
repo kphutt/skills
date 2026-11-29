@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # make-public archive
 
 Closed work, newest first. Open work is in [make-public-backlog.md](make-public-backlog.md). Written only by the backlog step.

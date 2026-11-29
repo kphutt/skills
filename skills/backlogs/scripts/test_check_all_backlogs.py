@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("check_all_backlogs.py")
-MARKER = "<!-- backlog-format: 3 -->\n"
+MARKER = "<!-- backlog-format: 4 -->\n"
 HEAD = "| # | Item | Who | Description | Next step | Done when |\n|---|---|---|---|---|---|\n"
 BLOCKED = (
     "| # | Item | Who | Description | Next step | Done when | Since |\n"

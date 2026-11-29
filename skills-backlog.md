@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # skills backlog
 
 Open work that spans the whole skills repo: packaging, the commit gate, the README, going public and rules for every kit. Work for one skill is in that skill's own backlog, listed under Links. Closed work is in [skills-archive.md](skills-archive.md). Facts git can't show are in [skills-notes.md](skills-notes.md). The rules for this file are at the [bottom](#how-this-file-works).

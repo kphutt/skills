@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # ship-text backlog
 
 Open work for the ship-text skill. Closed work is in [ship-text-archive.md](ship-text-archive.md). Facts git can't show are in [ship-text-notes.md](ship-text-notes.md). The rules for this file are at the [bottom](#how-this-file-works).
