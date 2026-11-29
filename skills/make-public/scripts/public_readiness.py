@@ -40,23 +40,26 @@ from pathlib import Path
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
 DEFAULT_PATHS = [
     r"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
-    r"/Users/[A-Za-z0-9._-]+/",                    # macOS home folders
-    r"/home/(?!runner/)[A-Za-z0-9._-]+/",          # Linux home folders, CI runner excluded
+    r"/Users/[A-Za-z0-9._-]+/",  # macOS home folders
+    r"/home/(?!runner/)[A-Za-z0-9._-]+/",  # Linux home folders, CI runner excluded
 ]
 SNIPPET = 120
 # Each history finding kind belongs to one component of the make-public kit.
 # The flag is the input a component needs before it searches for anything;
 # None means it always runs.
-COMPONENTS = [("private path scrub", "path", None),
-              ("tracker ID scrub", "id", "--id-pattern REGEX"),
-              ("personal data and employer-name scrub", "word", "--words FILE")]
+COMPONENTS = [
+    ("private path scrub", "path", None),
+    ("tracker ID scrub", "id", "--id-pattern REGEX"),
+    ("personal data and employer-name scrub", "word", "--words FILE"),
+]
 NOT_REQUESTED = 3
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+        p = subprocess.run(
+            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
     except FileNotFoundError:
         return 127, ""
     return p.returncode, p.stdout
@@ -70,8 +73,10 @@ def split_lines(text: str) -> list[str]:
 def load_words(path: Path, repo: Path) -> list[str]:
     path = path.resolve()
     if path.is_relative_to(repo.resolve()):
-        print("--words must be outside the repository, so the list is never committed",
-              file=sys.stderr)
+        print(
+            "--words must be outside the repository, so the list is never committed",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
     terms = [w.strip() for w in split_lines(path.read_text(encoding="utf-8"))]
     return [w for w in terms if w and not w.startswith("#")]
@@ -115,8 +120,10 @@ def check_emails(repo: Path, allow: set[str]) -> tuple[int, dict]:
 
 def check_history(repo: Path, pats, exclude: list[str]) -> tuple[int, dict]:
     # One pass over every commit's message and patch, on every ref.
-    code, out = run(["git", "log", "--all", "-p", "--no-color", "--no-ext-diff",
-                     "--format=@@commit %h%n%B"], repo)
+    code, out = run(
+        ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=@@commit %h%n%B"],
+        repo,
+    )
     if code != 0:
         return 2, {}
     found: dict = {}
@@ -142,10 +149,13 @@ def check_github(slug: str, pats) -> tuple[int, dict]:
     if not shutil.which("gh"):
         return 2, {}
     found: dict = {}
-    for kind, fields in (("pr", "number,title,body,comments,reviews"),
-                         ("issue", "number,title,body,comments")):
-        code, out = run(["gh", kind, "list", "-R", slug, "--state", "all",
-                         "--limit", "5000", "--json", fields])
+    for kind, fields in (
+        ("pr", "number,title,body,comments,reviews"),
+        ("issue", "number,title,body,comments"),
+    ):
+        code, out = run(
+            ["gh", kind, "list", "-R", slug, "--state", "all", "--limit", "5000", "--json", fields]
+        )
         if code != 0:
             return 2, {}
         for item in json.loads(out or "[]"):
@@ -180,16 +190,34 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", default=".", help="repository to scan (default: .)")
     ap.add_argument("--words", help="file of private terms, one per line, kept OUTSIDE the repo")
-    ap.add_argument("--id-pattern", action="append", default=[],
-                    help="regex for a private tracker ID; repeat for several")
-    ap.add_argument("--path-pattern", action="append", default=[],
-                    help="extra regex for a private path; repeat for several")
-    ap.add_argument("--allow-email", action="append", default=[],
-                    help="an address that may appear in commit metadata; repeat for several")
-    ap.add_argument("--exclude-path", action="append", default=[], metavar="GLOB",
-                    help="skip files matching GLOB, such as vendored test data; repeat for several")
-    ap.add_argument("--github", metavar="OWNER/REPO",
-                    help="also scan PR and issue text on GitHub (needs gh)")
+    ap.add_argument(
+        "--id-pattern",
+        action="append",
+        default=[],
+        help="regex for a private tracker ID; repeat for several",
+    )
+    ap.add_argument(
+        "--path-pattern",
+        action="append",
+        default=[],
+        help="extra regex for a private path; repeat for several",
+    )
+    ap.add_argument(
+        "--allow-email",
+        action="append",
+        default=[],
+        help="an address that may appear in commit metadata; repeat for several",
+    )
+    ap.add_argument(
+        "--exclude-path",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="skip files matching GLOB, such as vendored test data; repeat for several",
+    )
+    ap.add_argument(
+        "--github", metavar="OWNER/REPO", help="also scan PR and issue text on GitHub (needs gh)"
+    )
     args = ap.parse_args()
 
     repo = Path(args.repo)
@@ -202,8 +230,9 @@ def main() -> int:
     # so a --words file holding only comments is not a pass either.
     kinds = {kind for kind, _ in pats}
     given = {"--id-pattern REGEX": "id" in kinds, "--words FILE": "word" in kinds}
-    results = [("personal email scrub",
-                *check_emails(repo, {e.lower() for e in args.allow_email}), None)]
+    results = [
+        ("personal email scrub", *check_emails(repo, {e.lower() for e in args.allow_email}), None)
+    ]
     hcode, hfound = check_history(repo, pats, args.exclude_path)
     for name, kind, needs in COMPONENTS:
         if needs and not given[needs]:
