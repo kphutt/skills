@@ -32,12 +32,13 @@ FEATURE_ONE = (
 )
 
 
-def backlog(next_id="XY-3", ready="", blocked="", extra="", features=""):
-    return (
+def backlog(next_id="XY-3", ready="", blocked="", extra="", features="", on_hold=None):
+    text = (
         MARKER + f"Next ID: {next_id}\n\n{features}## In progress\n\n{HEAD}\n## Blocked\n\n"
         f"{BLOCKED}{blocked}\n"
         f"## Ready to build\n\n{HEAD}{ready}\n## Needs definition\n\n{HEAD}{extra}"
     )
+    return text if on_hold is None else text + "\n## On hold\n\n" + on_hold
 
 
 def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
@@ -2083,3 +2084,245 @@ def test_features_old_outcome_header_names_the_new_one(tmp_path):
     code, out = with_features(tmp_path, features(head=old))
     assert_only(code, out, "uses the old column 'Outcome a user notices'; rename it to 'Outcome'")
     assert "Feature | Outcome | Done when | Rows" in out
+
+
+ON_HOLD_HEAD = (
+    "| # | Item | Who | Description | Next step | Done when | Since |\n"
+    "|---|---|---|---|---|---|---|\n"
+)
+HELD = "| XY-3 | c | maintainer | d | Ready: open the file | ok | 2026-11-01 |\n"
+HELD_GROOM = (
+    "| XY-3 | c | maintainer | d | Needs definition: pick a format | Open: which | 2026-11-01 |\n"
+)
+
+
+def with_on_hold(tmp_path, table, features="", next_id="XY-4"):
+    text = backlog(next_id=next_id, ready=ROW_TWO, on_hold=table, features=features)
+    return run(tmp_path, text)
+
+
+def held_row(**cells):
+    base = {
+        "id": "XY-3",
+        "item": "c",
+        "who": "maintainer",
+        "desc": "d",
+        "next": "Ready: open the file",
+        "done": "ok",
+        "since": "2026-11-01",
+    }
+    base.update(cells)
+    return "| " + " | ".join(base.values()) + " |\n"
+
+
+def test_on_hold_absent_is_clean(tmp_path):
+    assert run(tmp_path, backlog(ready=ROW_TWO))[0] == 0
+
+
+def test_on_hold_valid_is_clean(tmp_path):
+    assert with_on_hold(tmp_path, ON_HOLD_HEAD + HELD)[0] == 0
+
+
+def test_on_hold_needs_definition_row_may_have_an_open_done_when(tmp_path):
+    assert with_on_hold(tmp_path, ON_HOLD_HEAD + HELD_GROOM)[0] == 0
+
+
+def test_on_hold_commented_sample_is_clean(tmp_path):
+    sample = "<!-- sample optional section: On hold\n" + HELD + "-->\n"
+    code, out = run(tmp_path, backlog(ready=ROW_TWO, extra="\n" + sample))
+    assert code == 0, out
+
+
+def test_on_hold_section_twice(tmp_path):
+    table = ON_HOLD_HEAD + HELD + "\n## On hold\n\n" + ON_HOLD_HEAD
+    code, out = with_on_hold(tmp_path, table)
+    assert code == 1 and findings(out)[0] == "section 'On hold' appears 2 times"
+
+
+def test_on_hold_section_without_a_table(tmp_path):
+    code, out = with_on_hold(tmp_path, "Nothing parked.\n", next_id="XY-3")
+    assert_only(code, out, "section 'On hold' has 0 tables, expected 1")
+
+
+def test_on_hold_two_tables(tmp_path):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD + "\n" + ON_HOLD_HEAD)
+    assert_only(code, out, "section 'On hold' has 2 tables, expected 1")
+
+
+def test_on_hold_table_without_rows(tmp_path):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD, next_id="XY-3")
+    assert_only(code, out, "section 'On hold' has no rows; delete the section")
+
+
+def test_on_hold_needs_the_since_column(tmp_path):
+    row = "| XY-3 | c | maintainer | d | Ready: go | ok |\n"
+    code, out = with_on_hold(tmp_path, HEAD + row)
+    assert_only(code, out, "section 'On hold' has columns")
+
+
+def test_on_hold_columns_in_order(tmp_path):
+    head = ON_HOLD_HEAD.replace("Who", "Owner", 1)
+    code, out = with_on_hold(tmp_path, head + HELD)
+    assert_only(code, out, "section 'On hold' has columns")
+
+
+def test_on_hold_row_with_wrong_cell_count(tmp_path):
+    row = "| XY-3 | c | maintainer | d | Ready: go | ok |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row)
+    assert_only(code, out, "XY-3 in On hold has 6 cells, its header has 7")
+
+
+@pytest.mark.parametrize("who", ["agent", "Maintainer", "@kphutt", ""])
+def test_on_hold_who_must_be_maintainer(tmp_path, who):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(who=who))
+    assert_only(code, out, "XY-3 in On hold has Who")
+
+
+@pytest.mark.parametrize(
+    ("column", "key"),
+    [("Item", "item"), ("Description", "desc"), ("Next step", "next"), ("Done when", "done")],
+)
+def test_on_hold_cell_must_be_filled_in(tmp_path, column, key):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(**{key: " "}))
+    assert_only(code, out, f"XY-3 in On hold has an empty {column} cell")
+
+
+@pytest.mark.parametrize("since", ["", "soon", "2026-13-01", "2026-1-1", "2026-02-30"])
+def test_on_hold_since_must_be_a_date(tmp_path, since):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(since=since))
+    assert_only(code, out, "XY-3 in On hold has no Since date (YYYY-MM-DD)")
+
+
+@pytest.mark.parametrize(
+    "nxt",
+    [
+        "Waiting on: the maintainer says go",
+        "ready: go",
+        "Ready go",
+        "Ready:go",
+        "Ready: !!!",
+        "Ready:",
+        "Needs definition:",
+        "Needs definition go",
+        "Ready to build: go",
+        "x Ready: go",
+    ],
+)
+def test_on_hold_next_step_needs_a_readiness_prefix(tmp_path, nxt):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(next=nxt))
+    assert_only(code, out, "XY-3 in On hold has a Next step that starts with neither")
+
+
+def test_on_hold_ready_row_needs_a_runnable_done_when(tmp_path):
+    row = held_row(done="Open: which format")
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row)
+    assert_only(code, out, "XY-3 in On hold says Ready: but its Done when is Open:")
+
+
+def test_on_hold_row_needs_an_id(tmp_path):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(id=""), next_id="XY-3")
+    assert_only(code, out, "a row in On hold has no valid ID")
+
+
+def test_on_hold_has_no_placeholder_row(tmp_path):
+    row = "| | Nothing on hold | | | | | YYYY-MM-DD |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, next_id="XY-3")
+    assert_only(code, out, "a row in On hold has no valid ID")
+
+
+def test_on_hold_before_needs_definition(tmp_path):
+    text = backlog(next_id="XY-4", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD)
+    tail = text.index("## Needs definition")
+    held = text.index("\n## On hold")
+    moved = text[:tail] + text[held:] + "\n" + text[tail:held]
+    code, out = run(tmp_path, moved)
+    assert_only(code, out, "section 'On hold' must sit after Needs definition")
+
+
+def test_on_hold_description_cap_applies(tmp_path):
+    long = "One long sentence about parked work. " * 6
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(desc=long.strip()))
+    assert_only(code, out, "XY-3 in On hold has a Description of more than 2 sentences")
+
+
+def test_held_feature_is_not_flagged(tmp_path):
+    rows = "| Parked | Nothing for now | A check | XY-3 |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
+    assert code == 0, out
+
+
+def test_on_hold_id_counts_for_the_feature_rows_check(tmp_path):
+    # XY-1 is archived and XY-3 is on hold: the feature still has an open row.
+    rows = "| Mixed | An outcome | A check | XY-1, XY-3 |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
+    assert code == 0, out
+
+
+def test_feature_of_only_archived_rows_is_still_flagged_with_on_hold(tmp_path):
+    rows = "| Done | An outcome | A check | XY-1 |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
+    assert_only(code, out, "feature 'Done': every listed row is archived")
+
+
+def test_on_hold_id_is_a_known_id_for_features(tmp_path):
+    rows = "| Parked | An outcome | A check | XY-3, XY-8 |\n"
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
+    assert_only(code, out, "lists XY-8, which is in neither the backlog nor")
+
+
+def test_on_hold_ready_done_when_may_start_with_a_word_that_merely_begins_open(tmp_path):
+    row = held_row(done="Opening the file shows the page")
+    assert with_on_hold(tmp_path, ON_HOLD_HEAD + row)[0] == 0
+
+
+def test_template_rules_block_is_self_contained():
+    # A repo copies the template, so its rules can never point at a kit file the repo lacks.
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in ("HOW-TO-START", "README", "SKILL.md", "the kit", "backlogs/"):
+        assert needle not in rules, needle
+
+
+def test_template_rules_block_states_the_on_hold_rules():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in ("Ready: ", "Needs definition: ", "Features for review", "Features done"):
+        assert needle in rules, needle
+
+
+@pytest.mark.parametrize("done", ["open: which", "OPEN : which", "**Open:** which", " Open: which"])
+def test_on_hold_ready_row_open_done_when_in_any_spelling(tmp_path, done):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(done=done))
+    assert_only(code, out, "XY-3 in On hold says Ready: but its Done when is Open:")
+
+
+READY_BLOCKED = "| XY-2 | a | agent | Blocked by XY-3 | n | it works |\n"
+HELD_BLOCKS = "| XY-3 | c | maintainer | Blocks XY-2 | Ready: go | ok | 2026-11-01 |\n"
+LINK_FINDING = (
+    "XY-2 is Blocked by XY-3, which is on hold: move XY-2 to On hold too, or drop the link"
+)
+
+
+def test_ready_row_blocked_by_an_on_hold_row_is_a_finding(tmp_path):
+    text = backlog(next_id="XY-4", ready=READY_BLOCKED, on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, LINK_FINDING)
+
+
+def test_in_progress_row_blocked_by_an_on_hold_row_is_a_finding(tmp_path):
+    text = backlog(next_id="XY-4", on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    text = text.replace(f"## In progress\n\n{HEAD}", f"## In progress\n\n{HEAD}{READY_BLOCKED}", 1)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, LINK_FINDING)
+
+
+def test_needs_definition_row_blocked_by_an_on_hold_row_is_clean(tmp_path):
+    text = backlog(next_id="XY-4", extra=READY_BLOCKED, on_hold=ON_HOLD_HEAD + HELD_BLOCKS)
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_on_hold_row_blocked_by_a_ready_row_is_clean(tmp_path):
+    ready = "| XY-2 | a | agent | Blocks XY-3 | n | it works |\n"
+    held = "| XY-3 | c | maintainer | Blocked by XY-2 | Ready: go | ok | 2026-11-01 |\n"
+    text = backlog(next_id="XY-4", ready=ready, on_hold=ON_HOLD_HEAD + held)
+    assert run(tmp_path, text)[0] == 0
