@@ -2,7 +2,7 @@
 
 Kind: template
 
-Track a repository's work in three Markdown files in the repository itself, kept by one writer so parallel pull requests never conflict over them. Copy the files in [assets/](assets/) and replace `<project>` and `<PREFIX>`.
+Track a repository's work in three Markdown files in the repository itself, kept by one writer so parallel pull requests never conflict over them. Copy the files in [assets/](assets/) and replace `<project>` and `<PREFIX>`. For one person and one AI in a single sitting, copy [assets/quick-backlog.md](assets/quick-backlog.md) instead. See [Quick backlog for a single sitting](HOW-TO-START.md#quick-backlog-for-a-single-sitting).
 
 ## The three files
 

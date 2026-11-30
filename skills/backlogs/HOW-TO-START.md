@@ -205,6 +205,24 @@ When the rows are drafted, run the private-terms scan and a company-name check o
 
 If you want to judge the move, write down a measure and an end date in the move notes before the seeding PR merges. Useful signals: no feature PR edited the three files; no merge conflict on them; every `Closes:` line on `main` was archived within 7 days; at least one release filled its rows' Release cells; no private ID or private name reached the files or a PR. A way back to the old tracker is optional and up to the project.
 
+## Quick backlog for a single sitting
+
+Use [assets/quick-backlog.md](assets/quick-backlog.md). It is one short file, with no IDs, no format marker and no archive.
+
+Applies when: one person and one AI work a bounded problem in one sitting, such as a spike or a timed exercise.
+
+Skip when: the work spans days, sessions or repos. Then use the full three-file backlog.
+
+The checker does not apply to it. The file is a template, so `skills-notes.md` lists it under Backlog templates. When you copy it into a project, name it something that does not end in `-backlog.md`, such as `board.md`. The checker then ignores it. Delete it when the sitting ends.
+
+Running out of time:
+
+- Unfinished features stay on the board as next steps.
+- A cheap hardening row may move up early.
+- Near the end, finish and check the current row and start nothing new.
+
+A habit that helps: open by restating the goal and your assumptions. Read and explain each change the AI makes. Close with three lines: done, verified, next.
+
 ## The split before going public
 
 A private repo that will go public often has a going-public checklist and a pile of move notes. Both describe work a public reader can't see, and the checklist names exactly what a scan found. Before the visibility switch:

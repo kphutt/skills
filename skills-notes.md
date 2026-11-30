@@ -41,6 +41,7 @@ Files named like a backlog that are templates a kit ships, not boards.
 | Template |
 |---|
 | [skills/backlogs/assets/project-backlog.md](skills/backlogs/assets/project-backlog.md) |
+| [skills/backlogs/assets/quick-backlog.md](skills/backlogs/assets/quick-backlog.md) |
 | [skills/make-public/assets/make-public-backlog.md](skills/make-public/assets/make-public-backlog.md) |
 
 ## IDs moved on 2026-11-28
