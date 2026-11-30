@@ -1622,8 +1622,8 @@ def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
         f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, set "
         "the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog has a "
         "Features table, list every open row under exactly one feature, and drop archived IDs from "
-        "the Rows cells, then copy the rules-block bullets, the notes opening line and the "
-        "Decisions section, and the AGENTS.md step, per HOW-TO-START Format versions",
+        "the Rows cells, then copy the rules-block bullets, the notes opening line and an "
+        "optional Decisions section, and the AGENTS.md step, per HOW-TO-START Format versions",
     )
 
 
