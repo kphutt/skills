@@ -1,6 +1,6 @@
 ---
 name: backlogs
-description: Set up or keep a repository's in-repo backlog (three project-named Markdown files written only by a backlog step after merges, with Closes trailers in PRs). Use when asked to add a backlog to a repo, move a backlog into one, run the backlog step, or write a PR's Closes line. Not for Linear tickets or any other tracker.
+description: Set up or keep a repository's in-repo backlog (three project-named Markdown files that only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit, with Closes trailers in PRs). Use when asked to add a backlog to a repo, move a backlog into one, run the backlog step, or write a PR's Closes line. Not for Linear tickets or any other tracker.
 license: MIT
 ---
 
