@@ -26,6 +26,7 @@ The door terms come from a source listed at the end. The other terms are this gu
 3. **Ask a person first for a one-way door or a reserved action.** The reserved actions are:
    - changing who can see something, and showing content to outsiders for the first time
    - publishing a package or a release
+   - taking a live site down
    - deleting data or a resource
    - spending money or adding a recurring cost
    - handling a secret value
@@ -40,7 +41,7 @@ The door terms come from a source listed at the end. The other terms are this gu
    - Applies when: a change reaches something people outside already use.
    - Skip when: the work is still before first exposure.
 
-5. **A merge that performs a reserved action needs the yes for that action first.** A merge that publishes a package is that action. So is a change that removes or narrows a reserved action in rule 3. The merge proofs in rule 11 still apply.
+5. **A merge that performs a reserved action needs the yes for that action first.** A merge that publishes a package is that action. So is a change that removes or narrows a reserved action in rule 3 or a merge proof in rule 11. When unsure whether an action is reserved, treat it as reserved. The merge proofs in rule 11 still apply.
    - Applies when: merging starts a publish, a delete or a change of visibility, or edits the reserved list.
    - Skip when: the merge changes only the repository, or starts a deploy that rule 4 makes a two-way door.
 
