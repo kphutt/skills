@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # <project> archive
 
-Closed work, newest first. Open work is in [<project>-backlog.md](<project>-backlog.md). Written only by the backlog step. The Release column is optional: a repo that does not tag releases leaves it out.
+Closed work, newest first. Open work is in [<project>-backlog.md](<project>-backlog.md). Only the maintainer's `chore(backlog):` PRs change this file (setup, seed, sync and rule changes). The Release column is optional: a repo that does not tag releases leaves it out.
 
 | # | Closed | Item | What wrapped up | Shipped in | Release |
 |---|---|---|---|---|---|

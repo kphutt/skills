@@ -1626,7 +1626,8 @@ def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
         "optional Decisions section, and the AGENTS.md step, which also confirms finished features "
         "(Features done) and opens each sync PR with Features for review and the kit-sha line. "
         "If your repo keeps its own tests for check_backlog.py, copy the kit's tests at the same "
-        "commit. See HOW-TO-START Format versions",
+        "commit. See kphutt/skills, skills/backlogs/HOW-TO-START.md, "
+        "Format versions",
     )
 
 

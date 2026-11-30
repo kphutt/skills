@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # <project> notes
 
-What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Written only by the backlog step.
+What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Only the maintainer's `chore(backlog):` PRs change this file (setup, seed, sync and rule changes).
 
 - **One bold fact.** Then the reason, in one or two sentences.
 - **A measured number is a dated past run.** Write "took 58 to 71 ms in those runs", with the version, the machine and the run count, never a fixed property of the code.

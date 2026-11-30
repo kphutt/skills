@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # backlogs archive
 
-Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlog.md). Written only by the backlog step.
+Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlog.md). Only the maintainer's `chore(backlog):` PRs change this file (setup, seed, sync and rule changes).
 
 | # | Closed | Item | What wrapped up | Shipped in |
 |---|---|---|---|---|
