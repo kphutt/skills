@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # ship-text notes
 
 What git can't show: facts that are neither a decision (those go in `docs/decisions/`) nor a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). Written only by the backlog step.

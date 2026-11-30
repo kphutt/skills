@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # ship-text archive
 
 Closed work, newest first. Open work is in [ship-text-backlog.md](ship-text-backlog.md). Written only by the backlog step.

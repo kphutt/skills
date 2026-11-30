@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # make-public backlog
 
 Open work for the make-public skill. Closed work is in [make-public-archive.md](make-public-archive.md). Facts git can't show are in [make-public-notes.md](make-public-notes.md). The rules for this file are at the [bottom](#how-this-file-works).

@@ -10,7 +10,7 @@ Track a repository's work in three Markdown files in the repository itself, kept
 |---|---|
 | `<project>-backlog.md` | Open work, as tables. The section a row sits in is its status |
 | `<project>-archive.md` | Closed work, newest first, with the PR and commit that closed it |
-| `<project>-notes.md` | Facts git can't show that are neither a decision record nor a how-to |
+| `<project>-notes.md` | Facts git can't show, and dated decisions, that are not a how-to |
 
 They are named after the project so they stay findable when several repositories' files sit side by side.
 
@@ -29,11 +29,19 @@ They are named after the project so they stay findable when several repositories
 11. Asking for work. Outsiders open an issue. An accepted issue becomes a row that cites the issue number. The board holds planned work, ours plus accepted issues. Outside work touches it only through an issue that a row cites. An outside PR never edits a row while it is open. At merge, the maintainer's squash message adds `Closes: <PREFIX>-NN`, and the next backlog step archives the row with the PR and credits the @handle. Open PRs are reviewed before the board's next item.
 12. Who. The Who cell names whoever must act now. A row set to the maintainer only for a policy decision goes back to the agent once that decision is written down, for example in AGENTS.md.
 13. Row bar. A Description is at most two sentences, what and why, with detail in the linked issue or decision record, or in the notes file when the row has neither. A Next step names the condition to check, not a snapshot ("update the branch if it conflicts", not "it is behind main"). The script checks the conservative form of the two-sentence cap (see HOW-TO-START audit item 11). The condition rule is an audit item.
-14. Format. Each of the three files carries one `<!-- backlog-format: 3 -->` line near the top. The check script fails a missing, malformed or unknown version. See [Format versions](HOW-TO-START.md#format-versions).
+14. Format. Each of the three files carries one `<!-- backlog-format: 4 -->` line near the top. The check script fails a missing, malformed or unknown version. See [Format versions](HOW-TO-START.md#format-versions).
 
-15. Features (optional). A `## Features` section after the `Next ID` line holds one table, `Feature | Outcome | Done when | Rows`, that says which open rows serve which feature. Any outcome can be a feature, and every open row should belong to one. The rows live in the Rows cell only: rows carry no `Part of` column. The maintainer reviews features and sets their order; agents manage rows. The review list, feature order and finishing rules are in one place (a feature is archived only after the maintainer confirms), the [Features section](HOW-TO-START.md#features-section-optional). The check script fails a malformed section, an empty cell, an ID with the wrong prefix or missing from both files, an ID or a name used twice, and a feature whose rows are all archived. A missing section passes, so the format stays 3.
+15. Features (optional). A `## Features` section after the `Next ID` line holds one table, `Feature | Outcome | Done when | Rows`, that says which open rows serve which feature. Any outcome can be a feature. Every open row, Needs definition, On hold and Research included, is listed under exactly one feature, and a Rows cell lists only open rows. The rows live in the Rows cell only: rows carry no `Part of` column. The maintainer reviews features and sets their order. Agents manage rows. The review list, feature order and finishing rules are in one place (a feature is archived only after the maintainer confirms), the [Features section](HOW-TO-START.md#features-section-optional). The check script fails a malformed section, an empty cell, an ID with the wrong prefix, an archived or unknown ID, an ID or a name used twice, and an open row no feature lists. A missing section passes.
 
-16. On hold (optional). An `## On hold` section after Needs definition parks work until the maintainer says go. It is not Blocked and its rows are not blockers. Agents never pick its rows. The columns, the `Ready:` and `Needs definition:` prefixes, who moves a row out and how held features work are in one place, [On hold section](HOW-TO-START.md#on-hold-section-optional). A missing section passes, so the format stays 3.
+16. On hold (optional). An `## On hold` section after Needs definition parks work until the maintainer says go. It is not Blocked and its rows are not blockers. Agents never pick its rows. The columns, the `Ready:` and `Needs definition:` prefixes, who moves a row out and how held features work are in one place, [On hold section](HOW-TO-START.md#on-hold-section-optional). A missing section passes.
+
+17. Decision rows. A design question is a Needs definition row with Who `maintainer`, a Next step that starts `Missing:`, and a Done when of "a merged change to <doc> § <section>". See [Decision rows](HOW-TO-START.md#decision-rows).
+
+18. Overview (optional). A `## Overview` section after Links holds the project's Goal and a short Background, for a repo whose goal is not plain from its README. See [Overview](HOW-TO-START.md#overview-section-optional).
+
+19. Decide before measuring (optional). For experiments, a migration or a measured comparison, the plan merges as its own PR before the first run starts. See [Decide before measuring](HOW-TO-START.md#decide-before-measuring-optional).
+
+20. Decisions (optional). Add a `## Decisions` section to the notes file when a project decision is worth a dated line. A design decision with long reasoning still gets its own decision record. The archive's Release column and the backlog's Releases link are optional, for a repo that tags releases. Where each newer rule applies, and when to skip it, is in [one table](HOW-TO-START.md#where-the-newer-rules-apply).
 
 ## The check script
 

@@ -1,4 +1,4 @@
-<!-- backlog-format: 3 -->
+<!-- backlog-format: 4 -->
 # skills archive
 
 Closed work, newest first. Open work is in [skills-backlog.md](skills-backlog.md). Written only by the backlog step.

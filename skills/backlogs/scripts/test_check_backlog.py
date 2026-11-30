@@ -15,7 +15,7 @@ BLOCKED = (
     "| # | Item | Who | Description | Next step | Done when | Since |\n"
     "|---|---|---|---|---|---|---|\n"
 )
-MARKER = "<!-- backlog-format: 3 -->\n"
+MARKER = "<!-- backlog-format: 4 -->\n"
 ARCHIVE_HEAD = (
     "| # | Closed | Item | What wrapped up | Shipped in | Release |\n|---|---|---|---|---|---|\n"
 )
@@ -28,7 +28,7 @@ COMMENT_FINDING = "holds a table row"
 FEATURE_HEAD = "| Feature | Outcome | Done when | Rows |\n|---|---|---|---|\n"
 FEATURE_ONE = (
     "| Search | A visitor finds a page by typing a word | Typing a word lists pages "
-    "| XY-1, XY-2 |\n"
+    "| XY-2, XY-3 |\n"
 )
 
 
@@ -1590,15 +1590,54 @@ def test_missing_format_marker_is_a_finding(tmp_path, kind):
     assert_only(
         code,
         out,
-        f"p-{kind}.md: backlog-format marker missing: add `<!-- backlog-format: 3 -->`",
+        f"p-{kind}.md: backlog-format marker missing: add `<!-- backlog-format: 4 -->`",
     )
 
 
 @pytest.mark.parametrize("kind", ["backlog", "archive", "notes"])
-@pytest.mark.parametrize("version", ["1", "2", "4", "20"])
+@pytest.mark.parametrize("version", ["5", "20"])
 def test_unknown_format_version_is_a_finding(tmp_path, kind, version):
     code, out = marker_case(tmp_path, kind, f"<!-- backlog-format: {version} -->")
     assert_only(code, out, f"p-{kind}.md: unknown backlog format {version}")
+
+
+@pytest.mark.parametrize("kind", ["backlog", "archive", "notes"])
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_much_older_format_says_to_upgrade_one_step_at_a_time(tmp_path, kind, version):
+    code, out = marker_case(tmp_path, kind, f"<!-- backlog-format: {version} -->")
+    assert_only(
+        code,
+        out,
+        f"p-{kind}.md: backlog format {version} is older than this script's format 4. "
+        "To upgrade, upgrade one format at a time, oldest first",
+    )
+
+
+@pytest.mark.parametrize("kind", ["backlog", "archive", "notes"])
+def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
+    code, out = marker_case(tmp_path, kind, "<!-- backlog-format: 3 -->")
+    assert_only(
+        code,
+        out,
+        f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, set "
+        "the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog has a "
+        "Features table, list every open row under exactly one feature, and drop archived IDs from "
+        "the Rows cells, then copy the rules-block bullets, the notes opening line and an "
+        "optional Decisions section, and the AGENTS.md step, per HOW-TO-START Format versions",
+    )
+
+
+def test_a_whole_format_3_backlog_gets_findings_not_a_crash(tmp_path):
+    old = "<!-- backlog-format: 3 -->\n"
+    rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-1, XY-2")
+    text = backlog(next_id="XY-4", ready=ROW_TWO + ROW_THREE, features=features(rows))
+    text = text.replace(MARKER, old)
+    code, out = run(tmp_path, text, ARCHIVE.replace(MARKER, old), old + "# p notes\n")
+    assert code == 1, out
+    assert sum("backlog format 3 is older" in f for f in findings(out)) == 3, out
+    assert "feature 'Search' lists XY-1, which is archived" in out
+    assert "XY-3 is an open row that no feature lists" in out
+    assert "Traceback" not in out
 
 
 @pytest.mark.parametrize(
@@ -1649,7 +1688,7 @@ def test_templates_carry_the_supported_format_marker():
 
 def test_help_prints_the_kit_version(tmp_path):
     code, out = run_script("--help")
-    assert code == 0 and out.startswith("backlogs kit, backlog format 3"), out
+    assert code == 0 and out.startswith("backlogs kit, backlog format 4"), out
 
 
 # --- The row bar: a Description is at most two sentences ----------------------------------
@@ -1920,36 +1959,90 @@ def test_absent_features_section_is_clean(tmp_path):
 
 
 def test_valid_features_section_is_clean(tmp_path):
-    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2") + (
+    rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-2") + (
         "| Export | A user saves a file | The file opens | XY-3 |\n"
     )
     assert with_features(tmp_path, features(rows))[0] == 0
 
 
-def test_feature_with_every_row_archived_is_a_finding(tmp_path):
-    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-1")
+ARCHIVED_ROW = (
+    "feature 'Search' lists XY-1, which is archived: a Rows cell lists only open rows, "
+    "so drop it, and archive the feature if no open row is left"
+)
+
+
+def test_feature_listing_an_archived_row_beside_open_ones_is_a_finding(tmp_path):
+    rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-1, XY-2, XY-3")
+    code, out = with_features(tmp_path, features(rows))
+    assert_only(code, out, ARCHIVED_ROW)
+
+
+def test_feature_listing_only_archived_rows_is_a_finding(tmp_path):
+    rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-1") + (
+        "| Export | A user saves a file | The file opens | XY-2, XY-3 |\n"
+    )
+    code, out = with_features(tmp_path, features(rows))
+    assert_only(code, out, ARCHIVED_ROW)
+
+
+def test_feature_with_every_row_open_is_clean(tmp_path):
+    assert with_features(tmp_path, features())[0] == 0
+
+
+def test_feature_with_an_empty_rows_cell_says_to_archive_it(tmp_path):
+    rows = "| Done | An outcome | A check | |\n| Rest | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_features(tmp_path, features(rows))
     assert_only(
         code,
         out,
-        "feature 'Search': every listed row is archived "
-        + chr(0x2014)
-        + " archive the feature if its "
-        "Done when holds, or add the missing rows",
+        "feature 'Done' has an empty Rows cell: archive the feature once the maintainer "
+        "confirms its Done when held, or list its open rows",
     )
 
 
-def test_feature_with_archived_and_open_rows_is_clean(tmp_path):
-    assert with_features(tmp_path, features())[0] == 0
+def test_open_row_that_no_feature_lists_is_a_finding(tmp_path):
+    code, out = with_features(tmp_path, features(FEATURE_ONE.replace("XY-2, XY-3", "XY-2")))
+    assert_only(code, out, "XY-3 is an open row that no feature lists: add it to one feature")
 
 
-def test_feature_with_every_row_open_is_clean(tmp_path):
-    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-3")
+def unlisted_row_in(section):
+    """A valid backlog whose features list XY-2 and XY-3, plus an XY-4 in `section`."""
+    text = backlog(next_id="XY-5", ready=ROW_TWO + ROW_THREE, features=features())
+    if section == "On hold":
+        row = "| XY-4 | d | maintainer | d | Ready: go | ok | 2026-11-01 |\n"
+        return text + "\n## On hold\n\n" + ON_HOLD_HEAD + row
+    head = BLOCKED if section == "Blocked" else HEAD
+    row = "| XY-4 | d | maintainer | d | Missing: the choice | ok | 2026-11-01 |\n"
+    if section != "Blocked":
+        row = "| XY-4 | d | maintainer | d | Missing: the choice | ok |\n"
+    title = f"## {section}\n\n{head}"
+    return text.replace(title, title + row, 1)
+
+
+@pytest.mark.parametrize("section", ["In progress", "Blocked", "Needs definition", "On hold"])
+def test_every_open_section_needs_its_rows_in_a_feature(tmp_path, section):
+    code, out = run(tmp_path, unlisted_row_in(section))
+    assert_only(code, out, "XY-4 is an open row that no feature lists")
+
+
+def test_rows_cell_order_is_free(tmp_path):
+    reversed_rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-3, XY-2")
+    assert with_features(tmp_path, features(reversed_rows))[0] == 0
+    rows = "| Search | An outcome | A check | XY-3 |\n| Export | Another | Another check | XY-2 |\n"
     assert with_features(tmp_path, features(rows))[0] == 0
 
 
+def test_research_row_that_no_feature_lists_is_a_finding(tmp_path):
+    research = "\n## Research\n\n" + HEAD + "| XY-4 | d | agent | d | n | a written result |\n"
+    text = backlog(next_id="XY-5", ready=ROW_TWO + ROW_THREE, features=features()) + research
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "XY-4 is an open row that no feature lists")
+    listed = text.replace("| XY-2, XY-3 |", "| XY-2, XY-3, XY-4 |", 1)
+    assert run(tmp_path, listed)[0] == 0
+
+
 def test_features_blank_name_is_named_by_its_line(tmp_path):
-    row = "| | An outcome | A check | XY-2 |\n"
+    row = "| | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_features(tmp_path, features(row))
     assert_only(code, out, "the feature at line")
 
@@ -1996,9 +2089,12 @@ def test_features_row_with_wrong_cell_count(tmp_path):
 @pytest.mark.parametrize("column", range(4))
 @pytest.mark.parametrize("blank", ["", " ", "-"])
 def test_features_cell_must_be_filled_in(tmp_path, column, blank):
-    cells = ["Search", "A visitor finds a page", "Typing a word lists pages", "XY-2"]
+    cells = ["Search", "A visitor finds a page", "Typing a word lists pages", "XY-2, XY-3"]
     cells[column] = blank
-    code, out = with_features(tmp_path, features("| " + " | ".join(cells) + " |\n"))
+    rows = "| " + " | ".join(cells) + " |\n"
+    if column == 3:  # another feature holds the rows, so the empty cell is the only fault
+        rows += "| Export | A user saves a file | The file opens | XY-2, XY-3 |\n"
+    code, out = with_features(tmp_path, features(rows))
     assert_only(code, out, "has an empty ")
 
 
@@ -2017,13 +2113,13 @@ def test_features_cell_must_be_filled_in(tmp_path, column, blank):
     ],
 )
 def test_features_rows_must_be_ids_with_the_prefix(tmp_path, rows):
-    row = FEATURE_ONE.replace("XY-1, XY-2", rows)
+    row = FEATURE_ONE.replace("XY-2, XY-3", rows)
     code, out = with_features(tmp_path, features(row))
     assert_only(code, out, "is not an ID with the prefix XY")
 
 
 def test_features_rows_name_an_existing_row(tmp_path):
-    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-7")
+    row = FEATURE_ONE.replace("XY-2, XY-3", "XY-2, XY-3, XY-7")
     code, out = with_features(tmp_path, features(row))
     assert_only(code, out, "feature 'Search' lists XY-7, which is in neither the backlog nor")
 
@@ -2031,18 +2127,20 @@ def test_features_rows_name_an_existing_row(tmp_path):
 def test_features_id_under_two_features(tmp_path):
     rows = FEATURE_ONE + "| Export | A user saves a file | The file opens | XY-2 |\n"
     code, out = with_features(tmp_path, features(rows))
-    assert_only(code, out, "XY-2 is listed under more than one feature")
+    assert_only(
+        code, out, "XY-2 is listed 2 times, but each open row belongs to exactly one feature, once"
+    )
 
 
 def test_features_id_twice_in_one_feature(tmp_path):
-    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-2, XY-2")
+    row = FEATURE_ONE.replace("XY-2, XY-3", "XY-2, XY-2, XY-3")
     code, out = with_features(tmp_path, features(row))
-    assert_only(code, out, "XY-2 is listed under more than one feature")
+    assert_only(code, out, "XY-2 is listed 2 times")
 
 
 @pytest.mark.parametrize("second", ["Search", "search", " SEARCH "])
 def test_features_name_repeated(tmp_path, second):
-    rows = FEATURE_ONE.replace("XY-1, XY-2", "XY-2") + (
+    rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-2") + (
         f"| {second} | Another outcome | Another check | XY-3 |\n"
     )
     code, out = with_features(tmp_path, features(rows))
@@ -2057,13 +2155,18 @@ def test_features_section_twice(tmp_path):
 PLACEMENT = "section 'Features' must sit after the Next ID line and before In progress"
 
 
+ONLY_TWO = "| Search | An outcome | A check | XY-2 |\n"
+
+
 def test_features_section_after_in_progress(tmp_path):
-    code, out = run(tmp_path, backlog(ready=ROW_TWO) + "\n" + features())
+    code, out = run(tmp_path, backlog(ready=ROW_TWO) + "\n" + features(ONLY_TWO))
     assert_only(code, out, PLACEMENT)
 
 
 def test_features_section_before_next_id(tmp_path):
-    text = backlog(ready=ROW_TWO).replace("Next ID: XY-3\n\n", features() + "Next ID: XY-3\n\n")
+    text = backlog(ready=ROW_TWO).replace(
+        "Next ID: XY-3\n\n", features(ONLY_TWO) + "Next ID: XY-3\n\n"
+    )
     code, out = run(tmp_path, text)
     assert_only(code, out, PLACEMENT)
 
@@ -2074,7 +2177,7 @@ def test_a_table_under_another_name_is_still_outside(tmp_path):
 
 
 def test_features_findings_do_not_hide_other_problems(tmp_path):
-    row = FEATURE_ONE.replace("XY-1, XY-2", "XY-7")
+    row = FEATURE_ONE.replace("XY-2, XY-3", "XY-2, XY-7")
     code, out = run(tmp_path, backlog(next_id="XY-2", ready=ROW_TWO, features=features(row)))
     assert code == 1 and len(findings(out)) == 2
 
@@ -2246,26 +2349,31 @@ def test_on_hold_description_cap_applies(tmp_path):
 
 
 def test_held_feature_is_not_flagged(tmp_path):
-    rows = "| Parked | Nothing for now | A check | XY-3 |\n"
+    rows = ONLY_TWO + "| Parked | Nothing for now | A check | XY-3 |\n"
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
     assert code == 0, out
 
 
-def test_on_hold_id_counts_for_the_feature_rows_check(tmp_path):
-    # XY-1 is archived and XY-3 is on hold: the feature still has an open row.
-    rows = "| Mixed | An outcome | A check | XY-1, XY-3 |\n"
+def test_on_hold_row_is_an_open_row_for_the_features_check(tmp_path):
+    # XY-3 is on hold, after XY-2 in Ready to build: it is open, and it comes second.
+    rows = "| Mixed | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
     assert code == 0, out
 
 
 def test_feature_of_only_archived_rows_is_still_flagged_with_on_hold(tmp_path):
-    rows = "| Done | An outcome | A check | XY-1 |\n"
+    rows = "| Done | An outcome | A check | XY-1 |\n| Rest | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
-    assert_only(code, out, "feature 'Done': every listed row is archived")
+    assert_only(code, out, "feature 'Done' lists XY-1, which is archived")
+
+
+def test_on_hold_row_that_no_feature_lists_is_a_finding(tmp_path):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(ONLY_TWO))
+    assert_only(code, out, "XY-3 is an open row that no feature lists")
 
 
 def test_on_hold_id_is_a_known_id_for_features(tmp_path):
-    rows = "| Parked | An outcome | A check | XY-3, XY-8 |\n"
+    rows = "| Parked | An outcome | A check | XY-2, XY-3, XY-8 |\n"
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
     assert_only(code, out, "lists XY-8, which is in neither the backlog nor")
 
@@ -2334,3 +2442,39 @@ def test_on_hold_row_blocked_by_a_ready_row_is_clean(tmp_path):
     held = "| XY-3 | c | maintainer | Blocked by XY-2 | Ready: go | ok | 2026-11-01 |\n"
     text = backlog(next_id="XY-4", ready=ready, on_hold=ON_HOLD_HEAD + held)
     assert run(tmp_path, text)[0] == 0
+
+
+def test_template_rules_block_states_the_format_4_rules():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in (
+        "Next step starts `Missing: `",
+        "is listed under exactly one feature",
+        "A Rows cell lists only open rows, never archived ones.",
+        "Decide before measuring (optional)",
+    ):
+        assert needle in rules, needle
+
+
+def test_notes_template_keeps_decisions_itself():
+    text = (SCRIPT.parent.parent / "assets" / "project-notes.md").read_text(encoding="utf-8")
+    assert "\n## Decisions\n" in text
+    assert "docs/decisions" not in text
+
+
+def test_template_with_its_overview_filled_in_passes(tmp_path):
+    assets = SCRIPT.parent.parent / "assets"
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    for kind in ("backlog", "archive", "notes"):
+        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        if kind == "backlog":
+            start = text.index("<!-- Optional section: Overview")
+            body = text.index("## Overview", start)
+            end = text.index("-->", body)
+            text = text[:start] + text[body:end] + text[end + len("-->") :]
+            assert text.index("## Links") < text.index("## Overview") < text.index("Next ID")
+        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
+    code, out = run_script("demo", "DM", tmp_path)
+    assert code == 0, out
