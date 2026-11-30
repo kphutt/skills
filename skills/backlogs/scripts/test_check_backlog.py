@@ -1619,15 +1619,14 @@ def test_format_3_file_names_every_upgrade_step(tmp_path, kind):
     assert_only(
         code,
         out,
-        f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, set "
-        "the marker to `<!-- backlog-format: 4 -->` in all three files and, if the backlog has a "
-        "Features table, list every open row under exactly one feature, and drop archived IDs from "
-        "the Rows cells, then copy the rules-block bullets, the notes opening line and an "
-        "optional Decisions section, and the AGENTS.md step, which also confirms finished features "
-        "(Features done) and opens each sync PR with Features for review and the kit-sha line. "
-        "If your repo keeps its own tests for check_backlog.py, copy the kit's tests at the same "
-        "commit. See kphutt/skills, skills/backlogs/HOW-TO-START.md, "
-        "Format versions",
+        f"p-{kind}.md: backlog format 3 is older than this script's format 4. To upgrade, "
+        "set the marker to `<!-- backlog-format: 4 -->` in all three files. Put every open "
+        "row (Needs definition, On hold and Research included) in exactly one feature's Rows "
+        "cell. Rows cells hold open IDs only, so drop archived IDs. Copy the template's rules "
+        "block verbatim, except the prefix, with a source line, and put repo-specific rules "
+        "under their own heading. Copy the notes opening line, plus an optional Decisions "
+        "section. Update the AGENTS.md backlog step. If your repo keeps its own tests for "
+        "check_backlog.py, copy the kit's tests at the same commit.",
     )
 
 
@@ -2482,3 +2481,8 @@ def test_template_with_its_overview_filled_in_passes(tmp_path):
         (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
     code, out = run_script("demo", "DM", tmp_path)
     assert code == 0, out
+
+
+def test_script_source_names_no_repo():
+    source = Path(__file__).with_name("check_backlog.py").read_text(encoding="utf-8")
+    assert "kphutt/" not in source
