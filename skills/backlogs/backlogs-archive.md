@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # backlogs archive
 
-Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlog.md). Only the maintainer's `chore(backlog):` PRs change this file (setup, seed, sync and rule changes).
+Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlog.md). Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file. The Release column is optional: a repo that does not tag releases leaves it out.
 
 | # | Closed | Item | What wrapped up | Shipped in |
 |---|---|---|---|---|
