@@ -7,9 +7,9 @@ license: MIT
 Act, record, then merge on proof.
 
 - Act when the action is a two-way door: it can be undone and leaves no lasting harm.
-- Before anything is deployed or public, treat a change as a two-way door and act boldly. Deleting data for good and rewriting shared git history stay off.
+- Before anything is deployed or public, treat a change as a two-way door and act boldly. Deleting data for good and rewriting shared git history stay off, and the reserved actions below still need a person at every stage.
 - Ask a person first for a one-way door, and for the reserved actions whatever the project says.
-- The reserved actions: changing visibility or first showing content to outsiders, publishing, deleting data or a resource, spending money, handling a secret value, sending a message, opening new access.
+- The reserved actions: changing visibility or first showing content to outsiders, publishing, taking a live site down, deleting data or a resource, spending money, handling a secret value, sending a message, opening new access, and a change that removes or narrows a reserved action or a merge proof.
 - After first exposure, a deploy is a two-way door only when its rollback is tested and recorded.
 - Name each choice before acting: a decision (named evidence), a dial (a value expected to move) or deferred (not made yet). Never guess, and never force a decision early.
 - Evidence is a real source outside the model: measured data, or a cited source you fetched.

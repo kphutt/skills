@@ -21,7 +21,7 @@ The door terms come from a source listed at the end. The other terms are this gu
 
 2. **Before first exposure, treat a change as a two-way door.** Nobody outside depends on the work yet. A rename, a breaking format change, a restructure, a dropped design or a rewritten draft can all be changed back. Act boldly on them. Two things stay off at every stage. Deleting data for good needs a person's yes. Rewriting shared git history stays off, because other sessions share the same branches.
    - Applies when: the work has never been deployed, published or made visible outside the project.
-   - Skip when: anyone outside can already reach it. Then rules 3 and 4 apply.
+   - Skip when: anyone outside can already reach it. Then rule 4 applies too. Rule 3 applies at every stage.
 
 3. **Ask a person first for a one-way door or a reserved action.** The reserved actions are:
    - changing who can see something, and showing content to outsiders for the first time
@@ -42,8 +42,8 @@ The door terms come from a source listed at the end. The other terms are this gu
    - Skip when: the work is still before first exposure.
 
 5. **A merge that performs a reserved action needs the yes for that action first.** A merge that publishes a package is that action. So is a change that removes or narrows a reserved action in rule 3 or a merge proof in rule 11. When unsure whether an action is reserved, treat it as reserved. The merge proofs in rule 11 still apply.
-   - Applies when: merging starts a publish, a delete or a change of visibility, or edits the reserved list.
-   - Skip when: the merge changes only the repository, or starts a deploy that rule 4 makes a two-way door.
+   - Applies when: merging starts a publish, a delete or a change of visibility, or removes or narrows a reserved action or a merge proof.
+   - Skip when: the merge changes only the repository and does not remove or narrow a reserved action or a merge proof, or it starts a deploy that rule 4 makes a two-way door.
 
 ## Kinds of choice
 

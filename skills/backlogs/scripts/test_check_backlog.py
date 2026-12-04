@@ -1998,8 +1998,8 @@ def test_feature_with_an_empty_rows_cell_says_to_archive_it(tmp_path):
     assert_only(
         code,
         out,
-        "feature 'Done' has an empty Rows cell: archive the feature once the maintainer "
-        "confirms its Done when held, or list its open rows",
+        "feature 'Done' has an empty Rows cell: archive the feature in the same PR on proof "
+        "of its Done when, or list its open rows",
     )
 
 

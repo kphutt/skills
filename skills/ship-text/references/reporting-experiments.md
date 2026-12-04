@@ -20,6 +20,6 @@ Rules for text that reports measured results, runs or experiments. Apply them to
    - Applies when: the text reports more than one run.
    - Skip when: the text reports a single run and nothing was dropped.
 
-5. **Write a decision as one line with five fields.** The fields are the date, the decision, the data, the cost accepted, and when to revisit. The data is a source and what it showed. With no data to name, do not write a decision: record a dial (the current value, where it lives, the signal that moves it, and who or what adjusts it) or a deferred choice (what reopens it, and what data to collect until then).
+5. **Write a decision as one line with five fields, after its kind.** The line starts with the date and the kind word `Decision:`. The fields are the date, the decision, the data, the cost accepted, and when to revisit. The data is a source and what it showed. With no data to name, do not write a decision: record a dial (the current value, where it lives, the signal that moves it, and who or what adjusts it) or a deferred choice (what reopens it, and what data to collect until then).
    - Applies when: the text records a decision that rests on measured results.
    - Skip when: the text records no decision.
