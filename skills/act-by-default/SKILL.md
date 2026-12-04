@@ -11,7 +11,7 @@ Act, record, then merge on proof.
 - Ask a person first for a one-way door, and for the reserved actions whatever the project says.
 - The reserved actions: changing visibility or first showing content to outsiders, publishing, taking a live site down, deleting data or a resource, spending money, handling a secret value, sending a message, opening new access, and a change that removes or narrows a reserved action or a merge proof.
 - After first exposure, a deploy is a two-way door only when its rollback is tested and recorded.
-- Name each choice before acting: a decision (named evidence), a dial (a value expected to move) or deferred (not made yet). Never guess, and never force a decision early.
+- Name each choice before acting: a decision (named evidence), a dial (a value expected to move: calibrate then fix, adaptive or scoped; a calibrate-then-fix dial says up front what ends the watching) or deferred (not made yet). Never guess, and never force a decision early.
 - Evidence is a real source outside the model: measured data, or a cited source you fetched.
 - Write one line per choice in a durable place: the project's notes file, a shared decisions file, or the pull request. Chat, a report and local memory do not count.
 - Merge only with a merge record that names the head commit and shows each proof. Never force a merge. When a proof fails, fix what failed.
