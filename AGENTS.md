@@ -17,11 +17,12 @@ The repo keeps several backlogs, each with three files: open work in `<project>-
 - Never pick a row from a backlog's `## On hold` section, and never move a row into or out of it unless the maintainer says so. The rules are in [HOW-TO-START](skills/backlogs/HOW-TO-START.md#on-hold-section-optional).
 
 - Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit any backlog's three files, so a contributor's PR never does, whatever its title.
-- Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none`. The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line after it.
+- Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none, <reason>`, with a real reason on the same line (a bare `none` is refused). The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line in the body, above the trailer paragraph, because a line without a colon stops git from reading that paragraph as trailers.
 
 ```text
-Closes: SK-99, ST-99
 Closes #377
+
+Closes: SK-99, ST-99
 ```
 
 - A `chore(backlog):` PR is reviewed for facts and structure only: IDs, links, PR states, the Done when lines, and the check passing. It is not reviewed for prose style; the row bar and the check are the style gate.
@@ -38,4 +39,4 @@ Run it after merges, as its own small PR, one open at a time. One sync covers ev
 5. Mirror In progress from our own open PRs: read `gh pr list --state open --json number,body,author` and match each PR by @kphutt to a row by its `Closes:` line, with a script, never with GitHub's search. A row that line names moves to In progress in its own backlog. A row in In progress that none of our open PRs claims moves back to Ready to build. Outside PRs are never matched: they stay off the board while open. When one merges, the maintainer adds `Closes: <ID>` to the squash message, and the next sync archives the row and credits the @handle.
 6. Turn accepted issues into rows, in the backlog the change belongs to. Each new row takes that backlog's `Next ID`, and the same commit raises it. A row for a skill with no backlog yet first creates that skill's backlog, as above. In a backlog with a Features table, each new or split row goes into exactly one feature's Rows, an archived row's ID leaves its Rows cell, and renamed IDs are updated in the Features table. Feature changes follow the Features section of skills/backlogs/HOW-TO-START.md: a "Features for review" list in the PR body, and a finished feature is archived only after the maintainer confirms it.
 7. Check each claim about third-party source code by opening the file at the cited version, not from memory or a summary. Then run the check above, and the make-public readiness scan on every backlog's three files.
-8. Open the sync PR, titled `chore(backlog): sync to <short hash of main>`, with `Closes: none`.
+8. Open the sync PR, titled `chore(backlog): sync to <short hash of main>`, with `Closes: none, backlog sync`.
