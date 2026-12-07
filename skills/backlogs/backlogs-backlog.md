@@ -10,7 +10,7 @@ Open work for the backlogs skill. Closed work is in [backlogs-archive.md](backlo
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: BL-5
+Next ID: BL-9
 
 ## In progress
 
@@ -30,6 +30,10 @@ Next ID: BL-5
 |---|---|---|---|---|---|
 | BL-1 | Make the backlogs kit agree with itself on columns | agent | Its rules say every open table has the same columns, but its Blocked table adds a Since column. | Reword the rule or the template so they match | The rule and the template say the same thing |
 | BL-3 | Name no hosted tracker product in the backlogs skill's description | agent | The `description` in `skills/backlogs/SKILL.md` names one product where "another tracker" says the same thing. | Reword the description | The description names no tracker product |
+| BL-5 | Flag a done row that is still open | agent | A merged PR's `Closes:` line names a row that is still in a backlog, so finished work looks open. The check reads merged PR bodies from `gh`, or from a file passed in. | Add the check to `check_all_backlogs.py` with a `--merged-prs <file>` input and a `gh` fallback, and make a missing `gh` with no file a finding | `python skills/backlogs/scripts/check_all_backlogs.py skills --merged-prs <file>` exits 1 and names the ID when the file holds a merged PR whose `Closes:` names an open row, exits 0 once the row is archived, and exits 1 when it has neither `gh` nor a file; a test covers all three |
+| BL-6 | Flag a revisit or Deferred trigger that has fired | agent | A decision line's Revisit or Reopens date has passed, or its trigger names an ID that is now in the archive, and no one has acted. BL-4 covers a stale board; this covers a trigger that came due. | Add the check to `check_all_backlogs.py`, reading dates and IDs from each notes file, with a `--today <date>` option so a test can fix the date | The check exits 1 and names the line for a past date and for a trigger naming an archived ID, and exits 0 for a future date and for a trigger naming an open ID; a test covers all four |
+| BL-7 | Flag a decision line in an old shape | agent | Lines still written as `DECISION:`, `DIAL:` or `DEFERRED:`, with `— data:`, or ending in "judgment call", dates out of order, and a line written twice make the record hard to trust. | Add the check to `check_all_backlogs.py`, reading each notes file's decision lines | The check exits 1 and names the line for each of those five shapes in a fixture notes file, and exits 0 for a clean one; a test covers all six |
+| BL-8 | Read the checked branch through git, and warn when the checkout is behind | agent | A check that reads the working tree passes on stale files and misses a row archived on `origin/main`. It should read each backlog file with `git show <ref>:<path>` and warn when the local checkout is behind that ref. | Add a `--ref <ref>` option to `check_all_backlogs.py` that reads every file through git, and treat an unreadable ref as a finding | With the checkout one commit behind `origin/main`, the check prints a "behind" warning and its result matches the files at `origin/main`, not the working tree; with an unreadable ref it exits 1; a test covers both |
 
 ## Needs definition
 
@@ -41,10 +45,10 @@ Next ID: BL-5
 
 <!-- backlog-rules v2. -->
 
-Rules block from kphutt/skills backlogs at db25786.
+Rules block from kphutt/skills backlogs at 2a29b58.
 
 - One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file, the archive and the notes. The backlog step runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
-- Closing. A PR names the item it finishes with a `Closes: BL-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none`.
+- Closing. A PR names the item it finishes with a `Closes: BL-12` line in its body, or `Closes: none, <reason>`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none, <reason>`.
 - IDs. Every item has a permanent ID that is never reused. The `BL-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from the `Next ID` line near the top of this file, and raises it in the same commit.
 - Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build. A Features table ranks Ready to build (see Features).
 - Sections are status. In progress: one of our own open PRs, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. A row that reads "blocked, then only if X" is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Ready to build: defined, with a Done when. Needs definition: not yet ready to build. On hold: parked by the maintainer (see On hold).
@@ -54,7 +58,6 @@ Rules block from kphutt/skills backlogs at db25786.
 - Feature order. The top feature comes first, and Ready to build rows follow it, except where a Blocks or Blocked by link says otherwise.
 - Finishing a feature. Once the maintainer confirms its Done when held, the same PR adds one line under `## Features done` in the notes file (the date, the feature name, the IDs of the rows it shipped (from the archive), and the PR or check that showed the Done when held) and removes the feature's row from the table.
 - On hold. An optional `## On hold` section, after Needs definition, parks work until the maintainer says go. It is not Blocked: nobody else is being waited on. Columns are the Blocked ones, Who is always `maintainer`, and Since is the date it was parked. Next step starts `Ready: ` and the first concrete step (Done when is then a runnable check. `Open:` marks a Done when that is still a question, so a `Ready:` row never starts it) or `Needs definition: ` and what is missing. Agents never pick an On hold row. Only the maintainer moves one out, in a `chore(backlog):` PR listed under Features for review, or stated in the PR body for a row in no feature, in a backlog with no Features table. A row in In progress or Ready to build never says `Blocked by` an On hold row. A feature whose open rows are all On hold stays in the Features table, last.
-- Decide before measuring (optional). When work runs experiments, a migration or a measured comparison, its plan merges as its own PR before the first run. The check: the plan PR's merge time comes before the first run's start time. Delete this line if the project runs no such work.
 - Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.
 - Who. Whoever must act now. `agent`: any agent may pick it up. `maintainer`: it needs the maintainer, for example a secret, an account setting or a call on taste. A row set to `maintainer` only for a policy decision goes back to `agent` once that decision is written down, for example in AGENTS.md.
 - Row bar. A Description is at most two sentences: what the item is and why it matters. Detail goes in the linked issue or decision record, or in the notes file when the row has neither. A Next step names the condition to check, not a snapshot of today: "update the branch if it conflicts with main", not "it is behind main".
