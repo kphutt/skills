@@ -40,7 +40,7 @@ Add one `## On hold` section after Needs definition. A backlog without it stays 
 
 ## Needs the maintainer section (optional)
 
-A maintainer who reads the board should not have to scan every table for the rows that wait on them. Add one `## Needs the maintainer` section after the `Next ID` line and above In progress (above the Features section too, if there is one). A backlog without it stays valid.
+A maintainer who reads the board should not have to scan every table for the rows that wait on them. Add one `## Needs the maintainer` section after the `Next ID` line and above In progress. A backlog without it stays valid.
 
 - It is an index, not a status. Nothing moves: each row's Who (`maintainer`) and its own section (Blocked, On hold, Needs definition or another) stay the source of truth, and the index only lists them in one place.
 - Each line is `- <ID>: <the one thing the maintainer must do, in plain words>`, or the one line `- none`. The thing is a decision, an approval, a login, or a reserved action such as a publish, new access or a secret value.

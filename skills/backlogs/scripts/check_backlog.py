@@ -548,7 +548,7 @@ def check_needs(
         elif m is None or not re.search(r"\w", m.group(2)):
             problems.append(
                 f"section '{NEEDS}' line {line_no} is not '- <ID>: <what the maintainer must "
-                f"do>' or '- none': {text.strip()!r}"
+                f"do>' or '- none': {text!r}"
             )
         else:
             listed[m.group(1)] = listed.get(m.group(1), 0) + 1
@@ -1109,6 +1109,9 @@ def main(argv: list[str]) -> int:
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
         check_features(feature_tables[0], prefix, board, set(ids), problems)
+    for name in names:
+        if name != NEEDS and name.lower().startswith("needs") and "maintainer" in name.lower():
+            problems.append(f"section '{name}' looks like '{NEEDS}': name it exactly '{NEEDS}'")
     if NEEDS in names:
         text_lines = backlog.split("\n")
         start = next(i for i, n in headings if n == NEEDS)

@@ -2576,6 +2576,36 @@ def test_needs_id_listed_twice_fails(tmp_path):
     assert_only(code, out, "XY-2 is listed 2 times in 'Needs the maintainer', expected once")
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Needs the Maintainer",
+        "## Needs maintainer",
+        "## Needs the maintainer (index)",
+        "## needs the maintainer",
+        "## Needs the maintainers",
+    ],
+)
+def test_needs_near_miss_heading_fails(tmp_path, heading):
+    code, out = with_needs(tmp_path, heading + "\n\n- none\n\n")
+    assert_only(code, out, f"section '{heading[3:]}' looks like 'Needs the maintainer'")
+    assert "name it exactly 'Needs the maintainer'" in out
+
+
+def test_needs_other_needs_heading_is_not_a_near_miss(tmp_path):
+    section = (
+        NEED_HEAD
+        + "- XY-2: a\n\n## Needs a name\n\nnotes\n\n## Needed from the maintainer\n\nnotes\n\n"
+    )
+    assert with_needs(tmp_path, section)[0] == 0
+
+
+@pytest.mark.parametrize("line", ["  - XY-3: a", "\t- XY-3: a", "- XY-3:\ta", "- XY-3:  "])
+def test_needs_malformed_line_quotes_the_raw_line(tmp_path, line):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: a\n" + line + "\n\n")
+    assert_only(code, out, f"or '- none': {line!r}")
+
+
 def test_needs_wrong_prefix_fails(tmp_path):
     code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: a\n- ZZ-2: b\n\n")
     assert_only(code, out, "line 7 is not '- <ID>: <what the maintainer must do>'")
