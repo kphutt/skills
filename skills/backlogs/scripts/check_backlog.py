@@ -339,8 +339,9 @@ def parse_tables(text: str, name: str, problems: list[str]) -> list[dict]:
     tables: list[dict] = []
     current: list[tuple[int, str]] = []
     lines = text.split("\n")
+    roles = fence_roles(lines)
     for i, line in enumerate([*lines, ""]):
-        if re.match(r" {0,3}(?:```|~~~)", line):
+        if i < len(roles) and roles[i] == "open":
             problems.append(
                 f"{name}: line {i + 1} starts a code fence, which can hide sections and rows"
             )
@@ -522,14 +523,43 @@ def read_heading(line: str) -> tuple[int, str] | None:
     return len(m.group(1)), re.sub(r"(?:^|[ \t])#+$", "", m.group(2).strip()).strip()
 
 
+FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def fence_roles(lines: list[str]) -> list[str]:
+    """Each line's role as CommonMark reads it: "open", "close", "in" or "out".
+
+    An opener is 3 or more backticks or tildes, up to 3 spaces in; a backtick opener's info string
+    holds no backtick. A closer is the same character, at least as long, up to 3 spaces in, with
+    only spaces or tabs after it. A fence never closed runs to the end of the text.
+    """
+    roles, opener = [], ""
+    for line in lines:
+        m = FENCE_LINE.match(line)
+        if not opener:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                opener = m.group(1)
+                roles.append("open")
+            else:
+                roles.append("out")
+        elif (
+            m
+            and m.group(1)[0] == opener[0]
+            and len(m.group(1)) >= len(opener)
+            and not m.group(2).strip(" \t")
+        ):
+            opener = ""
+            roles.append("close")
+        else:
+            roles.append("in")
+    return roles
+
+
 def outside_fences(text: str) -> str:
     """The text with each fence line and each line inside a code fence blanked."""
-    kept, fenced = [], False
-    for line in text.split("\n"):
-        fence = re.match(r" {0,3}(?:```|~~~)", line) is not None
-        fenced ^= fence
-        kept.append("" if fence or fenced else line)
-    return "\n".join(kept)
+    lines = text.split("\n")
+    roles = fence_roles(lines)
+    return "\n".join(line if role == "out" else "" for line, role in zip(lines, roles, strict=True))
 
 
 def index_entry(text: str, prefix: str) -> re.Match | None:

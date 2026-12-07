@@ -2812,6 +2812,41 @@ def test_deferred_line_after_a_closed_fence_counts(tmp_path):
     assert code == 0, out
 
 
+def test_fence_roles_name_each_line():
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    lines = ["a", "~~~", "```", "~~~", "b", "``` x", "c", "```", "d"]
+    roles = ["out", "open", "in", "close", "out", "open", "in", "close", "out"]
+    assert mod.fence_roles(lines) == roles
+    assert mod.outside_fences("\n".join(lines)) == "a\n\n\n\nb\n\n\n\nd"
+
+
+def test_a_closed_code_fence_is_one_finding_at_its_opener(tmp_path):
+    text = backlog(ready=ROW_TWO).replace("## Blocked\n", "```\n```\n## Blocked\n", 1)
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "starts a code fence, which can hide sections and rows")
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "~~~\n```\n~~~\n",  # a ``` line inside a ~~~ block, then the real closer
+        "````\n```\n````\n",  # a ``` line inside a ```` block
+        "```\nx\n`````\n",  # a longer closer closes
+        "```\nx\n```  \t\n",  # spaces and tabs after the closer
+        "```\nx\n   ```\n",  # a closer indented 3 spaces
+        "``` a`b\n",  # a backtick opener with a backtick in its info string is no fence
+        "``\n",  # two backticks are no fence
+    ],
+)
+def test_deferred_line_after_a_fence_that_closes_counts(tmp_path, opening):
+    notes = DEFERRED_NOTES.replace("2026-11-01. Deferred", opening + "2026-11-01. Deferred")
+    row = held_row(who="agent", next=PARKED)
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=notes)
+    assert code == 0, out
+
+
 def test_on_hold_maintainer_row_may_name_a_deferred_line(tmp_path):
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(next=PARKED))
     assert code == 0, out
@@ -2829,6 +2864,15 @@ def test_on_hold_maintainer_row_may_name_a_deferred_line(tmp_path):
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n2026-11-01. Deferred") + "```\n",
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "   ~~~md\n2026-11-01. Deferred") + "~~~\n",
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n2026-11-01. Deferred"),
+        # A ``` line inside a ~~~ block, or inside a longer ```` block, does not close it.
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "~~~\n```\n2026-11-01. Deferred") + "~~~\n",
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "````\n```\n2026-11-01. Deferred")
+        + "````\n",
+        # Text after the closer, or a closer indented 4 spaces, does not close.
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n``` x\n2026-11-01. Deferred"),
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n    ```\n2026-11-01. Deferred"),
+        # An unclosed fence runs to the end.
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "~~~\n2026-11-01. Deferred"),
     ],
 )
 def test_on_hold_agent_row_needs_its_deferred_line_in_the_notes(tmp_path, notes):
