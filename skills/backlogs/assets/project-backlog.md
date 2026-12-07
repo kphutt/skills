@@ -56,7 +56,7 @@ Next ID: <PREFIX>-1
 | <PREFIX>-40 | Cache layer | maintainer | Cache repeated lookups. | Ready: add the cache behind a flag | <the runnable check> | YYYY-MM-DD |
 -->
 
-<!-- sample on hold row parked under a Deferred line in the notes file. Who is `agent`, so it stays out of Needs the maintainer, and the agent re-checks the trigger. Its Next step names the line as `Deferred line of <date>`, and the notes file holds a line that starts `<date>. Deferred: `, which is what lets Who be `agent`:
+<!-- sample on hold row parked under a Deferred line in the notes file. Who is `agent`, so it stays out of Needs the maintainer, and the agent re-checks the trigger. Its Next step names the line as `Deferred line of <date>`, and the notes file holds a line `<date>. Deferred: <what>. Reopens: <trigger>`, which is what lets Who be `agent`:
 | <PREFIX>-42 | Metrics export | agent | Export run metrics for dashboards. | Needs definition: parked under the Deferred line of YYYY-MM-DD; re-check its trigger | Open: the trigger fires | YYYY-MM-DD |
 -->
 

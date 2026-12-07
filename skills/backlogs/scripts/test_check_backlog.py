@@ -2895,6 +2895,10 @@ def test_on_hold_maintainer_row_may_name_a_deferred_line(tmp_path):
         # Text after the closer, or a closer indented 4 spaces, does not close.
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n``` x\n2026-11-01. Deferred"),
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n    ```\n2026-11-01. Deferred"),
+        # A Deferred line with no Reopens trigger, or an empty one, does not park a row.
+        DEFERRED_NOTES.replace(" Reopens: a second user asks.", ""),
+        DEFERRED_NOTES.replace(" Reopens: a second user asks.", " Reopens: "),
+        DEFERRED_NOTES.replace(". Reopens:", "; Reopens:"),
         # An unclosed fence runs to the end.
         DEFERRED_NOTES.replace("2026-11-01. Deferred", "~~~\n2026-11-01. Deferred"),
     ],
@@ -2906,7 +2910,7 @@ def test_on_hold_agent_row_needs_its_deferred_line_in_the_notes(tmp_path, notes)
         code,
         out,
         "XY-3 in On hold names the Deferred line of 2026-11-01, but the notes file has no line "
-        "that starts '2026-11-01. Deferred: '",
+        "'2026-11-01. Deferred: <what>. Reopens: <trigger>'",
     )
 
 

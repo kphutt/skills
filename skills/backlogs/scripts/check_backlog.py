@@ -125,14 +125,17 @@ OPTIONAL = ("Research",)
 # Its columns are the open columns plus Since, like Blocked. It is not a wait on anyone else, so
 # it is not Blocked, and a row's Who is the maintainer, unless the row is parked under a recorded
 # Deferred line: then Who is an agent, which re-checks the line's trigger, the row's Next step
-# names the line by its date, and the notes file holds a line that starts with that date.
+# names the line by its date, and the notes file holds that dated line with a Reopens trigger.
 ON_HOLD = "On hold"
 ON_HOLD_WHO = "maintainer"
 DEFERRED_WHO = "agent"
 DEFERRED_MARK = "Deferred line"  # an On hold row whose Next step says this may have Who agent
 DEFERRED_NAMED = re.compile(rf"{DEFERRED_MARK} of ([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})")
-# A Deferred line in the notes file, as a bullet or not: `<date>. Deferred: <what>. ...`
-DEFERRED_LINE = re.compile(r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. Deferred: ", re.M)
+# A Deferred line in the notes file, as a bullet or not:
+# `<date>. Deferred: <what>. Reopens: <trigger>`
+DEFERRED_LINE = re.compile(
+    r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. Deferred: .*?\. Reopens: \S", re.M
+)
 ON_HOLD_STEPS = ("Ready", "Needs definition")  # a Next step starts with one of these
 # The optional Needs the maintainer index, between the Next ID line and In progress.
 NEEDS = "Needs the maintainer"
@@ -588,7 +591,7 @@ def check_on_hold(table: dict, found: list, deferred: set, problems: list[str]) 
         if who == DEFERRED_WHO and named and named.group(1) not in deferred:
             problems.append(
                 f"{rid} in {ON_HOLD} names the {DEFERRED_MARK} of {named.group(1)}, but the notes "
-                f"file has no line that starts '{named.group(1)}. Deferred: '"
+                f"file has no line '{named.group(1)}. Deferred: <what>. Reopens: <trigger>'"
             )
         elif who != ON_HOLD_WHO and not (who == DEFERRED_WHO and named):
             problems.append(
