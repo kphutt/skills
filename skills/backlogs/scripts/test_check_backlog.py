@@ -2828,6 +2828,24 @@ def test_fence_roles_name_each_line():
     assert mod.outside_fences("\n".join(lines)) == "a\n\n\n\nb\n\n\n\nd"
 
 
+def load_checker():
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_tilde_opener_may_hold_a_backtick_in_its_info_string():
+    lines = ["~~~ a`b", "x", "~~~", "y"]
+    assert load_checker().fence_roles(lines) == ["open", "in", "close", "out"]
+
+
+@pytest.mark.parametrize("closer", ["```", "``` ", "``` "])
+def test_closer_with_other_trailing_whitespace_does_not_close(closer):
+    lines = ["```", "x", closer, "y"]
+    assert load_checker().fence_roles(lines) == ["open", "in", "in", "in"]
+
+
 def test_a_closed_code_fence_is_one_finding_at_its_opener(tmp_path):
     text = backlog(ready=ROW_TWO).replace("## Blocked\n", "```\n```\n## Blocked\n", 1)
     code, out = run(tmp_path, text)
