@@ -30,13 +30,19 @@ lines, with N in SUPPORTED_FORMATS. A leading `---` frontmatter block is skipped
 starts on the line after its closing `---`, a block that does not close within 40 lines is a
 finding, and a marker inside the block does not count. A Description may hold at most two
 sentences. An optional `## On hold` section, after Needs definition, holds one table with the
-open columns plus Since. Every cell is filled, Who is `maintainer`, Since is a date, and Next step
-starts `Ready: ` or `Needs definition: ` (a `Ready:` row's Done when never starts `Open:`). Its IDs
+open columns plus Since. Every cell is filled, Who is `maintainer` (or `agent` when the Next step
+names the `Deferred line of <date>` it is parked under, and the notes file has a
+`<date>. Deferred: ` line), Since is a date, and Next step starts
+`Ready: ` or `Needs definition: ` (a `Ready:` row's Done when never starts `Open:`). Its IDs
 are open rows for every other check, and a file without it passes. An optional `## Features`
 section, after the Next ID line and before In progress, must hold one table
 `Feature | Outcome | Done when | Rows`, every cell filled in and each name once. A Rows cell lists
 only open rows, and every open row is listed under exactly one feature. A file without the
-section passes. `--help` prints the kit version.
+section passes. An optional `## Needs the maintainer` section, after the Next ID line and
+before In progress, holds `- <ID>: <what to do>` lines or one `- none`: every listed ID is an
+open row whose Who is `maintainer`, and every such row is listed. A file without the section
+passes unless it has an index line anywhere, which is an index under the wrong heading.
+`#` headings are read as Markdown renders them. `--help` prints the kit version.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -117,12 +123,23 @@ REQUIRED = (*ACTIVE, "Needs definition")
 OPTIONAL = ("Research",)
 # The optional On hold section, after Needs definition: work parked until the maintainer says go.
 # Its columns are the open columns plus Since, like Blocked. It is not a wait on anyone else, so
-# it is not Blocked, and every row's Who is the maintainer.
+# it is not Blocked, and a row's Who is the maintainer, unless the row is parked under a recorded
+# Deferred line: then Who is an agent, which re-checks the line's trigger, the row's Next step
+# names the line by its date, and the notes file holds a line that starts with that date.
 ON_HOLD = "On hold"
 ON_HOLD_WHO = "maintainer"
+DEFERRED_WHO = "agent"
+DEFERRED_MARK = "Deferred line"  # an On hold row whose Next step says this may have Who agent
+DEFERRED_NAMED = re.compile(rf"{DEFERRED_MARK} of ([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})")
+# A Deferred line in the notes file, as a bullet or not: `<date>. Deferred: <what>. ...`
+DEFERRED_LINE = re.compile(r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. Deferred: ", re.M)
 ON_HOLD_STEPS = ("Ready", "Needs definition")  # a Next step starts with one of these
+# The optional Needs the maintainer index, between the Next ID line and In progress.
 NEEDS = "Needs the maintainer"
 NEEDS_WHO = "maintainer"
+# A heading, read the CommonMark way: up to three leading spaces, one to six `#`, a space or a
+# tab, then the name, with any closing run of `#` (after a space or a tab) not part of it.
+HEADING = re.compile(r" {0,3}(#{1,6})[ \t](.*)")
 # The template's empty-table rows: the only rows allowed without an ID, and only in their section.
 PLACEHOLDERS = {"In progress": "Nothing in progress", "Blocked": "Nothing blocked"}
 # `<!-->` and `<!--->` close themselves; a comment with no `-->` runs to the end of the file.
@@ -494,10 +511,39 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
             problems.append(f"{rid} is an open row that no feature lists: add it to one feature")
 
 
-def check_on_hold(table: dict, found: list, problems: list[str]) -> None:
-    """Check the On hold rows: at least one, every cell filled, Who the maintainer, a Since date.
+def read_heading(line: str) -> tuple[int, str] | None:
+    """A heading line's level and name, or None when the line is not a heading.
 
-    A row with the wrong cell count is already reported by check_rows and comes back unread.
+    `## Name`, ` ## Name`, `##<tab>Name` and `## Name ##` all read as (2, "Name").
+    """
+    m = HEADING.fullmatch(line)
+    if m is None:
+        return None
+    return len(m.group(1)), re.sub(r"(?:^|[ \t])#+$", "", m.group(2).strip()).strip()
+
+
+def outside_fences(text: str) -> str:
+    """The text with each fence line and each line inside a code fence blanked."""
+    kept, fenced = [], False
+    for line in text.split("\n"):
+        fence = re.match(r" {0,3}(?:```|~~~)", line) is not None
+        fenced ^= fence
+        kept.append("" if fence or fenced else line)
+    return "\n".join(kept)
+
+
+def index_entry(text: str, prefix: str) -> re.Match | None:
+    """A whole `- <ID>: <what to do>` line of the Needs the maintainer index, or None."""
+    return re.fullmatch(rf"- ({prefix}-{ID_NUMBER}): +(.*)", text)
+
+
+def check_on_hold(table: dict, found: list, deferred: set, problems: list[str]) -> None:
+    """Check the On hold rows: at least one, every cell filled, Who, a Since date, a Next step.
+
+    Who is the maintainer, or an agent when the Next step names the Deferred line the row is
+    parked under by its date and `deferred`, the dates of the notes file's Deferred lines, holds
+    that date. A row with the wrong cell count is already reported by check_rows and comes back
+    unread.
     """
     if not table["rows"]:
         problems.append(f"section '{ON_HOLD}' has no rows; delete the section")
@@ -507,9 +553,18 @@ def check_on_hold(table: dict, found: list, problems: list[str]) -> None:
         for column, cell in cells.items():
             if column not in ("Who", "Since") and not re.search(r"\w", cell):
                 problems.append(f"{rid} in {ON_HOLD} has an empty {column} cell")
-        if cells.get("Who") != ON_HOLD_WHO:
+        who = cells.get("Who")
+        named = DEFERRED_NAMED.search(cells.get("Next step", ""))
+        if who == DEFERRED_WHO and named and named.group(1) not in deferred:
             problems.append(
-                f"{rid} in {ON_HOLD} has Who {cells.get('Who')!r}; it must be {ON_HOLD_WHO!r}"
+                f"{rid} in {ON_HOLD} names the {DEFERRED_MARK} of {named.group(1)}, but the notes "
+                f"file has no line that starts '{named.group(1)}. Deferred: '"
+            )
+        elif who != ON_HOLD_WHO and not (who == DEFERRED_WHO and named):
+            problems.append(
+                f"{rid} in {ON_HOLD} has Who {who!r}; it must be {ON_HOLD_WHO!r}, or "
+                f"{DEFERRED_WHO!r} with a Next step that names the {DEFERRED_MARK} of <date> "
+                "it waits on"
             )
         if not is_date(cells.get("Since", "")):
             problems.append(f"{rid} in {ON_HOLD} has no Since date (YYYY-MM-DD)")
@@ -542,7 +597,7 @@ def check_needs(
     for line_no, text in lines:
         if not text.strip():
             continue
-        m = re.fullmatch(rf"- ({prefix}-{ID_NUMBER}): +(.*)", text)
+        m = index_entry(text, prefix)
         if text.strip() == "- none":
             none_lines += 1
         elif m is None or not re.search(r"\w", m.group(2)):
@@ -570,6 +625,10 @@ def check_needs(
                 f"not {NEEDS_WHO!r}"
             )
     for rid, cells in open_cells.items():
+        who = "" if cells is None else cells.get("Who", "")
+        if who != NEEDS_WHO and re.sub(r"[`*_\s]", "", who).lower() == NEEDS_WHO:
+            # A misspelled Who would drop the row from both directions of this check.
+            problems.append(f"{rid} has Who {who!r}; write {NEEDS_WHO!r}")
         if cells is not None and cells.get("Who") == NEEDS_WHO and rid not in listed:
             problems.append(
                 f"{rid} has Who {NEEDS_WHO!r} but '{NEEDS}' does not list it: add "
@@ -1011,16 +1070,19 @@ def main(argv: list[str]) -> int:
 
     backlog = strip_comments(raw["backlog"])
     archive = strip_comments(raw["archive"])
+    # A Deferred line counts only as written text: not in a comment, not in a code fence.
+    deferred = set(DEFERRED_LINE.findall(outside_fences(strip_comments(raw["notes"]))))
     for k, p in files.items():
         check_private_pointers(raw[k], p.name, opts, problems, notes)
     rows: list[tuple[str, dict | None]] = []  # (id, cells by column name) from every table
     section_of: dict[str, str] = {}
 
     # The backlog: each section by name, each table in the section it sits in.
+    backlog_lines = backlog.split("\n")
     headings = [
-        (i, line[3:].strip())
-        for i, line in enumerate(backlog.split("\n"), start=1)
-        if line.startswith("## ")
+        (i, h[1])
+        for i, line in enumerate(backlog_lines, start=1)
+        if (h := read_heading(line)) is not None and h[0] == 2
     ]
     names = [n for _, n in headings]
     for name in sorted(set(names)):
@@ -1071,7 +1133,7 @@ def main(argv: list[str]) -> int:
                         "PRs put a row there, through their Closes: line"
                     )
             if section == ON_HOLD and len(tables) == 1 and table["header"] == expected:
-                check_on_hold(table, found, problems)
+                check_on_hold(table, found, deferred, problems)
             if section not in ACTIVE:
                 continue
             # Every active row needs a Done when with words in it, and a Blocked row its Since.
@@ -1109,31 +1171,27 @@ def main(argv: list[str]) -> int:
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
         check_features(feature_tables[0], prefix, board, set(ids), problems)
-    # A heading that mentions the maintainer is a renamed index only when the lines under it look
-    # like index entries; a notes section with prose under it stays clean.
-    all_lines = backlog.split("\n")
-    for pos, line in enumerate(all_lines):
-        heading = re.match(r" {0,3}#{1,6}[ \t]", line)
-        name = line.strip().strip("#").strip()
-        exact = line.startswith("## ") and line[3:].strip() == NEEDS
-        if not heading or exact or "maintainer" not in name.lower():
-            continue
-        under = []
-        for text in all_lines[pos + 1 :]:
-            if re.match(r" {0,3}#{1,6}[ \t]", text):
-                break
-            under.append(text)
-        if any(
-            re.fullmatch(rf"- {prefix}-{ID_NUMBER}: .*", t) or t.strip() == "- none" for t in under
-        ):
-            problems.append(f"section '{name}' looks like '{NEEDS}': name it exactly '{NEEDS}'")
-    if NEEDS in names:
-        text_lines = backlog.split("\n")
+    # Without the index section, an index line anywhere is a renamed or broken index heading,
+    # which would turn the check off unseen. A heading typed `#Needs ...` is not one, so its lines
+    # fall under Links or Overview: no section is exempt. `- none` alone does not count, since a
+    # `## Known issues` section over `- none` is ordinary content. One finding per section.
+    if NEEDS not in names:
+        heading, seen = (0, "no heading"), set()
+        for n, text in enumerate(backlog_lines, start=1):
+            if read_heading(text) is not None:
+                heading = (n, repr(text.strip()))
+            elif heading not in seen and index_entry(text, prefix):
+                seen.add(heading)
+                problems.append(
+                    f"line {n} is a '{NEEDS}' index line under {heading[1]}, but no section "
+                    f"is named exactly '## {NEEDS}': give the index that heading"
+                )
+    else:
         start = next(i for i, n in headings if n == NEEDS)
         end = min([i for i, _ in headings if i > start], default=None)
         body = [
             (n, t)
-            for n, t in enumerate(text_lines, start=1)
+            for n, t in enumerate(backlog_lines, start=1)
             if n > start and (end is None or n < end)
         ]
         check_needs(body, open_cells, set(ids), prefix, problems)

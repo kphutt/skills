@@ -2202,9 +2202,9 @@ HELD_GROOM = (
 )
 
 
-def with_on_hold(tmp_path, table, features="", next_id="XY-4"):
+def with_on_hold(tmp_path, table, features="", next_id="XY-4", notes=MARKER + "# p notes\n"):
     text = backlog(next_id=next_id, ready=ROW_TWO, on_hold=table, features=features)
-    return run(tmp_path, text)
+    return run(tmp_path, text, notes=notes)
 
 
 def held_row(**cells):
@@ -2576,46 +2576,139 @@ def test_needs_id_listed_twice_fails(tmp_path):
     assert_only(code, out, "XY-2 is listed 2 times in 'Needs the maintainer', expected once")
 
 
+def load_module():
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("## Name", (2, "Name")),
+        (" ## Name", (2, "Name")),
+        ("   ## Name", (2, "Name")),
+        ("    ## Name", None),
+        ("\t## Name", None),
+        ("##\tName", (2, "Name")),
+        ("##  Name  ", (2, "Name")),
+        ("## Name ##", (2, "Name")),
+        ("## Name\t#\t", (2, "Name")),
+        ("## Name #####  ", (2, "Name")),
+        ("## Name#", (2, "Name#")),
+        ("## C# ##", (2, "C#")),
+        ("## Name ## more", (2, "Name ## more")),
+        ("## #", (2, "")),
+        ("##Name", None),
+        ("##", None),
+        ("# Name", (1, "Name")),
+        ("###### Name", (6, "Name")),
+        ("####### Name", None),
+        ("x ## Name", None),
+    ],
+)
+def test_read_heading(line, expected):
+    assert load_module().read_heading(line) == expected
+
+
+RENAMED = "index line under"
+NO_SECTION = (
+    "but no section is named exactly '## Needs the maintainer': give the index that heading"
+)
+
+
 @pytest.mark.parametrize(
     "heading",
     [
+        "## Needs the maintaner",
+        "## Needs me",
         "## Needs the Maintainer",
         "## Needs maintainer",
         "## Needs the maintainer (index)",
-        "## needs the maintainer",
-        "## Needs the maintainers",
+        "## Needs the maintainer#",
         "## Need the maintainer",
         "### Needs the maintainer",
         "# Needs the maintainer",
         "###### Needs the maintainer",
         "## Waiting on the maintainer",
-        "## Needed from the maintainer",
-        "   ## Needs the maintainer",
-        "##\tNeeds the maintainer",
+        "## Notes for the maintainer",
+        "### Blocked",
+        "## Links",
+        "## Overview",
+        "## How this file works",
     ],
 )
-def test_needs_near_miss_heading_fails(tmp_path, heading):
-    code, out = with_needs(tmp_path, heading + "\n\n- none\n\n")
-    name = heading.strip().strip("#").strip()
-    assert_only(code, out, f"section '{name}' looks like 'Needs the maintainer'")
-    assert "name it exactly 'Needs the maintainer'" in out
+def test_renamed_index_with_an_entry_fails(tmp_path, heading):
+    code, out = with_needs(tmp_path, heading + "\n\n- XY-2: pick\n\n")
+    assert_only(
+        code, out, f"line 6 is a 'Needs the maintainer' {RENAMED} {heading!r}, {NO_SECTION}"
+    )
+
+
+@pytest.mark.parametrize(
+    "broken",
+    ["#Needs the maintainer", "####### Needs the maintainer", "    ## Needs the maintainer"],
+)
+def test_index_under_a_broken_heading_fails(tmp_path, broken):
+    # Not a heading at all, so the lines sit above every heading here, and under Links or
+    # Overview in a real file.
+    code, out = with_needs(tmp_path, broken + "\n- XY-2: pick\n\n")
+    assert_only(code, out, f"line 5 is a 'Needs the maintainer' {RENAMED} no heading, {NO_SECTION}")
+    section = "## Overview\n\nThe goal.\n\n" + broken + "\n- XY-2: pick\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert_only(code, out, f"line 9 is a 'Needs the maintainer' {RENAMED} '## Overview', ")
+
+
+def test_renamed_index_is_reported_once_per_section(tmp_path):
+    section = "## Needs me\n\n- XY-2: a\n- XY-3: b\n\n## Also me\n\n- XY-4: c\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert code == 1 and len(findings(out)) == 2, out
+    assert f"line 6 is a 'Needs the maintainer' {RENAMED} '## Needs me'" in findings(out)[0]
+    assert f"line 11 is a 'Needs the maintainer' {RENAMED} '## Also me'" in findings(out)[1]
+
+
+def test_two_headings_with_the_same_name_are_reported_apart(tmp_path):
+    section = "## Needs me\n\n- XY-2: a\n\n## Needs me\n\n- XY-3: b\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert code == 1, out
+    assert [f for f in findings(out) if RENAMED in f] == [
+        f"line 6 is a 'Needs the maintainer' {RENAMED} '## Needs me', {NO_SECTION}",
+        f"line 10 is a 'Needs the maintainer' {RENAMED} '## Needs me', {NO_SECTION}",
+    ], out
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Known issues",
+        "## Questions for the maintainer",
+        "## Needs the maintaner",
+        "### Needs the maintainer",
+    ],
+)
+def test_none_alone_under_another_heading_is_clean(tmp_path, heading):
+    # `- none` is ordinary content under most headings, so it never marks a renamed index. A
+    # renamed index that lists nothing is caught as soon as it lists a row.
+    text = backlog(ready=MROW) + "\n" + heading + "\n\n- none\n"
+    assert run(tmp_path, text)[0] == 0
 
 
 @pytest.mark.parametrize(
     "under",
-    ["Read the rules first.\n", "- ask the maintainer\n- XY-2 is mine\n", "- XY-2:x\n- nothing\n"],
+    [
+        "Read the rules first.\n",
+        "- ask the maintainer\n- XY-2 is mine\n",
+        "- XY-2:x\n- nothing\n",
+        "  - XY-2: nested\n",
+        "- ZZ-2: another prefix\n",
+        "* XY-2: another bullet\n",
+        "- XY-02: a leading zero\n",
+    ],
 )
 def test_notes_heading_about_the_maintainer_is_clean(tmp_path, under):
     text = backlog(ready=MROW) + "\n## Notes for the maintainer\n\n" + under
     assert run(tmp_path, text)[0] == 0
-
-
-@pytest.mark.parametrize("heading", ["## Need the maintainer", "### Waiting on the maintainer"])
-@pytest.mark.parametrize("entry", ["- XY-2: x", "- none"])
-def test_renamed_index_with_entries_is_caught(tmp_path, heading, entry):
-    code, out = with_needs(tmp_path, heading + "\n\n" + entry + "\n\n")
-    name = heading.strip("#").strip()
-    assert_only(code, out, f"section '{name}' looks like 'Needs the maintainer'")
 
 
 def test_renamed_index_stops_at_the_next_heading(tmp_path):
@@ -2625,24 +2718,198 @@ def test_renamed_index_stops_at_the_next_heading(tmp_path):
 
 def test_renamed_index_entry_directly_under_the_heading_is_caught(tmp_path):
     code, out = with_needs(tmp_path, "## Need the maintainer\n- XY-2: x\n\n")
-    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
-
-
-def test_renamed_index_none_with_trailing_space_is_caught(tmp_path):
-    code, out = with_needs(tmp_path, "## Need the maintainer\n\n- none \n\n")
-    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
+    assert_only(code, out, f"line 5 is a 'Needs the maintainer' {RENAMED} '## Need the maintainer'")
 
 
 @pytest.mark.parametrize("next_heading", ["### Sub", "   ## Notes", "# Top"])
-def test_renamed_index_section_ends_at_any_heading_level(tmp_path, next_heading):
-    section = "## Need the maintainer\n\nprose\n\n" + next_heading + "\n\n- none\n\n"
-    assert with_needs(tmp_path, section)[0] == 0
+def test_renamed_index_names_the_nearest_heading_of_any_level(tmp_path, next_heading):
+    section = "## Need the maintainer\n\nprose\n\n" + next_heading + "\n\n- XY-2: x\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert_only(
+        code, out, f"line 10 is a 'Needs the maintainer' {RENAMED} {next_heading.strip()!r}"
+    )
 
 
 def test_hash_without_a_space_is_not_a_heading_end(tmp_path):
     section = "## Need the maintainer\n\n#tag\n- XY-2: x\n\n"
     code, out = with_needs(tmp_path, section)
-    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
+    assert_only(code, out, f"line 7 is a 'Needs the maintainer' {RENAMED} '## Need the maintainer'")
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Needs the maintainer ",
+        "## Needs the maintainer ##",
+        " ## Needs the maintainer",
+        "   ## Needs the maintainer",
+        "##\tNeeds the maintainer",
+        "##  Needs the maintainer",
+        "## Needs the maintainer\t#\t",
+    ],
+)
+def test_needs_heading_variants_read_as_the_index(tmp_path, heading):
+    assert with_needs(tmp_path, heading + "\n\n- XY-2: pick\n\n")[0] == 0
+    code, out = with_needs(tmp_path, heading + "\n\n- none\n\n")
+    assert_only(code, out, "XY-2 has Who 'maintainer' but 'Needs the maintainer' does not list it")
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("## Ready to build", " ## Ready to build ##"),
+        ("## Blocked", "##\tBlocked"),
+        ("## In progress", "   ## In progress #"),
+        ("## Needs definition", "## Needs definition  "),
+    ],
+)
+def test_every_section_heading_is_read_the_same_way(tmp_path, old, new):
+    text = backlog(ready=ROW_TWO).replace(old, new, 1)
+    code, out = run(tmp_path, text)
+    assert code == 0, out
+
+
+def test_indented_code_heading_does_not_open_a_section(tmp_path):
+    text = backlog(ready=ROW_TWO).replace("## Ready to build", "    ## Ready to build", 1)
+    code, out = run(tmp_path, text)
+    assert code == 1 and "required section 'Ready to build' is missing or renamed" in out, out
+
+
+PARKED = "Needs definition: parked under the Deferred line of 2026-11-01; re-check its trigger"
+DEFERRED_NOTES = (
+    MARKER + "# p notes\n\n## Decisions\n\n"
+    "2026-11-01. Deferred: metrics export. Reopens: a second user asks.\n"
+)
+
+
+@pytest.mark.parametrize(
+    "nxt",
+    [
+        PARKED,
+        "Ready: re-check the Deferred line of 2026-11-01",
+        "Needs definition: Deferred line of 2026-11-01",
+    ],
+)
+@pytest.mark.parametrize(
+    "line",
+    [
+        "2026-11-01. Deferred: metrics export. Reopens: a second user asks.",
+        "- 2026-11-01. Deferred: metrics export. Reopens: a second user asks.",
+    ],
+)
+def test_on_hold_row_parked_under_a_deferred_line_may_have_who_agent(tmp_path, nxt, line):
+    notes = MARKER + "# p notes\n\n## Decisions\n\n" + line + "\n"
+    row = held_row(who="agent", next=nxt)
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=notes)
+    assert code == 0, out
+
+
+def test_deferred_line_after_a_closed_fence_counts(tmp_path):
+    fenced = "```\nexample\n```\n2026-11-01. Deferred"
+    notes = DEFERRED_NOTES.replace("2026-11-01. Deferred", fenced)
+    row = held_row(who="agent", next=PARKED)
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=notes)
+    assert code == 0, out
+
+
+def test_on_hold_maintainer_row_may_name_a_deferred_line(tmp_path):
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(next=PARKED))
+    assert code == 0, out
+
+
+@pytest.mark.parametrize(
+    "notes",
+    [
+        MARKER + "# p notes\n",
+        DEFERRED_NOTES.replace("2026-11-01.", "2026-11-02."),
+        DEFERRED_NOTES.replace("Deferred:", "Decision:"),
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "  2026-11-01. Deferred"),
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "x 2026-11-01. Deferred"),
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "<!-- 2026-11-01. Deferred") + "-->\n",
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n2026-11-01. Deferred") + "```\n",
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "   ~~~md\n2026-11-01. Deferred") + "~~~\n",
+        DEFERRED_NOTES.replace("2026-11-01. Deferred", "```\n2026-11-01. Deferred"),
+    ],
+)
+def test_on_hold_agent_row_needs_its_deferred_line_in_the_notes(tmp_path, notes):
+    row = held_row(who="agent", next=PARKED)
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=notes)
+    assert_only(
+        code,
+        out,
+        "XY-3 in On hold names the Deferred line of 2026-11-01, but the notes file has no line "
+        "that starts '2026-11-01. Deferred: '",
+    )
+
+
+@pytest.mark.parametrize(
+    ("who", "cells"),
+    [
+        ("agent", {}),
+        ("agent", {"desc": "Parked under the Deferred line of 2026-11-01."}),
+        ("agent", {"next": PARKED.replace("Deferred line", "deferred line")}),
+        ("agent", {"next": PARKED.replace("Deferred line", "Deferred")}),
+        ("agent", {"next": PARKED.replace(" of 2026-11-01", "")}),
+        ("agent", {"next": PARKED.replace("2026-11-01", "2026-11")}),
+        ("Agent", {"next": PARKED}),
+        ("@kphutt", {"next": PARKED}),
+        ("", {"next": PARKED}),
+    ],
+)
+def test_on_hold_agent_row_needs_a_next_step_naming_the_deferred_line(tmp_path, who, cells):
+    row = held_row(who=who, **cells)
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=DEFERRED_NOTES)
+    assert_only(
+        code,
+        out,
+        f"XY-3 in On hold has Who {who!r}; it must be 'maintainer', or 'agent' with a Next step "
+        "that names the Deferred line of <date> it waits on",
+    )
+
+
+def test_parked_agent_row_stays_out_of_needs_the_maintainer(tmp_path):
+    held = ON_HOLD_HEAD + held_row(who="agent", next=PARKED)
+    text = backlog(next_id="XY-4", ready=MROW, on_hold=held, needs=NEED_HEAD + "- XY-2: a\n\n")
+    assert run(tmp_path, text, notes=DEFERRED_NOTES)[0] == 0
+    text = text.replace("- XY-2: a\n", "- XY-2: a\n- XY-3: b\n")
+    code, out = run(tmp_path, text, notes=DEFERRED_NOTES)
+    assert_only(code, out, "XY-3 is listed in 'Needs the maintainer' but its Who is 'agent'")
+
+
+def template_on_hold_samples():
+    """The template's commented On hold sample rows, filled in as a repo would fill them."""
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    samples = re.findall(r"^\| <PREFIX>-4[0-9] \|.*\|$", text, re.M)
+    rows = []
+    for n, row in enumerate(samples, start=3):
+        row = re.sub(r"<PREFIX>-4[0-9]", f"XY-{n}", row)
+        row = row.replace("YYYY-MM-DD", "2026-11-01").replace("<the runnable check>", "it runs")
+        rows.append(row + "\n")
+    return rows
+
+
+def test_template_on_hold_samples_are_valid_rows(tmp_path):
+    rows = template_on_hold_samples()
+    assert len(rows) == 3, rows
+    whos = [r.split("|")[3].strip() for r in rows]
+    assert whos.count("agent") == 1 and whos.count("maintainer") == 2, whos
+    lines = "".join(f"- XY-{n}: x\n" for n, w in enumerate(whos, start=3) if w == "maintainer")
+    text = backlog(
+        next_id="XY-6",
+        ready=ROW_TWO,
+        on_hold=ON_HOLD_HEAD + "".join(rows),
+        needs=NEED_HEAD + lines + "\n",
+    )
+    code, out = run(tmp_path, text, notes=DEFERRED_NOTES)
+    assert code == 0, out
+
+
+def test_template_parked_sample_fails_without_its_deferred_line(tmp_path):
+    rows = [r for r in template_on_hold_samples() if "| agent |" in r]
+    assert len(rows) == 1, rows
+    row = re.sub(r"XY-[0-9]+", "XY-3", rows[0], count=1).replace("Deferred line", "trigger line")
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=DEFERRED_NOTES)
+    assert_only(code, out, "XY-3 in On hold has Who 'agent'")
 
 
 def test_needs_heading_with_trailing_space_is_the_index(tmp_path):
@@ -2721,13 +2988,34 @@ def test_needs_before_next_id_fails(tmp_path):
 def test_needs_twice_fails(tmp_path):
     section = NEED_HEAD + "- XY-2: a\n\n"
     code, out = with_needs(tmp_path, section + section)
-    assert code == 1 and "section 'Needs the maintainer' appears 2 times" in findings(out)
+    assert_only(code, out, "section 'Needs the maintainer' appears 2 times")
 
 
-def test_needs_skips_a_row_with_the_wrong_cell_count(tmp_path):
+@pytest.mark.parametrize("line", ["- none", "- XY-2: pick"])
+def test_needs_skips_a_row_with_the_wrong_cell_count(tmp_path, line):
     ready = "| XY-2 | a | maintainer | d | n |\n"
-    code, out = with_needs(tmp_path, NEED_HEAD + "- none\n\n", ready=ready)
+    code, out = with_needs(tmp_path, NEED_HEAD + line + "\n\n", ready=ready)
     assert_only(code, out, "XY-2 in Ready to build has 5 cells")
+
+
+@pytest.mark.parametrize("who", ["Maintainer", "**maintainer**", "`maintainer`", "main tainer"])
+@pytest.mark.parametrize("line", ["- none", "- XY-2: pick"])
+def test_needs_misspelled_maintainer_who_fails(tmp_path, who, line):
+    ready = f"| XY-2 | a | {who} | d | n | it works |\n"
+    code, out = with_needs(tmp_path, NEED_HEAD + line + "\n\n", ready=ready)
+    expected = [f"XY-2 has Who {who!r}; write 'maintainer'"]
+    if line != "- none":  # listed, so the listed direction also names the Who
+        listed = (
+            f"XY-2 is listed in 'Needs the maintainer' but its Who is {who!r}, not 'maintainer'"
+        )
+        expected.insert(0, listed)
+    assert code == 1 and findings(out) == expected, out
+
+
+@pytest.mark.parametrize("who", ["Maintainer", "agent", ""])
+def test_misspelled_who_is_not_checked_without_the_index(tmp_path, who):
+    ready = f"| XY-2 | a | {who} | d | n | it works |\n"
+    assert run(tmp_path, backlog(ready=ready))[0] == 0
 
 
 def test_needs_table_inside_the_section_is_outside_the_open_sections(tmp_path):
