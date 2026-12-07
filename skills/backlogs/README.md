@@ -17,7 +17,7 @@ They are named after the project so they stay findable when several repositories
 ## The rules
 
 1. One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit the three files. The rule belongs to the role, not the title: anyone can type a prefix, so a PR from anyone else never edits them, whatever it is titled. The backlog step is a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
-2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the real PR number and commit. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none`.
+2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none, <reason>`. After merge, the backlog step moves the row to the archive with the real PR number and commit. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none, <reason>`.
 3. IDs. Every item has a permanent ID that is never reused. The prefix is two or three capital letters (`<PREFIX>` stands for them), and it keeps GitHub from reading the ID as an issue number. The check script rejects anything else. Only the backlog step assigns IDs, from the `Next ID` line.
 4. Order. Position is the order: the next item is the top row of In progress, else of Ready to build. With a Features table, feature order ranks Ready to build (rule 15). There is no priority column.
 5. Sections are status: In progress, Blocked, Ready to build, Needs definition, an optional On hold for work the maintainer parked, and an optional Research. A "blocked, then only if X" row is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Every open table has the same columns, so a row loses nothing when it moves.
@@ -58,14 +58,15 @@ One plain line on what changed and why.
 
 - What changed, one bullet each.
 
-Closes: <PREFIX>-12
 Closes #377
+
+Closes: <PREFIX>-12
 ```
 
-- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none`.
-- `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue, on its own line.
-- A contributor's PR has no `Closes:` line and is not matched to a row. The maintainer adds `Closes: <PREFIX>-NN` and `Closes #NNN` to the squash message at merge and leaves the contributor's PR body as written.
-- A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none`.
+- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none, <reason>` with a real reason on the same line (a bare `none` breaks the rule).
+- `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue. It goes on its own line in the body, above the trailers, because a line without a colon stops git from reading the trailer paragraph.
+- A contributor's PR has no `Closes:` line and is not matched to a row. At merge the maintainer adds `Closes #NNN` to the body above the trailer paragraph, puts the `Closes: <PREFIX>-NN` trailer last, and leaves the contributor's PR body as written.
+- A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none, backlog sync`.
 - A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
 - Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.
 
