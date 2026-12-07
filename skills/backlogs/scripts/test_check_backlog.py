@@ -32,9 +32,9 @@ FEATURE_ONE = (
 )
 
 
-def backlog(next_id="XY-3", ready="", blocked="", extra="", features="", on_hold=None):
+def backlog(next_id="XY-3", ready="", blocked="", extra="", features="", on_hold=None, needs=""):
     text = (
-        MARKER + f"Next ID: {next_id}\n\n{features}## In progress\n\n{HEAD}\n## Blocked\n\n"
+        MARKER + f"Next ID: {next_id}\n\n{needs}{features}## In progress\n\n{HEAD}\n## Blocked\n\n"
         f"{BLOCKED}{blocked}\n"
         f"## Ready to build\n\n{HEAD}{ready}\n## Needs definition\n\n{HEAD}{extra}"
     )
@@ -2486,3 +2486,179 @@ def test_template_with_its_overview_filled_in_passes(tmp_path):
 def test_script_source_names_no_repo():
     source = Path(__file__).with_name("check_backlog.py").read_text(encoding="utf-8")
     assert "kphutt/" not in source
+
+
+NEED_HEAD = "## Needs the maintainer\n\n"
+MROW = "| XY-2 | a | maintainer | d | n | it works |\n"
+
+
+def with_needs(tmp_path, section, ready=MROW, next_id="XY-3", **kw):
+    return run(tmp_path, backlog(next_id=next_id, ready=ready, needs=section, **kw))
+
+
+def test_needs_absent_is_not_checked(tmp_path):
+    assert run(tmp_path, backlog(ready=MROW))[0] == 0
+
+
+def test_needs_none_with_no_maintainer_rows_is_clean(tmp_path):
+    assert with_needs(tmp_path, NEED_HEAD + "- none\n\n", ready=ROW_TWO)[0] == 0
+
+
+def test_needs_listed_row_is_clean(tmp_path):
+    section = NEED_HEAD + "- XY-2: pick the licence\n\n"
+    assert with_needs(tmp_path, section)[0] == 0
+
+
+def test_needs_covers_blocked_on_hold_and_needs_definition_rows(tmp_path):
+    blocked = "| XY-3 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    held = ON_HOLD_HEAD + held_row(id="XY-4")
+    extra = "| XY-5 | e | maintainer | d | Missing: a call | ok |\n"
+    lines = "- XY-2: a\n- XY-3: b\n- XY-4: c\n- XY-5: d\n"
+    code, out = with_needs(
+        tmp_path,
+        NEED_HEAD + lines + "\n",
+        blocked=blocked,
+        on_hold=held,
+        extra=extra,
+        next_id="XY-6",
+    )
+    assert code == 0, out
+
+
+@pytest.mark.parametrize("drop", ["XY-3", "XY-4", "XY-5"])
+def test_needs_each_section_must_be_listed(tmp_path, drop):
+    blocked = "| XY-3 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    held = ON_HOLD_HEAD + held_row(id="XY-4")
+    extra = "| XY-5 | e | maintainer | d | Missing: a call | ok |\n"
+    lines = "".join(f"- {i}: x\n" for i in ("XY-2", "XY-3", "XY-4", "XY-5") if i != drop)
+    code, out = with_needs(
+        tmp_path,
+        NEED_HEAD + lines + "\n",
+        blocked=blocked,
+        on_hold=held,
+        extra=extra,
+        next_id="XY-6",
+    )
+    assert_only(code, out, f"{drop} has Who 'maintainer' but 'Needs the maintainer' does not")
+
+
+def test_needs_sample_in_comment_is_ignored(tmp_path):
+    section = NEED_HEAD + "- none\n<!-- sample\n- XY-2: x\n-->\n\n"
+    assert with_needs(tmp_path, section, ready=ROW_TWO)[0] == 0
+
+
+def test_needs_unlisted_maintainer_row_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- none\n\n")
+    assert_only(code, out, "XY-2 has Who 'maintainer' but 'Needs the maintainer' does not list it")
+
+
+def test_needs_listed_row_with_agent_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: x\n\n", ready=ROW_TWO)
+    assert_only(code, out, "XY-2 is listed in 'Needs the maintainer' but its Who is 'agent'")
+
+
+def test_needs_unknown_id_fails(tmp_path):
+    section = NEED_HEAD + "- XY-2: a\n- XY-7: b\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert_only(code, out, "XY-7 is listed in 'Needs the maintainer' but is not an open row")
+    assert "in neither the backlog nor the archive" in out
+
+
+def test_needs_archived_id_fails(tmp_path):
+    section = NEED_HEAD + "- XY-2: a\n- XY-1: b\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert_only(code, out, "XY-1 is listed in 'Needs the maintainer' but is not an open row")
+    assert "it is archived" in out
+
+
+def test_needs_id_listed_twice_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: a\n- XY-2: b\n\n")
+    assert_only(code, out, "XY-2 is listed 2 times in 'Needs the maintainer', expected once")
+
+
+def test_needs_wrong_prefix_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: a\n- ZZ-2: b\n\n")
+    assert_only(code, out, "line 7 is not '- <ID>: <what the maintainer must do>'")
+
+
+@pytest.mark.parametrize(
+    "line", ["XY-2: a", "- XY-2 a", "- XY-2:", "- XY-2:a", "- XY-2: ...", "- None", "-none"]
+)
+def test_needs_malformed_line_fails(tmp_path, line):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: a\n" + line + "\n\n")
+    assert_only(code, out, "is not '- <ID>: <what the maintainer must do>' or '- none'")
+
+
+def test_needs_empty_section_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD, ready=ROW_TWO)
+    assert_only(code, out, "section 'Needs the maintainer' has no lines")
+
+
+def test_needs_none_beside_rows_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- none\n- XY-2: a\n\n")
+    assert_only(code, out, "has '- none' beside listed rows")
+
+
+def test_needs_none_twice_fails(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- none\n- none\n\n", ready=ROW_TWO)
+    assert_only(code, out, "has '- none' 2 times")
+
+
+def test_needs_after_in_progress_fails(tmp_path):
+    text = backlog(ready=MROW) + "\n" + NEED_HEAD + "- XY-2: a\n"
+    code, out = run(tmp_path, text)
+    assert_only(code, out, "section 'Needs the maintainer' must sit after the Next ID line")
+
+
+def test_needs_before_next_id_fails(tmp_path):
+    text = backlog(ready=MROW).replace(MARKER, MARKER + NEED_HEAD + "- XY-2: a\n\n", 1)
+    code, out = run(tmp_path, text)
+    assert code == 1 and len(findings(out)) == 2, out
+    assert "line 6 is not '- <ID>: <what the maintainer must do>'" in findings(out)[0]
+    assert "must sit after the Next ID line and before In progress" in findings(out)[1]
+
+
+def test_needs_twice_fails(tmp_path):
+    section = NEED_HEAD + "- XY-2: a\n\n"
+    code, out = with_needs(tmp_path, section + section)
+    assert code == 1 and "section 'Needs the maintainer' appears 2 times" in findings(out)
+
+
+def test_needs_skips_a_row_with_the_wrong_cell_count(tmp_path):
+    ready = "| XY-2 | a | maintainer | d | n |\n"
+    code, out = with_needs(tmp_path, NEED_HEAD + "- none\n\n", ready=ready)
+    assert_only(code, out, "XY-2 in Ready to build has 5 cells")
+
+
+def test_needs_table_inside_the_section_is_outside_the_open_sections(tmp_path):
+    section = NEED_HEAD + "- none\n\n" + HEAD + "\n"
+    code, out = with_needs(tmp_path, section, ready=ROW_TWO)
+    assert code == 1 and len(findings(out)) == 3, out
+    assert "is outside the open sections (line 8)" in findings(out)[0]
+
+
+def test_needs_with_features_passes(tmp_path):
+    section = NEED_HEAD + "- XY-2: a\n\n"
+    features = "## Features\n\n" + FEATURE_HEAD + "| S | o | d | XY-2 |\n\n"
+    assert with_needs(tmp_path, section, features=features)[0] == 0
+
+
+def test_template_has_its_needs_section_between_next_id_and_in_progress():
+    assets = SCRIPT.parent.parent / "assets"
+    text = (assets / "project-backlog.md").read_text(encoding="utf-8")
+    assert "\n## Needs the maintainer\n\n- none\n" in text
+    head, tail = text.index("Next ID:"), text.index("## In progress")
+    assert head < text.index("## Needs the maintainer") < tail
+
+
+def test_needs_without_a_next_id_line_reports_only_that(tmp_path):
+    text = backlog(ready=ROW_TWO, needs=NEED_HEAD + "- none\n\n")
+    code, out = run(tmp_path, text.replace("Next ID: XY-3\n", ""))
+    assert_only(code, out, "no 'Next ID' line")
+
+
+def test_needs_without_in_progress_reports_only_that(tmp_path):
+    text = backlog(ready=ROW_TWO, needs=NEED_HEAD + "- none\n\n")
+    code, out = run(tmp_path, text.replace("## In progress", "## Doing"))
+    assert code == 1 and "required section 'In progress' is missing or renamed" in out
+    assert not any("must sit after" in f for f in findings(out)), out

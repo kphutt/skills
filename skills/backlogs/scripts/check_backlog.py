@@ -121,6 +121,8 @@ OPTIONAL = ("Research",)
 ON_HOLD = "On hold"
 ON_HOLD_WHO = "maintainer"
 ON_HOLD_STEPS = ("Ready", "Needs definition")  # a Next step starts with one of these
+NEEDS = "Needs the maintainer"
+NEEDS_WHO = "maintainer"
 # The template's empty-table rows: the only rows allowed without an ID, and only in their section.
 PLACEHOLDERS = {"In progress": "Nothing in progress", "Blocked": "Nothing blocked"}
 # `<!-->` and `<!--->` close themselves; a comment with no `-->` runs to the end of the file.
@@ -522,6 +524,56 @@ def check_on_hold(table: dict, found: list, problems: list[str]) -> None:
             problems.append(
                 f"{rid} in {ON_HOLD} says Ready: but its Done when is Open:, "
                 "which is not a runnable check; say Needs definition: instead"
+            )
+
+
+def check_needs(
+    lines: list[tuple[int, str]], open_cells: dict, known: set, prefix: str, problems: list[str]
+) -> None:
+    """Check the Needs the maintainer index against the rows' Who cells, in both directions.
+
+    `lines` is the section's (line number, text) pairs. The index holds `- <ID>: <what to do>`
+    lines or one `- none`. Every listed ID must be an open row whose Who is the maintainer, and
+    every open row whose Who is the maintainer must be listed. A row whose cells could not be
+    read (wrong cell count) is already reported and is skipped.
+    """
+    listed: dict[str, int] = {}
+    none_lines = 0
+    for line_no, text in lines:
+        if not text.strip():
+            continue
+        m = re.fullmatch(rf"- ({prefix}-{ID_NUMBER}): +(.*)", text)
+        if text.strip() == "- none":
+            none_lines += 1
+        elif m is None or not re.search(r"\w", m.group(2)):
+            problems.append(
+                f"section '{NEEDS}' line {line_no} is not '- <ID>: <what the maintainer must "
+                f"do>' or '- none': {text.strip()!r}"
+            )
+        else:
+            listed[m.group(1)] = listed.get(m.group(1), 0) + 1
+    if not any(t.strip() for _, t in lines):
+        problems.append(f"section '{NEEDS}' has no lines; write '- none' or list the rows")
+    if none_lines and listed:
+        problems.append(f"section '{NEEDS}' has '- none' beside listed rows; drop one of them")
+    if none_lines > 1:
+        problems.append(f"section '{NEEDS}' has '- none' {none_lines} times")
+    for rid, count in listed.items():
+        if count > 1:
+            problems.append(f"{rid} is listed {count} times in '{NEEDS}', expected once")
+        if rid not in open_cells:
+            why = "archived" if rid in known else "in neither the backlog nor the archive"
+            problems.append(f"{rid} is listed in '{NEEDS}' but is not an open row: it is {why}")
+        elif open_cells[rid] is not None and open_cells[rid].get("Who") != NEEDS_WHO:
+            problems.append(
+                f"{rid} is listed in '{NEEDS}' but its Who is {open_cells[rid].get('Who')!r}, "
+                f"not {NEEDS_WHO!r}"
+            )
+    for rid, cells in open_cells.items():
+        if cells is not None and cells.get("Who") == NEEDS_WHO and rid not in listed:
+            problems.append(
+                f"{rid} has Who {NEEDS_WHO!r} but '{NEEDS}' does not list it: add "
+                f"'- {rid}: <what the maintainer must do>'"
             )
 
 
@@ -1035,6 +1087,7 @@ def main(argv: list[str]) -> int:
             problems.append(f"section '{required}' has 0 tables, expected 1")
     board = [rid for rid, _ in rows]  # every open row, in the order it appears in the backlog
     open_ids = set(board)
+    open_cells = dict(rows)  # every open row's cells by column name, None when unreadable
     check_links({r: c for r, c in rows if c is not None}, open_ids, prefix, problems, section_of)
 
     # The archive: one table with the template's header (Release is optional), every row dated.
@@ -1056,6 +1109,16 @@ def main(argv: list[str]) -> int:
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
         check_features(feature_tables[0], prefix, board, set(ids), problems)
+    if NEEDS in names:
+        text_lines = backlog.split("\n")
+        start = next(i for i, n in headings if n == NEEDS)
+        end = min([i for i, _ in headings if i > start], default=None)
+        body = [
+            (n, t)
+            for n, t in enumerate(text_lines, start=1)
+            if n > start and (end is None or n < end)
+        ]
+        check_needs(body, open_cells, set(ids), prefix, problems)
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         problems.append(f"an ID is used twice: {dupes}")
@@ -1099,6 +1162,14 @@ def main(argv: list[str]) -> int:
         problems.append(
             f"section '{FEATURES}' must sit after the Next ID line and before In progress"
         )
+
+    if (
+        NEEDS in first_heading
+        and next_lines
+        and "In progress" in first_heading
+        and not next_lines[0] < first_heading[NEEDS] < first_heading["In progress"]
+    ):
+        problems.append(f"section '{NEEDS}' must sit after the Next ID line and before In progress")
 
     if (
         ON_HOLD in first_heading
