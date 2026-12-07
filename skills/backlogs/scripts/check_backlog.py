@@ -32,7 +32,7 @@ finding, and a marker inside the block does not count. A Description may hold at
 sentences. An optional `## On hold` section, after Needs definition, holds one table with the
 open columns plus Since. Every cell is filled, Who is `maintainer` (or `agent` when the Next step
 names the `Deferred line of <date>` it is parked under, and the notes file has a
-`<date>. Deferred: ` line), Since is a date, and Next step starts
+`<date>. Deferred: <what>. Reopens: <trigger>` line), Since is a date, and Next step starts
 `Ready: ` or `Needs definition: ` (a `Ready:` row's Done when never starts `Open:`). Its IDs
 are open rows for every other check, and a file without it passes. An optional `## Features`
 section, after the Next ID line and before In progress, must hold one table
