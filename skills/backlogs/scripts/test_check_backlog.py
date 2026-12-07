@@ -2584,19 +2584,40 @@ def test_needs_id_listed_twice_fails(tmp_path):
         "## Needs the maintainer (index)",
         "## needs the maintainer",
         "## Needs the maintainers",
+        "## Need the maintainer",
+        "### Needs the maintainer",
+        "# Needs the maintainer",
+        "###### Needs the maintainer",
+        "## Waiting on the maintainer",
+        "## Needed from the maintainer",
+        "   ## Needs the maintainer",
+        "##\tNeeds the maintainer",
     ],
 )
 def test_needs_near_miss_heading_fails(tmp_path, heading):
     code, out = with_needs(tmp_path, heading + "\n\n- none\n\n")
-    assert_only(code, out, f"section '{heading[3:]}' looks like 'Needs the maintainer'")
+    name = heading.strip().strip("#").strip()
+    assert_only(code, out, f"section '{name}' looks like 'Needs the maintainer'")
     assert "name it exactly 'Needs the maintainer'" in out
 
 
 def test_needs_other_needs_heading_is_not_a_near_miss(tmp_path):
-    section = (
-        NEED_HEAD
-        + "- XY-2: a\n\n## Needs a name\n\nnotes\n\n## Needed from the maintainer\n\nnotes\n\n"
-    )
+    section = NEED_HEAD + "- XY-2: a\n\n## Needs a name\n\nnotes\n\n"
+    assert with_needs(tmp_path, section)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The maintainer decides this.",
+        "- XY-2: ask the maintainer",
+        "####### Needs the maintainer",
+        "#Needs the maintainer",
+        "    ## Needs the maintainer",
+    ],
+)
+def test_needs_non_heading_line_mentioning_maintainer_is_clean(tmp_path, line):
+    section = NEED_HEAD + "- XY-2: a\n\n## Notes\n\n" + line + "\n\n"
     assert with_needs(tmp_path, section)[0] == 0
 
 

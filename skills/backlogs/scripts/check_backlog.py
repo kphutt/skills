@@ -1109,8 +1109,10 @@ def main(argv: list[str]) -> int:
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
         check_features(feature_tables[0], prefix, board, set(ids), problems)
-    for name in names:
-        if name != NEEDS and name.lower().startswith("needs") and "maintainer" in name.lower():
+    for line in backlog.split("\n"):
+        heading = re.match(r" {0,3}#{1,6}[ \t]", line)
+        name = line.strip().strip("#").strip()
+        if heading and line != f"## {NEEDS}" and "maintainer" in name.lower():
             problems.append(f"section '{name}' looks like '{NEEDS}': name it exactly '{NEEDS}'")
     if NEEDS in names:
         text_lines = backlog.split("\n")
