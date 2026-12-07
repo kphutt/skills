@@ -17,7 +17,7 @@ The repo keeps several backlogs, each with three files: open work in `<project>-
 - Never pick a row from a backlog's `## On hold` section, and never move a row into or out of it unless the maintainer says so. The rules are in [HOW-TO-START](skills/backlogs/HOW-TO-START.md#on-hold-section-optional).
 
 - Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit any backlog's three files, so a contributor's PR never does, whatever its title.
-- Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none, <reason>`, with a real reason on the same line (a bare `none` is refused). The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line in the body, above the trailer paragraph, because a line without a colon stops git from reading that paragraph as trailers.
+- Every PR body ends with one `Closes:` line naming the backlog items it finishes, comma-separated, or `Closes: none, <reason>`, with a real reason on the same line (a bare `none` breaks the rule). The IDs may come from several backlogs, since each prefix names its own. It must survive into the squash commit body on `main`. GitHub's own `Closes #NNN` (no colon) for an issue goes on its own line in the body, above the trailer paragraph, because a line without a colon stops git from reading that paragraph as trailers.
 
 ```text
 Closes #377

@@ -63,9 +63,9 @@ Closes #377
 Closes: <PREFIX>-12
 ```
 
-- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none, <reason>` with a real reason on the same line (a bare `none` is refused).
+- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none, <reason>` with a real reason on the same line (a bare `none` breaks the rule).
 - `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue. It goes on its own line in the body, above the trailers, because a line without a colon stops git from reading the trailer paragraph.
-- A contributor's PR has no `Closes:` line and is not matched to a row. The maintainer adds `Closes: <PREFIX>-NN` and `Closes #NNN` to the squash message at merge and leaves the contributor's PR body as written.
+- A contributor's PR has no `Closes:` line and is not matched to a row. At merge the maintainer adds `Closes #NNN` to the body above the trailer paragraph, puts the `Closes: <PREFIX>-NN` trailer last, and leaves the contributor's PR body as written.
 - A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none, backlog sync`.
 - A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
 - Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.
