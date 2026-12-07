@@ -2711,6 +2711,12 @@ def test_notes_heading_about_the_maintainer_is_clean(tmp_path, under):
     assert run(tmp_path, text)[0] == 0
 
 
+@pytest.mark.parametrize("entry", ["* XY-2: x", "  - XY-2: x", "- XY-2:x"])
+def test_renamed_index_in_another_bullet_shape_is_a_known_limit(tmp_path, entry):
+    # HOW-TO-START's known limits: only `- <ID>: <text>` lines are caught under a renamed heading.
+    assert with_needs(tmp_path, "## Need the maintainer\n\n" + entry + "\n\n")[0] == 0
+
+
 def test_renamed_index_stops_at_the_next_heading(tmp_path):
     section = "## Need the maintainer\n\nprose\n\n## Notes\n\n- none\n\n"
     assert with_needs(tmp_path, section)[0] == 0
