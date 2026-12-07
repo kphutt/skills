@@ -1109,10 +1109,23 @@ def main(argv: list[str]) -> int:
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
         check_features(feature_tables[0], prefix, board, set(ids), problems)
-    for line in backlog.split("\n"):
+    # A heading that mentions the maintainer is a renamed index only when the lines under it look
+    # like index entries; a notes section with prose under it stays clean.
+    all_lines = backlog.split("\n")
+    for pos, line in enumerate(all_lines):
         heading = re.match(r" {0,3}#{1,6}[ \t]", line)
         name = line.strip().strip("#").strip()
-        if heading and line != f"## {NEEDS}" and "maintainer" in name.lower():
+        exact = line.startswith("## ") and line[3:].strip() == NEEDS
+        if not heading or exact or "maintainer" not in name.lower():
+            continue
+        under = []
+        for text in all_lines[pos + 1 :]:
+            if re.match(r" {0,3}#{1,6}[ \t]", text):
+                break
+            under.append(text)
+        if any(
+            re.fullmatch(rf"- {prefix}-{ID_NUMBER}: .*", t) or t.strip() == "- none" for t in under
+        ):
             problems.append(f"section '{name}' looks like '{NEEDS}': name it exactly '{NEEDS}'")
     if NEEDS in names:
         text_lines = backlog.split("\n")

@@ -2601,6 +2601,55 @@ def test_needs_near_miss_heading_fails(tmp_path, heading):
     assert "name it exactly 'Needs the maintainer'" in out
 
 
+@pytest.mark.parametrize(
+    "under",
+    ["Read the rules first.\n", "- ask the maintainer\n- XY-2 is mine\n", "- XY-2:x\n- nothing\n"],
+)
+def test_notes_heading_about_the_maintainer_is_clean(tmp_path, under):
+    text = backlog(ready=MROW) + "\n## Notes for the maintainer\n\n" + under
+    assert run(tmp_path, text)[0] == 0
+
+
+@pytest.mark.parametrize("heading", ["## Need the maintainer", "### Waiting on the maintainer"])
+@pytest.mark.parametrize("entry", ["- XY-2: x", "- none"])
+def test_renamed_index_with_entries_is_caught(tmp_path, heading, entry):
+    code, out = with_needs(tmp_path, heading + "\n\n" + entry + "\n\n")
+    name = heading.strip("#").strip()
+    assert_only(code, out, f"section '{name}' looks like 'Needs the maintainer'")
+
+
+def test_renamed_index_stops_at_the_next_heading(tmp_path):
+    section = "## Need the maintainer\n\nprose\n\n## Notes\n\n- none\n\n"
+    assert with_needs(tmp_path, section)[0] == 0
+
+
+def test_renamed_index_entry_directly_under_the_heading_is_caught(tmp_path):
+    code, out = with_needs(tmp_path, "## Need the maintainer\n- XY-2: x\n\n")
+    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
+
+
+def test_renamed_index_none_with_trailing_space_is_caught(tmp_path):
+    code, out = with_needs(tmp_path, "## Need the maintainer\n\n- none \n\n")
+    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
+
+
+@pytest.mark.parametrize("next_heading", ["### Sub", "   ## Notes", "# Top"])
+def test_renamed_index_section_ends_at_any_heading_level(tmp_path, next_heading):
+    section = "## Need the maintainer\n\nprose\n\n" + next_heading + "\n\n- none\n\n"
+    assert with_needs(tmp_path, section)[0] == 0
+
+
+def test_hash_without_a_space_is_not_a_heading_end(tmp_path):
+    section = "## Need the maintainer\n\n#tag\n- XY-2: x\n\n"
+    code, out = with_needs(tmp_path, section)
+    assert_only(code, out, "section 'Need the maintainer' looks like 'Needs the maintainer'")
+
+
+def test_needs_heading_with_trailing_space_is_the_index(tmp_path):
+    code, out = with_needs(tmp_path, "## Needs the maintainer \n\n- XY-2: pick\n\n")
+    assert code == 0, out
+
+
 def test_needs_other_needs_heading_is_not_a_near_miss(tmp_path):
     section = NEED_HEAD + "- XY-2: a\n\n## Needs a name\n\nnotes\n\n"
     assert with_needs(tmp_path, section)[0] == 0
