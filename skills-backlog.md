@@ -11,7 +11,7 @@ Open work that spans the whole skills repo: packaging, the commit gate, the READ
 - Skill backlogs: [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md) and [make-public](skills/make-public/make-public-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: SK-39
+Next ID: SK-40
 
 ## In progress
 
@@ -36,6 +36,7 @@ Next ID: SK-39
 | SK-8 | Store every text file with LF line endings | agent | Add a `.gitattributes`. Two make-public files are stored with CRLF and one with mixed endings today (`git ls-files --eol`, 2026-11-28). | Add the file and renormalize | `git ls-files --eol` shows `i/lf` for every text file |
 | SK-35 | Add `CONTRIBUTING.md` and a PR template that show the `Closes:` line | agent | The backlogs kit's setup Check wants the `Closes:` format in both, and neither file exists yet. | Write both files | `git grep -n 'Closes:' CONTRIBUTING.md .github/pull_request_template.md` finds the line in both |
 | SK-38 | Run a Precedent pass on each skill | agent | On a skill's first iteration and at a set interval after, compare it with the best outside practice so the kit takes the best of both. The interval is at each minor release of that skill, and at least every six months: a release is when the skill reaches users, and the period covers a quiet skill while outside practice moves on. | Run the first pass on one kit to fix the record's shape. If a skill has no notes file yet, the backlog step creates its three files first | `git grep -L 'Precedent pass 20' -- 'skills/*/*-notes.md'` prints nothing, `git ls-files 'skills/*/*-notes.md'` lists a notes file for every folder under `skills/`, and each entry says what was adopted and what was declined |
+| SK-39 | Self-serve start-up skill for new agent sessions | agent | A skill a new Claude Code session runs first: it reads the repo's `AGENTS.md` and backlog, takes the top In progress row (else the top Ready to build row) as the next task, and loads the repo's known traps. It also applies the token-saving habits (start a fresh helper agent from a short brief at a phase end, ask tools for only the fields needed, wait once instead of polling, read only the part of a file needed) and says when to escalate to a coordinator and when to settle a question from the files. | Write `skills/orient/SKILL.md` with its tests or eval cases. A new skill's first publish needs the maintainer's explicit yes on the reviewed commit | `skills/orient/SKILL.md` exists with tests or eval cases, and a fresh session given only the skill names the right next row on a sample repo |
 
 ## Needs definition
 
