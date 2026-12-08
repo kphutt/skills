@@ -11,7 +11,7 @@ Open work for the ship-text skill. Closed work is in [ship-text-archive.md](ship
 - Plan for the first release: [ship-text v0.1](../../docs/plans/ship-text-v0.1-release.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: ST-13
+Next ID: ST-14
 
 ## In progress
 
@@ -46,6 +46,7 @@ Next ID: ST-13
 | ST-10 | Decide whether to merge ship-text's playbook rules into fewer | agent | The old ship-text board recorded 53 rules. Recommended: merge them, because a reviser applies only the rules it remembers. | Once ST-1 is done, score the train and dev cases with the rules as they are and merged, and keep the merge only if every case scores the same or better. Record it as a Decision line in the notes | `ship-text-notes.md` has a Decision line with both scores, and the playbook is merged only if every test case scored the same or better |
 | ST-11 | Score ship-text against its bars | agent | A published score needs more cases first. The old ship-text board set the bar at 20 fix and 15 keep cases per scoring set, from 8 or more threads. | Add cases until each scoring set has enough | A scored result is published with the test set it used |
 | ST-12 | Publish ship-text | agent | It installs with one command, in the layout SK-5 in the root backlog sets. | Write a spec once SK-5 is done | ship-text installs with one command |
+| ST-13 | Make a long doc easier to read without losing facts or going bland | agent | A method of five techniques that make a doc deeper and easier to read together: list every fact before and after a rewrite and report any that dropped, put a short skimmable top over depth below with long tables and logs in `<details>` folds, swap abstract prose for concrete mechanism (a traced example, the actual rule, a small diagram), cut only repeats and repeated hedges so each limit is stated once, and give reference material as tables in the order the reader meets it with word counts before and after. The last technique worked in [purnell-maneuver #49](https://github.com/kphutt/purnell-maneuver/pull/49) and [#118](https://github.com/kphutt/purnell-maneuver/pull/118). | Wait for the maintainer's pilot of the method on one page in purnell-maneuver, then read its result: which techniques held, the fact-list diff, the word counts before and after, and whether a cold reader's paraphrase improved. Write skill text only after that | The pilot's result is recorded in `ship-text-notes.md`, and the techniques that held are written into ship-text (or readme-format) with a case that fails without them |
 
 ## Not doing
 
