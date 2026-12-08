@@ -16,6 +16,7 @@ Every backlog in the repo, with its prefix. A prefix is used by one project only
 | ship-text | ST | [skills/ship-text/ship-text-backlog.md](skills/ship-text/ship-text-backlog.md) |
 | backlogs | BL | [skills/backlogs/backlogs-backlog.md](skills/backlogs/backlogs-backlog.md) |
 | make-public | MP | [skills/make-public/make-public-backlog.md](skills/make-public/make-public-backlog.md) |
+| release-notes | RN | [skills/release-notes/release-notes-backlog.md](skills/release-notes/release-notes-backlog.md) |
 
 ## SKILL.md front matter evidence
 

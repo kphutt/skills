@@ -1,0 +1,71 @@
+<!-- backlog-format: 4 -->
+# release-notes backlog
+
+Open work for the release-notes skill. Closed work is in [release-notes-archive.md](release-notes-archive.md). Facts git can't show are in [release-notes-notes.md](release-notes-notes.md). The rules for this file are at the [bottom](#how-this-file-works).
+
+## Links
+
+- Repo: https://github.com/kphutt/skills
+- Board: this file
+- Work across the whole repo: the [root backlog](../../skills-backlog.md)
+- Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
+
+Next ID: RN-6
+
+## Features
+
+| Feature | Outcome | Done when | Rows |
+|---|---|---|---|
+| Release-notes standard that stands on its own | A maintainer who adopts the standard gets one entry per user-facing feature and checks that catch shape problems before a release goes out | The checks run from `skills/release-notes/`, and a fixture for each shape problem fails while the two previous published releases' notes pass | RN-1, RN-2, RN-3, RN-4, RN-5 |
+
+## In progress
+
+| # | Item | Who | Description | Next step | Done when |
+|---|---|---|---|---|---|
+| | Nothing in progress | | | | |
+
+## Blocked
+
+| # | Item | Who | Description | Next step | Done when | Since |
+|---|---|---|---|---|---|---|
+| | Nothing blocked | | | Waiting on: ... | | YYYY-MM-DD |
+
+## Ready to build
+
+| # | Item | Who | Description | Next step | Done when |
+|---|---|---|---|---|---|
+| RN-1 | Move the release-notes plan and check scripts, with their fixtures, into this kit | agent | They live today in the operator's private toolkit, so the standard cannot be used or tested by anyone else. Evidence: one real draft release of gdmutant, v0.1.10 (not yet published), passed 12 of 13 checks and still had six shape problems the checks missed. | Copy the plan script, the check script and their fixtures into `skills/release-notes/`, point `SKILL.md` at them, and keep each file's behaviour unchanged | The checks run from `skills/release-notes/` with no outside files, and the two previous published releases' notes pass them |
+| RN-2 | Add an optional `feature:` key to the release-note capture, and group the plan by it | agent | One user-facing feature gets one entry in the notes, however many PRs built it. The key is optional, so no adopting repo has to change. Evidence: one real draft release of gdmutant, v0.1.10 (not yet published), passed 12 of 13 checks and still had six shape problems the checks missed. | Add the key to the capture format in `SKILL.md`, and make the plan script group entries by it, with entries that lack it listed as before | A capture with `feature:` on two PRs yields one entry, a repo that never sets the key gets the same plan as before, and the two previous published releases still plan the same |
+| RN-3 | Check that an Added entry's guide link, the upgrade section and the link format are right | agent | Three shape checks: an Added entry that introduces a flag or command links its guide, a PR cited in "Before you upgrade" is not repeated below, and links and the footer use the exact house format (`(#N)` links, "Full changelog"). Evidence: one real draft release of gdmutant, v0.1.10 (not yet published), passed 12 of 13 checks and still had six shape problems the checks missed. | Add the three checks to the check script, one fixture per check taken from the v0.1.10 draft's matching problem | A fixture taken from that shape problem fails the new check, and the notes of the two previous published releases still pass it. |
+| RN-4 | Check that a release's headings match the previous release's shape | agent | Headings that drift from the last release surprise readers, unless a Decision line says the change is on purpose. Evidence: one real draft release of gdmutant, v0.1.10 (not yet published), passed 12 of 13 checks and still had six shape problems the checks missed. | Add a check that compares the draft's headings with the previous release's, and reads the notes file's Decisions section for a line that changes them | A fixture taken from that shape problem fails the new check, and the notes of the two previous published releases still pass it. A draft whose headings changed passes only with such a Decision line. |
+| RN-5 | Warn, but do not fail, on "unchanged" sentences outside the upgrade section | agent | A sentence saying something is unchanged tells the reader nothing outside "Before you upgrade", but it is a style call, so it is advisory only. Evidence: one real draft release of gdmutant, v0.1.10 (not yet published), passed 12 of 13 checks and still had six shape problems the checks missed. | Add an advisory warning to the check script that never changes the exit code | A fixture with an "unchanged" sentence outside the upgrade section prints the warning and still exits 0, and the two previous published releases' notes print no warning |
+
+## Needs definition
+
+| # | Item | Who | Description | Next step | Done when |
+|---|---|---|---|---|---|
+
+## How this file works
+
+<!-- backlog-rules v2. -->
+
+Rules block from kphutt/skills backlogs at 2a29b58.
+
+- One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file, the archive and the notes. The backlog step runs from `main` after merges, as its own small PR, one at a time. Feature PRs, contributor PRs included, never edit these three files.
+- Closing. A PR names the item it finishes with a `Closes: RN-12` line in its body, or `Closes: none, <reason>`. After merge, the backlog step moves the row to the archive with the PR, the commit and, once a release contains it, the version. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none, <reason>`.
+- IDs. Every item has a permanent ID that is never reused. The `RN-` prefix keeps GitHub from reading it as an issue or PR number. Only the backlog step assigns IDs, from the `Next ID` line near the top of this file, and raises it in the same commit.
+- Order. A row's position is its order. The next item is the top row of In progress, or else the top row of Ready to build. A Features table ranks Ready to build (see Features).
+- Sections are status. In progress: one of our own open PRs, draft allowed, carries the item's `Closes:` line. Blocked: waiting on something named in Next step, since the date in Since. A row that reads "blocked, then only if X" is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Ready to build: defined, with a Done when. Needs definition: not yet ready to build. On hold: parked by the maintainer (see On hold).
+- Decision rows. A design question is a Needs definition row with Who `maintainer`. Its Next step starts `Missing: ` and names the choice still to make. Its Done when is "a merged change to <doc> § <section>", naming the doc and the section that will hold the answer.
+- Features. An optional `## Features` section holds one table that says which open rows serve which feature: a short name, the outcome in one sentence that says who notices it, a runnable Done when, and the row IDs in the Rows cell, the only place that link is written. Every open row, Needs definition, On hold and Research included, is listed under exactly one feature. A Rows cell lists only open rows, never archived ones. The maintainer reviews features and sets their order.
+- Features for review. A sync PR that adds, changes, reorders or finishes a feature, or moves a row out of On hold, starts its body with a short list of each, saying what changed and why. A feature is archived only after the maintainer confirms, so that PR is held until they answer. A PR that changes only rows needs no list.
+- Feature order. The top feature comes first, and Ready to build rows follow it, except where a Blocks or Blocked by link says otherwise.
+- Finishing a feature. Once the maintainer confirms its Done when held, the same PR adds one line under `## Features done` in the notes file (the date, the feature name, the IDs of the rows it shipped (from the archive), and the PR or check that showed the Done when held) and removes the feature's row from the table.
+- On hold. An optional `## On hold` section, after Needs definition, parks work until the maintainer says go. It is not Blocked: nobody else is being waited on. Columns are the Blocked ones, Who is always `maintainer`, and Since is the date it was parked. Next step starts `Ready: ` and the first concrete step (Done when is then a runnable check. `Open:` marks a Done when that is still a question, so a `Ready:` row never starts it) or `Needs definition: ` and what is missing. Agents never pick an On hold row. Only the maintainer moves one out, in a `chore(backlog):` PR listed under Features for review, or stated in the PR body for a row in no feature, in a backlog with no Features table. A row in In progress or Ready to build never says `Blocked by` an On hold row. A feature whose open rows are all On hold stays in the Features table, last.
+- Work with no PR, such as a settings change, stays in Ready to build until the backlog step archives it. A settings row closes only after the setting is read back.
+- Who. Whoever must act now. `agent`: any agent may pick it up. `maintainer`: it needs the maintainer, for example a secret, an account setting or a call on taste. A row set to `maintainer` only for a policy decision goes back to `agent` once that decision is written down, for example in AGENTS.md.
+- Row bar. A Description is at most two sentences: what the item is and why it matters. Detail goes in the linked issue or decision record, or in the notes file when the row has neither. A Next step names the condition to check, not a snapshot of today: "update the branch if it conflicts with main", not "it is behind main".
+- Public. This file is public. It never holds an unfixed security issue, a private link, personal data or a local path. People appear only by @handle.
+- Seeding. A backlog PR from `main` may add or re-plan many rows at once. It follows every other rule here.
+- Asking for work. Open a GitHub issue. Accepted issues become rows that cite the issue number. The board holds planned work: ours, plus accepted issues.
+- Outside pull requests. An outside PR never edits a row while it is open. At merge, the maintainer's squash message adds `Closes: RN-12`, and the next backlog step archives the row with the PR and credits the @handle. Before starting a row, check for an open PR that links its issue, and review that PR instead. Open PRs are reviewed before the board's next item.
