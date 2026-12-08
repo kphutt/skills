@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # ship-text notes
 
-What git can't show: facts that are neither a decision (those go in `docs/decisions/`) nor a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). Written only by the backlog step.
+What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file.
 
 - **ship-text's own files are not in this repo yet.** Its skill file, its round script and its lint styles move in with ST-1. Until then, its plan and its design brief are here, but its code is not.
 - **ship-text's test set and playbook, as last recorded.** The old ship-text board of 2026-11-10 recorded 41 fix cases, 16 keep cases and 53 playbook rules; not re-counted, since those files are not in this repo. The test set stays out of this repo until each case is rewritten (v0.1 plan, step 7).
@@ -10,4 +10,4 @@ What git can't show: facts that are neither a decision (those go in `docs/decisi
 
 ## Decisions
 
-- 2026-12-07. Decision: the long-doc method (ST-13) belongs in ship-text's backlog, as a Needs definition row that waits for a pilot, and no skill text is written yet. Data: ship-text is the repo's review loop for public text and already holds the proof-step and length rows (ST-5, ST-6, ST-8); readme-format fixes one README's section order and says nothing about rewriting a long page; the method's last technique cut a glossary in purnell-maneuver PRs #49 (+97/-142) and #118, both merged. Cost accepted: the row sits in Needs definition until the pilot reports, so no skill gets the method for now. Revisit: when the pilot's result (techniques that held, fact-list diff, word counts, cold-reader paraphrase) is in.
+- 2026-12-07. Decision: the long-doc method (ST-13) belongs in ship-text's backlog, as a Needs definition row that waits for a pilot, and no skill text is written yet. Data: ship-text is the repo's review loop for public text and already holds the proof-step and length rows (ST-5, ST-6, ST-8); readme-format fixes one README's section order and says nothing about rewriting a long page; the method's last technique cut a glossary in purnell-maneuver PRs #49 (+97/-142) and #118, both merged. Cost accepted: the row sits in Needs definition until the pilot reports, so no skill gets the method for now. Revisit: when the pilot's result (techniques that held, fact-list diff, word counts, cold-reader paraphrase, and how the page scored on flow, readability and less duplication) is in.
