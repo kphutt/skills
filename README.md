@@ -1,8 +1,8 @@
 # skills
 
-Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, and in going public.
+Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
 
-Status: pre-1.0. Five kits are here, and none is measured yet. A sixth, ship-text, is still being moved in.
+Status: pre-1.0. Six kits are here, and none is measured yet. A seventh, ship-text, is still being moved in.
 
 ## What it is
 
@@ -17,6 +17,7 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
+| [work-audit](skills/work-audit/README.md) | playbook | Audits finished work for what review missed, and proposes shorter text with the same facts |
 
 ## Quick start
 
