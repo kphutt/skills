@@ -126,7 +126,7 @@ Each quote was read from its source on 2026-11-30. Where a line says "closest id
 
 - Maintainer decisions, 2026-11-30. Agents do every merge on recorded proof. An agent acts by default on a two-way door. Every choice is a decision, a dial or a deferred choice. A choice counts only once it is recorded. Evidence comes from outside the model.
 - This guide's own rule, with no outside source: an automated reviewer's run counts as a merge proof.
-- The door terms: Amazon's 2015 letter to shareholders. "Some decisions are consequential and irreversible or nearly irreversible - one-way doors". https://www.sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm
+- The door terms: a 2015 letter to shareholders, which calls decisions that are "consequential and irreversible or nearly irreversible" one-way doors. https://www.sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm
 - Before first exposure, closest idea: Semantic Versioning 2.0.0, item 4. "Major version zero (0.y.z) is for initial development. Anything MAY change at any time." https://semver.org/
 - Reserved actions, closest idea: Anthropic's post on Claude Code auto mode. "If a session accumulates 3 consecutive denials or 20 total, we stop the model and escalate to the human." https://www.anthropic.com/engineering/claude-code-auto-mode
 - A deploy with a rollback: Google Cloud Run's documentation. "This feature lets you rollback to a previous revision, gradually deploy a revision, and split traffic between multiple revisions." https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration
