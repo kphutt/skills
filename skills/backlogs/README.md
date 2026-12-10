@@ -17,7 +17,7 @@ They are named after the project so they stay findable when several repositories
 ## The rules
 
 1. One writer. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit the three files. The rule belongs to the role, not the title: anyone can type a prefix, so a PR from anyone else never edits them, whatever it is titled. The backlog step is a short procedure run from fresh `main` after merges, as its own small PR, with at most one such PR open at a time. Feature PRs, contributor PRs included, never edit them.
-2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none`. After merge, the backlog step moves the row to the archive with the real PR number and commit. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none`.
+2. Closing. A PR names the item it finishes with a `Closes: <PREFIX>-12` line in its body, or `Closes: none, <reason>`. After merge, the backlog step moves the row to the archive with the real PR number and commit. If a PR closes a row and also edits the board, its archive row cites "the commit that adds this row", and the next sync replaces that with the full hash. If the PR that opened a row never merged, the archive row cites the PR that replaced it, and that sync PR says `Closes: none, <reason>`.
 3. IDs. Every item has a permanent ID that is never reused. The prefix is two or three capital letters (`<PREFIX>` stands for them), and it keeps GitHub from reading the ID as an issue number. The check script rejects anything else. Only the backlog step assigns IDs, from the `Next ID` line.
 4. Order. Position is the order: the next item is the top row of In progress, else of Ready to build. With a Features table, feature order ranks Ready to build (rule 15). There is no priority column.
 5. Sections are status: In progress, Blocked, Ready to build, Needs definition, an optional On hold for work the maintainer parked, and an optional Research. A "blocked, then only if X" row is a decision, not a wait: it goes in Needs definition with Who set to the person who decides. Every open table has the same columns, so a row loses nothing when it moves.
@@ -43,6 +43,8 @@ They are named after the project so they stay findable when several repositories
 
 20. Decisions (optional). Add a `## Decisions` section to the notes file when a project decision is worth a dated line. A design decision with long reasoning still gets its own decision record. The archive's Release column and the backlog's Releases link are optional, for a repo that tags releases. Where each newer rule applies, and when to skip it, is in [one table](HOW-TO-START.md#where-the-newer-rules-apply).
 
+21. Needs the maintainer (optional). A `## Needs the maintainer` section after the `Next ID` line and above In progress lists, one line each, every open row whose Who is `maintainer`: `- <ID>: <the one thing the maintainer must do, in plain words>`, or the one line `- none`. It is an index, not a status: the row's Who and its own section stay the source of truth. A row's Who is `maintainer` only when the maintainer must act now: a reserved action (a publish, an install, new access, a secret value, a public post), or a decision that blocks ready work and that data cannot settle. A row the maintainer parked in On hold also has Who `maintainer`, since only they can move it out, and its index line says what they must decide (for example "say go or keep holding"). A row parked under a recorded Deferred line with a reopen trigger has Who `agent`, even in On hold, and the agent re-checks the trigger. When the trigger fires, the agent sets Who to `maintainer`, says in the Next step that the trigger fired, and lists the row in the index, so the maintainer decides whether to move it out. A choice that no data ranks becomes a Dial or Deferred line with Who `agent`, never an ask, unless deferring it would block ready work (then it is a decision row with Who `maintainer`), and a wording approval is settled by review, so Who is `agent`. See [Needs the maintainer](HOW-TO-START.md#needs-the-maintainer-section-optional). The check script, only when the section is present, fails a listed ID that is not an open row with Who `maintainer`, and an open row with Who `maintainer` that is not listed. A missing section passes, unless an index line (`- <ID>: <text>`) sits under some other heading: name that heading exactly. An On hold row parked under a Deferred line has Who `agent` only when its Next step names the line as `Deferred line of <date>` and the notes file has a line `<date>. Deferred: <what>. Reopens: <trigger>`.
+
 ## The check script
 
 `scripts/check_backlog.py` is lint-clean under ruff's default rules plus E, B, F, SIM, UP and I (`ruff check skills/backlogs/scripts --select E,B,F,SIM,UP,I --line-length 100`) and `ruff format --check --line-length 100`, both at 100 columns (run both on every change to `scripts/`), so a repo can paste it in unchanged. Its tests are in `scripts/test_check_backlog.py` and follow the same rules. A bad-prefix test must create valid files first, so the prefix is the only thing wrong. Every structural rule has a test where only that one thing is wrong, and it asserts the exact single finding, not only the exit code, so it cannot pass because another check failed first. A rule that always brings a second finding (an empty file, a renamed section) asserts the whole list.
@@ -58,14 +60,15 @@ One plain line on what changed and why.
 
 - What changed, one bullet each.
 
-Closes: <PREFIX>-12
 Closes #377
+
+Closes: <PREFIX>-12
 ```
 
-- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none`.
-- `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue, on its own line.
-- A contributor's PR has no `Closes:` line and is not matched to a row. The maintainer adds `Closes: <PREFIX>-NN` and `Closes #NNN` to the squash message at merge and leaves the contributor's PR body as written.
-- A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none`.
+- `Closes: <ID>` (with a colon) names backlog items, comma-separated, or `none, <reason>` with a real reason on the same line (a bare `none` breaks the rule).
+- `Closes #NNN` (no colon) is GitHub's own keyword for closing an issue. It goes on its own line in the body, above the trailers, because a line without a colon stops git from reading the trailer paragraph.
+- A contributor's PR has no `Closes:` line and is not matched to a row. At merge the maintainer adds `Closes #NNN` to the body above the trailer paragraph, puts the `Closes: <PREFIX>-NN` trailer last, and leaves the contributor's PR body as written.
+- A backlog-step PR is titled `chore(backlog): sync to <short hash of main>` and carries `Closes: none, backlog sync`.
 - A commit message says what was done. A next step never goes in it: it becomes an issue, or a row through the backlog step.
 - Put this format in the repository's `AGENTS.md` and `CONTRIBUTING.md`, not in the backlog file.
 
