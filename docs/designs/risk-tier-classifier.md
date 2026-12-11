@@ -4,7 +4,7 @@ The requirements for SK-45 in the [root backlog](../../skills-backlog.md). SK-46
 
 ## Why
 
-Every PR passes the same merge gate and gets the same review rounds, whether it moves a backlog row or rewrites a check script. On this repo, 14 of the 58 PRs merged from 2026-11-27 to 2026-12-11 are `chore(backlog):` syncs (count them with `gh pr list --state merged --limit 300 --json title`). Each paid a full review. A classifier sorts each PR into a tier from what its diff touches, so the gate can later spend its effort where the risk is.
+Every PR passes the same merge gate and gets the same review rounds, whether it moves a backlog row or rewrites a check script. On this repo, 14 of the 58 PRs merged from 2026-11-27 to 2026-12-11 are `chore(backlog):` syncs (count them with `gh pr list --state merged --limit 300 --json title`). The 10 merged from 2026-12-07 on each paid at least one full review round. A classifier sorts each PR into a tier from what its diff touches, so the gate can later spend its effort where the risk is.
 
 ## Inputs
 
@@ -40,12 +40,12 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - Checks and gates: CI workflows, `.pre-commit-config.yaml`, git hooks, mutation, coverage and linter config, `.npmrc`.
 - Security tools: secret-scanner and dependency-audit config, and the code of any security scanner.
 - Merge and review rules: the conventions the gate enforces, the pre-merge reviewer's method and per-repo settings, the merge command's checks, the tier map, `CODEOWNERS`, and the defect-shape section of `AGENTS.md`.
-- Self-executing code, which runs on a machine once merged: hooks, setup scripts, committed scripts, and `skills/**`, since a `SKILL.md` is an instruction to an agent. The one exception is a backlog the prefix registry lists, which follows the T0 backlog-only rule; a kit's backlog templates stay T2.
+- Self-executing code, which runs on a machine once merged: hooks, setup scripts, committed scripts, and `skills/**`, since a `SKILL.md` is an instruction to an agent. The one exception is the three files (`-backlog.md`, `-archive.md`, `-notes.md`) of each backlog the prefix registry lists, which follow the T0 backlog-only rule; a kit's backlog templates stay T2.
 - Anything that ships: the paths the map marks as deployed or published.
 - Diff signals: a new direct dependency, an `install` or `postinstall` script, a file made executable, a deleted test or check file, net-removed asserts in tests, and a classifier error.
 
 **T0: a lighter gate, only when every file qualifies.**
-- Backlog-only: just the backlog standard's three files, and the repo's backlog check passes.
+- Backlog-only: only the backlog, archive and notes files of backlogs the prefix registry lists, from one backlog or several, and the repo's backlog check passes.
 - Doc-only: `*.md` and `docs/**`, but not `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, reviewer prompts, or any file a script parses.
 - Dependency bump: only version strings and hashes change, in a manifest and its lockfile, for existing packages, within one major version, authored by Dependabot or the maintainer.
 - Size cap: more than 300 changed lines raises T0 to T1. The 300 is a starting value for SK-47 to calibrate.
@@ -56,7 +56,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 
 1. **Splitting a change to land it in T0.** The diff is measured against the default branch, so a stack is judged on its whole change, and T0 paths cannot hold code. A split only works if the risky part sits in a T0-looking file, which is failure 2. A weekly replay also classifies the combined diff of each repo's T0 merges from the last 7 days, and alerts on anything above T0. The weekly cadence and the 7-day window are starting values for SK-47 to calibrate.
 2. **A mis-tiered file**, such as a markdown file a script parses or a prompt a routine reads. Caught by the T0 allowlist and its exclusions, by a hand check in SK-46, and in SK-47 by tracing every `fix:` PR to the tier of the PR it repairs. A T0 cause is a map bug, fixed through a T2 PR.
-3. **Drift.** The map goes stale as folders and tools appear. Each record carries `map_version` and its unmatched-path count. A map check fails when a T2 pattern matches no file in the repo, so a renamed or missing part fails rather than being skipped. A monthly replay re-tiers the last 30 merges with the current map and lists each whose tier changed. The monthly cadence and the 30 merges are starting values for SK-47 to calibrate.
+3. **Drift.** The map goes stale as folders and tools appear. Each record carries `map_version` and its unmatched-path count. A map check fails when a T2 pattern matches no file in the repo, unless the map marks it as a path a later PR may add (such as `CODEOWNERS` or `.npmrc`), so a renamed or missing part fails rather than being skipped. A monthly replay re-tiers the last 30 merges with the current map and lists each whose tier changed. The monthly cadence and the 30 merges are starting values for SK-47 to calibrate.
 4. **Self-tiering.** Covered by Must never.
 5. **A classifier bug.** Tests and a mutation run, as for any code, and an error fails closed to T2.
 
