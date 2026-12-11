@@ -1,6 +1,7 @@
 """Tests for check_backlog.py. Run: python -m pytest scripts/test_check_backlog.py"""
 
 import importlib.util
+import io
 import os
 import re
 import subprocess
@@ -47,15 +48,70 @@ def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
     (tmp_path / "p-notes.md").write_text(notes, encoding="utf-8")
 
 
-def run_script(*args, env=None):
+_SCRIPT_MODULE = []
+
+
+def _script_module():
+    """The script, loaded once. It keeps no state between calls: no cache, no global."""
+    if not _SCRIPT_MODULE:
+        spec = importlib.util.spec_from_file_location("check_backlog_in_process", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _SCRIPT_MODULE.append(mod)
+    return _SCRIPT_MODULE[0]
+
+
+def _private_free_env(env):
     # The caller's private-file variable never leaks in; a test that wants it passes it in `env`.
     base = {k: v for k, v in os.environ.items() if k != "CHECK_BACKLOG_PRIVATE_FILE"}
+    return {**base, **(env or {})}
+
+
+def run_script(*args, env=None, cwd=None):
+    """Run the script's `main` in this process, as the command line would.
+
+    Returns (exit code, stdout). Stdout and stderr are separate byte streams that the script
+    may reconfigure; the cwd, the environment, argv and the standard streams are put back
+    afterwards, and an exception the script does not catch reaches the test, which then fails.
+    A real process is `run_process`.
+    """
+    main = _script_module().main
+    out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n", write_through=True)
+    err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n", write_through=True)
+    saved = (sys.stdin, sys.stdout, sys.stderr, sys.argv, os.getcwd(), dict(os.environ))
+    sys.stdin, sys.stdout, sys.stderr = io.StringIO(""), out, err
+    sys.argv = [str(SCRIPT), *map(str, args)]
+    os.environ.clear()
+    os.environ.update(_private_free_env(env))
+    if cwd is not None:
+        os.chdir(cwd)
+    try:
+        try:
+            code = main(sys.argv)
+        except SystemExit as exit_:
+            code = exit_.code
+            if code is None:
+                code = 0
+            elif not isinstance(code, int):
+                print(code, file=sys.stderr)
+                code = 1
+    finally:
+        sys.stdin, sys.stdout, sys.stderr, sys.argv, cwd_before, env_before = saved
+        os.chdir(cwd_before)
+        os.environ.clear()
+        os.environ.update(env_before)
+    return code, out.buffer.getvalue().decode("utf-8")
+
+
+def run_process(*args, env=None, cwd=None):
+    """Run the script as a real command-line process; returns (exit code, stdout)."""
     r = subprocess.run(
         [sys.executable, str(SCRIPT), *map(str, args)],
         capture_output=True,
         text=True,
         encoding="utf-8",
-        env={**base, **(env or {})},
+        env=_private_free_env(env),
+        cwd=cwd,
     )
     return r.returncode, r.stdout
 
@@ -1257,16 +1313,7 @@ def test_equals_form_with_an_empty_value_exits_two(tmp_path, value):
 
 
 def run_in(cwd, *args):
-    base = {k: v for k, v in os.environ.items() if k != "CHECK_BACKLOG_PRIVATE_FILE"}
-    r = subprocess.run(
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        env=base,
-        cwd=cwd,
-    )
-    return r.returncode, r.stdout
+    return run_script(*args, cwd=cwd)
 
 
 def test_empty_root_exits_two_and_never_falls_back_to_the_current_folder(tmp_path):
@@ -1639,7 +1686,7 @@ def test_format_marker_after_a_title_line_is_clean(tmp_path):
 
 
 def test_help_prints_the_kit_version(tmp_path):
-    code, out = run_script("--help")
+    code, out = run_process("--help")
     assert code == 0 and out.startswith("backlogs kit, backlog format 4"), out
 
 
