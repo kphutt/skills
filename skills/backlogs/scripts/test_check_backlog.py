@@ -79,13 +79,14 @@ def run_script(*args, env=None, cwd=None):
     out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n", write_through=True)
     err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\n", write_through=True)
     saved = (sys.stdin, sys.stdout, sys.stderr, sys.argv, os.getcwd(), dict(os.environ))
-    sys.stdin, sys.stdout, sys.stderr = io.StringIO(""), out, err
-    sys.argv = [str(SCRIPT), *map(str, args)]
-    os.environ.clear()
-    os.environ.update(_private_free_env(env))
-    if cwd is not None:
-        os.chdir(cwd)
+    wanted_env = _private_free_env(env)  # read before the environment is cleared
     try:
+        sys.stdin, sys.stdout, sys.stderr = io.StringIO(""), out, err
+        sys.argv = [str(SCRIPT), *map(str, args)]
+        os.environ.clear()
+        os.environ.update(wanted_env)
+        if cwd is not None:
+            os.chdir(cwd)
         try:
             code = main(sys.argv)
         except SystemExit as exit_:
