@@ -32,6 +32,14 @@ mutate = load("mutate", Path(__file__).with_name("mutate.py"))
 pytest_verdict = load("pytest_verdict", mutate.VERDICT)
 
 
+@pytest.fixture(autouse=True)
+def fake_wcmatch(monkeypatch):
+    """The config imports wcmatch, which only the command's own virtualenv holds."""
+    fake = types.ModuleType("wcmatch")
+    fake.glob = types.SimpleNamespace(GLOBSTAR=1, NODIR=2, DOTGLOB=4, FOLLOW=8)
+    monkeypatch.setitem(sys.modules, "wcmatch", fake)
+
+
 def trial(line, found, code, path="a\\b.py"):
     mutant = {"source_file": path, "lineno": line, "end_lineno": line, "mutator_name": "String"}
     mutant["unified_diff"] = "-x"
@@ -140,6 +148,8 @@ def test_config_text_is_a_config_poodle_reads(tmp_path):
     assert namespace["runner"] == "command_line"
     assert namespace["max_workers"] == mutate.WORKERS
     assert namespace["source_folders"] == ["."]
+    assert namespace["file_copy_flags"] == 1 | 2 | 4
+    assert namespace["file_copy_filters"] == [".git", "__pycache__/**"]
     assert namespace["only_files"] == ["s/x.py"]
     assert namespace["skip_mutators"] == ["all"]
     assert len(namespace["add_mutators"]) == 1
@@ -1382,6 +1392,17 @@ WORKSPACE = {
     "app/src/fixapp/calc.py": "from fixturelib import SCALE\n\n\ndef scaled(x):\n    return x\n",
     "app/tests/test_calc.py": (
         "from fixapp.calc import scaled\n\n\ndef test_scaled():\n    assert scaled(2) == 20\n"
+    ),
+    ".pins.yaml": "pin: 1\n",
+    ".config/deep/.pins.yaml": "pin: 2\n",
+    # Fails the clean run unless poodle's copy holds the dotfiles and leaves .git out.
+    "app/tests/test_dotfiles.py": (
+        "from pathlib import Path\n\nROOT = Path(__file__).parents[2]\n\n\n"
+        "def test_dotfiles_are_in_the_copy():\n"
+        '    assert (ROOT / ".pins.yaml").read_text() == "pin: 1\\n"\n'
+        '    assert (ROOT / ".config/deep/.pins.yaml").read_text() == "pin: 2\\n"\n\n\n'
+        "def test_git_is_not_in_the_copy():\n"
+        '    assert not (ROOT / ".git").exists()\n'
     ),
 }
 CALC = "app/src/fixapp/calc.py"

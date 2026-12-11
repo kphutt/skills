@@ -22,7 +22,8 @@ running or holds the temporary checkout open.
 
 It needs uv. The first run builds a virtualenv in .mutation/ from requirements.txt, every
 package pinned by hash and installed from wheels only. poodle runs each mutant in its own
-copy of a temporary checkout, so the working tree is never mutated. poodle's docs:
+copy of a temporary checkout, so the working tree is never mutated. The copy holds every
+committed file, names that start with a dot included, but not `.git`. poodle's docs:
 https://poodle.readthedocs.io/en/main/
 
 By default the tests run in that virtualenv too, so they can import only the standard
@@ -164,6 +165,10 @@ def config_text(
     comes from `own`, a folder only this command writes: an empty config file there, and
     the folder poodle deletes and refills with its copies. `root` is the folder, inside
     poodle's copy, that pytest_verdict.py puts first on the import path.
+
+    By default poodle leaves dotfiles out of its copies, so a test that reads one fails with
+    no mutant; DOTGLOB adds them. `.git` stays out: in the checkout it is a file that names
+    the real repo, so a test that runs git in a copy would act on that repo.
     """
     paths = [f'"{python.as_posix()}"', f'"{VERDICT.as_posix()}"']
     command = " ".join([*paths, *PYTEST_ARGS, tests])
@@ -172,6 +177,7 @@ def config_text(
         "import sys\n"
         f"sys.path.insert(0, {json.dumps(HERE.as_posix())})\n"
         "from mutate import only_lines\n"
+        "from wcmatch import glob\n"
         f"config_file = {json.dumps((own / 'empty.toml').as_posix())}\n"
         f"work_folder = {json.dumps((own / 'work').as_posix())}\n"
         'runner = "command_line"\n'
@@ -179,6 +185,8 @@ def config_text(
         # "." and not the file's folder: poodle runs the tests in its copy only when the
         # source folder is the folder it runs in.
         'source_folders = ["."]\n'
+        "file_copy_flags = glob.GLOBSTAR | glob.NODIR | glob.DOTGLOB\n"
+        'file_copy_filters = [".git", "__pycache__/**"]\n'
         f"only_files = [{json.dumps(module)}]\n"
         'skip_mutators = ["all"]\n'
         f"add_mutators = [only_lines({sorted(lines)!r})]\n"
