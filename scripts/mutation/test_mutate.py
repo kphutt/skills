@@ -24,8 +24,13 @@ pytest_verdict = load("pytest_verdict", mutate.VERDICT)
 
 
 def trial(line, found, code, path="a\\b.py"):
-    mutant = {"source_file": path, "lineno": line, "mutator_name": "String", "unified_diff": "-x"}
+    mutant = {"source_file": path, "lineno": line, "end_lineno": line, "mutator_name": "String"}
+    mutant["unified_diff"] = "-x"
     return {"mutant": mutant, "result": {"found": found, "reason_code": code}}
+
+
+def report(data, lines=(1, 2, 7)):
+    return mutate.report(data, "a/b.py", set(lines))
 
 
 def results(*trials, count=None):
@@ -39,7 +44,7 @@ KILLED = (True, mutate.FOUND)
 
 
 def test_report_passes_only_when_a_test_killed_every_mutant(capsys):
-    assert mutate.report(results(trial(1, *KILLED), trial(2, *KILLED))) == 0
+    assert report(results(trial(1, *KILLED), trial(2, *KILLED))) == 0
     assert "2 killed, 0 not killed" in capsys.readouterr().out
 
 
@@ -53,15 +58,24 @@ def test_report_passes_only_when_a_test_killed_every_mutant(capsys):
     ],
 )
 def test_report_fails_on_any_mutant_a_test_did_not_kill(found, code, capsys):
-    assert mutate.report(results(trial(1, *KILLED), trial(7, found, code))) == 1
+    assert report(results(trial(1, *KILLED), trial(7, found, code))) == 1
     out = capsys.readouterr().out
     assert f"a/b.py:7 String {code}\n-x" in out
     assert "1 killed, 1 not killed" in out
 
 
-@pytest.mark.parametrize("data", [results(), results(trial(1, *KILLED), count=2), {}])
+@pytest.mark.parametrize(
+    "data",
+    [
+        results(),
+        results(trial(1, *KILLED), count=2),
+        {},
+        results(trial(1, *KILLED, path="x\\a\\b.py")),  # another file with the same ending
+        results(trial(5, *KILLED)),  # on no changed line
+    ],
+)
 def test_report_fails_when_mutants_are_missing(data):
-    assert mutate.report(data) == 1
+    assert report(data) == 1
 
 
 @pytest.mark.parametrize(
@@ -108,9 +122,14 @@ def test_only_lines_survives_the_pickle_poodle_sends_to_each_worker():
 def test_config_text_is_a_config_poodle_reads(tmp_path):
     python = PureWindowsPath("C:\\venv\\Scripts\\python.exe")
     out = PureWindowsPath("C:\\my tmp\\p.json")
-    text = mutate.config_text("s/x.py", "s/t", python, {5, 3}, out)
+    own = PureWindowsPath("C:\\own")
+    text = mutate.config_text("s/x.py", "s/t", python, {5, 3}, out, own)
     namespace = {}
     exec(compile(text, "poodle_config.py", "exec"), namespace)
+    assert namespace["config_file"] == "C:/own/empty.toml"
+    assert namespace["work_folder"] == "C:/own/work"
+    assert namespace["runner"] == "command_line"
+    assert namespace["max_workers"] == mutate.WORKERS
     assert namespace["source_folders"] == ["."]
     assert namespace["only_files"] == ["s/x.py"]
     assert namespace["skip_mutators"] == ["all"]
@@ -158,7 +177,35 @@ def test_main_refuses_a_missing_file(capsys):
     assert "no such path: no/such/file.py" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("path", ["a b/x.py", 'a"b.py', "x.py;rm", "a'b.py"])
+@pytest.mark.parametrize("path", ["a b/x.py", 'a"b.py', "x.py;rm", "a'b.py", "a{0}.py"])
 def test_main_refuses_a_path_poodle_would_misread(path, capsys):
     assert mutate.main([path, "--tests", "scripts"]) == 1
     assert "path has a character this command refuses" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("line", "hides"),
+    [
+        ("x = 1  # nomut", True),
+        ("x = 1  #nomut: start", True),
+        ("x = 1  # pragma: no mutate", True),
+        ("x = 1  # Pragma:  No Mutate", True),
+        ("x = 1  # no mutation here", False),
+        ("x = 'nomut'", False),
+    ],
+)
+def test_no_mutate_finds_the_comments_poodle_obeys(line, hides):
+    assert bool(mutate.NO_MUTATE.search(line)) == hides
+
+
+@pytest.mark.parametrize(
+    ("path", "unsafe"),
+    [("C:/v/python.exe", False), ("/a b/python", True), ("/a{x}/python", True), ('/a"/p', True)],
+)
+def test_unsafe_in_command_finds_what_poodle_would_misread(path, unsafe):
+    assert bool(mutate.UNSAFE_IN_COMMAND.search(path)) == unsafe
+
+
+def test_main_refuses_a_tests_path_pytest_would_read_as_an_option(capsys):
+    assert mutate.main(["scripts/mutation/mutate.py", "--tests=-q"]) == 1
+    assert "path has a character this command refuses: -q" in capsys.readouterr().out

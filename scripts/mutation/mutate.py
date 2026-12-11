@@ -39,9 +39,18 @@ LOCK = HERE / "requirements.txt"
 VERDICT = HERE / "pytest_verdict.py"
 PYTHON = "3.13"
 PYTEST_ARGS = ["-x", "-q", "-p", "no:cacheprovider"]
-# poodle splits the test command with shlex, so a path with a space, quote or backslash
-# would break it. Such paths are refused.
-PLAIN_PATH = re.compile(r"[\w./-]+")
+# poodle formats the test command with str.format, then splits it with shlex, so a path
+# with a space, quote, backslash or brace would break it. A leading "-" would make the
+# tests path a pytest option. Such paths are refused.
+PLAIN_PATH = re.compile(r"[\w.][\w./-]*")
+UNSAFE_IN_COMMAND = re.compile(r"[\s\"'{}]")
+# poodle drops mutants on lines with these comments after mutate.py picks them, which
+# would leave a changed line untested and still pass. A file with one is refused.
+NO_MUTATE = re.compile(r"#\s*(nomut|pragma:\s*no mutate)", re.I)
+# Few workers: on Windows, 16 workers timed out most mutants in a sibling repo's trial,
+# and 4 timed out none.
+WORKERS = 4
+TIMEOUT_SECONDS = 3600  # the whole poodle run, clean run included
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.M)
 FOUND = "Mutant Found"  # poodle's MutantTrialResult.RC_FOUND
 
@@ -99,11 +108,16 @@ def only_lines(lines: list[int]):
     return functools.partial(keep_changed, tuple(sorted(lines)))
 
 
-def config_text(module: str, tests: str, python: PurePath, lines: set[int], out: PurePath) -> str:
+def config_text(
+    module: str, tests: str, python: PurePath, lines: set[int], out: PurePath, own: PurePath
+) -> str:
     """poodle's config, a Python file it imports from the folder it runs in.
 
     poodle splits the test command with shlex, which drops backslashes, so the interpreter
-    and script paths are written with forward slashes, which Windows also accepts.
+    and script paths are written with forward slashes, which Windows also accepts. Every
+    setting poodle would otherwise read from the checkout's poodle.toml or pyproject.toml
+    comes from `own`, a folder only this command writes: an empty config file there, and
+    the folder poodle deletes and refills with its copies.
     """
     paths = [f'"{python.as_posix()}"', f'"{VERDICT.as_posix()}"']
     command = " ".join([*paths, *PYTEST_ARGS, tests])
@@ -111,6 +125,10 @@ def config_text(module: str, tests: str, python: PurePath, lines: set[int], out:
         "import sys\n"
         f"sys.path.insert(0, {json.dumps(HERE.as_posix())})\n"
         "from mutate import only_lines\n"
+        f"config_file = {json.dumps((own / 'empty.toml').as_posix())}\n"
+        f"work_folder = {json.dumps((own / 'work').as_posix())}\n"
+        'runner = "command_line"\n'
+        f"max_workers = {WORKERS}\n"
         # "." and not the file's folder: poodle runs the tests in its copy only when the
         # source folder is the folder it runs in.
         'source_folders = ["."]\n'
@@ -124,17 +142,24 @@ def config_text(module: str, tests: str, python: PurePath, lines: set[int], out:
     )
 
 
-def report(results: dict) -> int:
-    """Print poodle's JSON results; 0 only when a test killed every mutant."""
+def report(results: dict, module: str, lines: set[int]) -> int:
+    """Print poodle's JSON results; 0 only when a test killed every mutant.
+
+    A mutant of another file, or on no changed line, is a problem: poodle matches
+    `only_files` as a pattern, so a file elsewhere with the same path ending could match.
+    """
     trials = results.get("mutant_trials") or []
     expected = (results.get("summary") or {}).get("trials")
     problems = []
     for trial in trials:
         mutant, result = trial["mutant"], trial["result"]
-        if result.get("found") and result.get("reason_code") == FOUND:
-            continue
         # poodle writes the path with the platform's separator; PureWindowsPath reads both.
-        where = f"{PureWindowsPath(mutant['source_file']).as_posix()}:{mutant['lineno']}"
+        path = PureWindowsPath(mutant["source_file"]).as_posix()
+        span = set(range(mutant["lineno"], mutant["end_lineno"] + 1))
+        killed = result.get("found") and result.get("reason_code") == FOUND
+        if killed and path == module and lines & span:
+            continue
+        where = f"{path}:{mutant['lineno']}"
         diff = mutant.get("unified_diff") or ""
         problems.append(f"{where} {mutant['mutator_name']} {result.get('reason_code')}\n{diff}")
     for problem in problems:
@@ -159,19 +184,42 @@ def run(module: str, tests: str, base: str) -> int:
         print(f"{module} or {tests} has uncommitted changes; commit them first")
         return 1
     fork = git("merge-base", base, "HEAD", cwd=root)
-    lines = changed_lines(git("diff", "-U0", fork, "HEAD", "--", module, cwd=root))
+    # interHunkContext=0 keeps git from joining hunks across unchanged lines.
+    diff = ["-c", "diff.interHunkContext=0", "diff", "-U0", "--no-ext-diff", "--no-textconv"]
+    lines = changed_lines(git(*diff, fork, "HEAD", "--", module, cwd=root))
     if not lines:
         print(f"{module} has no line changed since {base}")
         return 1
+    if NO_MUTATE.search(git("show", f"HEAD:{module}", cwd=root)):
+        print(f"{module} has a nomut or 'pragma: no mutate' comment, which would hide mutants")
+        return 1
     print(f"mutating lines {sorted(lines)} of {module}")
     venv = ensure_venv(root)
+    python = venv_bin(venv, "python")
+    for path in (python, VERDICT):
+        if UNSAFE_IN_COMMAND.search(path.as_posix()):
+            print(f"path has a character poodle's test command would misread: {path}")
+            return 1
     with tempfile.TemporaryDirectory(prefix="mutate-") as tmp:
-        tree, out = Path(tmp) / "tree", Path(tmp) / "poodle.json"
+        own = Path(tmp) / "own"
+        own.mkdir()
+        (own / "empty.toml").write_text("", encoding="utf-8")
+        tree, out = Path(tmp) / "tree", own / "poodle.json"
         git("worktree", "add", "--quiet", "--detach", str(tree), "HEAD", cwd=root)
         try:
-            config = config_text(module, tests, venv_bin(venv, "python"), lines, out)
-            (tree / "poodle_config.py").write_text(config, encoding="utf-8")
-            code = subprocess.run([str(venv_bin(venv, "poodle"))], cwd=tree).returncode
+            if any((tree / name).exists() for name in ("poodle_config.py", "poodle_config")):
+                print("the checkout has its own poodle_config, which poodle would import")
+                return 1
+            config = config_text(module, tests, python, lines, out, own)
+            with open(tree / "poodle_config.py", "x", encoding="utf-8") as file:
+                file.write(config)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+            poodle = [str(venv_bin(venv, "poodle"))]
+            try:
+                code = subprocess.run(poodle, cwd=tree, env=env, timeout=TIMEOUT_SECONDS).returncode
+            except subprocess.TimeoutExpired:
+                print(f"poodle ran past {TIMEOUT_SECONDS} seconds")
+                return 1
             if code == 5:  # poodle's "no mutants found"
                 print(f"no mutant on the lines {module} changed since {base}")
                 return 1
@@ -181,7 +229,7 @@ def run(module: str, tests: str, base: str) -> int:
             results = json.loads(out.read_text(encoding="utf-8"))
         finally:
             git("worktree", "remove", "--force", str(tree), cwd=root)
-    return report(results)
+    return report(results, module, lines)
 
 
 def main(argv: list[str] | None = None) -> int:
