@@ -11,27 +11,26 @@ Open work that spans the whole skills repo: packaging, the commit gate, the READ
 - Skill backlogs: [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md), [make-public](skills/make-public/make-public-backlog.md) and [release-notes](skills/release-notes/release-notes-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: SK-42
+Next ID: SK-44
 
 ## In progress
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| | Nothing in progress | | | | |
+| SK-2 | Make the commit gate refuse a commit when the private-terms list is unset | agent | #4 shipped the gate: it refuses private paths, personal addresses and a bad commit message, and gitleaks runs beside it. With `PUBLIC_READINESS_WORDS` unset it skips the private-terms check and says so, which lets a public repo's commit through unchecked. | #57 carries the change. Merge it once the maintainer's machine setup sets `PUBLIC_READINESS_WORDS` on every machine that commits here, because after the merge a commit from a machine without it stops | A commit that adds a private path, a personal email or a test secret is refused, and so is one made with `PUBLIC_READINESS_WORDS` unset |
 
 ## Blocked
 
 | # | Item | Who | Description | Next step | Done when | Since |
 |---|---|---|---|---|---|---|
-| | Nothing blocked | | | Waiting on: ... | | YYYY-MM-DD |
+| SK-43 | Publish the act-by-default guide | maintainer | #59 adds a public guide on when an AI agent acts on its own, and changes the backlog standard so an agent archives a feature on proof of its Done when. A new public guide needs the maintainer's yes before it merges. | Waiting on: the maintainer's yes in chat to publish the guide. Once it is given, set #59's `Closes:` line to SK-43 and merge #59 through the review gate | #59 is merged with `Closes: SK-43`, and `skills/act-by-default/README.md` is on `main` | 2026-12-10 |
 
 ## Ready to build
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| SK-2 | Make the commit gate refuse a commit when the private-terms list is unset | agent | #4 shipped the gate: it refuses private paths, personal addresses and a bad commit message, and gitleaks runs beside it. With `PUBLIC_READINESS_WORDS` unset it skips the private-terms check and says so, which lets a public repo's commit through unchecked. | Make the gate refuse the commit, or fail with a clear message, while the variable is unset, and change the tests that assert the skip. ST-1 and MP-2 in the skills' own backlogs name the gate | A commit that adds a private path, a personal email or a test secret is refused, and so is one made with `PUBLIC_READINESS_WORDS` unset |
-| SK-3 | Write the four specs the v0.1 plan needs before any build work | agent | The skill checklist, one version number, the skipped-reviewer report and the always-public check each need a short spec first ([v0.1 plan](docs/plans/ship-text-v0.1-release.md), step 1). | Write the specs in `docs/designs/`. Blocks SK-15, SK-16. ST-3 and ST-4 in the ship-text backlog wait on it too | Each spec is in `docs/designs/`, and none of SK-15, SK-16, ST-3 and ST-4 still waits on a spec |
-| SK-5 | Package once, install anywhere | agent | One folder per skill in the open Agent Skills format, the version in its `metadata` field, and a format check on every push (v0.1 plan, step 2). Any kit already here can be the trial folder, so the trial does not wait for ST-1 in the ship-text backlog. | Run the plan's trial: load one unchanged, valid folder in two AI tools and run it | One kit installs with one command in two AI tools |
+| SK-16 | Keep one version number per skill | agent | Fail a test when any file that states a skill's version differs from the `metadata.version` in its `SKILL.md`. | Build the test from the [one-version-number spec](docs/designs/one-version-number.md) | A skill folder whose changelog or README states a version that differs from `metadata.version` fails the test suite, and a folder where they match passes |
+| SK-15 | Write the checklist every skill must pass | agent | A README that opens with a before and after, a status line, tests, a measured result and a license, checked by a script in the push checks. | Build `scripts/check_skill.py` from the [skill-checklist spec](docs/designs/skill-checklist.md). ship-text's folder opts in once ST-1 in the ship-text backlog has moved its files here | The script runs in the push checks, fails on an opted-in folder missing any of the spec's items 1, 2, 3 or 5, names each folder that has not opted in, and ship-text's folder opts in and passes it |
 | SK-7 | Give readme-format, backlogs, comments and release-notes the component shape make-public uses | agent | Each whole kit is one component, with one Needs, Adds, Check and When to use it block near the top. One shape lets every kit be checked the same way. | Add the block to each of the four READMEs | Each of the four READMEs has that block |
 | SK-8 | Store every text file with LF line endings | agent | Add a `.gitattributes`. Two make-public files are stored with CRLF and one with mixed endings today (`git ls-files --eol`, 2026-11-28). | Add the file and renormalize | `git ls-files --eol` shows `i/lf` for every text file |
 | SK-35 | Add `CONTRIBUTING.md` and a PR template that show the `Closes:` line | agent | The backlogs kit's setup Check wants the `Closes:` format in both, and neither file exists yet. | Write both files | `git grep -n 'Closes:' CONTRIBUTING.md .github/pull_request_template.md` finds the line in both |
@@ -45,8 +44,6 @@ Next ID: SK-42
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
 | SK-37 | Adopt an existing spec for the SKILL.md front matter | agent | No rule says which `SKILL.md` front matter fields are required or allowed, and nothing checks them. Our standard is the open Agent Skills spec the README names, pinned to a version, or a stated subset of it, never a copy; this does not block going public. | Run a Precedent pass to find the established spec and the best current practice, then choose full or subset. Evidence: [notes](skills-notes.md#skillmd-front-matter-evidence) | The standard names the spec and its pinned version, and any subset; `python skills/backlogs/scripts/check_skill_frontmatter.py skills` exits 0 on `main` and exits 1 for a `SKILL.md` that breaks it; and the commit gate runs it beside `check_all_backlogs.py` |
-| SK-15 | Write the checklist every skill must pass | agent | A README that opens with a before and after, a status line, tests, a measured result and a license. | Build it from its spec. Blocked by SK-3 | The checklist exists and ship-text passes it |
-| SK-16 | Keep one version number per skill | agent | Fail a test when any file that states the version differs from it. | Build it from its spec. Blocked by SK-3 | A mismatched version fails the test suite |
 | SK-20 | Write commit messages that report what was done, what could not be done, what comes next and the version | agent | Typed commits such as `feat:` and `fix:`. The release-notes kit already sends commit messages to a `/commit-message` skill that this repo does not have yet. | Write a spec | The commit check rejects a message missing any of the four |
 | SK-27 | Measure each skill against no skill at all | agent | Run the train and dev cases with and without the skill, and tune its description so it starts when it should. Anthropic's open-source skill-creator already runs each case with and without the skill (`skills/skill-creator/SKILL.md:169-185` in anthropics/skills at e4bb5d9), and this repo uses it during development only, so users never need it. | Write a spec once ST-11 in the ship-text backlog has enough cases | A report shows each skill's score with and without it, and how often it started on the prompts that should start it, and a test fails if any published skill file depends on the benchmark tool |
 | SK-29 | Run every check on every push | agent | Lint, tests and a full-history secret scan, locally and in CI, because the repo will be public (v0.1 plan, step 8). | Add the workflow with the switch to public | A failing check blocks a merge |
