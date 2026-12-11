@@ -937,6 +937,24 @@ def test_run_poodle_shows_each_line_as_it_comes_after_what_was_printed_first(mon
     assert shown == [first, first + lines[0], first + b"".join(lines[:2])]
 
 
+@pytest.mark.parametrize(("name", "own_session"), [("nt", False), ("posix", True)])
+def test_run_poodle_starts_poodle_in_its_own_session_except_on_windows(
+    monkeypatch, tmp_path, name, own_session
+):
+    """Its own process group is what the kill stops elsewhere; taskkill needs none."""
+    seen = {}
+    process = FakeProcess([], 0, False, [])
+
+    def popen(cmd, **kwargs):
+        seen.update(kwargs)
+        return process
+
+    monkeypatch.setattr(mutate.subprocess, "Popen", popen)
+    monkeypatch.setattr(mutate.os, "name", name)
+    assert mutate.run_poodle(["poodle"], tmp_path, {}, 60) == (0, [])
+    assert seen["start_new_session"] is own_session
+
+
 def test_run_poodle_passes_bytes_through_that_are_not_utf_8(monkeypatch, tmp_path, capsysbinary):
     """poodle on Windows prints in the console's code page, not UTF-8."""
     lines = [b"caf\xe9\n", b"COMPLETED 1/2 FOUND 1 NOT FOUND 0 TIMEOUT 0 ERRORS 0\n"]
