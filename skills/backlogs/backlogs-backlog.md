@@ -10,7 +10,7 @@ Open work for the backlogs skill. Closed work is in [backlogs-archive.md](backlo
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: BL-44
+Next ID: BL-47
 
 ## In progress
 
@@ -28,6 +28,8 @@ Next ID: BL-44
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
+| BL-45 | Run the copyable backlog-check tests fast enough for a commit hook | agent | `skills/backlogs/scripts/test_check_backlog.py`, the file a repo copies beside `check_backlog.py`, takes about 68 s for 784 tests on Windows, because each test starts the script in its own process; the slowest single test takes 0.45 s. | Call the script's `main` in process, capturing its output and exit code, in every test that does not need a real process, and keep a few subprocess tests for the command-line entry | The copied-alone file runs in under 10 s on the machine that measured 68 s, its test count is unchanged, the copy-alone test in `test_kit_layout.py` still passes, and the PR gives the seconds per mutant per worker of a mutation run on `check_backlog.py` measured before and after the change, from about 100 s before |
+| BL-46 | Measure the tests of `check_backlog.py` with the mutation command | agent | `skills/backlogs/scripts/check_backlog.py` has had 25 PRs and no tool-run mutation measurement, since the command came later; only hand proofs exist, and they cover about 194 of its lines, leaving about 1,100 lines and 1,700 mutants unmeasured. A repo that copies the script is waiting on this measurement before it takes the copy. | After SK-54 and BL-45 merge, estimate the run time with the faster tests and get the maintainer's yes for a run that long, then run `scripts/mutation/mutate.py` on the whole file and kill each survivor with a test, or show why it is equivalent | The mutation command's report for `check_backlog.py` on main lists zero surviving mutants, apart from equivalents each named with its reason in the PR that adds the tests |
 | BL-16 | Bar a row whose Description promises more than its Done when | agent | SK-5 in the root backlog promised a version field and a format check on every push, but its Done when asked only for a one-command install, so when its PR merged a cold reader could argue the row was not done. The row bar has no rule against that gap. | Add the rule to the Row bar in `skills/backlogs/README.md`, in the rules block of `skills/backlogs/assets/project-backlog.md` and in the row bar of `skills/backlogs/HOW-TO-START.md`: a Description may not promise more than its Done when checks, and the rest is split into named rows | A test fails if the row bar line in `skills/backlogs/README.md`, `skills/backlogs/assets/project-backlog.md` or `skills/backlogs/HOW-TO-START.md` lacks the rule; it fails today |
 | BL-1 | Make the backlogs kit agree with itself on columns | agent | Its rules say every open table has the same columns, but its Blocked table adds a Since column. | Reword the rule or the template so they match | The rule and the template say the same thing |
 | BL-3 | Name no hosted tracker product in the backlogs skill's description | agent | The `description` in `skills/backlogs/SKILL.md` names one product where "another tracker" says the same thing. | Reword the description | The description names no tracker product |
