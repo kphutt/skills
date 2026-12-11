@@ -18,6 +18,18 @@ It needs uv. The first run builds a virtualenv in .mutation/ from requirements.t
 package pinned by hash and installed from wheels only. poodle runs each mutant in its own
 copy of a temporary checkout, so the working tree is never mutated. poodle's docs:
 https://poodle.readthedocs.io/en/main/
+
+By default the tests run in that virtualenv too, so they can import only the standard
+library, pytest and the repo's own files. A repo whose tests need their own packages names
+its own interpreter with --python, which must be able to import pytest. In a uv workspace:
+
+    uv sync --all-packages
+    python scripts/mutation/mutate.py app/src/pkg/m.py --tests app/tests --python .venv/bin/python
+
+The tests then run with that interpreter. Its environment may hold the repo's own packages
+installed in editable mode, which point at the working tree, not at poodle's copy. So each
+test run puts the folder the mutated file imports from first on the import path, and fails
+as not caught when the tests loaded the file from anywhere outside poodle's copy.
 """
 
 from __future__ import annotations
@@ -32,7 +44,7 @@ import subprocess
 import sys
 import tempfile
 from copy import deepcopy
-from pathlib import Path, PurePath, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 LOCK = HERE / "requirements.txt"
@@ -110,8 +122,22 @@ def only_lines(lines: list[int]):
     return functools.partial(keep_changed, tuple(sorted(lines)))
 
 
+def import_root(module: str, tree: Path) -> str:
+    """The folder Python imports `module` from: the first folder up with no __init__.py."""
+    folder = PurePosixPath(module).parent
+    while folder.name and (tree / folder / "__init__.py").is_file():
+        folder = folder.parent
+    return folder.as_posix()
+
+
 def config_text(
-    module: str, tests: str, python: PurePath, lines: set[int], out: PurePath, own: PurePath
+    module: str,
+    tests: str,
+    python: PurePath,
+    lines: set[int],
+    out: PurePath,
+    own: PurePath,
+    root: str,
 ) -> str:
     """poodle's config, a Python file it imports from the folder it runs in.
 
@@ -119,10 +145,12 @@ def config_text(
     and script paths are written with forward slashes, which Windows also accepts. Every
     setting poodle would otherwise read from the checkout's poodle.toml or pyproject.toml
     comes from `own`, a folder only this command writes: an empty config file there, and
-    the folder poodle deletes and refills with its copies.
+    the folder poodle deletes and refills with its copies. `root` is the folder, inside
+    poodle's copy, that pytest_verdict.py puts first on the import path.
     """
     paths = [f'"{python.as_posix()}"', f'"{VERDICT.as_posix()}"']
     command = " ".join([*paths, *PYTEST_ARGS, tests])
+    env = {"MUTATE_MODULE": module, "MUTATE_IMPORT_ROOT": root}
     return (
         "import sys\n"
         f"sys.path.insert(0, {json.dumps(HERE.as_posix())})\n"
@@ -137,7 +165,8 @@ def config_text(
         f"only_files = [{json.dumps(module)}]\n"
         'skip_mutators = ["all"]\n'
         f"add_mutators = [only_lines({sorted(lines)!r})]\n"
-        f'runner_opts = {{"command_line": {json.dumps(command)}}}\n'
+        f'runner_opts = {{"command_line": {json.dumps(command)}, '
+        f'"command_line_env": {json.dumps(env)}}}\n'
         'reporters = ["json"]\n'
         f'reporter_opts = {{"json_report_file": {json.dumps(out.as_posix())}, '
         '"json_report_found": True, "json_report_not_found": True}\n'
@@ -173,7 +202,20 @@ def report(results: dict, module: str, lines: set[int]) -> int:
     return 1 if problems else 0
 
 
-def run(module: str, tests: str, base: str) -> int:
+def target_python(python: str, env: dict[str, str]) -> Path | None:
+    """The interpreter --python names, or None after saying why it cannot run the tests."""
+    path = Path(python).absolute()
+    if not path.is_file():
+        print(f"no such interpreter: {python}")
+        return None
+    check = [str(path), "-c", "import pytest"]
+    if subprocess.run(check, env=env, capture_output=True).returncode:
+        print(f"{python} cannot import pytest; install pytest in that environment")
+        return None
+    return path
+
+
+def run(module: str, tests: str, base: str, python: str | None = None) -> int:
     for path in (module, tests):
         if not PLAIN_PATH.fullmatch(path):
             print(f"path has a character this command refuses: {path}")
@@ -198,9 +240,13 @@ def run(module: str, tests: str, base: str) -> int:
         print(f"{module} has a nomut or 'pragma: no mutate' comment, which would hide mutants")
         return 1
     print(f"mutating lines {sorted(lines)} of {module}")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    tester = target_python(python, env) if python else None
+    if python and not tester:
+        return 1
     venv = ensure_venv(root)
-    python = venv_bin(venv, "python")
-    for path in (python, VERDICT):
+    tester = tester or venv_bin(venv, "python")
+    for path in (tester, VERDICT):
         if UNSAFE_IN_COMMAND.search(path.as_posix()):
             print(f"path has a character poodle's test command would misread: {path}")
             return 1
@@ -214,10 +260,10 @@ def run(module: str, tests: str, base: str) -> int:
             if any((tree / name).exists() for name in ("poodle_config.py", "poodle_config")):
                 print("the checkout has its own poodle_config, which poodle would import")
                 return 1
-            config = config_text(module, tests, python, lines, out, own)
+            imports = import_root(module, tree)
+            config = config_text(module, tests, tester, lines, out, own, imports)
             with open(tree / "poodle_config.py", "x", encoding="utf-8") as file:
                 file.write(config)
-            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
             poodle = [str(venv_bin(venv, "poodle"))]
             try:
                 code = subprocess.run(poodle, cwd=tree, env=env, timeout=TIMEOUT_SECONDS).returncode
@@ -241,9 +287,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("module", help="the Python file to mutate, relative to the repo root")
     parser.add_argument("--tests", help="the test folder or file (default: the file's folder)")
     parser.add_argument("--base", default="origin/main", help="the ref to diff against")
+    parser.add_argument(
+        "--python", help="the interpreter to run the tests with (default: the command's own)"
+    )
     args = parser.parse_args(argv)
     tests = Path(args.tests).as_posix() if args.tests else Path(args.module).parent.as_posix()
-    return run(Path(args.module).as_posix(), tests, args.base)
+    return run(Path(args.module).as_posix(), tests, args.base, args.python)
 
 
 if __name__ == "__main__":
