@@ -42,5 +42,4 @@ Each step names the row it comes from: an `SK-` row in the [root backlog](../../
 
 ## Open questions
 
-- Which AI tools load the shared skill format today? Step 2 answers this, and the README lists only the ones that were tested.
 - Should the proof step (ST-5) be in v0.1 instead? It needs a formal design and a build first. Leaving it out means v0.1 can ship sooner and proves the install layout that later skills reuse.
