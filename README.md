@@ -22,7 +22,16 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 ## Quick start
 
 1. Open the skill's `README.md` and read the rules.
-2. To use it with an AI tool, give the tool the skill's folder, or copy the folder into the place your tool loads skills from. One-command install is not built yet.
+2. To use it with an AI tool, copy the skill's folder into your project's skills folder. Run one of these from your project's root, with this repo cloned next to it at `../skills`:
+
+```sh
+# Claude Code
+mkdir -p .claude/skills && cp -r ../skills/skills/readme-format .claude/skills/
+# Codex CLI
+mkdir -p .agents/skills && cp -r ../skills/skills/readme-format .agents/skills/
+```
+
+Start a new session in your project. Asked which skills it has, the tool lists `readme-format`. Swap in any other skill's folder name the same way.
 
 To check this repo's own backlogs:
 
@@ -35,7 +44,7 @@ Expected output ends with `all clean` and the command exits 0.
 ## Known limits
 
 - No skill has been measured against working without it yet. Treat each as a draft.
-- There is no installer and no list of tested AI tools yet.
+- Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
 - ship-text, a review loop for public text, is not in the repo yet. Its [release plan](docs/plans/ship-text-v0.1-release.md) is.
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
