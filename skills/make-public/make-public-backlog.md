@@ -10,7 +10,7 @@ Open work for the make-public skill. Closed work is in [make-public-archive.md](
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: MP-3
+Next ID: MP-4
 
 ## In progress
 
@@ -28,6 +28,7 @@ Next ID: MP-3
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
+| MP-3 | Read the private terms file the way the commit gate does | agent | `public_readiness.py` reads `--words` as plain UTF-8 and keeps a leading byte order mark, which the commit gate strips. The first term then never matches, and the scrub reads as clean. | Read the file as `utf-8-sig` in `load_words`, and add a test | A test in `test_public_readiness.py` gives a terms file that starts with a byte order mark and expects its first term found; it fails today |
 | MP-1 | Reword make-public's license text as advice to the reader | agent | "The choice is still open" reads as if the kit's author has not decided, when the kit means the reader should pick. | Reword the three places it appears: `skills/make-public/README.md` lines 38 and 292, and `skills/make-public/assets/make-public-backlog.md` line 14 | The LICENSE component, "Choosing the license" and the license row in `assets/make-public-backlog.md` each tell the reader to pick one and record why |
 | MP-2 | Fold the fixes from make-public's first real run into the kit | agent | Running the kit on this repo showed missing steps and wrong Done when lines in its README and its backlog rows. The list is in the Done when. | Apply them, with the Commit gate component describing `skills/make-public/scripts/commit_gate.py` | The kit has a Commit gate and a Repository page component; the tracker-ID scrub says to list real prefixes, not a generic pattern; with history kept, a scrub closes when every remaining finding is history-only and accepted; the employer-name row's Who is `maintainer`; rows the repo already meets go straight to the archive; and the going-public checklist stays out of the repository |
 
