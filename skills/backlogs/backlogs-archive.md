@@ -5,6 +5,7 @@ Closed work, newest first. Open work is in [backlogs-backlog.md](backlogs-backlo
 
 | # | Closed | Item | What wrapped up | Shipped in |
 |---|---|---|---|---|
+| <a id="bl-15"></a>BL-15 | 2026-12-10 | Make a cold reader able to start the top row, and check what a script can see | HOW-TO-START has a resume test, and `check_backlog.py` fails a top In progress row with no PR or no condition in its Next step, and a top Ready to build row with no PR, path or link. A follow-up fix, [#67](https://github.com/kphutt/skills/pull/67) ([7a2a16e](https://github.com/kphutt/skills/commit/7a2a16eecf5d63dfab6f7f26f5096ee834b7444f)), stopped a prose slash such as "and/or" from counting as a path. | [#65](https://github.com/kphutt/skills/pull/65) ([1fb2878](https://github.com/kphutt/skills/commit/1fb2878b5d2519cc84b2b6ea790ba23c9d34d5db)) |
 | <a id="bl-2"></a>BL-2 | 2026-11-28 | Use `<PREFIX>` for every example ID in the backlogs kit | HOW-TO-START's example now uses `<PREFIX>`, and a test project name is now a neutral one. | [#27](https://github.com/kphutt/skills/pull/27) ([ec4473e](https://github.com/kphutt/skills/commit/ec4473e13f3fd1ab969871527f25da3a93dff9de)) |
 
 <!-- sample
