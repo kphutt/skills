@@ -54,9 +54,9 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 
 ## Failure modes and how each is caught
 
-1. **Splitting a change to land it in T0.** The diff is measured against the default branch, so a stack is judged on its whole change, and T0 paths cannot hold code. A split only works if the risky part sits in a T0-looking file, which is failure 2. A weekly replay also classifies the combined diff of each repo's T0 merges from the last 7 days, and alerts on anything above T0.
+1. **Splitting a change to land it in T0.** The diff is measured against the default branch, so a stack is judged on its whole change, and T0 paths cannot hold code. A split only works if the risky part sits in a T0-looking file, which is failure 2. A weekly replay also classifies the combined diff of each repo's T0 merges from the last 7 days, and alerts on anything above T0. The weekly cadence and the 7-day window are starting values for SK-47 to calibrate.
 2. **A mis-tiered file**, such as a markdown file a script parses or a prompt a routine reads. Caught by the T0 allowlist and its exclusions, by a hand check in SK-46, and in SK-47 by tracing every `fix:` PR to the tier of the PR it repairs. A T0 cause is a map bug, fixed through a T2 PR.
-3. **Drift.** The map goes stale as folders and tools appear. Each record carries `map_version` and its unmatched-path count. A map check fails when a T2 pattern matches no file in the repo, so a renamed or missing part fails rather than being skipped. A monthly replay re-tiers the last 30 merges with the current map and lists each whose tier changed.
+3. **Drift.** The map goes stale as folders and tools appear. Each record carries `map_version` and its unmatched-path count. A map check fails when a T2 pattern matches no file in the repo, so a renamed or missing part fails rather than being skipped. A monthly replay re-tiers the last 30 merges with the current map and lists each whose tier changed. The monthly cadence and the 30 merges are starting values for SK-47 to calibrate.
 4. **Self-tiering.** Covered by Must never.
 5. **A classifier bug.** Tests and a mutation run, as for any code, and an error fails closed to T2.
 
@@ -79,7 +79,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - A hand check by the maintainer or a separate review agent marks each record that looks wrong, and the misses are counted.
 
 **SK-47, did the tier predict the outcome?** Pull the data with `gh pr list --state merged --json number,title,mergedAt,headRefOid,files,author` and the GraphQL `reviewThreads` field, reusing an existing parser of the reviewer's posts where one exists.
-- Rounds: full reviews per PR. Findings: reviewer threads by severity, and behaviour versus prose. Fix PRs: each `fix:` PR is linked to the PR it repairs, by the PR or issue it cites, or else by the same files changed within 14 days.
+- Rounds: full reviews per PR. Findings: reviewer threads by severity, and behaviour versus prose. Fix PRs: each `fix:` PR is linked to the PR it repairs, by the PR or issue it cites, or else by the same files changed within 14 days. The 14 days is a starting value for SK-47 to calibrate.
 - The plan is committed before the data is read. Tiers "predict" when T0 has no high-severity behaviour findings and no traced `fix:` PR, and the `fix:` rate rises from T0 to T1 to T2.
 - Each tier needs at least 8 PRs, a starting value. A tier that falls short gets a Deferred result, not a verdict. Any T0 miss blocks lightening T0 in SK-48.
 - The result is a table of median rounds, findings and fix rate per tier.
