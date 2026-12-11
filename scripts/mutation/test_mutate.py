@@ -902,9 +902,19 @@ def test_run_removes_its_checkout_when_git_cannot_say_where_it_registered_it(
             return REAL_RUN(cmd, **kwargs)
 
         monkeypatch.setattr(mutate.subprocess, "run", git_fails)
+    removed = []
+    real_rmtree = shutil.rmtree
+
+    def rmtree(path, *args, **kwargs):
+        removed.append(path)
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
     with pytest.raises(subprocess.CalledProcessError):
         mutate.run(MOD, "pkg", "main")
     assert h.poodle.calls == []
+    # With no registration folder read, nothing but the temporary folder is removed by hand.
+    assert [Path(x).name.startswith("mutate-") for x in removed] == [True]
     if not remove_fails:
         only_the_repo_is_left(repo, h)
 
