@@ -348,8 +348,12 @@ def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
     out = " ".join(capsys.readouterr().out.split())
     assert "Mutation-test the lines a branch changed in one Python file, with poodle." in out
     assert "poodle.readthedocs.io" not in out
-    assert "the Python file to mutate, relative to the repo root" in out
-    assert "the test folder or file (default: the file's folder)" in out
+    assert out.endswith(
+        "module the Python file to mutate, relative to the repo root "
+        "options: -h, --help show this help message and exit "
+        "--tests TESTS the test folder or file (default: the file's folder) "
+        "--base BASE the ref to diff against"
+    )
     assert "the ref to diff against" in out
 
 
@@ -420,6 +424,8 @@ def git_in(cwd, *args):
 @pytest.fixture
 def clean_git(tmp_path, monkeypatch):
     """Keep the user's git config, hooks and identity out of the throwaway repos."""
+    for name in [k for k in os.environ if k.startswith("GIT_")]:
+        monkeypatch.delenv(name)
     (tmp_path / "gitconfig").write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -678,10 +684,11 @@ def test_run_diffs_from_the_fork_point_not_the_base_tip(h, capsys):
     repo = h.repo()
     git_in(repo, "checkout", "-q", "main")
     (repo / "pkg" / "extra.py").write_text("Z = 1\n", encoding="utf-8")
-    (repo / MOD).write_text(BASE_TEXT + "D = 5\n", encoding="utf-8")
+    (repo / MOD).write_text("A = 9\nB = 2\n", encoding="utf-8")
     git_in(repo, "add", "-A")
     git_in(repo, "commit", "-qm", "main moves on")
     git_in(repo, "checkout", "-q", "feat")
+    # Against main's tip, line 1 differs too: [1, 2, 3].
     assert mutate.run(MOD, "pkg", "main") == 0
     assert capsys.readouterr().out.startswith("mutating lines [2, 3] of pkg/mod.py\n")
 
@@ -728,18 +735,10 @@ def test_run_refuses_a_verdict_script_path_poodle_would_misread(h, capsys, monke
 @pytest.mark.parametrize("name", ["poodle_config.py", "poodle_config/__init__.py"])
 def test_run_refuses_a_checkout_with_its_own_poodle_config(h, capsys, name):
     repo = h.repo(feat_files={name: "x = 1\n"})
+    (repo / name).unlink()  # only HEAD, and so only the temporary checkout, has it
     assert mutate.run(MOD, "pkg", "main") == 1
     assert capsys.readouterr().out.splitlines()[1:] == [
         "the checkout has its own poodle_config, which poodle would import"
     ]
     assert h.poodle.calls == []
     only_the_repo_is_left(repo, h)
-
-
-def test_main_help_names_each_argument(capsys):
-    with pytest.raises(SystemExit):
-        mutate.main(["--help"])
-    out = " ".join(capsys.readouterr().out.split())
-    assert "the Python file to mutate, relative to the repo root" in out
-    assert "the test folder or file (default: the file's folder)" in out
-    assert "the ref to diff against" in out
