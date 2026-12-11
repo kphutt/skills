@@ -35,7 +35,7 @@ def test_script_tests_pass_when_copied_alone_with_the_script(tmp_path):
         cmd, cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=False
     )
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
-    assert [p.name for p in tmp_path.iterdir() if p.suffix == ".py"] == [
+    assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".py") == [
         "check_backlog.py",
         "test_check_backlog.py",
     ]
