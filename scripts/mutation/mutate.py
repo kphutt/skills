@@ -44,6 +44,8 @@ PYTEST_ARGS = ["-x", "-q", "-p", "no:cacheprovider"]
 # tests path a pytest option. Such paths are refused.
 PLAIN_PATH = re.compile(r"[\w.][\w./-]*")
 UNSAFE_IN_COMMAND = re.compile(r"[\s\"'{}]")
+# A git pathspec that leaves out the bytecode caches Python writes on import.
+NOT_CACHE = ":(exclude,glob)**/__pycache__/**"
 # poodle drops mutants on lines with these comments after mutate.py picks them, which
 # would leave a changed line untested and still pass. A file with one is refused.
 NO_MUTATE = re.compile(r"#\s*(nomut|pragma:\s*no mutate)", re.I)
@@ -181,7 +183,8 @@ def run(module: str, tests: str, base: str) -> int:
         if not (root / path).exists():
             print(f"no such path: {path}")
             return 1
-    if git("status", "--porcelain", "--", module, tests, cwd=root):
+    # Importing the code writes __pycache__/ next to it; those caches are not a change.
+    if git("status", "--porcelain", "--", module, tests, NOT_CACHE, cwd=root):
         print(f"{module} or {tests} has uncommitted changes; commit them first")
         return 1
     fork = git("merge-base", base, "HEAD", cwd=root)

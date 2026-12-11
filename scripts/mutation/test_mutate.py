@@ -426,7 +426,10 @@ def clean_git(tmp_path, monkeypatch):
     """Keep the user's git config, hooks and identity out of the throwaway repos."""
     for name in [k for k in os.environ if k.startswith("GIT_")]:
         monkeypatch.delenv(name)
-    (tmp_path / "gitconfig").write_text("", encoding="utf-8")
+    # An empty excludes file too, so the user's global ignore list can't hide a test's files.
+    (tmp_path / "ignore").write_text("", encoding="utf-8")
+    excludes = (tmp_path / "ignore").as_posix()
+    (tmp_path / "gitconfig").write_text(f"[core]\n\texcludesFile = {excludes}\n", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for who in ("AUTHOR", "COMMITTER"):
@@ -742,3 +745,22 @@ def test_run_refuses_a_checkout_with_its_own_poodle_config(h, capsys, name):
     ]
     assert h.poodle.calls == []
     only_the_repo_is_left(repo, h)
+
+
+def test_run_ignores_bytecode_caches_left_by_running_the_tests(h, capsys):
+    repo = h.repo()
+    for folder in ("pkg/__pycache__", "pkg/sub/__pycache__"):
+        (repo / folder).mkdir(parents=True)
+        (repo / folder / "mod.cpython-313.pyc").write_bytes(b"x")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out.startswith("mutating lines [2, 3] of pkg/mod.py\n")
+
+
+def test_run_still_refuses_an_untracked_file_beside_the_caches(h, capsys):
+    repo = h.repo()
+    (repo / "pkg" / "__pycache__").mkdir()
+    (repo / "pkg" / "__pycache__" / "mod.cpython-313.pyc").write_bytes(b"x")
+    (repo / "pkg" / "test_new.py").write_text("def test_y():\n    pass\n", encoding="utf-8")
+    assert mutate.run(MOD, "pkg", "main") == 1
+    out = capsys.readouterr().out
+    assert out == "pkg/mod.py or pkg has uncommitted changes; commit them first\n"
