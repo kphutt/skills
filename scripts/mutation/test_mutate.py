@@ -128,7 +128,7 @@ def test_config_text_is_a_config_poodle_reads(tmp_path):
     python = PureWindowsPath("C:\\venv\\Scripts\\python.exe")
     out = PureWindowsPath("C:\\my tmp\\p.json")
     own = PureWindowsPath("C:\\own")
-    text = mutate.config_text("s/x.py", "s/t", python, {5, 3}, out, own)
+    text = mutate.config_text("s/x.py", "s/t", python, {5, 3}, out, own, "s")
     namespace = {}
     exec(compile(text, "poodle_config.py", "exec"), namespace)
     assert namespace["config_file"] == "C:/own/empty.toml"
@@ -146,6 +146,11 @@ def test_config_text_is_a_config_poodle_reads(tmp_path):
         *mutate.PYTEST_ARGS,
         "s/t",
     ]
+    assert namespace["runner_opts"]["command_line_env"] == {
+        "MUTATE_MODULE": "s/x.py",
+        "MUTATE_IMPORT_ROOT": "s",
+    }
+    assert set(namespace["runner_opts"]) == {"command_line", "command_line_env"}
     assert namespace["reporters"] == ["json"]
     assert namespace["reporter_opts"] == {
         "json_report_file": "C:/my tmp/p.json",
@@ -162,11 +167,104 @@ def test_verdict_counts_only_a_failing_or_stopped_test_run_as_caught(code, statu
 
 def test_verdict_script_runs_as_a_command(tmp_path):
     command = [sys.executable, str(mutate.VERDICT), "-q", "-p", "no:cacheprovider", "."]
-    assert subprocess.run(command, cwd=tmp_path, capture_output=True).returncode == 3
+    env = {**os.environ, "MUTATE_MODULE": "m.py", "MUTATE_IMPORT_ROOT": "."}
+
+    def status():
+        return subprocess.run(command, cwd=tmp_path, env=env, capture_output=True).returncode
+
+    assert status() == 3
     (tmp_path / "test_ok.py").write_text("def test_ok():\n    assert True\n", "utf-8")
-    assert subprocess.run(command, cwd=tmp_path, capture_output=True).returncode == 0
+    assert status() == 0
     (tmp_path / "test_bad.py").write_text("def test_bad():\n    assert False\n", "utf-8")
-    assert subprocess.run(command, cwd=tmp_path, capture_output=True).returncode == 1
+    assert status() == 1
+
+
+def test_verdict_script_fails_when_the_tests_load_the_file_from_outside_its_copy(tmp_path):
+    """An editable install points at the working tree; its unmutated file must not pass."""
+    tree, copy = tmp_path / "tree", tmp_path / "copy"
+    for folder in (tree / "src" / "pkg", copy / "src" / "pkg", copy / "tests"):
+        folder.mkdir(parents=True)
+    (tree / "src" / "pkg" / "__init__.py").write_text("", "utf-8")
+    (tree / "src" / "pkg" / "mod.py").write_text("X = 1\n", "utf-8")
+    (copy / "src" / "pkg" / "__init__.py").write_text("", "utf-8")
+    (copy / "src" / "pkg" / "mod.py").write_text("X = 2\n", "utf-8")
+    test = "from pkg.mod import X\n\n\ndef test_x():\n    assert X == 1\n"
+    (copy / "tests" / "test_mod.py").write_text(test, "utf-8")
+    command = [sys.executable, str(mutate.VERDICT), "-q", "-p", "no:cacheprovider", "tests"]
+    env = {**os.environ, "MUTATE_MODULE": "src/pkg/mod.py", "PYTHONPATH": str(tree / "src")}
+
+    def run(root):
+        done = subprocess.run(
+            command,
+            cwd=copy,
+            env={**env, "MUTATE_IMPORT_ROOT": root},
+            capture_output=True,
+            text=True,
+        )
+        return done.returncode, done.stdout
+
+    # The copy's folder goes first on the import path, so the test sees the mutant and fails.
+    assert run("src")[0] == 1
+    # With the copy's folder left out, the test imports the tree's file and passes, which
+    # would hide the mutant: the verdict names the file and counts the run as not caught.
+    code, out = run("tests")
+    assert code == 3
+    outside = str((tree / "src" / "pkg" / "mod.py").resolve())
+    assert f"the tests loaded src/pkg/mod.py from outside poodle's copy: [{outside!r}]" in out
+
+
+@pytest.mark.parametrize("unset", ["MUTATE_MODULE", "MUTATE_IMPORT_ROOT"])
+def test_verdict_refuses_to_run_without_the_paths_it_checks(monkeypatch, capsys, unset):
+    monkeypatch.setenv("MUTATE_MODULE", "m.py")
+    monkeypatch.setenv("MUTATE_IMPORT_ROOT", ".")
+    monkeypatch.delenv(unset)
+    monkeypatch.setattr(pytest, "main", lambda args: pytest.fail("ran pytest"))
+    assert pytest_verdict.main(["x"]) == 3
+    assert capsys.readouterr().out == (
+        "MUTATE_MODULE and MUTATE_IMPORT_ROOT must be set: not a test failure\n"
+    )
+
+
+def test_verdict_puts_the_import_root_in_the_copy_first(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setenv("MUTATE_MODULE", "a/b/m.py")
+    monkeypatch.setenv("MUTATE_IMPORT_ROOT", "a/b")
+    seen = []
+    monkeypatch.setattr(pytest, "main", lambda args: seen.append(sys.path[0]) or 0)
+    assert pytest_verdict.main([]) == 0
+    assert seen == [str(tmp_path.resolve() / "a" / "b")]
+
+
+def test_loaded_outside_matches_the_whole_path_ending_and_only_outside_the_copy(
+    tmp_path, monkeypatch
+):
+    copy = tmp_path / "copy"
+    files = {
+        "in": copy / "a" / "m.py",
+        "out": tmp_path / "tree" / "a" / "m.py",
+        "other": tmp_path / "tree" / "b" / "m.py",
+        "longer": tmp_path / "tree" / "xa" / "m.py",
+    }
+    fakes = {name: types.SimpleNamespace(__file__=str(path)) for name, path in files.items()}
+    fakes["none"] = types.SimpleNamespace(__file__=None)
+    fakes["missing"] = types.SimpleNamespace()
+    monkeypatch.setattr(sys, "modules", fakes)
+    assert pytest_verdict.loaded_outside("a/m.py", copy.resolve()) == [str(files["out"].resolve())]
+
+
+def test_loaded_outside_leaves_out_the_verdict_script_itself(tmp_path, monkeypatch):
+    """When the file under test is pytest_verdict.py, the copy that runs the tests is not it."""
+    own = Path(pytest_verdict.__file__)
+    twin = tmp_path / "tree" / own.parent.name / own.name
+    fakes = {"me": types.SimpleNamespace(__file__=str(own))}
+    fakes["twin"] = types.SimpleNamespace(__file__=str(twin))
+    fakes["again"] = types.SimpleNamespace(__file__=str(twin))
+    monkeypatch.setattr(sys, "modules", fakes)
+    module = f"{own.parent.name}/{own.name}"
+    assert pytest_verdict.loaded_outside(module, (tmp_path / "copy").resolve()) == [
+        str(twin.resolve())
+    ]
 
 
 def test_venv_bin_names_the_platform_path(monkeypatch):
@@ -269,7 +367,7 @@ def test_only_lines_drops_a_mutant_that_ends_before_a_changed_line(monkeypatch):
 
 def test_config_text_puts_this_folder_first_on_the_import_path(monkeypatch):
     monkeypatch.setattr(sys, "path", list(sys.path))
-    text = mutate.config_text("s/x.py", "s/t", Path("p"), {1}, Path("o.json"), Path("own"))
+    text = mutate.config_text("s/x.py", "s/t", Path("p"), {1}, Path("o.json"), Path("own"), ".")
     exec(compile(text, "poodle_config.py", "exec"), {})
     assert sys.path[0] == mutate.HERE.as_posix()
 
@@ -290,7 +388,11 @@ def test_verdict_prints_the_exact_not_caught_line(capsys):
 
 
 @pytest.mark.parametrize(("code", "status"), [(1, 1), (0, 0), (5, 3)])
-def test_verdict_script_hands_its_arguments_to_pytest(monkeypatch, code, status):
+def test_verdict_script_hands_its_arguments_to_pytest(monkeypatch, code, status, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setenv("MUTATE_MODULE", "m.py")
+    monkeypatch.setenv("MUTATE_IMPORT_ROOT", ".")
     seen = []
     monkeypatch.setattr(pytest, "main", lambda args: seen.append(args) or code)
     monkeypatch.setattr(sys, "argv", ["pytest_verdict.py", "-q", "x"])
@@ -325,10 +427,12 @@ def test_main_hands_its_arguments_to_run(monkeypatch):
     assert mutate.main(["pkg/mod.py"]) == 7
     assert mutate.main(["mod.py"]) == 7
     assert mutate.main(["pkg/mod.py", "--tests", "t/u", "--base", "dev"]) == 7
+    assert mutate.main(["pkg/mod.py", "--python", "v/python"]) == 7
     assert seen == [
-        ("pkg/mod.py", "pkg", "origin/main"),
-        ("mod.py", ".", "origin/main"),
-        ("pkg/mod.py", "t/u", "dev"),
+        ("pkg/mod.py", "pkg", "origin/main", None),
+        ("mod.py", ".", "origin/main", None),
+        ("pkg/mod.py", "t/u", "dev", None),
+        ("pkg/mod.py", "pkg", "origin/main", "v/python"),
     ]
 
 
@@ -337,7 +441,7 @@ def test_main_reads_sys_argv_when_given_no_arguments(monkeypatch):
     monkeypatch.setattr(mutate, "run", lambda *args: seen.append(args) or 0)
     monkeypatch.setattr(sys, "argv", ["mutate.py", "pkg/mod.py", "--base", "x"])
     assert mutate.main() == 0
-    assert seen == [("pkg/mod.py", "pkg", "x")]
+    assert seen == [("pkg/mod.py", "pkg", "x", None)]
 
 
 def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
@@ -352,7 +456,8 @@ def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
         "module the Python file to mutate, relative to the repo root "
         "options: -h, --help show this help message and exit "
         "--tests TESTS the test folder or file (default: the file's folder) "
-        "--base BASE the ref to diff against"
+        "--base BASE the ref to diff against "
+        "--python PYTHON the interpreter to run the tests with (default: the command's own)"
     )
     assert "the ref to diff against" in out
 
@@ -582,6 +687,10 @@ def test_run_passes_when_a_test_killed_every_mutant(h, capsys, monkeypatch):
         *mutate.PYTEST_ARGS,
         "pkg",
     ]
+    assert ns["runner_opts"]["command_line_env"] == {
+        "MUTATE_MODULE": MOD,
+        "MUTATE_IMPORT_ROOT": "pkg",
+    }
     assert not (repo / "poodle_config.py").exists()
     only_the_repo_is_left(repo, h)
 
@@ -764,3 +873,200 @@ def test_run_still_refuses_an_untracked_file_beside_the_caches(h, capsys):
     assert mutate.run(MOD, "pkg", "main") == 1
     out = capsys.readouterr().out
     assert out == "pkg/mod.py or pkg has uncommitted changes; commit them first\n"
+
+
+# ---- --python: the tests run with the target repo's own interpreter ----
+
+
+@pytest.mark.parametrize(
+    ("module", "packages", "root"),
+    [
+        ("core/src/pkg/sub/mod.py", ["core/src/pkg", "core/src/pkg/sub"], "core/src"),
+        ("core/src/pkg/sub/mod.py", ["core/src/pkg/sub"], "core/src/pkg"),
+        ("pkg/mod.py", ["pkg"], "."),
+        ("scripts/mod.py", [], "scripts"),
+        ("mod.py", [], "."),
+    ],
+)
+def test_import_root_is_the_first_folder_up_with_no_init(tmp_path, module, packages, root):
+    for folder in packages:
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+        (tmp_path / folder / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "core" / "src" / "__init__").mkdir(parents=True)  # a folder, not the file
+    assert mutate.import_root(module, tmp_path) == root
+
+
+def test_target_python_refuses_a_missing_interpreter(tmp_path, capsys):
+    assert mutate.target_python(str(tmp_path / "nope"), dict(os.environ)) is None
+    assert capsys.readouterr().out == f"no such interpreter: {tmp_path / 'nope'}\n"
+
+
+def test_target_python_refuses_an_interpreter_without_pytest(tmp_path, monkeypatch, capsys):
+    python = tmp_path / "python"
+    python.write_text("", encoding="utf-8")
+    calls = []
+
+    def fake(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        return types.SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(mutate.subprocess, "run", fake)
+    env = {"A": "1"}
+    assert mutate.target_python(str(python), env) is None
+    assert calls == [([str(python), "-c", "import pytest"], {"env": env, "capture_output": True})]
+    assert capsys.readouterr().out == (
+        f"{python} cannot import pytest; install pytest in that environment\n"
+    )
+
+
+def test_target_python_returns_the_absolute_path_of_one_that_imports_pytest(tmp_path, monkeypatch):
+    (tmp_path / "v").mkdir()
+    (tmp_path / "v" / "python").write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        mutate.subprocess, "run", lambda cmd, **kwargs: types.SimpleNamespace(returncode=0)
+    )
+    found = mutate.target_python("v/python", {})
+    assert found == tmp_path / "v" / "python"
+    assert found.is_absolute()
+
+
+def test_target_python_runs_a_real_interpreter(capsys):
+    assert mutate.target_python(sys.executable, dict(os.environ)) == Path(sys.executable)
+
+
+def test_run_tests_with_the_interpreter_python_names(h, capsys, monkeypatch):
+    repo = h.repo(base_files={"pkg/__init__.py": ""})
+    target = h.tmp / "target" / "python"
+    target.parent.mkdir()
+    target.write_text("", encoding="utf-8")
+    checked = []
+    monkeypatch.setattr(mutate, "target_python", lambda p, env: checked.append((p, env)) or target)
+    monkeypatch.setenv("PYTHONPATH", "/somewhere")
+    assert mutate.run(MOD, "pkg", "main", str(target)) == 0
+    assert capsys.readouterr().out == (
+        "mutating lines [2, 3] of pkg/mod.py\n2 killed, 0 not killed\n"
+    )
+    assert checked[0][0] == str(target) and "PYTHONPATH" not in checked[0][1]
+    ns = h.poodle.seen["ns"]
+    assert shlex.split(ns["runner_opts"]["command_line"])[0] == target.as_posix()
+    assert ns["runner_opts"]["command_line_env"] == {
+        "MUTATE_MODULE": MOD,
+        "MUTATE_IMPORT_ROOT": ".",
+    }
+    # poodle itself still runs from the command's own virtualenv
+    assert h.poodle.seen["cmd"] == [str(mutate.venv_bin(h.venv, "poodle"))]
+    assert os.path.samefile(h.roots[0], repo)
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_stops_when_the_interpreter_python_names_cannot_run_the_tests(h, capsys):
+    repo = h.repo()
+    assert mutate.run(MOD, "pkg", "main", str(h.tmp / "nope")) == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [f"no such interpreter: {h.tmp / 'nope'}"]
+    assert h.poodle.calls == [] and h.roots == []
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_refuses_a_target_interpreter_path_poodle_would_misread(h, capsys, monkeypatch):
+    h.repo()
+    spaced = h.tmp / "a b" / "python"
+    monkeypatch.setattr(mutate, "target_python", lambda p, env: spaced)
+    assert mutate.run(MOD, "pkg", "main", str(spaced)) == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        f"path has a character poodle's test command would misread: {spaced}"
+    ]
+    assert h.poodle.calls == []
+
+
+# ---- end to end: real poodle on a uv workspace whose tests need its own packages ----
+
+WORKSPACE = {
+    ".gitignore": ".venv/\nuv.lock\n",
+    "pyproject.toml": '[tool.uv.workspace]\nmembers = ["lib", "app"]\n',
+    "lib/pyproject.toml": (
+        '[project]\nname = "fixturelib"\nversion = "0.1.0"\nrequires-python = ">=3.13"\n'
+        'dependencies = []\n\n[build-system]\nrequires = ["uv_build>=0.9,<1"]\n'
+        'build-backend = "uv_build"\n'
+    ),
+    "app/pyproject.toml": (
+        '[project]\nname = "fixapp"\nversion = "0.1.0"\nrequires-python = ">=3.13"\n'
+        'dependencies = ["fixturelib"]\n\n[tool.uv.sources]\nfixturelib = { workspace = true }\n'
+        '\n[build-system]\nrequires = ["uv_build>=0.9,<1"]\nbuild-backend = "uv_build"\n'
+    ),
+    "lib/src/fixturelib/__init__.py": "SCALE = 10\n",
+    "app/src/fixapp/__init__.py": "",
+    "app/src/fixapp/calc.py": "from fixturelib import SCALE\n\n\ndef scaled(x):\n    return x\n",
+    "app/tests/test_calc.py": (
+        "from fixapp.calc import scaled\n\n\ndef test_scaled():\n    assert scaled(2) == 20\n"
+    ),
+}
+CALC = "app/src/fixapp/calc.py"
+
+
+@pytest.fixture(scope="module")
+def workspace(tmp_path_factory):
+    """A uv workspace: app's tests import fixturelib, a package only its own .venv holds."""
+    if shutil.which("uv") is None:
+        pytest.fail("these tests need uv on PATH, as the command does")
+    repo = tmp_path_factory.mktemp("ws") / "repo"
+    repo.mkdir()
+    isolated = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    gitconfig = repo.parent / "gitconfig"
+    gitconfig.write_text("", encoding="utf-8")
+    isolated |= {"GIT_CONFIG_GLOBAL": str(gitconfig), "GIT_CONFIG_NOSYSTEM": "1"}
+    isolated |= {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+    isolated |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    isolated.pop("PYTHONPATH", None)
+
+    def sh(*cmd):
+        REAL_RUN(cmd, cwd=repo, env=isolated, check=True, capture_output=True)
+
+    def commit(files, message):
+        for name, text in files.items():
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text(text, encoding="utf-8", newline="")
+        sh("git", "add", "-A")
+        sh("git", "commit", "-q", "-m", message)
+
+    sh("git", "init", "-q", "-b", "main")
+    commit(WORKSPACE, "base")
+    sh("git", "checkout", "-q", "-b", "feat")
+    commit({CALC: WORKSPACE[CALC].replace("return x\n", "return x * SCALE\n")}, "scale")
+    # The workspace's own environment: its two packages, editable, plus pytest from the
+    # command's lock. --offline: uv builds the members with its own backend, and no index
+    # is read.
+    sh("uv", "sync", "--all-packages", "--offline", "--quiet", "--python", mutate.PYTHON)
+    python = mutate.venv_bin(repo / ".venv", "python")
+    install = ["uv", "pip", "install", "--quiet", "--python", str(python), "--require-hashes"]
+    sh(*install, "--only-binary", ":all:", "--no-deps", "-r", str(mutate.LOCK))
+    return types.SimpleNamespace(repo=repo, python=python, env=isolated)
+
+
+def mutate_in(ws, *args):
+    command = [sys.executable, str(mutate.HERE / "mutate.py"), CALC, "--tests", "app/tests"]
+    command += ["--base", "main", *args]
+    done = REAL_RUN(command, cwd=ws.repo, env=ws.env, capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+def test_end_to_end_the_workspace_python_runs_tests_that_import_its_own_packages(workspace):
+    assert REAL_RUN([str(workspace.python), "-c", "import fixturelib"]).returncode == 0
+    code, out = mutate_in(workspace, "--python", str(workspace.python))
+    assert code == 0, out
+    assert "mutating lines [5] of app/src/fixapp/calc.py" in out
+    assert out.rstrip().endswith("killed, 0 not killed")
+    killed_count = int(out.rstrip().splitlines()[-1].split()[0])
+    assert killed_count > 0
+
+
+def test_end_to_end_the_command_s_own_virtualenv_cannot_import_the_workspace_package(
+    workspace,
+):
+    code, out = mutate_in(workspace)
+    assert code == 1, out
+    assert "Clean Run Failed" in out
+    assert out.endswith("poodle exited 3: the tests failed with no mutant, or it broke\n")
+    own = mutate.venv_bin(workspace.repo / ".mutation" / "venv", "python")
+    check = REAL_RUN([str(own), "-c", "import fixturelib"], capture_output=True, text=True)
+    assert "No module named 'fixturelib'" in check.stderr
