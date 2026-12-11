@@ -253,6 +253,20 @@ def test_loaded_outside_matches_the_whole_path_ending_and_only_outside_the_copy(
     assert pytest_verdict.loaded_outside("a/m.py", copy.resolve()) == [str(files["out"].resolve())]
 
 
+def test_loaded_outside_leaves_out_the_verdict_script_itself(tmp_path, monkeypatch):
+    """When the file under test is pytest_verdict.py, the copy that runs the tests is not it."""
+    own = Path(pytest_verdict.__file__)
+    twin = tmp_path / "tree" / own.parent.name / own.name
+    fakes = {"me": types.SimpleNamespace(__file__=str(own))}
+    fakes["twin"] = types.SimpleNamespace(__file__=str(twin))
+    fakes["again"] = types.SimpleNamespace(__file__=str(twin))
+    monkeypatch.setattr(sys, "modules", fakes)
+    module = f"{own.parent.name}/{own.name}"
+    assert pytest_verdict.loaded_outside(module, (tmp_path / "copy").resolve()) == [
+        str(twin.resolve())
+    ]
+
+
 def test_venv_bin_names_the_platform_path(monkeypatch):
     venv = Path("v")  # made before os.name is patched: Path reads it
     monkeypatch.setattr(mutate.os, "name", "nt")

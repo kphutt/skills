@@ -34,7 +34,11 @@ def verdict(code: int) -> int:
 
 
 def loaded_outside(module: str, copy: Path) -> list[str]:
-    """Each loaded file whose path ends with `module` but lies outside `copy`."""
+    """Each loaded file whose path ends with `module` but lies outside `copy`.
+
+    This script is left out: it runs the tests, from the command's own folder, and is not
+    under test even when `module` is this script.
+    """
     parts = Path(module).parts
     found = []
     for loaded in list(sys.modules.values()):
@@ -42,7 +46,7 @@ def loaded_outside(module: str, copy: Path) -> list[str]:
         path = Path(file).resolve() if file else None
         if path and path.parts[-len(parts) :] == parts and not path.is_relative_to(copy):
             found.append(str(path))
-    return sorted(found)
+    return sorted(set(found) - {str(Path(__file__).resolve())})
 
 
 def main(args: list[str]) -> int:
