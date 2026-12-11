@@ -23,6 +23,7 @@ https://poodle.readthedocs.io/en/main/
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -81,21 +82,21 @@ def changed_lines(diff: str) -> set[int]:
     return lines
 
 
+def keep_changed(lines, config, parsed_ast, file_lines, *_, **__):
+    """Every built-in poodle mutator's mutants that touch one of `lines`."""
+    from poodle.mutate import builtin_mutators
+
+    kept = []
+    for cls in builtin_mutators.values():
+        mutator = cls(config=config, echo=print)
+        made = mutator.create_mutations(parsed_ast=deepcopy(parsed_ast), file_lines=file_lines)
+        kept += [m for m in made or [] if set(lines) & set(range(m.lineno, m.end_lineno + 1))]
+    return kept
+
+
 def only_lines(lines: list[int]):
-    """A poodle mutator: every built-in mutator's mutants that touch one of `lines`."""
-    wanted = set(lines)
-
-    def mutate(config, parsed_ast, file_lines, *_, **__):
-        from poodle.mutate import builtin_mutators
-
-        kept = []
-        for cls in builtin_mutators.values():
-            mutator = cls(config=config, echo=print)
-            made = mutator.create_mutations(parsed_ast=deepcopy(parsed_ast), file_lines=file_lines)
-            kept += [m for m in made or [] if wanted & set(range(m.lineno, m.end_lineno + 1))]
-        return kept
-
-    return mutate
+    """A poodle mutator for `lines`. poodle pickles it into each worker, so no closure."""
+    return functools.partial(keep_changed, tuple(sorted(lines)))
 
 
 def config_text(module: str, tests: str, python: PurePath, lines: set[int], out: PurePath) -> str:

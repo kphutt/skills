@@ -1,6 +1,7 @@
 """Tests for mutate.py and pytest_verdict.py. Run: python -m pytest scripts/mutation"""
 
 import importlib.util
+import pickle
 import shlex
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import pytest
 def load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # pickle finds functions through sys.modules
     spec.loader.exec_module(module)
     return module
 
@@ -95,6 +97,12 @@ def test_only_lines_keeps_mutants_that_touch_a_changed_line(monkeypatch):
     monkeypatch.setitem(sys.modules, "poodle.mutate", fake)
     kept = mutate.only_lines([4, 6])(config=None, parsed_ast=None, file_lines=[])
     assert [(m.lineno, m.end_lineno) for m in kept] == [(3, 5), (6, 6)]
+
+
+def test_only_lines_survives_the_pickle_poodle_sends_to_each_worker():
+    mutator = pickle.loads(pickle.dumps(mutate.only_lines([5, 3])))
+    assert mutator.func is mutate.keep_changed
+    assert mutator.args == ((3, 5),)
 
 
 def test_config_text_is_a_config_poodle_reads(tmp_path):
