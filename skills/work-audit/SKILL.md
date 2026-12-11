@@ -7,7 +7,7 @@ license: MIT
 Read only. Report and stop. Never push, edit, comment or write to a tracker.
 
 1. Scope: list the PRs and other actions in range. Confirm the list with `gh pr list --state merged`.
-2. Private terms: read the file named by `PUBLIC_READINESS_WORDS`. Its `re:` lines are case-sensitive regular expressions; pass each to `public_readiness.py` as `--id-pattern`, since `--words` reads them as plain text. If the variable is unset or the file unreadable, report the check as "not checked", never clean. Never print a matched term.
+2. Private terms: read the file named by `PUBLIC_READINESS_WORDS`. Its `re:` lines are case-sensitive regular expressions; pass each to `public_readiness.py` as `--id-pattern`, without its `re:` prefix, since `--words` reads them as plain text. If the variable is unset or the file unreadable, report the check as "not checked", never clean. Never print a matched term.
 3. Run the seven checks in [README.md](README.md#the-checks): claims, tests, merge gate, public text, docs, backlog, prose. Then the shortening pass: same facts, half the words, counts before and after.
 4. Judge every finding against the source yourself. Drop what you cannot back.
 5. Report: what was done, findings worst first (confirmed or plausible), prose and shortening, loose ends, not checked. Shorten the report too.
