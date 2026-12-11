@@ -5,11 +5,14 @@ import importlib.util
 import json
 import os
 import pickle
+import re
 import runpy
 import shlex
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import types
 from pathlib import Path, PureWindowsPath
 
@@ -320,12 +323,14 @@ def test_main_refuses_a_tests_path_pytest_would_read_as_an_option(capsys):
 # ---- constants, exact messages and small branches ----
 
 REAL_RUN = subprocess.run  # the tests below replace subprocess.run; git helpers use this one
+REAL_POPEN = subprocess.Popen  # the harness below replaces Popen too; subprocess.run uses it
 
 
 def test_constants_are_the_values_the_command_documents():
     assert mutate.PYTHON == "3.13"
     assert mutate.WORKERS == 4
     assert mutate.TIMEOUT_SECONDS == 3600
+    assert mutate.IDENTIFIED.pattern == r"Identified (\d+) mutants"
     assert mutate.PYTEST_ARGS == ["-x", "-q", "-p", "no:cacheprovider"]
     assert mutate.FOUND == "Mutant Found"
     assert mutate.LOCK == mutate.HERE / "requirements.txt"
@@ -428,12 +433,31 @@ def test_main_hands_its_arguments_to_run(monkeypatch):
     assert mutate.main(["mod.py"]) == 7
     assert mutate.main(["pkg/mod.py", "--tests", "t/u", "--base", "dev"]) == 7
     assert mutate.main(["pkg/mod.py", "--python", "v/python"]) == 7
+    assert mutate.main(["pkg/mod.py", "--timeout", "1"]) == 7
     assert seen == [
-        ("pkg/mod.py", "pkg", "origin/main", None),
-        ("mod.py", ".", "origin/main", None),
-        ("pkg/mod.py", "t/u", "dev", None),
-        ("pkg/mod.py", "pkg", "origin/main", "v/python"),
+        ("pkg/mod.py", "pkg", "origin/main", None, 3600),
+        ("mod.py", ".", "origin/main", None, 3600),
+        ("pkg/mod.py", "t/u", "dev", None, 3600),
+        ("pkg/mod.py", "pkg", "origin/main", "v/python", 3600),
+        ("pkg/mod.py", "pkg", "origin/main", None, 1),
     ]
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "1.5", "soon", ""])
+def test_main_refuses_a_timeout_that_is_not_a_whole_number_of_seconds(value, monkeypatch, capsys):
+    monkeypatch.setattr(mutate, "run", lambda *args: pytest.fail("ran"))
+    with pytest.raises(SystemExit) as stop:
+        mutate.main(["pkg/mod.py", f"--timeout={value}"])
+    assert stop.value.code == 2
+    assert "argument --timeout: " in capsys.readouterr().err
+
+
+def test_timeout_seconds_names_the_value_it_refuses():
+    assert mutate.timeout_seconds("1") == 1
+    assert mutate.timeout_seconds("7200") == 7200
+    with pytest.raises(mutate.argparse.ArgumentTypeError) as refused:
+        mutate.timeout_seconds("0")
+    assert str(refused.value) == "not a whole number of seconds above 0: 0"
 
 
 def test_main_reads_sys_argv_when_given_no_arguments(monkeypatch):
@@ -441,7 +465,7 @@ def test_main_reads_sys_argv_when_given_no_arguments(monkeypatch):
     monkeypatch.setattr(mutate, "run", lambda *args: seen.append(args) or 0)
     monkeypatch.setattr(sys, "argv", ["mutate.py", "pkg/mod.py", "--base", "x"])
     assert mutate.main() == 0
-    assert seen == [("pkg/mod.py", "pkg", "x", None)]
+    assert seen == [("pkg/mod.py", "pkg", "x", None, 3600)]
 
 
 def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
@@ -457,7 +481,8 @@ def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
         "options: -h, --help show this help message and exit "
         "--tests TESTS the test folder or file (default: the file's folder) "
         "--base BASE the ref to diff against "
-        "--python PYTHON the interpreter to run the tests with (default: the command's own)"
+        "--python PYTHON the interpreter to run the tests with (default: the command's own) "
+        "--timeout TIMEOUT stop poodle after this many seconds (default: 3600)"
     )
     assert "the ref to diff against" in out
 
@@ -568,19 +593,48 @@ def build_repo(tmp_path, base=BASE_TEXT, feat=FEAT_TEXT, base_files=None, feat_f
     return repo
 
 
+class FakeProcess:
+    """What the fake poodle hands back: its output, then its exit code."""
+
+    def __init__(self, lines, code, stall, after):
+        self.pid = 4242
+        self.code = code
+        self.lines = lines
+        self.stall = stall  # hold the pipe open until killed, as a running poodle does
+        self.after = after  # lines that come out once the kill has started
+        self.killed = threading.Event()
+        self.closed = False
+        self.stdout = self
+
+    def __iter__(self):
+        yield from self.lines
+        if self.stall:
+            assert self.killed.wait(30), "never killed"
+            yield from self.after
+
+    def close(self):
+        self.closed = True
+
+    def wait(self):
+        return self.code
+
+
 class FakePoodle:
     """Stands in for the poodle binary: reads the config it is handed, writes a report."""
 
     def __init__(self):
         self.code = 0
-        self.raises = False
+        self.stall = False
+        self.lines = []
+        self.after = []
         self.trials = None  # lines -> list of trial dicts; default: every line killed
         self.calls = []
         self.seen = None
+        self.process = None
 
     def __call__(self, cmd, **kwargs):
         if Path(str(cmd[0])).name not in ("poodle", "poodle.exe"):
-            return REAL_RUN(cmd, **kwargs)
+            return REAL_POPEN(cmd, **kwargs)
         tree = Path(kwargs["cwd"])
         text = (tree / "poodle_config.py").read_text(encoding="utf-8")
         ns = {}
@@ -599,13 +653,13 @@ class FakePoodle:
             "worktrees": git_in(tree, "worktree", "list", "--porcelain"),
             "mod": (tree / "pkg" / "mod.py").read_text(encoding="utf-8"),
         }
-        if self.raises:
-            raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
-        lines = ns["add_mutators"][0].args[0]
-        trials = self.trials(lines) if self.trials else [killed(n) for n in lines]
-        out = Path(ns["reporter_opts"]["json_report_file"])
-        out.write_text(json.dumps(results(*trials)), encoding="utf-8")
-        return types.SimpleNamespace(returncode=self.code)
+        if not self.stall:
+            lines = ns["add_mutators"][0].args[0]
+            trials = self.trials(lines) if self.trials else [killed(n) for n in lines]
+            out = Path(ns["reporter_opts"]["json_report_file"])
+            out.write_text(json.dumps(results(*trials)), encoding="utf-8")
+        self.process = FakeProcess(self.lines, self.code, self.stall, self.after)
+        return self.process
 
 
 def killed(line, path="pkg\\mod.py"):
@@ -620,7 +674,14 @@ def h(tmp_path, tmp_path_factory, monkeypatch, clean_git):
     monkeypatch.setattr(
         mutate, "ensure_venv", lambda root: harness.roots.append(root) or harness.venv
     )
-    monkeypatch.setattr(mutate.subprocess, "run", harness.poodle)
+    monkeypatch.setattr(mutate.subprocess, "Popen", harness.poodle)
+    harness.kills = []
+
+    def kill(process):
+        harness.kills.append(process)
+        process.killed.set()
+
+    monkeypatch.setattr(mutate, "kill_tree", kill)
     monkeypatch.setattr(sys, "path", list(sys.path))  # the fake execs configs that edit it
 
     def repo(**kwargs):
@@ -659,8 +720,12 @@ def test_run_passes_when_a_test_killed_every_mutant(h, capsys, monkeypatch):
     assert seen["cmd"] == [str(mutate.venv_bin(h.venv, "poodle"))]
     assert os.path.samefile(h.roots[0], repo)
     kwargs = seen["kwargs"]
-    assert set(kwargs) == {"cwd", "env", "timeout"}
-    assert kwargs["timeout"] == 3600
+    assert set(kwargs) == {"cwd", "env", "stdout", "stderr", "start_new_session"}
+    assert kwargs["stdout"] == subprocess.PIPE
+    assert kwargs["stderr"] == subprocess.STDOUT
+    assert kwargs["start_new_session"] is (os.name != "nt")
+    assert h.poodle.process.closed
+    assert h.kills == []
     assert "PYTHONPATH" not in kwargs["env"]
     assert kwargs["env"]["MUT_KEEP"] == "yes"
     # poodle ran in a detached checkout of HEAD, apart from the repo and from its own folder
@@ -742,12 +807,191 @@ def test_run_fails_when_poodle_exits_with_any_other_status(h, capsys, code):
     only_the_repo_is_left(repo, h)
 
 
-def test_run_fails_when_poodle_runs_past_the_timeout(h, capsys):
+def test_run_stops_poodle_past_the_timeout_and_prints_its_counts_so_far(h, capsys):
     repo = h.repo()
-    h.poodle.raises = True
-    assert mutate.run(MOD, "pkg", "main") == 1
-    assert capsys.readouterr().out.splitlines()[1:] == ["poodle ran past 3600 seconds"]
+    h.poodle.stall = True
+    h.poodle.lines = [
+        b"Identified 5 mutants\r\n",
+        b"COMPLETED    1/5   \tFOUND    1\tNOT FOUND    0\tTIMEOUT    0\tERRORS    0\r\n",
+        b"COMPLETED    2/5   \tFOUND    1\tNOT FOUND    1\tTIMEOUT    0\tERRORS    0\r\n",
+    ]
+    # A test run the kill cuts short ends as a failure, which poodle counts as killed.
+    h.poodle.after = [
+        b"COMPLETED    3/5   \tFOUND    2\tNOT FOUND    1\tTIMEOUT    0\tERRORS    0\r\n"
+    ]
+    started = time.monotonic()
+    assert mutate.run(MOD, "pkg", "main", None, 1) == 1
+    assert time.monotonic() - started < 20
+    out = capsys.readouterr().out
+    assert out.replace("\r\n", "\n") == (
+        "mutating lines [2, 3] of pkg/mod.py\n"
+        "Identified 5 mutants\n"
+        "COMPLETED    1/5   \tFOUND    1\tNOT FOUND    0\tTIMEOUT    0\tERRORS    0\n"
+        "COMPLETED    2/5   \tFOUND    1\tNOT FOUND    1\tTIMEOUT    0\tERRORS    0\n"
+        "poodle ran past 1 seconds, after 2 of 5 mutants: 1 killed or broke the run, "
+        "1 survived, 0 timed out, 0 failed to run\n"
+    )
+    assert h.kills == [h.poodle.process]
+    assert h.poodle.process.closed
     only_the_repo_is_left(repo, h)
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_run_removes_its_own_checkout_and_leaves_every_other_one(h, capsys, monkeypatch, fails):
+    """Even when git cannot remove it, and with another run's checkouts registered."""
+    repo = h.repo()
+    others = [h.tmp / "mutate-other" / "tree", h.tmp / "mutate-gone" / "tree"]
+    for other in others:
+        git_in(repo, "worktree", "add", "--quiet", "--detach", str(other), "HEAD")
+    shutil.rmtree(others[1])  # a stale registration: `git worktree prune` would drop it
+
+    def listed():
+        porcelain = git_in(repo, "worktree", "list", "--porcelain")
+        return [x for x in porcelain.splitlines() if x.startswith(("worktree ", "prunable"))]
+
+    before = listed()
+    admin = Path(git_in(repo, "rev-parse", "--git-common-dir")).resolve() / "worktrees"
+    admins = sorted(x.name for x in admin.iterdir())
+    if fails:
+
+        def git_fails(cmd, **kwargs):
+            if cmd[:3] == ["git", "worktree", "remove"]:
+                failed = "error: failed to delete 'x': Permission denied\n"
+                return types.SimpleNamespace(returncode=255, stderr=failed)
+            return REAL_RUN(cmd, **kwargs)
+
+        monkeypatch.setattr(mutate.subprocess, "run", git_fails)
+    assert mutate.run(MOD, "pkg", "main") == 0
+    out = capsys.readouterr().out
+    said = "git worktree remove failed, so removing it by hand: error: failed to delete 'x':"
+    assert (said in out) is fails
+    assert listed() == before
+    assert sorted(x.name for x in admin.iterdir()) == admins
+    assert not h.poodle.seen["tree"].exists()
+    assert not h.poodle.seen["own"].parent.exists()
+
+
+def test_run_passes_poodle_s_output_through_before_its_own_lines(h, capsys):
+    h.repo()
+    h.poodle.lines = [b"Identified 2 mutants\n", "caf\u00e9 \u2713\n".encode()]
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out == (
+        "mutating lines [2, 3] of pkg/mod.py\nIdentified 2 mutants\ncaf\u00e9 \u2713\n"
+        "2 killed, 0 not killed\n"
+    )
+    assert h.kills == []
+
+
+@pytest.mark.parametrize(
+    ("output", "said"),
+    [
+        ([], "before it counted the mutants"),
+        (
+            ["Running\n", "Identified 7 mutants\n", "Testing\n"],
+            "before it finished any of its 7 mutants",
+        ),
+        (
+            [
+                "Identified 7 mutants\n",
+                "COMPLETED    9/12  \tFOUND    5\tNOT FOUND    2\tTIMEOUT    1\tERRORS    1\n",
+                "COMPLETED   10/12  \tFOUND    6\tNOT FOUND    2\tTIMEOUT    1\tERRORS    1\n",
+                "Testing\n",
+            ],
+            "after 10 of 12 mutants: 6 killed or broke the run, 2 survived, 1 timed out, "
+            "1 failed to run",
+        ),
+    ],
+)
+def test_stopped_says_what_poodle_had_done(output, said):
+    assert mutate.stopped(30, output) == f"poodle ran past 30 seconds, {said}"
+
+
+def test_run_poodle_kills_poodle_when_this_command_is_interrupted(monkeypatch, tmp_path):
+    class Pipe:
+        closed = False
+
+        def __iter__(self):
+            raise KeyboardInterrupt
+
+        def close(self):
+            self.closed = True
+
+    process = types.SimpleNamespace(stdout=Pipe(), wait=lambda: 0)
+    killed = []
+    monkeypatch.setattr(mutate.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(mutate, "kill_tree", killed.append)
+    with pytest.raises(KeyboardInterrupt):
+        mutate.run_poodle(["poodle"], tmp_path, {}, 60)
+    assert killed == [process]
+    assert process.stdout.closed
+
+
+def test_kill_tree_on_windows_asks_taskkill_for_the_whole_tree(monkeypatch):
+    calls = []
+    monkeypatch.setattr(mutate.os, "name", "nt")
+    monkeypatch.setattr(mutate.subprocess, "run", lambda cmd, **kw: calls.append((cmd, kw)))
+    mutate.kill_tree(types.SimpleNamespace(pid=321))
+    assert calls == [(["taskkill", "/F", "/T", "/PID", "321"], {"capture_output": True})]
+
+
+def test_kill_tree_elsewhere_kills_poodle_s_process_group(monkeypatch):
+    calls = []
+    monkeypatch.setattr(mutate.os, "name", "posix")
+    monkeypatch.setattr(mutate.signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(mutate.os, "killpg", lambda *a: calls.append(a), raising=False)
+    mutate.kill_tree(types.SimpleNamespace(pid=321))
+    assert calls == [(321, 9)]
+
+    def gone(*args):
+        raise ProcessLookupError
+
+    monkeypatch.setattr(mutate.os, "killpg", gone)
+    mutate.kill_tree(types.SimpleNamespace(pid=321))  # an exited group is not an error
+
+
+def alive(pid):
+    if os.name == "nt":
+        found = REAL_RUN(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True
+        )
+        return f'"{pid}"'.encode() in found.stdout
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def wait_for(check, seconds=30):
+    deadline = time.monotonic() + seconds
+    while not check():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def test_kill_tree_stops_the_processes_poodle_s_process_started(tmp_path):
+    """The real thing: a process whose child would outlive a plain kill of its parent."""
+    pid_file = tmp_path / "child"
+    child = (
+        f"import os, pathlib, time; pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()));"
+        " time.sleep(600)"
+    )
+    parent = (
+        "import subprocess, sys, time;"
+        f" subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(600)"
+    )
+    process = REAL_POPEN([sys.executable, "-c", parent], start_new_session=os.name != "nt")
+    try:
+        assert wait_for(lambda: pid_file.is_file() and pid_file.read_text())
+        grandchild = int(pid_file.read_text())
+        assert alive(grandchild)
+        mutate.kill_tree(process)
+        process.wait(timeout=30)
+        assert wait_for(lambda: not alive(grandchild))
+    finally:
+        process.kill()
 
 
 def test_run_refuses_a_file_with_a_comment_that_hides_mutants(h, capsys):
@@ -1070,3 +1314,78 @@ def test_end_to_end_the_command_s_own_virtualenv_cannot_import_the_workspace_pac
     own = mutate.venv_bin(workspace.repo / ".mutation" / "venv", "python")
     check = REAL_RUN([str(own), "-c", "import fixturelib"], capture_output=True, text=True)
     assert "No module named 'fixturelib'" in check.stderr
+
+
+# ---- end to end: real poodle on a run that passes its time limit ----
+
+STALL_TEST = """import os
+import time
+from pathlib import Path
+
+import mod
+
+CLEAN_RUN_SECONDS = 3  # so poodle's own limit for each mutant is at least 30 seconds
+
+
+def test_mod():
+    line = os.environ.get("MUT_LINENO")
+    if line == "0":  # the clean run
+        time.sleep(CLEAN_RUN_SECONDS)
+    if line == "3":  # a mutant of line 3: hold the run open, as a slow test would
+        Path(PIDS, str(os.getpid())).touch()
+        time.sleep(600)
+    assert (mod.A, mod.B) == (1, 2)
+"""
+
+
+def test_end_to_end_a_run_past_its_time_limit_stops_everything_and_prints_its_counts(
+    tmp_path, clean_git
+):
+    """Mutants of lines 2 and 4 finish at once; line 2's are killed, line 4's survive.
+
+    Line 3's hang, so poodle is still running when the 25 seconds are up.
+    """
+    if shutil.which("uv") is None:
+        pytest.fail("this test needs uv on PATH, as the command does")
+    pids = tmp_path / "pids"
+    pids.mkdir()
+    test = STALL_TEST.replace("PIDS", repr(pids.as_posix()))
+    repo = build_repo(
+        tmp_path,
+        base="A = 1\n",
+        feat="A = 1\nB = 2\nC = 3\nD = 4\n",
+        base_files={"pkg/test_mod.py": test},
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    command = [sys.executable, str(mutate.HERE / "mutate.py"), MOD, "--base", "main"]
+    done = REAL_RUN(
+        [*command, "--timeout", "25"],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    out = done.stdout + done.stderr
+    assert done.returncode == 1, out
+    last = out.splitlines()[-1]
+    counts = re.fullmatch(
+        r"poodle ran past 25 seconds, after (\d+) of (\d+) mutants: (\d+) killed or broke "
+        r"the run, (\d+) survived, 0 timed out, 0 failed to run",
+        last,
+    )
+    assert counts, out
+    tested, total, found, survived = map(int, counts.groups())
+    assert 0 < tested < total and found > 0 and survived > 0, out
+    assert tested == found + survived
+    # Nothing outlived the run: not the hung test runs, not the checkout, not its folder.
+    hung = [int(x.name) for x in pids.iterdir()]
+    assert hung, out
+    assert wait_for(lambda: not any(alive(pid) for pid in hung))
+    listing = git_in(repo, "worktree", "list", "--porcelain")
+    assert [x for x in listing.splitlines() if x.startswith("worktree ")] == [
+        f"worktree {repo.as_posix()}"
+    ]
+    folder = re.search(r"Config File:\s+(.+)[\\/]own[\\/]empty\.toml", out)
+    assert folder, out
+    assert not Path(folder.group(1)).exists()
