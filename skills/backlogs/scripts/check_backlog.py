@@ -119,7 +119,7 @@ OUTSIDE_PR = re.compile(rf"\b(?:PRs?|pull\s+requests?)\b[\s:#-]*#?{_NUM}|/pull/{
 # A PR is `PR #12`, a `/pull/12` link or a bare `#12`, which GitHub links to the PR or issue.
 PR_REF = re.compile(rf"{OUTSIDE_PR.pattern}|(?<![\w&#])#{_NUM}", re.I)
 PLACE = re.compile(
-    r"https?://|\]\(|`[^`\s]*[\w.-]/[\w.-][^`\s]*`|(?<![\w/.])\.{1,2}/[\w.-]|\b[\w-]{2,}\.[a-z]{1,5}\b"
+    r"https?://|\]\(|`[^`\s]*[\w.-]/[^`\s]*`|(?<![\w/.])\.{1,2}/[\w.-]|\b[\w-]{2,}\.[a-z]{1,5}\b"
 )
 CONDITION = re.compile(r"Waiting on:|\b(?:once|when|if|until|after)\b", re.I)
 ARCHIVE_COLUMNS = ["#", "Closed", "Item", "What wrapped up", "Shipped in", "Release"]

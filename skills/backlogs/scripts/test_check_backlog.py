@@ -3171,7 +3171,7 @@ def test_each_condition_word_counts(tmp_path, cell):
 
 
 @pytest.mark.parametrize(
-    "cell", ["`a/b`", "`../up`", "spec.md", "[s](s)", "http://x", "PR #7", "/pull/7"]
+    "cell", ["`a/b`", "`docs/`", "`../up`", "spec.md", "[s](s)", "http://x", "PR #7", "/pull/7"]
 )
 def test_each_kind_of_place_counts(tmp_path, cell):
     assert run(tmp_path, backlog(ready=f"| XY-2 | a | agent | {cell} | n | ok |\n"))[0] == 0
