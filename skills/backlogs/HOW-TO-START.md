@@ -162,7 +162,7 @@ Hand a cold reader only the backlog's three files and the repo, with no chat and
 5. The board is stale: rows for merged PRs are still open, because no backlog step ran after the merges.
 6. Held work is not marked as held: a row parked by choice sits in Ready to build instead of On hold, so the reader starts work nobody wants now.
 
-The script checks gaps 1 and 3 on the top rows: the top In progress row needs a PR (`PR #12`, a `/pull/12` link or a bare `#12`) in its Description or Next step, and a Next step holding `Waiting on:`, once, when, if, until or after; the top Ready to build row needs a PR, a path or a link in some cell. The rest is manual.
+The script checks gaps 1 and 3 on the top rows: the top In progress row needs a PR (`PR #12`, a `/pull/12` link or a bare `#12`) in its Description or Next step, and a Next step holding `Waiting on:`, once, when, if, until or after; the top Ready to build row needs a PR, a path or a link in some cell. A path is a file name with an extension, a `./` or `../` prefix, or a backticked path with a slash; a slash in prose such as "and/or" does not count. The rest is manual.
 
 ## A. New project
 
