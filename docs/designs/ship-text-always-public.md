@@ -4,24 +4,34 @@ The spec for ST-4 in the [ship-text backlog](../../skills/ship-text/ship-text-ba
 
 ## What it flags
 
-Each round checks the draft before any reviewer sees it, for:
+Each round checks the draft text before any reviewer sees it. Two of the checks reuse make-public's commit gate:
 
-- personal email addresses, by the rule make-public's commit gate uses, where a GitHub noreply address passes;
-- phone numbers;
-- private paths, such as a home folder or a user profile, with the commit gate's patterns;
-- tracker references: the `re:` patterns in the private terms file the commit gate reads;
-- private people's names: the plain terms in that same file.
+- private paths, such as a home folder or a user profile, with the gate's path patterns;
+- private terms, from the file the gate reads.
 
-The patterns are imported from the commit gate, not copied, so the two cannot drift. A finding gives the line number and the kind of leak, never the matched text, since round output may be logged. Personal data that no pattern can catch, such as a street address, is on the reviewers' list of questions instead.
+Two are new in ST-4, because the gate has no pattern that finds them in text:
+
+- email addresses: any address except a GitHub noreply one;
+- phone numbers.
+
+A finding gives the line number and the kind of leak, never the matched text, since round output may be logged. Personal data no pattern can catch, such as a street address, goes on the reviewers' list of questions instead.
+
+## Tracker patterns and names
+
+The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. The commit gate reads an `id:` line like a `re:` line, so one file still serves both. Every other line, plain or `re:`, counts as a name.
+
+## Shipping the patterns
+
+An installed ship-text folder cannot import from another kit. It keeps its own copy of the shared patterns in its `scripts/` folder, and a test in this repo fails when that copy differs from the commit gate's, so the two cannot drift.
 
 ## The exception
 
-The maintainer's own content, in a repo marked private by design (an operator runbook, say), may name the maintainer's own paths and trackers. The repo marks itself with a committed marker file, and only there do private paths and tracker references pass. Email addresses, phone numbers and private people's names never pass.
+The maintainer's own content, in a repo marked private by design (an operator runbook, say), may name the maintainer's own paths and trackers. The repo marks itself with a committed marker file, and only there do private paths and `id:` patterns pass. Email addresses, phone numbers and names never pass.
 
 ## When the terms file is missing
 
-The two checks that need it report "not checked" on the round's first line, under the same rule as ST-3. The other checks still run.
+The checks that need it report "not checked" on the round's first line, under item 3 of [ST-3](ship-text-skipped-reviewer.md). The other checks still run.
 
 ## Done when
 
-A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and tracker references only. A missing terms file is reported as not checked.
+A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and `id:` patterns only. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's.

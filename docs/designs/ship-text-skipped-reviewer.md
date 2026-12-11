@@ -8,9 +8,9 @@ Each round records one status per reviewer: `ok`, `missing`, `timeout`, `failed`
 
 ## The change
 
-1. The first line of each round summary names every reviewer that is not `ok`, with its status, before anything else, such as `round 2: NOT FULLY REVIEWED: reviewer B timeout`. A fully reviewed round keeps today's first line.
+1. The first line of each round summary names every reviewer that is not `ok`, with its status, right after the round number, such as `round 2: NOT FULLY REVIEWED: reviewer B timeout`. A fully reviewed round keeps today's first line.
 2. The first line of the final report does the same for the whole run, such as `Not fully reviewed: reviewer B timed out in round 2.` A clean opening such as "clean" or "ready" may appear only when every reviewer was `ok` in every round that ran.
-3. A lint that could not check is named on the first line the same way.
+3. A lint, or a part of the leak check from [ST-4](ship-text-always-public.md), that could not check is named on the first line the same way.
 
 ## Out of scope
 
@@ -18,4 +18,4 @@ Retrying a reviewer. The run still stops and reports, as today.
 
 ## Done when
 
-A test that forces one reviewer into each status but `ok` gets a first line naming that reviewer and status, in both the round summary and the final report, and a fully reviewed run keeps its clean first line.
+A test that forces one reviewer into each status but `ok` gets a first line naming that reviewer and status, in both the round summary and the final report. A run whose lint or leak check could not check gets the same. A fully reviewed run keeps its clean first line.
