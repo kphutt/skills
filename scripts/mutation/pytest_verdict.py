@@ -1,9 +1,10 @@
-"""Run pytest on one Cosmic Ray mutant; exit 1 only when the tests caught it.
+"""Run pytest on one poodle mutant, and exit 1 only when the tests caught it.
 
-Cosmic Ray counts any nonzero exit as a kill. pytest exits 1 when a test fails, and 2 when
-collection stops, which is how a mutant that breaks the import shows. Any other exit (an
-internal error, a usage error, no tests collected) did not catch the mutant, so this prints
-why and exits 0, and Cosmic Ray reports the mutant as survived.
+poodle counts exit 1 as caught, exit 0 as missed, and any other exit as caught with an error.
+pytest exits 1 when a test fails and 2 when collection stops, which is how a mutant that
+breaks the import shows, so both become 1. Any other pytest exit (an internal error, a usage
+error, no tests collected) did not catch the mutant, so it becomes 3, which mutate.py reports
+as not killed, and which fails poodle's run with no mutant.
 """
 
 import sys
@@ -19,6 +20,7 @@ def verdict(code: int) -> int:
         return 1
     if code:
         print(f"pytest exit {int(code)}: {NOT_CAUGHT}")
+        return 3
     return 0
 
 

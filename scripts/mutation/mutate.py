@@ -1,4 +1,4 @@
-"""Mutation-test the lines a branch changed in one Python file, with Cosmic Ray.
+"""Mutation-test the lines a branch changed in one Python file, with poodle.
 
 Run from anywhere inside the repo, after committing:
 
@@ -15,8 +15,9 @@ lands on a changed line, when the file or its tests have uncommitted changes, or
 path holds anything but letters, digits, `_`, `.`, `/` and `-`.
 
 It needs uv. The first run builds a virtualenv in .mutation/ from requirements.txt, every
-package pinned by hash and installed from wheels only. Cosmic Ray's docs:
-https://cosmic-ray.readthedocs.io/en/latest/
+package pinned by hash and installed from wheels only. poodle runs each mutant in its own
+copy of a temporary checkout, so the working tree is never mutated. poodle's docs:
+https://poodle.readthedocs.io/en/main/
 """
 
 from __future__ import annotations
@@ -29,17 +30,19 @@ import re
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
 from pathlib import Path, PurePath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 LOCK = HERE / "requirements.txt"
 VERDICT = HERE / "pytest_verdict.py"
-PYTEST_ARGS = ["-x", "-q", "-p", "no:cacheprovider"]
-# Cosmic Ray splits the test command with shlex and reads file names out of `git diff`,
-# so a path with a space, quote or backslash would break both. Such paths are refused.
-PLAIN_PATH = re.compile(r"[\w./-]+")
 PYTHON = "3.13"
-TIMEOUT_SECONDS = 900
+PYTEST_ARGS = ["-x", "-q", "-p", "no:cacheprovider"]
+# poodle splits the test command with shlex, so a path with a space, quote or backslash
+# would break it. Such paths are refused.
+PLAIN_PATH = re.compile(r"[\w./-]+")
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.M)
+FOUND = "Mutant Found"  # poodle's MutantTrialResult.RC_FOUND
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -63,85 +66,83 @@ def ensure_venv(root: Path) -> Path:
     subprocess.run(["uv", "venv", "--quiet", "--clear", "--python", PYTHON, str(venv)], check=True)
     python = venv_bin(venv, "python")
     install = ["uv", "pip", "install", "--quiet", "--python", str(python)]
-    # --no-deps: the lock lists every package Cosmic Ray needs except yattag, which has no
-    # wheel and is used only by its HTML report.
     install += ["--require-hashes", "--only-binary", ":all:", "--no-deps", "-r", str(LOCK)]
     subprocess.run(install, check=True)
     stamp.write_text(digest, encoding="utf-8")
     return venv
 
 
-def config_text(module: str, tests: str, python: PurePath, verdict: PurePath, fork: str) -> str:
-    """The Cosmic Ray config, as TOML. json.dumps writes valid TOML basic strings.
+def changed_lines(diff: str) -> set[int]:
+    """The new-side line numbers of a `git diff -U0` for one file."""
+    lines: set[int] = set()
+    for start, count in HUNK.findall(diff):
+        first = int(start)
+        lines.update(range(first, first + (1 if count == "" else int(count))))
+    return lines
 
-    Cosmic Ray splits the test command with shlex, which drops backslashes, so the
-    interpreter and script paths are written with forward slashes, which Windows accepts.
+
+def only_lines(lines: list[int]):
+    """A poodle mutator: every built-in mutator's mutants that touch one of `lines`."""
+    wanted = set(lines)
+
+    def mutate(config, parsed_ast, file_lines, *_, **__):
+        from poodle.mutate import builtin_mutators
+
+        kept = []
+        for cls in builtin_mutators.values():
+            mutator = cls(config=config, echo=print)
+            made = mutator.create_mutations(parsed_ast=deepcopy(parsed_ast), file_lines=file_lines)
+            kept += [m for m in made or [] if wanted & set(range(m.lineno, m.end_lineno + 1))]
+        return kept
+
+    return mutate
+
+
+def config_text(module: str, tests: str, python: PurePath, lines: set[int], out: PurePath) -> str:
+    """poodle's config, a Python file it imports from the folder it runs in.
+
+    poodle splits the test command with shlex, which drops backslashes, so the interpreter
+    and script paths are written with forward slashes, which Windows also accepts.
     """
-    args = " ".join([*PYTEST_ARGS, tests])
-    command = f'"{python.as_posix()}" "{verdict.as_posix()}" {args}'
+    paths = [f'"{python.as_posix()}"', f'"{VERDICT.as_posix()}"']
+    command = " ".join([*paths, *PYTEST_ARGS, tests])
     return (
-        "[cosmic-ray]\n"
-        f"module-path = {json.dumps(module)}\n"
-        f"timeout = {TIMEOUT_SECONDS}.0\n"
-        "excluded-modules = []\n"
-        f"test-command = {json.dumps(command)}\n"
-        "\n[cosmic-ray.distributor]\n"
-        'name = "local"\n'
-        "\n[cosmic-ray.filters.git-filter]\n"
-        f"branch = {json.dumps(fork)}\n"
+        "import sys\n"
+        f"sys.path.insert(0, {json.dumps(HERE.as_posix())})\n"
+        "from mutate import only_lines\n"
+        # "." and not the file's folder: poodle runs the tests in its copy only when the
+        # source folder is the folder it runs in.
+        'source_folders = ["."]\n'
+        f"only_files = [{json.dumps(module)}]\n"
+        'skip_mutators = ["all"]\n'
+        f"add_mutators = [only_lines({sorted(lines)!r})]\n"
+        f'runner_opts = {{"command_line": {json.dumps(command)}}}\n'
+        'reporters = ["json"]\n'
+        f'reporter_opts = {{"json_report_file": {json.dumps(out.as_posix())}, '
+        '"json_report_found": True, "json_report_not_found": True}\n'
     )
 
 
-def summarize(dump: str) -> tuple[int, list[str], int]:
-    """Read `cosmic-ray dump` output: (killed, problems, skipped).
-
-    A problem is any mutant not killed: a survivor, a timeout, a worker error, or one
-    never run. Each problem line names the file, line, operator and outcome, with the diff.
-    Cosmic Ray records a timeout as killed with the output "timeout", so that is a problem.
-    """
-    killed, skipped, problems = 0, 0, []
-    for line in dump.splitlines():
-        if not line.strip():
+def report(results: dict) -> int:
+    """Print poodle's JSON results; 0 only when a test killed every mutant."""
+    trials = results.get("mutant_trials") or []
+    expected = (results.get("summary") or {}).get("trials")
+    problems = []
+    for trial in trials:
+        mutant, result = trial["mutant"], trial["result"]
+        if result.get("found") and result.get("reason_code") == FOUND:
             continue
-        item, result = json.loads(line)
-        result = result or {}
-        worker, test = result.get("worker_outcome"), result.get("test_outcome")
-        if worker == "skipped":
-            skipped += 1
-        elif worker == "normal" and test == "killed" and result.get("output") != "timeout":
-            killed += 1
-        else:
-            m = item["mutations"][0]
-            # Cosmic Ray writes the path with the platform's separator; PureWindowsPath
-            # reads both kinds, so the report is the same on every platform.
-            where = f"{PureWindowsPath(m['module_path']).as_posix()}:{m['start_pos'][0]}"
-            outcome = f"{worker or 'not run'}/{test or '-'}"
-            if result.get("output") == "timeout":
-                outcome = "timeout"
-            elif "not a test failure" in (result.get("output") or ""):
-                outcome += " (pytest error)"
-            problems.append(f"{where} {m['operator_name']} {outcome}\n{result.get('diff', '')}")
-    return killed, problems, skipped
-
-
-def report(dump: str, pending: int) -> int:
-    """Print the outcome of a run; 0 only when every pending mutant was killed."""
-    killed, problems, _ = summarize(dump)
+        # poodle writes the path with the platform's separator; PureWindowsPath reads both.
+        where = f"{PureWindowsPath(mutant['source_file']).as_posix()}:{mutant['lineno']}"
+        diff = mutant.get("unified_diff") or ""
+        problems.append(f"{where} {mutant['mutator_name']} {result.get('reason_code')}\n{diff}")
     for problem in problems:
         print(problem)
-    print(f"{killed} killed, {len(problems)} not killed")
-    if not problems and killed != pending:
-        print(f"{pending} mutants were pending, but only {killed} have a result")
+    print(f"{len(trials) - len(problems)} killed, {len(problems)} not killed")
+    if not trials or expected != len(trials):
+        print(f"poodle counted {expected} mutants but reported {len(trials)}")
         return 1
     return 1 if problems else 0
-
-
-def baseline_passes(command: list[str], cwd: Path) -> bool:
-    """Run the tests with no mutant; only a clean pass within the timeout counts."""
-    try:
-        return subprocess.run(command, cwd=cwd, timeout=TIMEOUT_SECONDS).returncode == 0
-    except subprocess.TimeoutExpired:
-        return False
 
 
 def run(module: str, tests: str, base: str) -> int:
@@ -157,46 +158,29 @@ def run(module: str, tests: str, base: str) -> int:
         print(f"{module} or {tests} has uncommitted changes; commit them first")
         return 1
     fork = git("merge-base", base, "HEAD", cwd=root)
+    lines = changed_lines(git("diff", "-U0", fork, "HEAD", "--", module, cwd=root))
+    if not lines:
+        print(f"{module} has no line changed since {base}")
+        return 1
+    print(f"mutating lines {sorted(lines)} of {module}")
     venv = ensure_venv(root)
-    python = venv_bin(venv, "python")
-    cosmic_ray = str(venv_bin(venv, "cosmic-ray"))
     with tempfile.TemporaryDirectory(prefix="mutate-") as tmp:
-        tree, cfg, session = Path(tmp) / "tree", Path(tmp) / "cr.toml", Path(tmp) / "s.sqlite"
+        tree, out = Path(tmp) / "tree", Path(tmp) / "poodle.json"
         git("worktree", "add", "--quiet", "--detach", str(tree), "HEAD", cwd=root)
         try:
-            cfg.write_text(config_text(module, tests, python, VERDICT, fork), "utf-8")
-            steps = [
-                [cosmic_ray, "init", str(cfg), str(session)],
-                [str(venv_bin(venv, "cr-filter-git")), "--config", str(cfg), str(session)],
-            ]
-            for step in steps:
-                subprocess.run(step, cwd=tree, check=True)
-            dump = subprocess.run(
-                [cosmic_ray, "dump", str(session)],
-                cwd=tree,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
-            _, pending, _ = summarize(dump)
-            if not pending:
+            config = config_text(module, tests, venv_bin(venv, "python"), lines, out)
+            (tree / "poodle_config.py").write_text(config, encoding="utf-8")
+            code = subprocess.run([str(venv_bin(venv, "poodle"))], cwd=tree).returncode
+            if code == 5:  # poodle's "no mutants found"
                 print(f"no mutant on the lines {module} changed since {base}")
                 return 1
-            print(f"{len(pending)} mutants on the changed lines; checking the tests pass first")
-            if not baseline_passes([str(python), "-m", "pytest", *PYTEST_ARGS, tests], tree):
-                print("the tests fail with no mutant")
+            if code:
+                print(f"poodle exited {code}: the tests failed with no mutant, or it broke")
                 return 1
-            subprocess.run([cosmic_ray, "exec", str(cfg), str(session)], cwd=tree, check=True)
-            dump = subprocess.run(
-                [cosmic_ray, "dump", str(session)],
-                cwd=tree,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
+            results = json.loads(out.read_text(encoding="utf-8"))
         finally:
             git("worktree", "remove", "--force", str(tree), cwd=root)
-    return report(dump, len(pending))
+    return report(results)
 
 
 def main(argv: list[str] | None = None) -> int:
