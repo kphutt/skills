@@ -296,19 +296,20 @@ def run_poodle(command: list[str], tree: Path, env: dict[str, str], seconds: int
     return (None if late.is_set() else code), output
 
 
-def remove_tree(root: Path, tree: Path, admin: str) -> None:
+def remove_tree(root: Path, tree: Path, admin: str | None) -> None:
     """Remove the checkout this run added, and its registration in git, and no other.
 
     `git worktree remove` fails while a process holds a file in the checkout. Then this
-    removes `admin`, the folder where git registered the checkout, by hand, and the
-    checkout goes with the temporary folder around it. `git worktree prune` would also drop
-    another checkout's stale registration.
+    removes `admin`, the folder where git registered the checkout, by hand, if this run
+    got as far as reading it, and the checkout goes with the temporary folder around it.
+    `git worktree prune` would also drop another checkout's stale registration.
     """
     remove = ["git", "worktree", "remove", "--force", str(tree)]
     done = subprocess.run(remove, cwd=root, capture_output=True, text=True)
     if done.returncode:
         print(f"git worktree remove failed, so removing it by hand: {done.stderr.strip()}")
-        shutil.rmtree(admin, ignore_errors=True)
+        if admin:
+            shutil.rmtree(admin, ignore_errors=True)
 
 
 def target_python(python: str, env: dict[str, str]) -> Path | None:
@@ -372,8 +373,9 @@ def run(
         (own / "empty.toml").write_text("", encoding="utf-8")
         tree, out = Path(tmp) / "tree", own / "poodle.json"
         git("worktree", "add", "--quiet", "--detach", str(tree), "HEAD", cwd=root)
-        admin = git("rev-parse", "--absolute-git-dir", cwd=tree)
+        admin = None
         try:
+            admin = git("rev-parse", "--absolute-git-dir", cwd=tree)
             if any((tree / name).exists() for name in ("poodle_config.py", "poodle_config")):
                 print("the checkout has its own poodle_config, which poodle would import")
                 return 1

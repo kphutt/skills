@@ -881,6 +881,34 @@ def test_run_removes_its_own_checkout_and_leaves_every_other_one(h, capsys, monk
     assert not h.poodle.seen["own"].parent.exists()
 
 
+@pytest.mark.parametrize("remove_fails", [False, True])
+def test_run_removes_its_checkout_when_git_cannot_say_where_it_registered_it(
+    h, monkeypatch, remove_fails
+):
+    repo = h.repo()
+    real_git = mutate.git
+
+    def git(*args, cwd):
+        if args == ("rev-parse", "--absolute-git-dir"):
+            raise subprocess.CalledProcessError(128, ["git", *args])
+        return real_git(*args, cwd=cwd)
+
+    monkeypatch.setattr(mutate, "git", git)
+    if remove_fails:
+
+        def git_fails(cmd, **kwargs):
+            if cmd[:3] == ["git", "worktree", "remove"]:
+                cmd = [*cmd[:-1], str(h.tmp / "not-a-checkout")]
+            return REAL_RUN(cmd, **kwargs)
+
+        monkeypatch.setattr(mutate.subprocess, "run", git_fails)
+    with pytest.raises(subprocess.CalledProcessError):
+        mutate.run(MOD, "pkg", "main")
+    assert h.poodle.calls == []
+    if not remove_fails:
+        only_the_repo_is_left(repo, h)
+
+
 def test_run_passes_poodle_s_output_through_before_its_own_lines(h, capsys):
     h.repo()
     h.poodle.lines = [b"Identified 2 mutants\n", "caf\u00e9 \u2713\n".encode()]
