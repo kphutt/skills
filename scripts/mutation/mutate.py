@@ -172,11 +172,12 @@ def report(results: dict, module: str, lines: set[int]) -> int:
 
 
 def run(module: str, tests: str, base: str) -> int:
-    root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
     for path in (module, tests):
         if not PLAIN_PATH.fullmatch(path):
             print(f"path has a character this command refuses: {path}")
             return 1
+    root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
+    for path in (module, tests):
         if not (root / path).exists():
             print(f"no such path: {path}")
             return 1

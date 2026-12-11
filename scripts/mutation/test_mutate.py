@@ -172,8 +172,11 @@ def test_venv_bin_names_the_platform_path(monkeypatch):
     assert mutate.venv_bin(venv, "python").as_posix() == "v/bin/python"
 
 
-def test_main_refuses_a_missing_file(capsys):
-    assert mutate.main(["no/such/file.py"]) == 1
+def test_main_refuses_a_missing_file(tmp_path, monkeypatch, capsys):
+    # The repo root comes from git; poodle runs these tests in a copy that is not a checkout.
+    monkeypatch.setattr(mutate, "git", lambda *args, cwd: str(tmp_path))
+    (tmp_path / "s").mkdir()
+    assert mutate.main(["no/such/file.py", "--tests", "s"]) == 1
     assert "no such path: no/such/file.py" in capsys.readouterr().out
 
 
