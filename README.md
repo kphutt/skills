@@ -31,7 +31,7 @@ mkdir -p .claude/skills && cp -r ../skills/skills/readme-format .claude/skills/
 mkdir -p .agents/skills && cp -r ../skills/skills/readme-format .agents/skills/
 ```
 
-Start a new session in your project. Asked which skills it has, the tool lists `readme-format`. Swap in any other skill's folder name the same way.
+Start a new session in your project. Asked which skills it has, the tool lists `readme-format`. Swap in the folder name of any other skill in the table above the same way.
 
 To check this repo's own backlogs:
 
