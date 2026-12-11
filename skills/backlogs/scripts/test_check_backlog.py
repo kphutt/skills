@@ -159,26 +159,6 @@ def test_bad_prefix_is_rejected_for_the_prefix(tmp_path):
         assert "missing:" not in out
 
 
-def test_templates_followed_as_the_guide_says(tmp_path):
-    assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
-    first_row = (
-        "| DM-1 | Start the backlog | agent | The three files, `demo-backlog.md` and two more. "
-        "| Merge the seeding PR | The check passes |"
-    )
-    for kind in ("backlog", "archive", "notes"):
-        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
-        for k, v in subs.items():
-            text = text.replace(k, v)
-        if kind == "backlog":
-            text = text.replace("Next ID: DM-1", "Next ID: DM-2")
-            ready = "## Ready to build\n\n" + HEAD
-            text = text.replace(ready, ready + first_row + "\n")
-        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
-    code, out = run_script("demo", "DM", tmp_path)
-    assert code == 0, out
-
-
 def test_comment_touching_a_table_row(tmp_path):
     # Marked as a sample, so touching the table is the only fault.
     touching = backlog(ready=ROW_TWO + f"<!-- sample\n{ROW_NINE}-->\n")
@@ -1550,34 +1530,6 @@ def test_rules_block_at_the_top_is_clean(tmp_path):
     assert run(tmp_path, text)[0] == 0
 
 
-def filled_template(tmp_path, move_rules_to_top):
-    assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
-    for kind in ("backlog", "archive", "notes"):
-        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
-        for k, v in subs.items():
-            text = text.replace(k, v)
-        if kind == "backlog" and move_rules_to_top:
-            start = text.index("## How this file works")
-            rules, text = text[start:], text[:start]
-            text = text.replace("## Links", rules + "\n## Links", 1)
-        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
-    return run_script("demo", "DM", tmp_path)
-
-
-def test_template_has_its_rules_block_last_and_links_to_it_from_the_top():
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    headings = [ln for ln in text.split(chr(10)) if ln.startswith("## ")]
-    assert headings[-1] == "## How this file works"
-    assert "(#how-this-file-works)" in "".join(text.split(chr(10))[:6])
-
-
-@pytest.mark.parametrize("move_rules_to_top", [False, True])
-def test_template_passes_with_its_rules_block_at_either_end(tmp_path, move_rules_to_top):
-    code, out = filled_template(tmp_path, move_rules_to_top)
-    assert code == 0, out
-
-
 # --- The format marker ----------------------------------------------------------------------
 
 
@@ -1686,15 +1638,6 @@ def test_format_marker_after_a_title_line_is_clean(tmp_path):
     assert run(tmp_path, text)[0] == 0
 
 
-def test_templates_carry_the_supported_format_marker():
-    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    for kind in ("backlog", "archive", "notes"):
-        text = (SCRIPT.parent.parent / "assets" / f"project-{kind}.md").read_text(encoding="utf-8")
-        assert f"<!-- backlog-format: {max(mod.SUPPORTED_FORMATS)} -->" in text.split(chr(10))[:2]
-
-
 def test_help_prints_the_kit_version(tmp_path):
     code, out = run_script("--help")
     assert code == 0 and out.startswith("backlogs kit, backlog format 4"), out
@@ -1792,32 +1735,6 @@ def test_a_closing_bracket_after_a_full_stop_still_ends_the_sentence(tmp_path):
     assert_only(code, out, "has a Description of more than 2 sentences")
 
 
-def test_make_public_rows_meet_the_current_layout_and_row_bar(tmp_path):
-    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    path = SCRIPT.parents[2] / "make-public" / "assets" / "make-public-backlog.md"
-    problems = []
-    tables = mod.parse_tables(path.read_text(encoding="utf-8"), path.name, problems)
-    assert problems == [] and len(tables) == 2
-    rows = []
-    for table in tables:
-        assert table["header"] == mod.OPEN_COLUMNS
-        for line, cells in table["rows"][1:]:
-            assert len(cells) == len(table["header"]), line
-            rows.append(dict(zip(table["header"], cells, strict=True)))
-    assert len(rows) > 20
-    for row in rows:
-        assert mod.sentence_count(row["Description"]) <= mod.MAX_SENTENCES, row["Item"]
-    # Filled in with real IDs, the rows pass the whole check, in Needs definition.
-    body = "".join(
-        f"| XY-{i} | " + " | ".join(r[c] for c in mod.OPEN_COLUMNS[1:]) + " |" + chr(10)
-        for i, r in enumerate(rows, start=2)
-    )
-    code, out = run(tmp_path, backlog(next_id=f"XY-{len(rows) + 2}", extra=body))
-    assert code == 0, out
-
-
 def test_a_short_row_is_never_flagged_whatever_its_punctuation(tmp_path):
     assert len("One. Two. Three. Four. Five.") <= 200
     assert run(tmp_path, described("One. Two. Three. Four. Five."))[0] == 0
@@ -1829,12 +1746,6 @@ def test_the_length_gate_is_a_strict_greater_than(tmp_path):
     assert len(at_gate) == 200 and run(tmp_path, described(at_gate))[0] == 0
     code, out = run(tmp_path, described(at_gate + "x"))
     assert_only(code, out, "has a Description of more than 2 sentences")
-
-
-def test_template_keeps_outside_prs_off_the_board():
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    assert "An outside PR never edits a row while it is open" in text
-    assert "one of our own open PRs" in text
 
 
 def in_progress_row(item):
@@ -2392,29 +2303,6 @@ def test_on_hold_ready_done_when_may_start_with_a_word_that_merely_begins_open(t
     assert with_on_hold(tmp_path, ON_HOLD_HEAD + row)[0] == 0
 
 
-def test_template_rules_block_is_self_contained():
-    # A repo copies the template, so its rules can never point at a kit file the repo lacks.
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    rules = text[text.index("## How this file works") :]
-    for needle in (
-        "HOW-TO",
-        "README",
-        "SKILL.md",
-        "the kit",
-        "this kit",
-        "check_backlog",
-        "backlogs/",
-    ):
-        assert needle not in rules, needle
-
-
-def test_template_rules_block_states_the_on_hold_rules():
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    rules = text[text.index("## How this file works") :]
-    for needle in ("Ready: ", "Needs definition: ", "Features for review", "Features done"):
-        assert needle in rules, needle
-
-
 @pytest.mark.parametrize("done", ["open: which", "OPEN : which", "**Open:** which", " Open: which"])
 def test_on_hold_ready_row_open_done_when_in_any_spelling(tmp_path, done):
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(done=done))
@@ -2451,42 +2339,6 @@ def test_on_hold_row_blocked_by_a_ready_row_is_clean(tmp_path):
     held = "| XY-3 | c | maintainer | Blocked by XY-2 | Ready: go | ok | 2026-11-01 |\n"
     text = backlog(next_id="XY-4", ready=ready, on_hold=ON_HOLD_HEAD + held)
     assert run(tmp_path, text)[0] == 0
-
-
-def test_template_rules_block_states_the_format_4_rules():
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    rules = text[text.index("## How this file works") :]
-    for needle in (
-        "Next step starts `Missing: `",
-        "is listed under exactly one feature",
-        "A Rows cell lists only open rows, never archived ones.",
-        "Decide before measuring (optional)",
-    ):
-        assert needle in rules, needle
-
-
-def test_notes_template_keeps_decisions_itself():
-    text = (SCRIPT.parent.parent / "assets" / "project-notes.md").read_text(encoding="utf-8")
-    assert "\n## Decisions\n" in text
-    assert "docs/decisions" not in text
-
-
-def test_template_with_its_overview_filled_in_passes(tmp_path):
-    assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
-    for kind in ("backlog", "archive", "notes"):
-        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
-        for k, v in subs.items():
-            text = text.replace(k, v)
-        if kind == "backlog":
-            start = text.index("<!-- Optional section: Overview")
-            body = text.index("## Overview", start)
-            end = text.index("-->", body)
-            text = text[:start] + text[body:end] + text[end + len("-->") :]
-            assert text.index("## Links") < text.index("## Overview") < text.index("Next ID")
-        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
-    code, out = run_script("demo", "DM", tmp_path)
-    assert code == 0, out
 
 
 def test_script_source_names_no_repo():
@@ -2954,42 +2806,6 @@ def test_parked_agent_row_stays_out_of_needs_the_maintainer(tmp_path):
     assert_only(code, out, "XY-3 is listed in 'Needs the maintainer' but its Who is 'agent'")
 
 
-def template_on_hold_samples():
-    """The template's commented On hold sample rows, filled in as a repo would fill them."""
-    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
-    samples = re.findall(r"^\| <PREFIX>-4[0-9] \|.*\|$", text, re.M)
-    rows = []
-    for n, row in enumerate(samples, start=3):
-        row = re.sub(r"<PREFIX>-4[0-9]", f"XY-{n}", row)
-        row = row.replace("YYYY-MM-DD", "2026-11-01").replace("<the runnable check>", "it runs")
-        rows.append(row + "\n")
-    return rows
-
-
-def test_template_on_hold_samples_are_valid_rows(tmp_path):
-    rows = template_on_hold_samples()
-    assert len(rows) == 3, rows
-    whos = [r.split("|")[3].strip() for r in rows]
-    assert whos.count("agent") == 1 and whos.count("maintainer") == 2, whos
-    lines = "".join(f"- XY-{n}: x\n" for n, w in enumerate(whos, start=3) if w == "maintainer")
-    text = backlog(
-        next_id="XY-6",
-        ready=ROW_TWO,
-        on_hold=ON_HOLD_HEAD + "".join(rows),
-        needs=NEED_HEAD + lines + "\n",
-    )
-    code, out = run(tmp_path, text, notes=DEFERRED_NOTES)
-    assert code == 0, out
-
-
-def test_template_parked_sample_fails_without_its_deferred_line(tmp_path):
-    rows = [r for r in template_on_hold_samples() if "| agent |" in r]
-    assert len(rows) == 1, rows
-    row = re.sub(r"XY-[0-9]+", "XY-3", rows[0], count=1).replace("Deferred line", "trigger line")
-    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=DEFERRED_NOTES)
-    assert_only(code, out, "XY-3 in On hold has Who 'agent'")
-
-
 def test_needs_heading_with_trailing_space_is_the_index(tmp_path):
     code, out = with_needs(tmp_path, "## Needs the maintainer \n\n- XY-2: pick\n\n")
     assert code == 0, out
@@ -3109,14 +2925,6 @@ def test_needs_with_features_passes(tmp_path):
     assert with_needs(tmp_path, section, features=features)[0] == 0
 
 
-def test_template_has_its_needs_section_between_next_id_and_in_progress():
-    assets = SCRIPT.parent.parent / "assets"
-    text = (assets / "project-backlog.md").read_text(encoding="utf-8")
-    assert "\n## Needs the maintainer\n\n- none\n" in text
-    head, tail = text.index("Next ID:"), text.index("## In progress")
-    assert head < text.index("## Needs the maintainer") < tail
-
-
 def test_needs_without_a_next_id_line_reports_only_that(tmp_path):
     text = backlog(ready=ROW_TWO, needs=NEED_HEAD + "- none\n\n")
     code, out = run(tmp_path, text.replace("Next ID: XY-3\n", ""))
@@ -3212,25 +3020,6 @@ def test_a_top_row_with_the_wrong_cell_count_reports_only_that(tmp_path):
     assert_only(code, out, "XY-3 in In progress has 5 cells")
 
 
-def test_how_to_start_has_a_resume_test_naming_the_six_gaps():
-    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
-    steps = text[text.index("## Steps for every path") : text.index("## A. New project")]
-    audit = text[text.index("## Audit an existing backlog") : text.index("Known limits")]
-    for part in (steps, audit):
-        assert "resume test" in part.lower(), part[:80]
-    test = text[text.index("### The resume test") :]
-    test = test[: test.index("\n## ")]
-    for gap in (
-        "no PR or place",
-        "cannot pass before",
-        "an action, not a condition",
-        "undefined",
-        "stale",
-        "held",
-    ):
-        assert gap in test, gap
-
-
 @pytest.mark.parametrize("cell", ["pr 7", "PR: 7", "#7", "(#7)", "/pull/7"])
 def test_each_pr_spelling_counts_in_the_top_in_progress_row(tmp_path, cell):
     row = f"| XY-3 | a | agent | {cell} | n when green | ok |\n"
@@ -3256,9 +3045,3 @@ def test_only_the_first_table_of_a_section_gives_its_top_row(tmp_path):
     second = f"\n{HEAD}| XY-3 | b | agent | d | n | ok |\n"
     text = backlog(next_id="XY-4", ready=ROW_TWO + second)
     assert_only(*run(tmp_path, text), "section 'Ready to build' has 2 tables, expected 1")
-
-
-def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
-    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
-    versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
-    assert "- No bump for the resume-test check" in versions

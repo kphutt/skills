@@ -69,7 +69,9 @@ repos:
         stages: [pre-push]
       - id: backlogs-tests
         name: backlogs tests
-        entry: python -m pytest -q skills/backlogs/scripts
+        # test_check_backlog.py is not run here: test_kit_layout.py copies it and the script into
+        # an empty folder and runs it there, which proves a repo can copy just those two files.
+        entry: python -m pytest -q skills/backlogs/scripts --ignore=skills/backlogs/scripts/test_check_backlog.py
         language: python
         additional_dependencies:
           # Every package pinned, each release at least seven days old when picked.

@@ -1,0 +1,258 @@
+"""Tests that read the backlogs kit's own files: its templates and the make-public skill's
+backlog template. They need the whole kit beside them, so they stay here and are not copied.
+Run: python -m pytest skills/backlogs/scripts/test_kit_layout.py"""
+
+import importlib.util
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+from test_check_backlog import (
+    DEFERRED_NOTES,
+    HEAD,
+    NEED_HEAD,
+    ON_HOLD_HEAD,
+    ROW_TWO,
+    SCRIPT,
+    assert_only,
+    backlog,
+    run,
+    run_script,
+    with_on_hold,
+)
+
+
+def test_script_tests_pass_when_copied_alone_with_the_script(tmp_path):
+    # A repo that copies the script also copies its tests, and has none of the kit's other files.
+    # Copy the two files into an empty folder and run the tests there; a failed copy fails here.
+    here = SCRIPT.parent
+    for name in ("check_backlog.py", "test_check_backlog.py"):
+        shutil.copy(here / name, tmp_path / name)
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_check_backlog.py"]
+    done = subprocess.run(
+        cmd, cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=False
+    )
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
+    assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".py") == [
+        "check_backlog.py",
+        "test_check_backlog.py",
+    ]
+
+
+def test_templates_followed_as_the_guide_says(tmp_path):
+    assets = SCRIPT.parent.parent / "assets"
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    first_row = (
+        "| DM-1 | Start the backlog | agent | The three files, `demo-backlog.md` and two more. "
+        "| Merge the seeding PR | The check passes |"
+    )
+    for kind in ("backlog", "archive", "notes"):
+        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        if kind == "backlog":
+            text = text.replace("Next ID: DM-1", "Next ID: DM-2")
+            ready = "## Ready to build\n\n" + HEAD
+            text = text.replace(ready, ready + first_row + "\n")
+        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
+    code, out = run_script("demo", "DM", tmp_path)
+    assert code == 0, out
+
+
+def filled_template(tmp_path, move_rules_to_top):
+    assets = SCRIPT.parent.parent / "assets"
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    for kind in ("backlog", "archive", "notes"):
+        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        if kind == "backlog" and move_rules_to_top:
+            start = text.index("## How this file works")
+            rules, text = text[start:], text[:start]
+            text = text.replace("## Links", rules + "\n## Links", 1)
+        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
+    return run_script("demo", "DM", tmp_path)
+
+
+def test_template_has_its_rules_block_last_and_links_to_it_from_the_top():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    headings = [ln for ln in text.split(chr(10)) if ln.startswith("## ")]
+    assert headings[-1] == "## How this file works"
+    assert "(#how-this-file-works)" in "".join(text.split(chr(10))[:6])
+
+
+@pytest.mark.parametrize("move_rules_to_top", [False, True])
+def test_template_passes_with_its_rules_block_at_either_end(tmp_path, move_rules_to_top):
+    code, out = filled_template(tmp_path, move_rules_to_top)
+    assert code == 0, out
+
+
+def test_templates_carry_the_supported_format_marker():
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for kind in ("backlog", "archive", "notes"):
+        text = (SCRIPT.parent.parent / "assets" / f"project-{kind}.md").read_text(encoding="utf-8")
+        assert f"<!-- backlog-format: {max(mod.SUPPORTED_FORMATS)} -->" in text.split(chr(10))[:2]
+
+
+def test_make_public_rows_meet_the_current_layout_and_row_bar(tmp_path):
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    path = SCRIPT.parents[2] / "make-public" / "assets" / "make-public-backlog.md"
+    problems = []
+    tables = mod.parse_tables(path.read_text(encoding="utf-8"), path.name, problems)
+    assert problems == [] and len(tables) == 2
+    rows = []
+    for table in tables:
+        assert table["header"] == mod.OPEN_COLUMNS
+        for line, cells in table["rows"][1:]:
+            assert len(cells) == len(table["header"]), line
+            rows.append(dict(zip(table["header"], cells, strict=True)))
+    assert len(rows) > 20
+    for row in rows:
+        assert mod.sentence_count(row["Description"]) <= mod.MAX_SENTENCES, row["Item"]
+    # Filled in with real IDs, the rows pass the whole check, in Needs definition.
+    body = "".join(
+        f"| XY-{i} | " + " | ".join(r[c] for c in mod.OPEN_COLUMNS[1:]) + " |" + chr(10)
+        for i, r in enumerate(rows, start=2)
+    )
+    code, out = run(tmp_path, backlog(next_id=f"XY-{len(rows) + 2}", extra=body))
+    assert code == 0, out
+
+
+def test_template_keeps_outside_prs_off_the_board():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    assert "An outside PR never edits a row while it is open" in text
+    assert "one of our own open PRs" in text
+
+
+def test_template_rules_block_is_self_contained():
+    # A repo copies the template, so its rules can never point at a kit file the repo lacks.
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in (
+        "HOW-TO",
+        "README",
+        "SKILL.md",
+        "the kit",
+        "this kit",
+        "check_backlog",
+        "backlogs/",
+    ):
+        assert needle not in rules, needle
+
+
+def test_template_rules_block_states_the_on_hold_rules():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in ("Ready: ", "Needs definition: ", "Features for review", "Features done"):
+        assert needle in rules, needle
+
+
+def test_template_rules_block_states_the_format_4_rules():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    rules = text[text.index("## How this file works") :]
+    for needle in (
+        "Next step starts `Missing: `",
+        "is listed under exactly one feature",
+        "A Rows cell lists only open rows, never archived ones.",
+        "Decide before measuring (optional)",
+    ):
+        assert needle in rules, needle
+
+
+def test_notes_template_keeps_decisions_itself():
+    text = (SCRIPT.parent.parent / "assets" / "project-notes.md").read_text(encoding="utf-8")
+    assert "\n## Decisions\n" in text
+    assert "docs/decisions" not in text
+
+
+def test_template_with_its_overview_filled_in_passes(tmp_path):
+    assets = SCRIPT.parent.parent / "assets"
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    for kind in ("backlog", "archive", "notes"):
+        text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        if kind == "backlog":
+            start = text.index("<!-- Optional section: Overview")
+            body = text.index("## Overview", start)
+            end = text.index("-->", body)
+            text = text[:start] + text[body:end] + text[end + len("-->") :]
+            assert text.index("## Links") < text.index("## Overview") < text.index("Next ID")
+        (tmp_path / f"demo-{kind}.md").write_text(text, encoding="utf-8")
+    code, out = run_script("demo", "DM", tmp_path)
+    assert code == 0, out
+
+
+def template_on_hold_samples():
+    """The template's commented On hold sample rows, filled in as a repo would fill them."""
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    samples = re.findall(r"^\| <PREFIX>-4[0-9] \|.*\|$", text, re.M)
+    rows = []
+    for n, row in enumerate(samples, start=3):
+        row = re.sub(r"<PREFIX>-4[0-9]", f"XY-{n}", row)
+        row = row.replace("YYYY-MM-DD", "2026-11-01").replace("<the runnable check>", "it runs")
+        rows.append(row + "\n")
+    return rows
+
+
+def test_template_on_hold_samples_are_valid_rows(tmp_path):
+    rows = template_on_hold_samples()
+    assert len(rows) == 3, rows
+    whos = [r.split("|")[3].strip() for r in rows]
+    assert whos.count("agent") == 1 and whos.count("maintainer") == 2, whos
+    lines = "".join(f"- XY-{n}: x\n" for n, w in enumerate(whos, start=3) if w == "maintainer")
+    text = backlog(
+        next_id="XY-6",
+        ready=ROW_TWO,
+        on_hold=ON_HOLD_HEAD + "".join(rows),
+        needs=NEED_HEAD + lines + "\n",
+    )
+    code, out = run(tmp_path, text, notes=DEFERRED_NOTES)
+    assert code == 0, out
+
+
+def test_template_parked_sample_fails_without_its_deferred_line(tmp_path):
+    rows = [r for r in template_on_hold_samples() if "| agent |" in r]
+    assert len(rows) == 1, rows
+    row = re.sub(r"XY-[0-9]+", "XY-3", rows[0], count=1).replace("Deferred line", "trigger line")
+    code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + row, notes=DEFERRED_NOTES)
+    assert_only(code, out, "XY-3 in On hold has Who 'agent'")
+
+
+def test_template_has_its_needs_section_between_next_id_and_in_progress():
+    assets = SCRIPT.parent.parent / "assets"
+    text = (assets / "project-backlog.md").read_text(encoding="utf-8")
+    assert "\n## Needs the maintainer\n\n- none\n" in text
+    head, tail = text.index("Next ID:"), text.index("## In progress")
+    assert head < text.index("## Needs the maintainer") < tail
+
+
+def test_how_to_start_has_a_resume_test_naming_the_six_gaps():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    steps = text[text.index("## Steps for every path") : text.index("## A. New project")]
+    audit = text[text.index("## Audit an existing backlog") : text.index("Known limits")]
+    for part in (steps, audit):
+        assert "resume test" in part.lower(), part[:80]
+    test = text[text.index("### The resume test") :]
+    test = test[: test.index("\n## ")]
+    for gap in (
+        "no PR or place",
+        "cannot pass before",
+        "an action, not a condition",
+        "undefined",
+        "stale",
+        "held",
+    ):
+        assert gap in test, gap
+
+
+def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
+    assert "- No bump for the resume-test check" in versions
