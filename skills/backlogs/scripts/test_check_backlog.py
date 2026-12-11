@@ -22,7 +22,7 @@ ARCHIVE_HEAD = (
 ARCHIVE = (
     MARKER + ARCHIVE_HEAD + '| <a id="xy-1"></a>XY-1 | 2026-01-01 | done | d | #1 | Unreleased |\n'
 )
-ROW_TWO = "| XY-2 | a | agent | d | n | it works |\n"
+ROW_TWO = "| XY-2 | a | agent | d | n | `run.py` works |\n"
 ROW_NINE = "| XY-9 | b | agent | d | n | ok |\n"
 COMMENT_FINDING = "holds a table row"
 FEATURE_HEAD = "| Feature | Outcome | Done when | Rows |\n|---|---|---|---|\n"
@@ -93,7 +93,7 @@ def test_missing_file(tmp_path):
 
 
 def test_gap_in_sequence(tmp_path):
-    ready = "| XY-3 | a | agent | d | n | ok |\n"
+    ready = "| XY-3 | a | agent | d | n | `run.py` ok |\n"
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
     assert_only(code, out, "IDs missing from both backlog and archive: [2]")
 
@@ -109,21 +109,23 @@ def test_next_lines_disagree(tmp_path):
 
 
 def test_blocks_without_blocked_by(tmp_path):
-    ready = "| XY-2 | a | agent | Blocks XY-3 | n | ok |\n| XY-3 | b | agent | d | n | ok |\n"
+    ready = (
+        "| XY-2 | a | agent | Blocks XY-3 | n | `run.py` ok |\n| XY-3 | b | agent | d | n | ok |\n"
+    )
     code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
     assert_only(code, out, "XY-2 says it blocks XY-3, which has no matching 'Blocked by XY-2'")
 
 
 def test_blocks_with_blocked_by(tmp_path):
     ready = (
-        "| XY-2 | a | agent | Blocks XY-3 | n | ok |\n"
+        "| XY-2 | a | agent | Blocks XY-3 | n | `run.py` ok |\n"
         "| XY-3 | b | agent | Blocked by XY-2 | n | ok |\n"
     )
     assert run(tmp_path, backlog(next_id="XY-4", ready=ready))[0] == 0
 
 
 def test_active_row_without_check(tmp_path):
-    code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | d | n |  |\n"))
+    code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | `run.py` | n |  |\n"))
     assert_only(code, out, "XY-2 in Ready to build has no Done when")
 
 
@@ -161,7 +163,7 @@ def test_templates_followed_as_the_guide_says(tmp_path):
     assets = SCRIPT.parent.parent / "assets"
     subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
     first_row = (
-        "| DM-1 | Start the backlog | agent | The three files. "
+        "| DM-1 | Start the backlog | agent | The three files, `demo-backlog.md` and two more. "
         "| Merge the seeding PR | The check passes |"
     )
     for kind in ("backlog", "archive", "notes"):
@@ -258,7 +260,7 @@ def test_blocked_row_with_since_is_clean(tmp_path):
 
 
 def test_escaped_pipe_in_a_cell_is_not_an_extra_column(tmp_path):
-    ready = "| XY-2 | a | agent | uses a \\| pipe | n | ok |\n"
+    ready = "| XY-2 | a | agent | uses a \\| pipe | n | `run.py` ok |\n"
     code, out = run(tmp_path, backlog(ready=ready))
     assert code == 0, out
 
@@ -410,7 +412,7 @@ def test_empty_file_is_a_finding(tmp_path, kind):
 
 
 def test_archive_without_a_table_is_a_finding(tmp_path):
-    ready = "| XY-1 | a | agent | d | n | ok |\n"
+    ready = "| XY-1 | a | agent | d | n | `run.py` ok |\n"
     code, out = run(
         tmp_path, backlog(next_id="XY-2", ready=ready), archive=MARKER + "# p archive\n"
     )
@@ -497,7 +499,8 @@ def test_html_table_is_a_finding(tmp_path):
 
 def ready_rows(*descriptions):
     return "".join(
-        f"| XY-{i} | a | agent | {d} | n | ok |\n" for i, d in enumerate(descriptions, start=2)
+        f"| XY-{i} | a | agent | {d} | n | `run.py` ok |\n"
+        for i, d in enumerate(descriptions, start=2)
     )
 
 
@@ -634,7 +637,10 @@ def test_code_fence_is_a_finding(tmp_path, fence):
 
 @pytest.mark.parametrize("dash", ["-", "...", chr(0x2014)])
 def test_punctuation_done_when_is_a_finding(tmp_path, dash):
-    code, out = run(tmp_path, backlog(ready=ROW_TWO.replace("it works", dash)))
+    code, out = run(
+        tmp_path,
+        backlog(ready=ROW_TWO.replace("| d | n | `run.py` works", f"| `run.py` | n | {dash}")),
+    )
     assert_only(code, out, "XY-2 in Ready to build has no Done when")
 
 
@@ -1705,7 +1711,7 @@ def padded(text):
 
 
 def described(text, section="ready"):
-    row = f"| XY-2 | a | agent | {text} | n | ok |" + chr(10)
+    row = f"| XY-2 | a | agent | {text} | n | `run.py` ok |" + chr(10)
     return backlog(**{section: row})
 
 
@@ -1838,7 +1844,7 @@ def in_progress_row(item):
         + chr(10)
         + chr(10)
         + HEAD
-        + f"| XY-2 | {item} | agent | d | n | ok |"
+        + f"| XY-2 | {item} | agent | d | #7 if green | ok |"
         + chr(10),
         1,
     )
@@ -2017,7 +2023,7 @@ def unlisted_row_in(section):
     head = BLOCKED if section == "Blocked" else HEAD
     row = "| XY-4 | d | maintainer | d | Missing: the choice | ok | 2026-11-01 |\n"
     if section != "Blocked":
-        row = "| XY-4 | d | maintainer | d | Missing: the choice | ok |\n"
+        row = "| XY-4 | d | maintainer | #7 | Missing: the choice, once made | ok |\n"
     title = f"## {section}\n\n{head}"
     return text.replace(title, title + row, 1)
 
@@ -2415,7 +2421,7 @@ def test_on_hold_ready_row_open_done_when_in_any_spelling(tmp_path, done):
     assert_only(code, out, "XY-3 in On hold says Ready: but its Done when is Open:")
 
 
-READY_BLOCKED = "| XY-2 | a | agent | Blocked by XY-3 | n | it works |\n"
+READY_BLOCKED = "| XY-2 | a | agent | Blocked by XY-3 | #7 once set | `run.py` works |\n"
 HELD_BLOCKS = "| XY-3 | c | maintainer | Blocks XY-2 | Ready: go | ok | 2026-11-01 |\n"
 LINK_FINDING = (
     "XY-2 is Blocked by XY-3, which is on hold: move XY-2 to On hold too, or drop the link"
@@ -2441,7 +2447,7 @@ def test_needs_definition_row_blocked_by_an_on_hold_row_is_clean(tmp_path):
 
 
 def test_on_hold_row_blocked_by_a_ready_row_is_clean(tmp_path):
-    ready = "| XY-2 | a | agent | Blocks XY-3 | n | it works |\n"
+    ready = "| XY-2 | a | agent | Blocks XY-3 | n | `run.py` works |\n"
     held = "| XY-3 | c | maintainer | Blocked by XY-2 | Ready: go | ok | 2026-11-01 |\n"
     text = backlog(next_id="XY-4", ready=ready, on_hold=ON_HOLD_HEAD + held)
     assert run(tmp_path, text)[0] == 0
@@ -2489,7 +2495,7 @@ def test_script_source_names_no_repo():
 
 
 NEED_HEAD = "## Needs the maintainer\n\n"
-MROW = "| XY-2 | a | maintainer | d | n | it works |\n"
+MROW = "| XY-2 | a | maintainer | d | n | `run.py` works |\n"
 
 
 def with_needs(tmp_path, section, ready=MROW, next_id="XY-3", **kw):
@@ -3073,7 +3079,7 @@ def test_needs_skips_a_row_with_the_wrong_cell_count(tmp_path, line):
 @pytest.mark.parametrize("who", ["Maintainer", "**maintainer**", "`maintainer`", "main tainer"])
 @pytest.mark.parametrize("line", ["- none", "- XY-2: pick"])
 def test_needs_misspelled_maintainer_who_fails(tmp_path, who, line):
-    ready = f"| XY-2 | a | {who} | d | n | it works |\n"
+    ready = f"| XY-2 | a | {who} | d | n | `run.py` works |\n"
     code, out = with_needs(tmp_path, NEED_HEAD + line + "\n\n", ready=ready)
     expected = [f"XY-2 has Who {who!r}; write 'maintainer'"]
     if line != "- none":  # listed, so the listed direction also names the Who
@@ -3086,7 +3092,7 @@ def test_needs_misspelled_maintainer_who_fails(tmp_path, who, line):
 
 @pytest.mark.parametrize("who", ["Maintainer", "agent", ""])
 def test_misspelled_who_is_not_checked_without_the_index(tmp_path, who):
-    ready = f"| XY-2 | a | {who} | d | n | it works |\n"
+    ready = f"| XY-2 | a | {who} | d | n | `run.py` works |\n"
     assert run(tmp_path, backlog(ready=ready))[0] == 0
 
 
@@ -3122,3 +3128,125 @@ def test_needs_without_in_progress_reports_only_that(tmp_path):
     code, out = run(tmp_path, text.replace("## In progress", "## Doing"))
     assert code == 1 and "required section 'In progress' is missing or renamed" in out
     assert not any("must sit after" in f for f in findings(out)), out
+
+
+# The top rows a cold reader starts from must say where the work is, and when to act.
+def with_in_progress(row, ready=ROW_TWO):
+    text = backlog(next_id="XY-4", ready=ready)
+    return text.replace(f"## In progress\n\n{HEAD}", f"## In progress\n\n{HEAD}{row}", 1)
+
+
+@pytest.mark.parametrize(
+    "bad, good, message",
+    [
+        (
+            "| XY-3 | a | agent | d | Merge if it passes | ok |\n",
+            "| XY-3 | a | agent | PR #7 | Merge if it passes | ok |\n",
+            "XY-3, the top In progress row, names no PR in its Description or Next step",
+        ),
+        (
+            "| XY-3 | a | agent | d | Merge PR #7, then lift the hold | ok |\n",
+            "| XY-3 | a | agent | d | Merge PR #7 once it passes | ok |\n",
+            "XY-3, the top In progress row, has a Next step with no condition",
+        ),
+        (
+            "| XY-2 | a | agent | d | n | ok |\n",
+            "| XY-2 | a | agent | d | n | [ok](https://example.com/x) |\n",
+            "XY-2, the top Ready to build row, names no PR, path or link",
+        ),
+    ],
+)
+def test_top_row_that_a_cold_reader_cannot_start_is_a_finding(tmp_path, bad, good, message):
+    def place(row):
+        return with_in_progress(row) if row.startswith("| XY-3") else backlog(ready=row)
+
+    assert_only(*run(tmp_path, place(bad)), message)
+    assert run(tmp_path, place(good))[0] == 0
+
+
+@pytest.mark.parametrize("cell", ["Waiting on: CI", "When CI passes", "if", "UNTIL", "After"])
+def test_each_condition_word_counts(tmp_path, cell):
+    row = f"| XY-3 | a | agent | d | PR #7 {cell} | ok |\n"
+    assert run(tmp_path, with_in_progress(row))[0] == 0
+
+
+@pytest.mark.parametrize(
+    "cell", ["`a/b`", "`../up`", "spec.md", "[s](s)", "http://x", "PR #7", "/pull/7"]
+)
+def test_each_kind_of_place_counts(tmp_path, cell):
+    assert run(tmp_path, backlog(ready=f"| XY-2 | a | agent | {cell} | n | ok |\n"))[0] == 0
+
+
+@pytest.mark.parametrize(
+    "cell", ["e.g. this", "i.e. that", "PR", "a.b9", "ab.c9", "a/ b", "-x.md", "/c"]
+)
+def test_text_that_only_looks_like_a_place_is_a_finding(tmp_path, cell):
+    code, out = run(tmp_path, backlog(ready=f"| XY-2 | a | agent | {cell} | n | ok |\n"))
+    assert_only(code, out, "names no PR, path or link")
+
+
+def test_only_the_top_rows_are_held_to_it(tmp_path):
+    ready = ROW_TWO + "| XY-3 | b | agent | d | n | ok |\n"
+    rows = "| XY-4 | a | agent | PR #7 | n when green | ok |\n| XY-5 | b | agent | d | n | ok |\n"
+    text = backlog(next_id="XY-6", ready=ready)
+    text = text.replace(f"## In progress\n\n{HEAD}", f"## In progress\n\n{HEAD}{rows}", 1)
+    assert run(tmp_path, text)[0] == 0
+
+
+def test_a_top_row_with_the_wrong_cell_count_reports_only_that(tmp_path):
+    code, out = run(tmp_path, backlog(ready="| XY-2 | a | agent | d | n |\n"))
+    assert_only(code, out, "XY-2 in Ready to build has 5 cells")
+    code, out = run(tmp_path, with_in_progress("| XY-3 | a | agent | d | n |\n"))
+    assert_only(code, out, "XY-3 in In progress has 5 cells")
+
+
+def test_how_to_start_has_a_resume_test_naming_the_six_gaps():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    steps = text[text.index("## Steps for every path") : text.index("## A. New project")]
+    audit = text[text.index("## Audit an existing backlog") : text.index("Known limits")]
+    for part in (steps, audit):
+        assert "resume test" in part.lower(), part[:80]
+    test = text[text.index("### The resume test") :]
+    test = test[: test.index("\n## ")]
+    for gap in (
+        "no PR or place",
+        "cannot pass before",
+        "an action, not a condition",
+        "undefined",
+        "stale",
+        "held",
+    ):
+        assert gap in test, gap
+
+
+@pytest.mark.parametrize("cell", ["pr 7", "PR: 7", "#7", "(#7)", "/pull/7"])
+def test_each_pr_spelling_counts_in_the_top_in_progress_row(tmp_path, cell):
+    row = f"| XY-3 | a | agent | {cell} | n when green | ok |\n"
+    assert run(tmp_path, with_in_progress(row))[0] == 0
+
+
+@pytest.mark.parametrize("cell", ["&#7;", "a#7", "##7", "#7a", "PR"])
+def test_text_that_only_looks_like_a_pr_is_a_finding(tmp_path, cell):
+    row = f"| XY-3 | a | agent | {cell} | n when green | ok |\n"
+    code, out = run(tmp_path, with_in_progress(row))
+    assert_only(code, out, "XY-3, the top In progress row, names no PR")
+
+
+@pytest.mark.parametrize(
+    "cell", ["gift", "notify", "motif", "thereafter", "ifs", "afterwards", "Waiting on CI"]
+)
+def test_a_condition_word_inside_another_word_is_a_finding(tmp_path, cell):
+    code, out = run(tmp_path, with_in_progress(f"| XY-3 | a | agent | #7 | {cell} | ok |\n"))
+    assert_only(code, out, "XY-3, the top In progress row, has a Next step with no condition")
+
+
+def test_only_the_first_table_of_a_section_gives_its_top_row(tmp_path):
+    second = f"\n{HEAD}| XY-3 | b | agent | d | n | ok |\n"
+    text = backlog(next_id="XY-4", ready=ROW_TWO + second)
+    assert_only(*run(tmp_path, text), "section 'Ready to build' has 2 tables, expected 1")
+
+
+def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
+    assert "- No bump for the resume-test check" in versions
