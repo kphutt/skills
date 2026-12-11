@@ -3244,3 +3244,9 @@ def test_only_the_first_table_of_a_section_gives_its_top_row(tmp_path):
     second = f"\n{HEAD}| XY-3 | b | agent | d | n | ok |\n"
     text = backlog(next_id="XY-4", ready=ROW_TWO + second)
     assert_only(*run(tmp_path, text), "section 'Ready to build' has 2 tables, expected 1")
+
+
+def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
+    assert "- No bump for the resume-test check" in versions
