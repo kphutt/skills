@@ -1,8 +1,13 @@
 """Tests for mutate.py and pytest_verdict.py. Run: python -m pytest scripts/mutation"""
 
+import hashlib
 import importlib.util
+import json
+import os
 import pickle
+import runpy
 import shlex
+import shutil
 import subprocess
 import sys
 import types
@@ -212,3 +217,520 @@ def test_unsafe_in_command_finds_what_poodle_would_misread(path, unsafe):
 def test_main_refuses_a_tests_path_pytest_would_read_as_an_option(capsys):
     assert mutate.main(["scripts/mutation/mutate.py", "--tests=-q"]) == 1
     assert "path has a character this command refuses: -q" in capsys.readouterr().out
+
+
+# ---- constants, exact messages and small branches ----
+
+REAL_RUN = subprocess.run  # the tests below replace subprocess.run; git helpers use this one
+
+
+def test_constants_are_the_values_the_command_documents():
+    assert mutate.PYTHON == "3.13"
+    assert mutate.WORKERS == 4
+    assert mutate.TIMEOUT_SECONDS == 3600
+    assert mutate.PYTEST_ARGS == ["-x", "-q", "-p", "no:cacheprovider"]
+    assert mutate.FOUND == "Mutant Found"
+    assert mutate.LOCK == mutate.HERE / "requirements.txt"
+    assert mutate.LOCK.is_file()
+
+
+def test_report_names_the_count_poodle_gave_when_it_differs(capsys):
+    assert report(results(trial(1, *KILLED), count=2)) == 1
+    assert "poodle counted 2 mutants but reported 1\n" in capsys.readouterr().out
+    assert report({}) == 1
+    assert "poodle counted None mutants but reported 0\n" in capsys.readouterr().out
+
+
+def test_report_prints_an_empty_diff_for_a_mutant_without_one(capsys):
+    data = results(trial(7, False, "Mutant Not Found"))
+    del data["mutant_trials"][0]["mutant"]["unified_diff"]
+    assert report(data) == 1
+    out = capsys.readouterr().out
+    assert out == "a/b.py:7 String Mutant Not Found\n\n0 killed, 1 not killed\n"
+
+
+def test_report_does_not_count_a_mutant_that_ends_before_a_changed_line():
+    assert report(results(trial(1, *KILLED)), lines=(2,)) == 1
+
+
+def test_only_lines_drops_a_mutant_that_ends_before_a_changed_line(monkeypatch):
+    class Fake:
+        def __init__(self, config, echo):
+            pass
+
+        def create_mutations(self, parsed_ast, file_lines):
+            return [types.SimpleNamespace(lineno=1, end_lineno=3)]
+
+    fake = types.ModuleType("poodle.mutate")
+    fake.builtin_mutators = {"F": Fake}
+    monkeypatch.setitem(sys.modules, "poodle.mutate", fake)
+    assert mutate.only_lines([4])(config=None, parsed_ast=None, file_lines=[]) == []
+
+
+def test_config_text_puts_this_folder_first_on_the_import_path(monkeypatch):
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    text = mutate.config_text("s/x.py", "s/t", Path("p"), {1}, Path("o.json"), Path("own"))
+    exec(compile(text, "poodle_config.py", "exec"), {})
+    assert sys.path[0] == mutate.HERE.as_posix()
+
+
+def test_git_returns_stripped_text_and_raises_when_git_fails(tmp_path, clean_git):
+    git_in(tmp_path, "init", "-q", "-b", "main")
+    assert mutate.git("rev-parse", "--is-inside-work-tree", cwd=tmp_path) == "true"
+    with pytest.raises(subprocess.CalledProcessError):
+        mutate.git("rev-parse", "no-such-ref", cwd=tmp_path)
+
+
+def test_verdict_prints_the_exact_not_caught_line(capsys):
+    assert pytest_verdict.NOT_CAUGHT == "not a test failure"
+    assert pytest_verdict.verdict(5) == 3
+    assert capsys.readouterr().out == "pytest exit 5: not a test failure\n"
+    assert pytest_verdict.verdict(1) == 1
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(("code", "status"), [(1, 1), (0, 0), (5, 3)])
+def test_verdict_script_hands_its_arguments_to_pytest(monkeypatch, code, status):
+    seen = []
+    monkeypatch.setattr(pytest, "main", lambda args: seen.append(args) or code)
+    monkeypatch.setattr(sys, "argv", ["pytest_verdict.py", "-q", "x"])
+    with pytest.raises(SystemExit) as stop:
+        runpy.run_path(str(mutate.VERDICT), run_name="__main__")
+    assert stop.value.code == status
+    assert seen == [["-q", "x"]]
+
+
+def test_verdict_script_does_nothing_when_imported(monkeypatch):
+    monkeypatch.setattr(pytest, "main", lambda args: pytest.fail("ran on import"))
+    runpy.run_path(str(mutate.VERDICT), run_name="not_main")
+
+
+def test_mutate_script_exits_with_main_status(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["mutate.py", "a b"])
+    with pytest.raises(SystemExit) as stop:
+        runpy.run_path(str(mutate.HERE / "mutate.py"), run_name="__main__")
+    assert stop.value.code == 1
+    assert "path has a character this command refuses: a b" in capsys.readouterr().out
+
+
+def test_mutate_script_does_nothing_when_imported(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["mutate.py", "a b"])
+    runpy.run_path(str(mutate.HERE / "mutate.py"), run_name="not_main")
+    assert capsys.readouterr().out == ""
+
+
+def test_main_hands_its_arguments_to_run(monkeypatch):
+    seen = []
+    monkeypatch.setattr(mutate, "run", lambda *args: seen.append(args) or 7)
+    assert mutate.main(["pkg/mod.py"]) == 7
+    assert mutate.main(["mod.py"]) == 7
+    assert mutate.main(["pkg/mod.py", "--tests", "t/u", "--base", "dev"]) == 7
+    assert seen == [
+        ("pkg/mod.py", "pkg", "origin/main"),
+        ("mod.py", ".", "origin/main"),
+        ("pkg/mod.py", "t/u", "dev"),
+    ]
+
+
+def test_main_reads_sys_argv_when_given_no_arguments(monkeypatch):
+    seen = []
+    monkeypatch.setattr(mutate, "run", lambda *args: seen.append(args) or 0)
+    monkeypatch.setattr(sys, "argv", ["mutate.py", "pkg/mod.py", "--base", "x"])
+    assert mutate.main() == 0
+    assert seen == [("pkg/mod.py", "pkg", "x")]
+
+
+def test_main_help_describes_the_command_and_each_argument(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "500")
+    with pytest.raises(SystemExit) as stop:
+        mutate.main(["--help"])
+    assert stop.value.code == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Mutation-test the lines a branch changed in one Python file, with poodle." in out
+    assert "poodle.readthedocs.io" not in out
+    assert "the Python file to mutate, relative to the repo root" in out
+    assert "the test folder or file (default: the file's folder)" in out
+    assert "the ref to diff against" in out
+
+
+# ---- ensure_venv ----
+
+
+@pytest.fixture
+def uv(monkeypatch, tmp_path):
+    lock = tmp_path / "requirements.txt"
+    lock.write_bytes(b"pkg==1 --hash=sha256:ab\n")
+    monkeypatch.setattr(mutate, "LOCK", lock)
+    calls = []
+
+    def fake(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        if cmd[1] == "venv":
+            Path(cmd[-1]).mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr(mutate.subprocess, "run", fake)
+    root = tmp_path / "root"
+    venv = root / ".mutation" / "venv"
+    return types.SimpleNamespace(lock=lock, calls=calls, root=root, venv=venv)
+
+
+def test_ensure_venv_builds_from_the_lock_by_hash_from_wheels_only(uv):
+    assert mutate.ensure_venv(uv.root) == uv.venv
+    python = mutate.venv_bin(uv.venv, "python")
+    assert uv.calls == [
+        (["uv", "venv", "--quiet", "--clear", "--python", "3.13", str(uv.venv)], {"check": True}),
+        (
+            ["uv", "pip", "install", "--quiet", "--python", str(python)]
+            + ["--require-hashes", "--only-binary", ":all:", "--no-deps", "-r", str(uv.lock)],
+            {"check": True},
+        ),
+    ]
+    stamp = uv.venv / "lock.sha256"
+    assert stamp.read_bytes() == hashlib.sha256(uv.lock.read_bytes()).hexdigest().encode()
+
+
+def test_ensure_venv_reuses_a_venv_whose_stamp_matches_the_lock(uv):
+    uv.venv.mkdir(parents=True)
+    (uv.venv / "lock.sha256").write_text(
+        hashlib.sha256(uv.lock.read_bytes()).hexdigest(), encoding="utf-8"
+    )
+    assert mutate.ensure_venv(uv.root) == uv.venv
+    assert uv.calls == []
+
+
+def test_ensure_venv_rebuilds_when_the_stamp_is_old_or_missing(uv):
+    uv.venv.mkdir(parents=True)
+    assert mutate.ensure_venv(uv.root) == uv.venv  # a venv with no stamp
+    assert len(uv.calls) == 2
+    (uv.venv / "lock.sha256").write_text("old", encoding="utf-8")
+    assert mutate.ensure_venv(uv.root) == uv.venv  # a stamp for another lock
+    assert len(uv.calls) == 4
+    assert mutate.ensure_venv(uv.root) == uv.venv  # now current
+    assert len(uv.calls) == 4
+
+
+# ---- run(), on a real repo with only poodle and the venv faked ----
+
+
+def git_in(cwd, *args):
+    done = REAL_RUN(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def clean_git(tmp_path, monkeypatch):
+    """Keep the user's git config, hooks and identity out of the throwaway repos."""
+    (tmp_path / "gitconfig").write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "t@example.com")
+
+
+TEMPLATES = {}
+MOD = "pkg/mod.py"
+BASE_TEXT = "A = 1\nB = 2\n"
+FEAT_TEXT = "A = 1\nB = 3\nC = 4\n"  # changes lines 2 and 3
+
+
+def build_repo(tmp_path, base=BASE_TEXT, feat=FEAT_TEXT, base_files=None, feat_files=None):
+    repo = tmp_path / "repo"
+    git_in(tmp_path, "init", "-q", "-b", "main", str(repo))
+
+    def commit(files, message):
+        for name, text in files.items():
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text(text, encoding="utf-8", newline="")
+        git_in(repo, "add", "-A")
+        git_in(repo, "commit", "-q", "-m", message)
+
+    commit(
+        {MOD: base, "pkg/test_mod.py": "def test_x():\n    assert True\n", **(base_files or {})},
+        "base",
+    )
+    git_in(repo, "checkout", "-q", "-b", "feat")
+    commit({MOD: feat, **(feat_files or {})}, "feat")
+    return repo
+
+
+class FakePoodle:
+    """Stands in for the poodle binary: reads the config it is handed, writes a report."""
+
+    def __init__(self):
+        self.code = 0
+        self.raises = False
+        self.trials = None  # lines -> list of trial dicts; default: every line killed
+        self.calls = []
+        self.seen = None
+
+    def __call__(self, cmd, **kwargs):
+        if Path(str(cmd[0])).name not in ("poodle", "poodle.exe"):
+            return REAL_RUN(cmd, **kwargs)
+        tree = Path(kwargs["cwd"])
+        text = (tree / "poodle_config.py").read_text(encoding="utf-8")
+        ns = {}
+        exec(compile(text, "poodle_config.py", "exec"), ns)
+        own = Path(ns["config_file"]).parent
+        self.calls.append(cmd)
+        self.seen = {
+            "cmd": cmd,
+            "kwargs": kwargs,
+            "tree": tree,
+            "ns": ns,
+            "own": own,
+            "empty": Path(ns["config_file"]).read_text(encoding="utf-8"),
+            "head": git_in(tree, "rev-parse", "HEAD"),
+            "attached": REAL_RUN(["git", "symbolic-ref", "-q", "HEAD"], cwd=tree).returncode == 0,
+            "worktrees": git_in(tree, "worktree", "list", "--porcelain"),
+            "mod": (tree / "pkg" / "mod.py").read_text(encoding="utf-8"),
+        }
+        if self.raises:
+            raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+        lines = ns["add_mutators"][0].args[0]
+        trials = self.trials(lines) if self.trials else [killed(n) for n in lines]
+        out = Path(ns["reporter_opts"]["json_report_file"])
+        out.write_text(json.dumps(results(*trials)), encoding="utf-8")
+        return types.SimpleNamespace(returncode=self.code)
+
+
+def killed(line, path="pkg\\mod.py"):
+    return trial(line, *KILLED, path=path)
+
+
+@pytest.fixture
+def h(tmp_path, tmp_path_factory, monkeypatch, clean_git):
+    harness = types.SimpleNamespace(
+        venv=tmp_path / "venv", roots=[], poodle=FakePoodle(), tmp=tmp_path
+    )
+    monkeypatch.setattr(
+        mutate, "ensure_venv", lambda root: harness.roots.append(root) or harness.venv
+    )
+    monkeypatch.setattr(mutate.subprocess, "run", harness.poodle)
+    monkeypatch.setattr(sys, "path", list(sys.path))  # the fake execs configs that edit it
+
+    def repo(**kwargs):
+        key = repr(sorted(kwargs.items()))
+        if key not in TEMPLATES:  # git is slow here: build each repo shape once, then copy it
+            template = tmp_path_factory.mktemp("template")
+            TEMPLATES[key] = build_repo(template, **kwargs)
+        path = tmp_path / "repo"
+        shutil.copytree(TEMPLATES[key], path)
+        monkeypatch.chdir(path)
+        return path
+
+    harness.repo = repo
+    return harness
+
+
+def only_the_repo_is_left(repo, h):
+    listing = git_in(repo, "worktree", "list", "--porcelain")
+    assert [x for x in listing.splitlines() if x.startswith("worktree ")] == [
+        f"worktree {Path(repo).as_posix()}"
+    ]
+    assert git_in(repo, "branch", "--format=%(refname:short)").split() == ["feat", "main"]
+    assert not h.poodle.seen or not h.poodle.seen["own"].parent.exists()
+
+
+def test_run_passes_when_a_test_killed_every_mutant(h, capsys, monkeypatch):
+    repo = h.repo()
+    monkeypatch.setenv("PYTHONPATH", "/somewhere")
+    monkeypatch.setenv("MUT_KEEP", "yes")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out == (
+        "mutating lines [2, 3] of pkg/mod.py\n2 killed, 0 not killed\n"
+    )
+    seen = h.poodle.seen
+    assert len(h.poodle.calls) == 1
+    assert seen["cmd"] == [str(mutate.venv_bin(h.venv, "poodle"))]
+    assert os.path.samefile(h.roots[0], repo)
+    kwargs = seen["kwargs"]
+    assert set(kwargs) == {"cwd", "env", "timeout"}
+    assert kwargs["timeout"] == 3600
+    assert "PYTHONPATH" not in kwargs["env"]
+    assert kwargs["env"]["MUT_KEEP"] == "yes"
+    # poodle ran in a detached checkout of HEAD, apart from the repo and from its own folder
+    assert seen["head"] == git_in(repo, "rev-parse", "HEAD")
+    assert seen["attached"] is False
+    assert seen["mod"] == FEAT_TEXT
+    assert seen["tree"].name == "tree"
+    assert seen["tree"].parent == seen["own"].parent
+    assert seen["own"].name == "own"
+    assert seen["own"].parent.name.startswith("mutate-")
+    assert seen["empty"] == ""
+    assert Path(seen["tree"].as_posix()).as_posix() in seen["worktrees"].replace("\\", "/")
+    ns = seen["ns"]
+    own = seen["own"]
+    assert ns["config_file"] == (own / "empty.toml").as_posix()
+    assert ns["work_folder"] == (own / "work").as_posix()
+    assert ns["reporter_opts"]["json_report_file"] == (own / "poodle.json").as_posix()
+    assert ns["only_files"] == [MOD]
+    assert ns["add_mutators"][0].args == ((2, 3),)
+    python = mutate.venv_bin(h.venv, "python")
+    assert shlex.split(ns["runner_opts"]["command_line"]) == [
+        python.as_posix(),
+        mutate.VERDICT.as_posix(),
+        *mutate.PYTEST_ARGS,
+        "pkg",
+    ]
+    assert not (repo / "poodle_config.py").exists()
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_finds_the_repo_root_from_a_subfolder(h, monkeypatch, capsys):
+    repo = h.repo()
+    monkeypatch.chdir(repo / "pkg")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert os.path.samefile(h.roots[0], repo)
+    assert capsys.readouterr().out.startswith("mutating lines [2, 3] of pkg/mod.py\n")
+
+
+def test_run_fails_when_a_mutant_survived(h, capsys):
+    repo = h.repo()
+    h.poodle.trials = lambda lines: [killed(2), trial(3, False, "Mutant Not Found", "pkg\\mod.py")]
+    assert mutate.run(MOD, "pkg", "main") == 1
+    out = capsys.readouterr().out
+    assert out.endswith("pkg/mod.py:3 String Mutant Not Found\n-x\n1 killed, 1 not killed\n")
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_fails_when_a_mutant_belongs_to_another_file(h, capsys):
+    h.repo()
+    h.poodle.trials = lambda lines: [killed(2), killed(3, path="other\\mod.py")]
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert "other/mod.py:3 String Mutant Found\n-x\n1 killed, 1 not killed\n" in (
+        capsys.readouterr().out
+    )
+
+
+def test_run_fails_when_poodle_found_no_mutant(h, capsys):
+    repo = h.repo()
+    h.poodle.code = 5
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "no mutant on the lines pkg/mod.py changed since main"
+    ]
+    only_the_repo_is_left(repo, h)
+
+
+@pytest.mark.parametrize("code", [1, 2, 4, 6])
+def test_run_fails_when_poodle_exits_with_any_other_status(h, capsys, code):
+    repo = h.repo()
+    h.poodle.code = code
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        f"poodle exited {code}: the tests failed with no mutant, or it broke"
+    ]
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_fails_when_poodle_runs_past_the_timeout(h, capsys):
+    repo = h.repo()
+    h.poodle.raises = True
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == ["poodle ran past 3600 seconds"]
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_refuses_a_file_with_a_comment_that_hides_mutants(h, capsys):
+    repo = h.repo(feat="A = 1\nB = 3  # nomut\n")
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "pkg/mod.py has a nomut or 'pragma: no mutate' comment, which would hide mutants"
+    ]
+    assert h.poodle.calls == [] and h.roots == []
+    only_the_repo_is_left(repo, h)
+
+
+@pytest.mark.parametrize("path", ["pkg/mod.py", "pkg/test_mod.py", "pkg/new.py"])
+def test_run_refuses_uncommitted_changes_in_the_file_or_its_tests(h, capsys, path):
+    repo = h.repo()
+    (repo / path).write_text("X = 1\n", encoding="utf-8")
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out == (
+        "pkg/mod.py or pkg has uncommitted changes; commit them first\n"
+    )
+    assert h.poodle.calls == [] and h.roots == []
+
+
+def test_run_ignores_uncommitted_changes_elsewhere(h):
+    repo = h.repo()
+    (repo / "other.txt").write_text("x", encoding="utf-8")
+    assert mutate.run(MOD, "pkg", "main") == 0
+
+
+@pytest.mark.parametrize(("module", "tests"), [("pkg/nope.py", "pkg"), (MOD, "nope")])
+def test_run_refuses_a_path_that_does_not_exist(h, capsys, module, tests):
+    h.repo()
+    missing = module if module != MOD else tests
+    assert mutate.run(module, tests, "main") == 1
+    assert capsys.readouterr().out == f"no such path: {missing}\n"
+
+
+def test_run_refuses_when_no_line_changed_since_the_base(h, capsys):
+    h.repo()
+    assert mutate.run(MOD, "pkg", "feat") == 1
+    assert capsys.readouterr().out == "pkg/mod.py has no line changed since feat\n"
+    assert h.poodle.calls == [] and h.roots == []
+
+
+def test_run_diffs_from_the_fork_point_not_the_base_tip(h, capsys):
+    repo = h.repo()
+    git_in(repo, "checkout", "-q", "main")
+    (repo / "pkg" / "extra.py").write_text("Z = 1\n", encoding="utf-8")
+    (repo / MOD).write_text(BASE_TEXT + "D = 5\n", encoding="utf-8")
+    git_in(repo, "add", "-A")
+    git_in(repo, "commit", "-qm", "main moves on")
+    git_in(repo, "checkout", "-q", "feat")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out.startswith("mutating lines [2, 3] of pkg/mod.py\n")
+
+
+def test_run_keeps_hunks_apart_whatever_the_git_config_says(h, capsys):
+    repo = h.repo(base="a\nb\nc\nd\ne\n", feat="a\nB\nc\nD\ne\n")
+    git_in(repo, "config", "diff.interHunkContext", "9")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out.startswith("mutating lines [2, 4] of pkg/mod.py\n")
+
+
+def test_run_ignores_the_external_diff_and_textconv_the_config_names(h, capsys):
+    repo = h.repo(base_files={".gitattributes": "*.py diff=conv\n"})
+    git_in(repo, "config", "diff.external", "/no/such/diff-program")
+    git_in(repo, "config", "diff.conv.textconv", "/no/such/textconv-program")
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out.startswith("mutating lines [2, 3] of pkg/mod.py\n")
+
+
+def test_run_refuses_an_interpreter_path_poodle_would_misread(h, capsys):
+    repo = h.repo()
+    h.venv = h.tmp / "a b" / "venv"
+    assert mutate.run(MOD, "pkg", "main") == 1
+    python = mutate.venv_bin(h.venv, "python")
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        f"path has a character poodle's test command would misread: {python}"
+    ]
+    assert h.poodle.calls == []
+    only_the_repo_is_left(repo, h)
+
+
+def test_run_refuses_a_verdict_script_path_poodle_would_misread(h, capsys, monkeypatch):
+    repo = h.repo()
+    spaced = h.tmp / "a b" / "pytest_verdict.py"
+    monkeypatch.setattr(mutate, "VERDICT", spaced)
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        f"path has a character poodle's test command would misread: {spaced}"
+    ]
+    assert h.poodle.calls == []
+    only_the_repo_is_left(repo, h)
+
+
+@pytest.mark.parametrize("name", ["poodle_config.py", "poodle_config/__init__.py"])
+def test_run_refuses_a_checkout_with_its_own_poodle_config(h, capsys, name):
+    repo = h.repo(feat_files={name: "x = 1\n"})
+    assert mutate.run(MOD, "pkg", "main") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "the checkout has its own poodle_config, which poodle would import"
+    ]
+    assert h.poodle.calls == []
+    only_the_repo_is_left(repo, h)
