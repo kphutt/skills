@@ -1,10 +1,14 @@
 <!-- backlog-format: 4 -->
 # skills notes
 
-What git can't show: facts that are neither a decision (those go in `docs/decisions/`) nor a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). Written only by the backlog step.
+What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file.
 
 - **Each skill with open work keeps its own backlog in its folder.** Its three files are `skills/<name>/<name>-backlog.md`, `-archive.md` and `-notes.md`, with the skill's own prefix. A skill with no work yet has no backlog files. This file's backlog holds only work for the whole repo.
 - **A moved row leaves a stub in this archive.** The check needs every ID up to the highest to be in this backlog or this archive, so each row moved to a skill's backlog is archived here with a pointer to its new ID. Its work is still open.
+
+## Decisions
+
+- 2026-12-10. Decision: SK-16 and SK-15 go at the top of Ready to build, SK-16 first. Data: their specs merged in #60; both are steps of the v0.1 plan, the first release this board links; SK-15's Done when needs ship-text's files, which ST-1 has not moved yet, and SK-16's needs nothing. Cost accepted: SK-7 to SK-41 each wait two rows longer. Revisit: when ST-1 merges or the v0.1 plan changes.
 
 ## Prefix registry
 
