@@ -3,12 +3,15 @@ backlog template. They need the whole kit beside them, so they stay here and are
 Run: python -m pytest skills/backlogs/scripts/test_kit_layout.py"""
 
 import importlib.util
+import os
 import re
 import shutil
 import subprocess
 import sys
+import types
 
 import pytest
+import test_check_backlog
 from test_check_backlog import (
     DEFERRED_NOTES,
     HEAD,
@@ -39,6 +42,33 @@ def test_script_tests_pass_when_copied_alone_with_the_script(tmp_path):
         "check_backlog.py",
         "test_check_backlog.py",
     ]
+
+
+def process_state():
+    return sys.stdin, sys.stdout, sys.stderr, sys.argv, os.getcwd(), dict(os.environ)
+
+
+def test_run_script_puts_everything_back_when_its_folder_does_not_exist(tmp_path):
+    before = process_state()
+    with pytest.raises(FileNotFoundError):
+        run_script("demo", "DM", env={"EXTRA": "1"}, cwd=tmp_path / "missing")
+    assert process_state() == before
+
+
+def test_run_script_gives_the_script_the_callers_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("FROM_CALLER", "kept")
+    monkeypatch.setenv("CHECK_BACKLOG_PRIVATE_FILE", "never passed on")
+    seen = {}
+
+    def main(argv):
+        seen.update(os.environ)
+        return 0
+
+    script = types.SimpleNamespace(main=main)
+    monkeypatch.setattr(test_check_backlog, "_script_module", lambda: script)
+    assert run_script(env={"EXTRA": "1"}, cwd=tmp_path) == (0, "")
+    assert (seen["FROM_CALLER"], seen["EXTRA"]) == ("kept", "1")
+    assert "CHECK_BACKLOG_PRIVATE_FILE" not in seen
 
 
 def test_templates_followed_as_the_guide_says(tmp_path):
