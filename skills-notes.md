@@ -8,6 +8,7 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
+- 2026-12-10. Decision: SK-44 goes at the top of Ready to build, above SK-16. Data: #67 merged without the mutation proof the closed-loop merge gate asks for, because the repo has no Python mutation tool or written rule for a hand pass. Cost accepted: SK-16 and SK-15 each wait one row longer. Revisit: when SK-44 merges.
 - 2026-12-10. Decision: SK-16 and SK-15 go at the top of Ready to build, SK-16 first. Data: their specs merged in #60; both are steps of the v0.1 plan, the first release this board links; SK-15's Done when needs ship-text's files, which ST-1 has not moved yet, and SK-16's needs nothing. Cost accepted: SK-7 to SK-41 each wait two rows longer. Revisit: when ST-1 merges or the v0.1 plan changes.
 
 ## Prefix registry

@@ -11,7 +11,7 @@ Open work that spans the whole skills repo: packaging, the commit gate, the READ
 - Skill backlogs: [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md), [make-public](skills/make-public/make-public-backlog.md) and [release-notes](skills/release-notes/release-notes-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: SK-44
+Next ID: SK-45
 
 ## In progress
 
@@ -29,6 +29,7 @@ Next ID: SK-44
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
+| SK-44 | Add a Python mutation tool behind one committed command | agent | The repo has no mutation tool for Python, so the closed-loop merge proof for its check scripts has no command to run, and [#67](https://github.com/kphutt/skills/pull/67) merged without that proof. The tool has to run on Windows, the main dev machine: mutmut 3 needs `fork()` and may not, so cosmic-ray is a candidate. | Try each candidate on `skills/backlogs/scripts/check_backlog.py`, pick one that runs on Windows and Linux, wire it behind one committed command, and record the pick as a Decision line in `skills-notes.md` that cites the tool's own documentation by URL | The committed command runs on the `PLACE` regex lines that #67 changed in `skills/backlogs/scripts/check_backlog.py`, its changed-line survivors are zero or each is shown equivalent, and `skills-notes.md` holds the Decision line |
 | SK-16 | Keep one version number per skill | agent | Fail a test when any file that states a skill's version differs from the `metadata.version` in its `SKILL.md`. | Build the test from the [one-version-number spec](docs/designs/one-version-number.md) | A skill folder whose changelog or README states a version that differs from `metadata.version` fails the test suite, and a folder where they match passes |
 | SK-15 | Write the checklist every skill must pass | agent | A README that opens with a before and after, a status line, tests, a measured result and a license, checked by a script in the push checks. | Build `scripts/check_skill.py` from the [skill-checklist spec](docs/designs/skill-checklist.md). ship-text's folder opts in once ST-1 in the ship-text backlog has moved its files here | The script runs in the push checks, fails on an opted-in folder missing any of the spec's items 1, 2, 3 or 5, names each folder that has not opted in, and ship-text's folder opts in and passes it |
 | SK-7 | Give readme-format, backlogs, comments and release-notes the component shape make-public uses | agent | Each whole kit is one component, with one Needs, Adds, Check and When to use it block near the top. One shape lets every kit be checked the same way. | Add the block to each of the four READMEs | Each of the four READMEs has that block |
