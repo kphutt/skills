@@ -18,7 +18,7 @@ A finding gives the line number and the kind of leak, never the matched text, si
 
 ## Tracker patterns and names
 
-The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. The commit gate reads an `id:` line like a `re:` line, so one file still serves both. Every other line, plain or `re:`, counts as a name.
+The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. ST-4 changes the commit gate to read an `id:` line like a `re:` line, so one file still serves both. make-public's `public_readiness.py --words` reads every line as plain text today, `re:` lines included, and teaching it either prefix is out of scope here. Every other line, plain or `re:`, counts as a name.
 
 ## Shipping the patterns
 
@@ -34,4 +34,4 @@ The checks that need it report "not checked" on the round's first line, under it
 
 ## Done when
 
-A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and `id:` patterns only. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's.
+A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and `id:` patterns only. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's. The commit gate flags a tracker ID from an `id:` line, as it does from a `re:` line, and a test pins it.

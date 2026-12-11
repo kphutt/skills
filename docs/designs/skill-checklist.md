@@ -8,7 +8,7 @@ A skill folder passes when all of these hold:
 
 1. **Before and after.** The README shows one real input and the skill's output for it, in two fenced blocks, before any section on how it works.
 2. **Status line.** One line near the top says what works today and what does not, as the [readme-format](../../skills/readme-format/README.md) kit's Status section asks.
-3. **Tests.** A folder that holds code (any `.py` file) passes when the repo's test command collects at least one test from it, wherever that test lives, and the suite passes. A folder with no code is exempt. The check decides from what the folder holds, never from a line the author writes.
+3. **Tests.** A folder that holds code (any `.py` file) passes when `python -m pytest -q skills/` collects at least one test from a file inside that folder, and the suite passes. That one run is the check's test command, since the push checks today run each kit's tests separately and would not collect a newly opted-in folder. A folder with no code is exempt. The check decides from what the folder holds, never from a line the author writes.
 4. **Measured result.** Any claim about how well the skill works names the test set and the score, with the command that reproduces it. With no score yet, the README makes no quality claim.
 5. **License.** The `SKILL.md` frontmatter has a `license:` value, and the repo's `LICENSE` file covers it.
 
