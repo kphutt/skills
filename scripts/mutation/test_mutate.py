@@ -734,3 +734,12 @@ def test_run_refuses_a_checkout_with_its_own_poodle_config(h, capsys, name):
     ]
     assert h.poodle.calls == []
     only_the_repo_is_left(repo, h)
+
+
+def test_main_help_names_each_argument(capsys):
+    with pytest.raises(SystemExit):
+        mutate.main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "the Python file to mutate, relative to the repo root" in out
+    assert "the test folder or file (default: the file's folder)" in out
+    assert "the ref to diff against" in out
