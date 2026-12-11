@@ -26,7 +26,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 LOCK = HERE / "requirements.txt"
@@ -63,7 +63,7 @@ def ensure_venv(root: Path) -> Path:
     return venv
 
 
-def config_text(module: str, tests: str, python: Path, base: str) -> str:
+def config_text(module: str, tests: str, python: PurePath, base: str) -> str:
     """The Cosmic Ray config, as TOML. json.dumps writes valid TOML basic strings.
 
     Cosmic Ray splits the test command with shlex, which drops backslashes, so the
@@ -94,17 +94,19 @@ def summarize(dump: str) -> tuple[int, list[str], int]:
         if not line.strip():
             continue
         item, result = json.loads(line)
-        worker = (result or {}).get("worker_outcome")
-        test = (result or {}).get("test_outcome")
+        result = result or {}
+        worker, test = result.get("worker_outcome"), result.get("test_outcome")
         if worker == "skipped":
             skipped += 1
         elif worker == "normal" and test == "killed":
             killed += 1
         else:
             m = item["mutations"][0]
-            where = f"{Path(m['module_path']).as_posix()}:{m['start_pos'][0]}"
+            # Cosmic Ray writes the path with the platform's separator; PureWindowsPath
+            # reads both kinds, so the report is the same on every platform.
+            where = f"{PureWindowsPath(m['module_path']).as_posix()}:{m['start_pos'][0]}"
             outcome = f"{worker or 'not run'}/{test or '-'}"
-            problems.append(f"{where} {m['operator_name']} {outcome}\n{(result or {}).get('diff', '')}")
+            problems.append(f"{where} {m['operator_name']} {outcome}\n{result.get('diff', '')}")
     return killed, problems, skipped
 
 
@@ -131,7 +133,10 @@ def run(module: str, tests: str, base: str) -> int:
             for step in steps:
                 subprocess.run(step, cwd=tree, check=True)
             dump = subprocess.run(
-                [cosmic_ray, "dump", str(session)], cwd=tree, check=True, capture_output=True,
+                [cosmic_ray, "dump", str(session)],
+                cwd=tree,
+                check=True,
+                capture_output=True,
                 text=True,
             ).stdout
             _, pending, _ = summarize(dump)
@@ -144,7 +149,10 @@ def run(module: str, tests: str, base: str) -> int:
                 return 1
             subprocess.run([cosmic_ray, "exec", str(cfg), str(session)], cwd=tree, check=True)
             dump = subprocess.run(
-                [cosmic_ray, "dump", str(session)], cwd=tree, check=True, capture_output=True,
+                [cosmic_ray, "dump", str(session)],
+                cwd=tree,
+                check=True,
+                capture_output=True,
                 text=True,
             ).stdout
         finally:
