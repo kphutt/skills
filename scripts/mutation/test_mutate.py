@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import pickle
@@ -604,6 +605,7 @@ class FakeProcess:
         self.after = after  # lines that come out once the kill has started
         self.killed = threading.Event()
         self.closed = False
+        self.drained = False  # read to the end, once every process holding it has exited
         self.stdout = self
 
     def __iter__(self):
@@ -611,6 +613,7 @@ class FakeProcess:
         if self.stall:
             assert self.killed.wait(30), "never killed"
             yield from self.after
+        self.drained = True
 
     def close(self):
         self.closed = True
@@ -832,13 +835,18 @@ def test_run_stops_poodle_past_the_timeout_and_prints_its_counts_so_far(h, capsy
         "1 survived, 0 timed out, 0 failed to run\n"
     )
     assert h.kills == [h.poodle.process]
+    assert h.poodle.process.drained
     assert h.poodle.process.closed
     only_the_repo_is_left(repo, h)
 
 
-@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("fails", ["no", "before removing anything", "after removing it"])
 def test_run_removes_its_own_checkout_and_leaves_every_other_one(h, capsys, monkeypatch, fails):
-    """Even when git cannot remove it, and with another run's checkouts registered."""
+    """Even when git fails, and with another run's checkouts registered.
+
+    git can fail after it removed the folder and its registration, as when a process still
+    held the emptied folder: removing them by hand must then not fail either.
+    """
     repo = h.repo()
     others = [h.tmp / "mutate-other" / "tree", h.tmp / "mutate-gone" / "tree"]
     for other in others:
@@ -852,19 +860,21 @@ def test_run_removes_its_own_checkout_and_leaves_every_other_one(h, capsys, monk
     before = listed()
     admin = Path(git_in(repo, "rev-parse", "--git-common-dir")).resolve() / "worktrees"
     admins = sorted(x.name for x in admin.iterdir())
-    if fails:
+    if fails != "no":
 
         def git_fails(cmd, **kwargs):
             if cmd[:3] == ["git", "worktree", "remove"]:
-                failed = "error: failed to delete 'x': Permission denied\n"
-                return types.SimpleNamespace(returncode=255, stderr=failed)
+                if fails == "after removing it":
+                    REAL_RUN(cmd, **kwargs)  # then the same command fails: nothing is left
+                else:
+                    cmd = [*cmd[:-1], str(h.tmp / "not-a-checkout")]
             return REAL_RUN(cmd, **kwargs)
 
         monkeypatch.setattr(mutate.subprocess, "run", git_fails)
     assert mutate.run(MOD, "pkg", "main") == 0
     out = capsys.readouterr().out
-    said = "git worktree remove failed, so removing it by hand: error: failed to delete 'x':"
-    assert (said in out) is fails
+    said = "git worktree remove failed, so removing it by hand: fatal: '"
+    assert (said in out) is (fails != "no")
     assert listed() == before
     assert sorted(x.name for x in admin.iterdir()) == admins
     assert not h.poodle.seen["tree"].exists()
@@ -880,6 +890,79 @@ def test_run_passes_poodle_s_output_through_before_its_own_lines(h, capsys):
         "2 killed, 0 not killed\n"
     )
     assert h.kills == []
+
+    # The timer that would kill poodle is stopped once poodle is done. Any still running
+    # are stopped here, or they would keep this test process alive for an hour.
+    def timers():
+        return [x for x in threading.enumerate() if isinstance(x, threading.Timer)]
+
+    stopped = wait_for(lambda: not timers(), 5)
+    for timer in timers():
+        timer.cancel()
+    assert stopped
+
+
+def test_run_poodle_shows_each_line_as_it_comes_after_what_was_printed_first(monkeypatch, tmp_path):
+    """stdout to a pipe or a file holds what it is given until flushed."""
+
+    class Sink(io.RawIOBase):
+        data = b""
+
+        def writable(self):
+            return True
+
+        def write(self, chunk):
+            self.data += bytes(chunk)
+            return len(chunk)
+
+    sink = Sink()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BufferedWriter(sink), "utf-8"))
+    lines = [b"Identified 2 mutants\n", b"COMPLETED 1/2\n", b"COMPLETED 2/2\n"]
+    shown = []
+
+    class Pipe:
+        def __iter__(self):
+            for line in lines:
+                shown.append(sink.data)
+                yield line
+
+        def close(self):
+            pass
+
+    process = types.SimpleNamespace(stdout=Pipe(), wait=lambda: 0)
+    monkeypatch.setattr(mutate.subprocess, "Popen", lambda *args, **kwargs: process)
+    print("mutating")
+    assert mutate.run_poodle(["poodle"], tmp_path, {}, 60)[0] == 0
+    first = b"mutating" + os.linesep.encode()
+    assert shown == [first, first + lines[0], first + b"".join(lines[:2])]
+
+
+def test_run_poodle_passes_bytes_through_that_are_not_utf_8(monkeypatch, tmp_path, capsysbinary):
+    """poodle on Windows prints in the console's code page, not UTF-8."""
+    lines = [b"caf\xe9\n", b"COMPLETED 1/2 FOUND 1 NOT FOUND 0 TIMEOUT 0 ERRORS 0\n"]
+    process = FakeProcess(lines, 3, False, [])
+    monkeypatch.setattr(mutate.subprocess, "Popen", lambda *args, **kwargs: process)
+    code, output = mutate.run_poodle(["poodle"], tmp_path, {}, 60)
+    assert (code, output[0]) == (3, "caf\ufffd\n")
+    assert capsysbinary.readouterr().out == b"".join(lines)
+
+
+def test_run_does_not_raise_over_a_temporary_folder_it_cannot_remove(h, capsys, monkeypatch):
+    """A file a process still holds open is left in the system's temporary folder."""
+    h.repo()
+    real = shutil.rmtree
+    left = []
+
+    def busy(path, *args, onexc=None, **kwargs):
+        real(path, *args, onexc=onexc, **kwargs)
+        if onexc and Path(path).name.startswith("mutate-"):
+            left.append(path)
+            onexc(os.rmdir, path, OSError("still open"))
+
+    monkeypatch.setattr(shutil, "rmtree", busy)
+    assert mutate.run(MOD, "pkg", "main") == 0
+    assert capsys.readouterr().out.endswith("2 killed, 0 not killed\n")
+    assert left
 
 
 @pytest.mark.parametrize(

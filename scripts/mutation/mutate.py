@@ -276,7 +276,8 @@ def run_poodle(command: list[str], tree: Path, env: dict[str, str], seconds: int
     output = []
     sys.stdout.flush()  # what this command printed first goes out first
     try:
-        # The pipe closes only when poodle and every process holding it have exited.
+        # The pipe closes only when poodle and every process holding it have exited, so
+        # reading it to the end waits until none of them still holds the checkout.
         for line in process.stdout:
             # Once the kill starts, a test run it cuts short ends as if a test failed, and
             # poodle could count its mutant as killed: those lines are dropped.
@@ -299,14 +300,14 @@ def remove_tree(root: Path, tree: Path, admin: str) -> None:
     """Remove the checkout this run added, and its registration in git, and no other.
 
     `git worktree remove` fails while a process holds a file in the checkout. Then this
-    removes the folder and `admin`, the folder where git registered the checkout, by hand.
-    `git worktree prune` would also drop another checkout's stale registration.
+    removes `admin`, the folder where git registered the checkout, by hand, and the
+    checkout goes with the temporary folder around it. `git worktree prune` would also drop
+    another checkout's stale registration.
     """
     remove = ["git", "worktree", "remove", "--force", str(tree)]
     done = subprocess.run(remove, cwd=root, capture_output=True, text=True)
     if done.returncode:
         print(f"git worktree remove failed, so removing it by hand: {done.stderr.strip()}")
-        shutil.rmtree(tree, ignore_errors=True)
         shutil.rmtree(admin, ignore_errors=True)
 
 
