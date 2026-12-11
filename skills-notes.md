@@ -1,7 +1,7 @@
 <!-- backlog-format: 4 -->
 # skills notes
 
-What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Written only by the backlog step.
+What git can't show: facts, and dated decisions, that are not a how-to (those go in `AGENTS.md` or `CONTRIBUTING.md`). A design decision with long reasoning still gets its own decision record, and its line here links to it. Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit this file.
 
 - **Each skill with open work keeps its own backlog in its folder.** Its three files are `skills/<name>/<name>-backlog.md`, `-archive.md` and `-notes.md`, with the skill's own prefix. A skill with no work yet has no backlog files. This file's backlog holds only work for the whole repo.
 - **A moved row leaves a stub in this archive.** The check needs every ID up to the highest to be in this backlog or this archive, so each row moved to a skill's backlog is archived here with a pointer to its new ID. Its work is still open.
