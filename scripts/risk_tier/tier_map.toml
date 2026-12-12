@@ -283,19 +283,14 @@ tier = 3
 reason = "changes repo access settings"
 
 [[repo.gdmutant]]
-pattern = "docs/releasing.md"
+pattern = "**/*.md"
 tier = 1
-reason = "release steps, read by people running a release"
+reason = "its tests read every markdown file"
 
 [[repo.gdmutant]]
 pattern = "docs/release-exclusions.md"
 tier = 2
 reason = "release input"
-
-[[repo.gdmutant]]
-pattern = "CHANGELOG.md"
-tier = 1
-reason = "release text"
 
 [[repo.purnell-maneuver]]
 pattern = "crates/**"
@@ -306,6 +301,56 @@ reason = "shipped library and service code"
 pattern = "lab/gate-service/**"
 tier = 2
 reason = "the service"
+
+[[repo.purnell-maneuver]]
+pattern = "lab/guard/**"
+tier = 2
+reason = "sandbox and gate code"
+
+[[repo.purnell-maneuver]]
+pattern = "lab/relay/**"
+tier = 2
+reason = "sandbox and gate code"
+
+[[repo.purnell-maneuver]]
+pattern = "lab/srt/**"
+tier = 2
+reason = "sandbox and gate code"
+
+[[repo.purnell-maneuver]]
+pattern = "lab/**/*.md"
+tier = 1
+reason = "the lab's agents and tests read these files"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/design/run-record-format.md"
+tier = 1
+reason = "a test reads it"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/evidence/what-it-does-tests.md"
+tier = 1
+reason = "a test reads it"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/research/results.md"
+tier = 1
+reason = "a test reads it"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/research/routes-tried.md"
+tier = 1
+reason = "a test reads it"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/signed-tokens-demo.md"
+tier = 1
+reason = "a test reads it"
+
+[[repo.purnell-maneuver]]
+pattern = "docs/what-it-does.md"
+tier = 1
+reason = "a test reads it"
 
 [[repo.purnell-maneuver]]
 pattern = ".cargo/**"

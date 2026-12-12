@@ -105,7 +105,7 @@ def test_pattern_matches_top_level_and_nested():
 def test_repo_section_applies_only_to_its_repo():
     skills = run([f("skills/x/notes.md")], repo="skills")
     assert skills.tier == 2
-    assert run([f("skills/x/notes.md")], repo="gdmutant").tier == 0
+    assert run([f("skills/x/notes.md")], repo="purnell-maneuver").tier == 0
     assert run([f("gdmutant/a.py")], repo="gdmutant").tier == 2
     assert run([f("gdmutant/a.py")], repo="skills").tier == 1
 
@@ -123,6 +123,31 @@ def test_repo_sections():
     assert run([f("scripts/harden_github.py")], repo="gdmutant").tier == 3
     assert run([f("crates/token/src/lib.rs")], repo="purnell-maneuver").tier == 2
     assert run([f("docs/data/a.csv")], repo="gdmutant").tier == 1
+
+
+@pytest.mark.parametrize(
+    "repo, path, tier",
+    [
+        ("gdmutant", "README.md", 1),
+        ("gdmutant", "docs/decisions/a.md", 1),
+        ("gdmutant", "docs/release-exclusions.md", 2),
+        ("purnell-maneuver", "README.md", 0),
+        ("purnell-maneuver", "docs/overview.md", 0),
+        ("purnell-maneuver", "docs/design/run-record-format.md", 1),
+        ("purnell-maneuver", "docs/evidence/what-it-does-tests.md", 1),
+        ("purnell-maneuver", "docs/research/results.md", 1),
+        ("purnell-maneuver", "docs/research/routes-tried.md", 1),
+        ("purnell-maneuver", "docs/signed-tokens-demo.md", 1),
+        ("purnell-maneuver", "docs/what-it-does.md", 1),
+        ("purnell-maneuver", "lab/test_api/order_status/api.md", 1),
+        ("purnell-maneuver", "lab/demo/purnell_demo.py", 1),
+        ("purnell-maneuver", "lab/guard/guard.py", 2),
+        ("purnell-maneuver", "lab/relay/srt-settings.json", 2),
+        ("purnell-maneuver", "lab/srt/sandbox.mjs", 2),
+    ],
+)
+def test_files_a_script_or_an_agent_reads_are_not_doc_only(repo, path, tier):
+    assert run([f(path)], repo=repo).tier == tier
 
 
 # T0 kinds and their exclusions
@@ -784,9 +809,11 @@ def test_versions_with_a_prerelease_suffix_and_several_majors():
     assert bump(['a = ">=1.1,<3.0"'], ['a = ">=1.0,<2.0"'], "Cargo.lock").tier == 1
 
 
-def test_a_manifest_line_that_sets_its_own_version_is_not_a_bump():
-    assert bump(['"version": "1.1.0"'], ['"version": "1.0.0"']).tier == 1
-    assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "pyproject.toml").tier == 1
+def test_a_manifest_line_that_sets_its_own_version_is_a_release():
+    r = bump(['  "version": "1.1.0",'], ['  "version": "1.0.0",'], "package.json")
+    assert [(x.rule, x.tier) for x in r.reasons if x.tier] == [("package version", 2)]
+    assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "pyproject.toml").tier == 2
+    assert bump(['min-version = "1.1.0"'], ['min-version = "1.0.0"'], "Cargo.toml").tier == 0
     assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "Cargo.lock").tier == 0
 
 
