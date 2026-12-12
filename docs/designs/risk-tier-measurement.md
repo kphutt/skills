@@ -20,20 +20,22 @@ Once, on or after 2026-12-27. A repair can take up to 14 days to show up, and on
 
 For each PR:
 
-- **Rounds.** The number of full reviews the pre-merge reviewer posted. A re-check, a cap fix-up check and a stop notice are not rounds.
+- **Rounds.** The highest round number on any of the pre-merge reviewer's full reviews. Counting posts could miss rounds, because before 2026-12-04 one post could be revised in place. A re-check, a cap fix-up check and a stop notice are not rounds.
 - **Serious findings.** The reviewer's P1 and P2 findings over all rounds. A separate agent reads each one and marks it behaviour (the change does the wrong thing) or prose (the text is wrong). It is not told the PR's tier.
-- **Repairs.** A repair is a later PR whose title starts with `fix:` or `fix(`. It is traced to a PR it cites in the same repo, if the two share a changed file. If it cites none like that, it is traced, for each file it changes, to the last PR that changed that file in the 14 days before it. Backlog files and `CHANGELOG.md` do not count as shared files, since most PRs of a repo lead back to them. So no repair can be traced to a backlog-only PR.
+- **Repairs.** A repair is a later PR whose title starts with `fix:` or `fix(`. It is traced to every earlier PR it cites in the same repo, directly or through an issue. If it cites none, it is traced, for each file it changes, to the last PR that changed that file in the 14 days before it. Backlog files and `CHANGELOG.md` do not count as shared files, since most PRs of a repo lead back to them. So a repair reaches a backlog-only PR only by citing it.
 - **Size.** Changed lines, because a bigger PR may cost more rounds whatever its tier.
 
-The same agent reads every repair traced to a T0 PR, again without the tier, and says whether the repair fixes something that PR broke. The results list each answer with its reason.
+The same agent reads every traced pair of repair and PR, from all tiers in a shuffled order and without the tiers. It confirms the pair if the repair fixes something that PR got wrong, a wrong tier included. The results list each answer with its reason. Only confirmed repairs count below.
 
 ## The pass marks
 
 | Check | Passes when |
 |---|---|
-| Backlog-only T0 is safe | None of them has a serious behaviour finding. Repairs can't be tested |
+| Backlog-only T0 is safe | None of them has a serious behaviour finding, and none has a confirmed repair |
 | Doc-only T0 is safe | None of them has a serious behaviour finding, and none has a confirmed repair |
-| The tiers are in order | The share of PRs with a traced repair rises from T0 to T1 to T2, with backlog-only PRs left out of T0 |
+| The tiers are in order | The share of PRs repaired within 14 days of merging is higher at T2 than at T1, and at T1 is the same as at T0 or higher |
+
+The order check leaves backlog-only PRs out of T0, since the file trace cannot reach them, so T0 there is 19 PRs. A tie between T0 and T1 passes, because both may be 0. A tie between T1 and T2 fails. The 14 days give every PR the same time to be repaired. The two safety checks have no such limit: they count every repair merged before the read.
 
 - **A T0 kind is safe:** SK-48 may start with that kind, and only that kind.
 - **A T0 kind is not safe:** SK-48 does not lighten it. Each miss is a fault in the map or the rules, and is fixed first.
@@ -49,6 +51,15 @@ T3 is reported but not tested. It holds the changes that need the maintainer's y
 - A PR with a review the script cannot parse is listed and left out in the same way. If more than 10% of a tier's reviewed PRs are unparsed, that tier gets no verdict.
 - A tier or T0 kind with fewer than 8 PRs left for a measure gets no verdict on it. A count on 2026-12-12, which read only whether a PR had any review, found one on 89 of the 91 backlog-only PRs and 16 of the 18 doc-only ones.
 
+## The starting values
+
+The requirements leave some numbers for SK-47 to calibrate. This plan uses two of them as they stand: the 14-day trace and the 8-PR minimum. No value changes in this measurement, so none can be tuned to its outcome. The results print two facts for SK-48 to set them by:
+
+- How many days after its PR each cited repair merged, which shows whether 14 days is long enough.
+- The findings and repairs of the PRs that only the 300-line size cap raised from T0 to T1.
+
+The weekly and monthly replays are not built, so there is no data to set their timing. That waits for SK-48 too.
+
 ## The results
 
 One table of tier against PRs read, median rounds, serious behaviour findings, share with a repair, and median size. The same table follows for each repo, and for each kind of T0 PR.
@@ -57,7 +68,8 @@ One table of tier against PRs read, median rounds, serious behaviour findings, s
 
 - Zero misses does not mean zero risk. If the PRs are independent, it puts the true rate, at 95% confidence, below about 3% for 89 PRs but only below about 17% for 16. The doc-only answer is the weak one.
 - The same-file trace is a guess. It can blame a PR for a bug an older PR made.
-- Rounds stop at 3, so the hardest PRs look cheaper than they were.
+- Rounds are capped, so the hardest PRs look cheaper than they were. The cap is 3 on skills, and on the other two repos it went from 3 to 6 on 2026-11-29. Rounds compare fairly only within one repo, and they are not a pass mark.
+- A backlog-only PR's repair shows up only if the repair cites it, so that kind rests mostly on findings.
 - The tier rules were corrected after a hand check of 450 of these PRs, all but gdmutant#593 and skills#84, which merged later. That check read paths and diffs, never review rounds or repairs.
 - The plan's author had already worked on this repo's PRs #71 to #87 and seen their reviews. The per-repo tables show whether the result holds without this repo.
 
