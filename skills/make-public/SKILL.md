@@ -1,6 +1,6 @@
 ---
 name: make-public
-description: Take a git repository from private to public from standalone components, running the irreversible checks first (full-history secret scan, personal email, personal data, private paths, private tracker IDs, employer names, PR and issue text). Use when asked to make a repo public, prepare one for going public, or check whether one is ready. Never changes visibility itself: the maintainer makes that call.
+description: Take a git repository from private to public from standalone components, running the irreversible checks first (full-history secret scan, personal email, personal data, private paths, private tracker IDs, employer names, PR and issue text). Use when asked to make a repo public, prepare one for going public, or check whether one is ready. Never changes visibility itself, because the maintainer makes that call.
 license: MIT
 ---
 
