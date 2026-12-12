@@ -5,7 +5,7 @@ Kind: guide
 How to write review comments, replies to contributors, and PR descriptions, so the reader knows what to do and why, and everything said is true.
 
 - Needs: none.
-- Adds: No files. To point reviewers and contributors at the rules, link this page from `CONTRIBUTING.md`.
+- Adds: No files.
 - Check: A second reader finds nothing in the text that breaks a rule below. See [Checking a draft](#checking-a-draft).
 - When to use it: Before you post a review comment, answer an issue or an outside contributor, or open a PR.
 

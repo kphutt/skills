@@ -5,8 +5,8 @@ Kind: template
 Track a repository's work in three Markdown files in the repository itself, kept by one writer so parallel pull requests never conflict over them. Copy the files in [assets/](assets/) and replace `<project>` and `<PREFIX>`. For one person and one AI in a single sitting, copy [assets/quick-backlog.md](assets/quick-backlog.md) instead. See [Quick backlog for a single sitting](HOW-TO-START.md#quick-backlog-for-a-single-sitting).
 
 - Needs: none.
-- Adds: The three files below in the repository, and the [commit and PR format](#commit-and-pr-format) in its `AGENTS.md` and `CONTRIBUTING.md`.
-- Check: `python <kit>/scripts/check_backlog.py <project> <PREFIX>`, run from the repository's root, exits 0. `<kit>` is the path to this folder.
+- Adds: The three files below in the repository, and the [commit and PR format](#commit-and-pr-format) in its `AGENTS.md` and `CONTRIBUTING.md`, with the `Closes:` line in its PR template.
+- Check: Every item in the [setup check](HOW-TO-START.md#check) that applies to your repository holds. The first one is a script run. A quick backlog has no check.
 - When to use it: Work on a repository goes on past one sitting, and people or AI agents need to see what is open, what is next and what closed each item.
 
 ## The three files
