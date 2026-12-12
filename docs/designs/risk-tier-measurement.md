@@ -53,7 +53,7 @@ T3 is reported but not tested. It holds the changes that need the maintainer's y
 
 ## The starting values
 
-The requirements leave some numbers for SK-47 to calibrate. This plan uses two of them as they stand: the 14-day trace and the 8-PR minimum. No value changes in this measurement, so none can be tuned to its outcome. The results print two facts for SK-48 to set them by:
+The requirements leave some numbers for SK-47 to calibrate. This plan uses three of them as they stand: the 14-day trace, the 300-line size cap (in the map that set the tiers) and the 8-PR minimum. No value changes in this measurement, so none can be tuned to its outcome. The results print two facts for SK-48 to set the first two by:
 
 - How many days after its PR each cited repair merged, which shows whether 14 days is long enough.
 - The findings and repairs of the PRs that only the 300-line size cap raised from T0 to T1.
@@ -62,7 +62,7 @@ The weekly and monthly replays are not built, so there is no data to set their t
 
 ## The results
 
-One table of tier against PRs read, median rounds, serious behaviour findings, share with a repair, and median size. The same table follows for each repo, and for each kind of T0 PR.
+One table of tier against PRs read, median rounds, serious behaviour findings, share with a confirmed repair within 14 days, PRs with a confirmed repair at any time before the read, and median size. The same table follows for each repo, and for each kind of T0 PR.
 
 ## Limits
 
