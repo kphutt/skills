@@ -717,7 +717,14 @@ def test_a_new_item_in_a_one_line_list_is_over_flagged():
 
 
 @pytest.mark.parametrize(
-    "line", ['"hash-wasm": "4.0.1"', "evil==1.0  # hash", "evil==1.0 # sha256"]
+    "line",
+    [
+        '"hash-wasm": "4.0.1"',
+        "evil==1.0  # hash",
+        "evil==1.0 # sha256",
+        '"hash": "latest"',
+        '"integrity": "beta"',
+    ],
 )
 def test_a_word_hash_in_a_line_does_not_hide_it(line):
     r = bump([line], [], path="requirements.txt")
@@ -732,7 +739,7 @@ def test_whole_line_hashes_comments_and_blank_lines_are_dropped():
         "",
         '"integrity": "sha512-QQ+/="',
     ]
-    removed = ["a==1.0.0 \\", "    --hash=sha256:def456", 'checksum = "00ff"']
+    removed = ["a==1.0.0 \\", "    --hash=sha256:def456", f'checksum = "{"0f" * 32}"']
     assert bump(added, removed, "requirements.txt").tier == 0
 
 

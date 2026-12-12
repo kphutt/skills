@@ -23,7 +23,7 @@ RULE_KEYS = {"pattern", "tier", "reason"}
 
 # A line that is only a hash, so a bump may change it.
 HASH_LINE = re.compile(
-    r"""--hash=\w+:[0-9a-f]+|["']?(?:integrity|checksum|hash)["']?\s*[:=]\s*["'](?:\w+[-:])?[\w+/=]+["']""",
+    r"""--hash=\w+:[0-9a-f]+|["']?(?:integrity|checksum|hash)["']?\s*[:=]\s*["'](?:sha\d+[-:][\w+/=]+|[0-9a-f]{40,})["']""",
     re.IGNORECASE,
 )
 # A version: digits with a dot, plus a plain pre-release suffix such as rc1 or -beta.2.
