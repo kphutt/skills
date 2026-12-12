@@ -5,8 +5,9 @@ Usage: python scripts/risk_tier/report.py OWNER/REPO [OWNER/REPO ...] [--days N]
 One JSON record per PR goes to stdout, then a count by tier per repo goes to stderr. The
 command only reads from GitHub: `gh pr list` and one bare clone per repo, which also holds
 `refs/pull/*/head`. The diff of a PR is read from git, from the merge-base of the merge
-commit's first parent and the PR head, to the PR head. The tier map is the file beside this
-script. The requirements are docs/designs/risk-tier-classifier.md.
+commit's first parent and the PR head, to the PR head. GitHub lists no merge commit for a PR
+once the commit is gone from the repo; the base commit it recorded stands in. The tier map is
+the file beside this script. The requirements are docs/designs/risk-tier-classifier.md.
 
 An error on one PR gives that PR a T2 record whose reason says what failed. The run goes on
 and exits 1, and lists those PRs on stderr. A repo that cannot be listed or cloned stops the
@@ -36,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 MAP_PATH = HERE / "tier_map.toml"
 BACKLOG_SCRIPTS = HERE.parents[1] / "skills" / "backlogs" / "scripts"
 LIMIT = 500
-FIELDS = "number,title,author,labels,headRefOid,mergeCommit,mergedAt"
+FIELDS = "number,title,author,labels,headRefOid,baseRefOid,mergeCommit,mergedAt"
 MAINTAINER = "kphutt"
 SPECIAL_MODES = ("120000", "160000")
 EXECUTABLE = "100755"
@@ -246,10 +247,9 @@ def backlog_check(git_dir, work, repo, base, head, registry, files, registered):
 def tier_pr(git_dir, work: Path, repo: str, pr: dict, map_text: str):
     """The result, base commit and changed-line count of one PR."""
     name = repo.rpartition("/")[2]
-    if not pr.get("mergeCommit"):
-        raise ValueError("GitHub lists no merge commit for the PR")
-    head = pr["headRefOid"]
-    base = git(git_dir, "merge-base", pr["mergeCommit"]["oid"] + "^1", head).decode().strip()
+    merge, head = pr["mergeCommit"], pr["headRefOid"]
+    target = f"{merge['oid']}^1" if merge else pr["baseRefOid"]
+    base = git(git_dir, "merge-base", target, head).decode().strip()
     files = changed_files(git_dir, base, head)
     registry, registered = registered_files(git_dir, name, base)
     passed = backlog_check(git_dir, work, name, base, head, registry, files, registered)

@@ -48,7 +48,6 @@ text = (pathlib.Path(sys.argv[3]) / "gdmutant-backlog.md").read_text()
 sys.exit(0 if sys.argv[2] == "GM" and "PASS" in text else 1)
 """
 STUB = "skills/backlogs/scripts/"
-NO_MERGE = "GitHub lists no merge commit for the PR"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -274,7 +273,7 @@ def world(tmp_path_factory):
             pr(9, tips["by_merge"], merges["by_merge"]),
             pr(10, tips["by_rebase"], merges["by_rebase"]),
             pr(11, "0" * 40, merges["pass"], title="missing head"),
-            {**pr(12, tips["nomerge"], "x"), "mergeCommit": None},
+            {**pr(12, tips["nomerge"], "x"), "mergeCommit": None, "baseRefOid": c0},
         ],
         "o/gdmutant": [
             pr(1, gtip, gmain),
@@ -446,8 +445,7 @@ def test_run_prints_one_record_per_pr_and_exits_1_for_the_failed_one(run_all):
     assert len(run_all["records"]) == 18
     assert "error: o/skills#11: report error:" in run_all["err"]
     lines = [x for x in run_all["err"].splitlines() if x.startswith("error: ")]
-    assert len(lines) == 2
-    assert lines[1] == "error: o/skills#12: report error: ValueError: " + NO_MERGE
+    assert len(lines) == 1
 
 
 def test_record_fields(run_all):
@@ -569,16 +567,14 @@ def test_a_pr_that_cannot_be_read_gets_a_t2_record_and_the_run_goes_on(run_all):
     assert rec_of(run_all, "gdmutant", 2)["tier"] == "T1"
 
 
-def test_a_pr_with_no_merge_commit_is_an_error_record(world, tmp_path):
-    sk = world["sk"]
-    code_pr = {**pr(1, world["tips"]["pass"], "x"), "mergeCommit": None}
-    with pytest.raises(ValueError, match=f"^{NO_MERGE}$"):
-        report.tier_pr(sk.path, tmp_path, "o/skills", code_pr, "")
+def test_a_pr_whose_merge_commit_is_gone_is_read_from_its_recorded_base(run_all, world):
+    rec = rec_of(run_all, "skills", 12)
+    assert (rec["tier"], rec["base_sha"], rec["changed_lines"]) == ("T0", world["c0"], 1)
 
 
 def test_summary_counts_by_tier_per_repo(run_all):
     err = run_all["err"]
-    assert "o/skills: T0=5 T1=3 T2=4" in err
+    assert "o/skills: T0=6 T1=3 T2=3" in err
     assert "o/gdmutant: T0=2 T1=2" in err
     assert "o/purnell-maneuver: T1=1 T2=1" in err
 
@@ -830,7 +826,7 @@ def test_a_repo_is_cloned_bare_and_its_pull_heads_fetched(monkeypatch, tmp_path)
 
 
 def test_the_fields_asked_of_gh():
-    assert report.FIELDS == "number,title,author,labels,headRefOid,mergeCommit,mergedAt"
+    assert report.FIELDS == "number,title,author,labels,headRefOid,baseRefOid,mergeCommit,mergedAt"
 
 
 def test_the_real_limit_is_500(monkeypatch):
