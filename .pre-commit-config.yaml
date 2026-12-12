@@ -14,7 +14,7 @@
 # rebase, cherry-pick, git am), and annotated tags, whose message and tagger
 # are never checked.
 #
-# Commits stay fast. The two test suites (about 75 seconds together) run at
+# Commits stay fast. The test suites (about 75 seconds together) run at
 # pre-push, and only when their kit or this file changed.
 #
 # The commit gate checks for private local paths and personal addresses on
@@ -104,4 +104,22 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(scripts/mutation/|\.pre-commit-config\.yaml$)
+        stages: [pre-push]
+      - id: risk-tier-tests
+        name: risk tier tests
+        entry: python -m pytest -q scripts/risk_tier
+        language: python
+        additional_dependencies:
+          # The same pins as the backlogs tests above.
+          - pytest==9.2.0
+          - pluggy==1.7.0
+          - iniconfig==2.3.1
+          - packaging==26.3
+          - pygments==2.21.0
+          - colorama==0.4.6
+          - exceptiongroup==1.3.2
+          - tomli==2.5.0
+          - typing-extensions==4.16.0
+        pass_filenames: false
+        files: ^(scripts/risk_tier/|\.pre-commit-config\.yaml$)
         stages: [pre-push]

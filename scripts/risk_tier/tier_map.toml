@@ -1,0 +1,263 @@
+# The tier map for the PR risk-tier classifier (docs/designs/risk-tier-classifier.md).
+#
+# The classifier reads this file from the base commit, never from a PR head.
+# Each rule pairs a path pattern with a tier (0 to 3) and a reason. The highest tier
+# that matches a file wins, so a later broad rule cannot lower a file.
+# Patterns are matched with PurePosixPath.full_match: case-sensitive, `/` only.
+# A file no rule matches is T1 and is counted.
+#
+# Every key below is required. An unknown key, an unknown tier or a missing reason
+# makes the whole map an error, and an error makes the PR T2.
+
+version = "1"
+
+# More changed lines than this in one PR raises T0 to T1. A starting value to calibrate.
+size_cap = 300
+
+# A label can only raise a PR to its tier.
+[labels]
+security = 2
+one-way-door = 3
+
+# Which paths each diff signal reads.
+[signals]
+manifests = [
+  "**/package.json",
+  "**/pyproject.toml",
+  "**/Cargo.toml",
+  "**/requirements*.in",
+]
+lockfiles = [
+  "**/package-lock.json",
+  "**/pnpm-lock.yaml",
+  "**/yarn.lock",
+  "**/Cargo.lock",
+  "**/uv.lock",
+  "**/requirements*.txt",
+]
+tests = [
+  "**/test_*.py",
+  "**/*_test.py",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/tests/**",
+  "**/check_*.py",
+]
+workflows = [".github/workflows/**"]
+
+# Rules for every repo.
+
+# T3: the maintainer decides.
+[[common]]
+pattern = ".github/workflows/*release*.yml"
+tier = 3
+reason = "release workflow"
+
+[[common]]
+pattern = ".github/workflows/*publish*.yml"
+tier = 3
+reason = "publish workflow"
+
+[[common]]
+pattern = "**/CNAME"
+tier = 3
+reason = "DNS name of a site"
+
+[[common]]
+pattern = "**/*.tf"
+tier = 3
+reason = "infra code can add a paid resource"
+
+# T2: the full gate plus a second reader.
+[[common]]
+pattern = ".github/workflows/**"
+tier = 2
+reason = "CI workflow"
+
+[[common]]
+pattern = ".pre-commit-config.yaml"
+tier = 2
+reason = "check config"
+
+[[common]]
+pattern = "**/githooks/**"
+tier = 2
+reason = "git hook"
+
+[[common]]
+pattern = ".github/ci-requirements.txt"
+tier = 2
+reason = "pins the CI tools"
+
+[[common]]
+pattern = "**/.npmrc"
+tier = 2
+reason = "npm supply-chain settings"
+
+[[common]]
+pattern = "**/.gitleaks.toml"
+tier = 2
+reason = "secret scanner config"
+
+[[common]]
+pattern = ".github/zizmor.yml"
+tier = 2
+reason = "workflow scanner config"
+
+[[common]]
+pattern = ".github/dependabot.yml"
+tier = 2
+reason = "dependency update config"
+
+[[common]]
+pattern = "**/deny.toml"
+tier = 2
+reason = "dependency audit config"
+
+[[common]]
+pattern = "**/poodle.toml"
+tier = 2
+reason = "mutation config"
+
+[[common]]
+pattern = "**/stryker.conf.*"
+tier = 2
+reason = "mutation config"
+
+[[common]]
+pattern = "**/.coveragerc"
+tier = 2
+reason = "coverage config"
+
+[[common]]
+pattern = "**/ruff.toml"
+tier = 2
+reason = "linter config"
+
+[[common]]
+pattern = "**/clippy.toml"
+tier = 2
+reason = "linter config"
+
+[[common]]
+pattern = "**/CODEOWNERS"
+tier = 2
+reason = "decides who reviews"
+
+[[common]]
+pattern = "**/SECURITY.md"
+tier = 2
+reason = "security policy"
+
+[[common]]
+pattern = "**/AGENTS.md"
+tier = 2
+reason = "agent rules and defect shapes"
+
+[[common]]
+pattern = "**/CLAUDE.md"
+tier = 2
+reason = "agent instructions"
+
+[[common]]
+pattern = "**/SKILL.md"
+tier = 2
+reason = "instructions to an agent"
+
+[[common]]
+pattern = "**/tier_map.toml"
+tier = 2
+reason = "the tier map"
+
+[[common]]
+pattern = "scripts/**"
+tier = 2
+reason = "committed script, runs on a machine once merged"
+
+[[common]]
+pattern = "**/*-backlog.md"
+tier = 2
+reason = "backlog file the prefix registry does not list"
+
+[[common]]
+pattern = "**/*-archive.md"
+tier = 2
+reason = "backlog file the prefix registry does not list"
+
+[[common]]
+pattern = "**/*-notes.md"
+tier = 2
+reason = "backlog file the prefix registry does not list"
+
+# T0: an allowlist. Anything above that matches the same file wins.
+[[common]]
+pattern = "**/*.md"
+tier = 0
+reason = "doc-only"
+
+[[common]]
+pattern = "docs/**"
+tier = 0
+reason = "doc-only"
+
+# One section per repo. An unknown repo gets only the rules above.
+
+[[repo.skills]]
+pattern = "skills/**"
+tier = 2
+reason = "a skill, its scripts and its prompts run or steer an agent"
+
+[[repo.gdmutant]]
+pattern = "gdmutant/**"
+tier = 2
+reason = "the published package"
+
+[[repo.gdmutant]]
+pattern = "action.yml"
+tier = 2
+reason = "the published GitHub Action"
+
+[[repo.gdmutant]]
+pattern = "scripts/harden_github.py"
+tier = 3
+reason = "changes repo access settings"
+
+[[repo.gdmutant]]
+pattern = "docs/releasing.md"
+tier = 1
+reason = "release steps, read by people running a release"
+
+[[repo.gdmutant]]
+pattern = "docs/release-exclusions.md"
+tier = 2
+reason = "release input"
+
+[[repo.gdmutant]]
+pattern = "docs/data/**"
+tier = 1
+reason = "data that scripts read"
+
+[[repo.gdmutant]]
+pattern = "CHANGELOG.md"
+tier = 1
+reason = "release text"
+
+[[repo.purnell-maneuver]]
+pattern = "crates/**"
+tier = 2
+reason = "shipped library and service code"
+
+[[repo.purnell-maneuver]]
+pattern = "lab/gate-service/**"
+tier = 2
+reason = "the service"
+
+[[repo.purnell-maneuver]]
+pattern = ".cargo/**"
+tier = 2
+reason = "build and mutation config"
+
+[[repo.purnell-maneuver]]
+pattern = "rust-toolchain.toml"
+tier = 2
+reason = "pins the toolchain"
