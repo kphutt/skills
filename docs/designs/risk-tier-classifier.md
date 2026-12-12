@@ -78,7 +78,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - No gate decision changes, and every classifier error is filed.
 - A hand check by the maintainer or a separate review agent marks each record that looks wrong, and the misses are counted.
 
-**SK-47, did the tier predict the outcome?** Pull the data with `gh pr list --state merged --json number,title,mergedAt,headRefOid,files,author` and the GraphQL `reviewThreads` field, reusing an existing parser of the reviewer's posts where one exists.
+**SK-47, did the tier predict the outcome?** The plan is in [risk-tier-measurement.md](risk-tier-measurement.md). Pull the data with `gh pr list --state merged --json number,title,mergedAt,headRefOid,files,author` and the GraphQL `reviewThreads` field, reusing an existing parser of the reviewer's posts where one exists.
 - Rounds: full reviews per PR. Findings: reviewer threads by severity, and behaviour versus prose. Fix PRs: each `fix:` PR is linked to the PR it repairs, by the PR or issue it cites, or else by the same files changed within 14 days. The 14 days is a starting value for SK-47 to calibrate.
 - The plan is committed before the data is read. Tiers "predict" when T0 has no high-severity behaviour findings and no traced `fix:` PR, and the `fix:` rate rises from T0 to T1 to T2.
 - Each tier needs at least 8 PRs, a starting value. A tier that falls short gets a Deferred result, not a verdict. Any T0 miss blocks lightening T0 in SK-48.
