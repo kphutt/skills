@@ -69,8 +69,8 @@ def read(folder: Path, name: str) -> str | None:
         raise Unreadable(f"can't read the file: {e}") from e
 
 
-def skill_versions(text: str) -> list[str]:
-    """`metadata.version` in a SKILL.md, as a list of one, or an empty list."""
+def frontmatter(text: str) -> dict:
+    """The keys in a SKILL.md's frontmatter."""
     lines = text.splitlines()
     if not lines or lines[0].rstrip() != "---":
         raise Unreadable("no frontmatter: the first line must be ---")
@@ -83,6 +83,12 @@ def skill_versions(text: str) -> list[str]:
         raise Unreadable(f"the frontmatter is not valid YAML: {e}") from e
     if not isinstance(data, dict):
         raise Unreadable("the frontmatter is not a set of keys")
+    return data
+
+
+def skill_versions(text: str) -> list[str]:
+    """`metadata.version` in a SKILL.md, as a list of one, or an empty list."""
+    data = frontmatter(text)
     if "version" in data:
         raise Unreadable("version must sit under metadata, not at the top level")
     if "metadata" not in data:
