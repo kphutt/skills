@@ -50,7 +50,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 ## Contributing
 
-Questions and requests are welcome as [issues](https://github.com/kphutt/skills/issues/new). An accepted issue becomes a row in the backlog. Pull requests are welcome too, and should end with a `Closes:` line, as described in [AGENTS.md](AGENTS.md).
+Questions and requests are welcome as [issues](https://github.com/kphutt/skills/issues/new). An accepted issue becomes a row in the backlog. Pull requests are welcome too. [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks to run and the `Closes:` line each one ends with.
 
 ## License
 
