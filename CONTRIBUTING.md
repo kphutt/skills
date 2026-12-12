@@ -45,4 +45,4 @@ Closes: none, no backlog item
 
 To close a GitHub issue as well, put `Closes #123`, with no colon, on its own line higher up, with a blank line between the two.
 
-Leave the backlog files alone: `*-backlog.md`, `*-archive.md` and `*-notes.md`. Only the maintainer's backlog-sync pull requests, titled `chore(backlog):`, edit them. The full rules are in [AGENTS.md](AGENTS.md#backlog).
+Leave the backlog files alone: `*-backlog.md`, `*-archive.md` and `*-notes.md`. Only the maintainer's backlog-sync pull requests, titled `chore(backlog):`, edit them. The templates with such names under an `assets/` folder are part of a kit, so you can change those. The full rules are in [AGENTS.md](AGENTS.md#backlog).
