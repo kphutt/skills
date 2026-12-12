@@ -68,7 +68,8 @@ class TierMap:
 @dataclass
 class ChangedFile:
     """One changed path. The line tuples hold the text of the added and removed lines, or
-    None when the diff is binary or was cut off."""
+    None when the diff is binary or was cut off. `special` marks a symlink or a submodule
+    entry, whose content no line text describes."""
 
     path: str
     status: str
@@ -76,6 +77,7 @@ class ChangedFile:
     added: int = 0
     removed: int = 0
     became_executable: bool = False
+    special: bool = False
     added_lines: tuple[str, ...] | None = ()
     removed_lines: tuple[str, ...] | None = ()
 
@@ -276,6 +278,8 @@ def _workflow_signals(f: ChangedFile) -> list[Reason]:
 def _signals(f: ChangedFile, ctx: Context) -> list[Reason]:
     tm = ctx.tier_map
     reasons = []
+    if f.special:
+        reasons.append(Reason(f.path, "symlink or submodule", 2))
     if f.became_executable:
         reasons.append(Reason(f.path, "executable", 2))
     is_test = _matches(f.path, tm.tests)
