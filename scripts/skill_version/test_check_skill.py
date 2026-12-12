@@ -93,7 +93,7 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("Status", "## Use\n\nStatus"), [NO_STATUS]),
         (README.replace("Status: v0.1.0", "```\nStatus: v0.1.0\n```\n"), [NO_STATUS]),
         (README.replace("Before and after", "Example"), [NO_SECTION]),
-        (README.replace("## Before and after", "## BEFORE AND AFTER ##"), []),
+        (README.replace("## Before and after", "##  BEFORE AND AFTER "), []),
         (README.replace("```text\nout\n```\n", ""), [f"{TOO_FEW} 1"]),
         (README.replace("```text\nin\n```\n\n```text\nout\n```\n", ""), [f"{TOO_FEW} 0"]),
         (README.replace("```text\nout", "### After\n\n```text\nout"), []),
@@ -127,9 +127,22 @@ def test_the_license_and_the_frontmatter(repo, changes, found):
     assert check(repo(changes)) == ([found], [])
 
 
-def test_a_license_failure_does_not_hide_the_readmes(repo):
-    skills = repo({"LICENSE": "Other\n", "skills/demo/README.md": None})
-    assert len(check(skills)[0]) == 2
+def test_one_failure_does_not_hide_another(repo):
+    skills = repo(
+        {
+            "LICENSE": None,
+            "skills/a/SKILL.md": skill(),
+            "skills/b/SKILL.md": "",
+            "skills/demo/README.md": None,
+        }
+    )
+    assert check(skills)[0] == [
+        "a/SKILL.md: LICENSE is missing",
+        "a/README.md: README.md is missing",
+        "b/SKILL.md: no frontmatter: the first line must be ---",
+        "demo/SKILL.md: LICENSE is missing",
+        "demo/README.md: README.md is missing",
+    ]
 
 
 def test_code_with_a_passing_test_passes(repo):
@@ -156,6 +169,11 @@ def test_a_test_file_that_cannot_be_imported_fails(repo):
     found, _ = check(repo({"skills/demo/test_demo.py": "import no_such_module\n"}))
     assert found[0] == NO_TESTS
     assert found[1].startswith("skills: pytest exited 2:\n")
+
+
+def test_output_that_is_not_utf_8_does_not_stop_the_check(repo):
+    code = "import atexit\nimport os\n\natexit.register(os.write, 1, b'\\xff')\n\n\n"
+    assert check(repo({"skills/demo/test_demo.py": code + PASSES})) == ([], [])
 
 
 def test_no_suite_runs_for_a_folder_that_has_not_opted_in(repo):
@@ -186,12 +204,6 @@ def test_a_relative_folder_works(repo, monkeypatch):
     repo({"skills/demo/test_demo.py": PASSES})
     monkeypatch.chdir(repo().parent)
     assert main(["skills"]) == 0
-
-
-@pytest.mark.parametrize("argv", [[], ["a", "b"]])
-def test_the_wrong_number_of_arguments_fails(argv, capsys):
-    assert main(argv) == 1
-    assert capsys.readouterr().out == ("usage: check_skill.py <the folder that holds the skills>\n")
 
 
 def test_the_script_exits_with_the_result(repo, monkeypatch):

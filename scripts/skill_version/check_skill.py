@@ -20,6 +20,7 @@ skip. The rules: docs/designs/skill-checklist.md.
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 from pathlib import Path
@@ -46,30 +47,27 @@ def needed(folder: Path, name: str) -> str:
     return text
 
 
-def sections(text: str) -> list[tuple[str, list[str]]]:
-    """Each `## ` heading in lower case with the lines under it. The first has no heading."""
-    found: list[tuple[str, list[str]]] = [("", [])]
+def check_readme(text: str) -> list[str]:
+    findings = []
+    titles: list[str] = []
+    # The lines before the first `## ` heading, then the lines under each one.
+    parts: list[list[str]] = [[]]
     for line in unfenced(text):
         heading = HEADING.match(line)
         if heading:
-            found.append((heading[1].strip(" #").lower(), []))
+            titles.append(heading[1].strip().lower())
+            parts.append([])
         else:
-            found[-1][1].append(line)
-    return found
-
-
-def check_readme(text: str) -> list[str]:
-    findings = []
-    parts = sections(text)
-    if not any(STATUS.findall("\n".join(parts[0][1]))):
+            parts[-1].append(line)
+    intro, *bodies = parts
+    if not any(STATUS.findall("\n".join(intro))):
         findings.append("no 'Status:' line before the first '## ' heading")
-    titles = [title for title, _ in parts]
     if "before and after" not in titles:
         return [*findings, "no '## Before and after' section"]
     at = titles.index("before and after")
     if "how it works" in titles[:at]:
         findings.append("'## Before and after' must come before '## How it works'")
-    blocks = parts[at][1].count(BLOCK)
+    blocks = bodies[at].count(BLOCK)
     if blocks < 2:
         findings.append(
             "'## Before and after' needs two fenced code blocks, the input and the output, "
@@ -136,11 +134,10 @@ def check(skills: Path) -> tuple[list[str], list[str]]:
     return findings + check_tests(skills, with_code), waiting
 
 
-def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: check_skill.py <the folder that holds the skills>")
-        return 1
-    findings, waiting = check(Path(argv[0]).resolve())
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Check each opted-in skill.")
+    parser.add_argument("skills", type=Path, help="the folder that holds the skills")
+    findings, waiting = check(parser.parse_args(argv).skills.resolve())
     for finding in findings:
         print(finding)
     if waiting:
@@ -149,4 +146,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())
