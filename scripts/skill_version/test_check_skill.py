@@ -92,7 +92,7 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("Status", "State"), [NO_STATUS]),
         (README.replace(SAYS, ":"), [NO_STATUS]),
         (
-            README.replace(SAYS, ":\n\n```\nv0.1.0\n```"),
+            README.replace(SAYS, ":\n\n```\nv0.1.0\n```\n\nInstall it."),
             [NO_STATUS],
         ),
         (README.replace(SAYS, ":\n\n---\n\nInstall it."), [NO_STATUS]),
