@@ -126,6 +126,7 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("Before and after", "Example"), [NO_SECTION]),
         (README.replace("## Before and after", "##  BEFORE AND AFTER "), []),
         (README.replace("```text\nout\n```\n", ""), [f"{TOO_FEW} 1"]),
+        (README.replace("```text\nout\n```\n", "    out\n"), [f"{TOO_FEW} 1"]),
         (README.replace("```text\nout\n```\n", "### fence\n\n\\# fence\n"), [f"{TOO_FEW} 1"]),
         (README.replace(SAYS, ":\n\n\\# 12 tracks the beta."), []),
         (README.replace(SAYS, ":\n\n\0 works."), []),
