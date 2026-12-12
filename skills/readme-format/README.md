@@ -4,6 +4,11 @@ Kind: template
 
 The order and rules for a project README, so a newcomer learns what the project is, whether it is for them, and how to try it, in the first screen. Copy [assets/README.template.md](assets/README.template.md) to start.
 
+- Needs: none.
+- Adds: `README.md` at the repository's root.
+- Check: Every required section is there, in the order below, and each command in the file was run and did what the README says.
+- When to use it: A repository has no README, or a newcomer can't tell from the one it has what the project is or how to try it.
+
 ## The order
 
 Required sections are marked. Leave out an optional section that has nothing to say, rather than filling it.

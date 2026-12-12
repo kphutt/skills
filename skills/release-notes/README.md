@@ -4,6 +4,11 @@ Kind: guide
 
 Write release notes and CHANGELOG entries as one short line per change, each with its PR link, so a reader learns in a few lines whether to upgrade and what changed.
 
+- Needs: none.
+- Adds: An entry in `CHANGELOG.md`, the text of a release, or both.
+- Check: Every item in [Checks](#checks) passes, and any that could not run is reported as not checked.
+- When to use it: A new version is about to go out, and its users need to know what changed.
+
 ## The shape
 
 1. A lead of at most four sentences: what this release is.
