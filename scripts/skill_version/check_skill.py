@@ -44,11 +44,12 @@ LICENSES = {"MIT": "MIT License"}
 # The parts of a line that a reader sees as text.
 SEEN = ("text", "code_inline", "softbreak", "hardbreak")
 
-# What stands for a block that holds no text for a reader, read as a heading is.
-MARKS = {"fence": "# fence", "code_block": "# code", "hr": "# rule"}
+# Stands before a heading, and for a code block or a rule. The parser replaces a NUL, so no text
+# in a README can hold one.
+STOP = "\0"
 
 # A bare `Status:` takes the next line as its text. A code block, a rule or a heading is none.
-WORDS = re.compile(r"(?!#+\s)\W*\w")
+WORDS = re.compile(rf"[^\w{STOP}]*\w")
 
 
 def needed(folder: Path, name: str) -> str:
@@ -77,18 +78,20 @@ def words(inline: Token) -> str:
 def check_readme(folder: Path) -> list[str]:
     findings = []
     titles: list[str] = []
-    # What stands before the first `## ` heading, then what stands under each one. Text always
-    # follows the token that opens its block.
-    parts: list[list[str]] = [[]]
+    intro: list[str] = []
+    # How many fenced code blocks stand under each `## ` heading.
+    fences: list[int] = []
+    # Text always follows the token that opens its block.
     for before, token in pairwise(MarkdownIt().parse(needed(folder, "README.md"))):
-        if token.type in MARKS:
-            parts[-1].append(MARKS[token.type])
-        elif token.type == "inline" and before.tag == "h2" and before.level == 0:
+        if token.type == "inline" and before.tag == "h2" and before.level == 0:
             titles.append(words(token).strip().lower())
-            parts.append([])
+            fences.append(0)
+        elif titles:
+            fences[-1] += token.type == "fence"
         elif token.type == "inline":
-            parts[-1].append("# " * (before.type == "heading_open") + words(token))
-    intro, *bodies = parts
+            intro.append(STOP * (before.type == "heading_open") + words(token))
+        elif token.type in ("fence", "code_block", "hr"):
+            intro.append(STOP)
     if not any(WORDS.match(said) for said in STATUS.findall("\n".join(intro))):
         findings.append("no 'Status:' line before the first '## ' heading")
     if "before and after" not in titles:
@@ -96,11 +99,10 @@ def check_readme(folder: Path) -> list[str]:
     at = titles.index("before and after")
     if "how it works" in titles[:at]:
         findings.append("'## Before and after' must come before '## How it works'")
-    blocks = bodies[at].count(MARKS["fence"])
-    if blocks < 2:
+    if fences[at] < 2:
         findings.append(
             "'## Before and after' needs two fenced code blocks, the input and the output, "
-            f"found {blocks}"
+            f"found {fences[at]}"
         )
     return findings
 
