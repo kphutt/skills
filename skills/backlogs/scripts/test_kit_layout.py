@@ -286,3 +286,10 @@ def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
     text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
     versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
     assert "- No bump for the resume-test check" in versions
+
+
+def test_how_to_start_backlog_step_limits_syncs_to_one_a_day():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    step = text[text.index("5. **Write the backlog step down**") :]
+    step = step[: step.index("\n6. ")]
+    assert "at most one sync PR per repo per day" in step
