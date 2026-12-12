@@ -91,6 +91,11 @@ def test_pre_release_and_build_parts_are_read(findings, version):
         "**Status:** v0.2.0 works",
         "**Status**: (v0.2.0)",
         "> status: V0.2.0, early",
+        "- Status: v0.2.0",
+        "**Status** - v0.2.0, pre-1.0",
+        "Status \u2013 v0.2.0",
+        "Status \u2014 v0.2.0",
+        "| Status | v0.2.0 |",
         "## Status\n\nv0.2.0",
         "Status:\nv0.2.0",
         "**Status:**\nv0.2.0",
@@ -105,6 +110,11 @@ def test_a_readme_status_line_must_match(findings, line):
 
 def test_only_the_status_lines_own_text_is_read(findings):
     text = "Needs tool v9.0.0.\nStatus: early\nNeeds tool v9.1.0.\nStatus: v0.1.0\n"
+    assert findings({"SKILL.md": skill("0.1.0"), "README.md": text}) == []
+
+
+def test_a_sentence_that_opens_with_the_word_is_not_a_status_line(findings):
+    text = "Status codes follow v2.0.0.\nStatus-code v2.0.0 is old.\n"
     assert findings({"SKILL.md": skill("0.1.0"), "README.md": text}) == []
 
 
@@ -149,6 +159,16 @@ NOT_SEMVER = "metadata.version must be a string like '0.1.0', found"
         ("SKILL.md", "# demo\n---\nname: demo\n---\n", NO_FRONTMATTER),
         ("SKILL.md", "---\nname: demo\n", "the frontmatter never closes"),
         ("SKILL.md", "---\nname: [demo\n---\n", "the frontmatter is not valid YAML: while"),
+        (
+            "SKILL.md",
+            '---\nmetadata:\n  version: "0.1.0"\n  version: "0.2.0"\n---\n',
+            "the frontmatter repeats the key version",
+        ),
+        (
+            "SKILL.md",
+            "---\nmetadata:\n  a: b\nmetadata:\n  c: d\n---\n",
+            "the frontmatter repeats the key metadata",
+        ),
         ("SKILL.md", "---\ndemo\n---\n", "the frontmatter is not a set of keys"),
         (
             "SKILL.md",

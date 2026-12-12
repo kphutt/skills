@@ -5,7 +5,8 @@ version, and each must then equal the source:
 
 - `CHANGELOG.md`: the first `## ` heading that is not `Unreleased`, written `## 0.1.0` or
   `## [0.1.0]`, with an optional date after it.
-- `README.md`: every `vX.Y.Z` in the status line, the line that starts with `Status:`.
+- `README.md`: every `vX.Y.Z` in the status line, the line whose first word is `Status`,
+  followed by a colon, a dash, a table bar or nothing.
 
 A folder that states no version anywhere passes. A part that is there but can't be read is a
 finding, never a skip. The rules: docs/designs/one-version-number.md.
@@ -31,14 +32,27 @@ UNRELEASED = re.compile(r"\[?unreleased\]?(?:\s.*)?", re.IGNORECASE)
 RELEASE = re.compile(rf"(?:\[({SEMVER})\]|({SEMVER}))(?:\s.*)?")
 # A line that opens with a version, whatever heading marks stand before it.
 STRAY = re.compile(r"[\s#\[*_v]*\d+\.\d+\.\d+")
-# `Status:` and the text after it. With nothing after it on that line, the next line's text.
-STATUS = re.compile(r"^[\s>#*_]*status[\s*_]*(?::|$)[\s*_]*(.*)", re.IGNORECASE | re.MULTILINE)
+# The status line's text. With nothing after `Status` on that line, the next line's text.
+STATUS = re.compile(
+    r"^[\W_]*status[\s*_]*(?:[:|]|[-\u2013\u2014]\s|$)[\s*_]*(.*)", re.IGNORECASE | re.MULTILINE
+)
 V_NUMBER = re.compile(r"(?<![\w.])v(\d(?:[\w.+-]*\w)?)", re.IGNORECASE)
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 
 
 class Unreadable(Exception):
     """A part of a skill folder that is there but can't be read."""
+
+
+class UniqueKeys(yaml.SafeLoader):
+    """A loader that refuses a repeated key, where PyYAML alone keeps the last one."""
+
+    def construct_mapping(self, node, deep=False):
+        keys = [key.value for key, _ in node.value]
+        for key in keys:
+            if keys.count(key) > 1:
+                raise Unreadable(f"the frontmatter repeats the key {key}")
+        return super().construct_mapping(node, deep)
 
 
 def read(folder: Path, name: str) -> str | None:
@@ -63,7 +77,7 @@ def skill_versions(text: str) -> list[str]:
     if len(ends) < 2:
         raise Unreadable("the frontmatter never closes")
     try:
-        data = yaml.safe_load("\n".join(lines[: ends[1]]))
+        data = yaml.load("\n".join(lines[: ends[1]]), UniqueKeys)
     except yaml.YAMLError as e:
         raise Unreadable(f"the frontmatter is not valid YAML: {e}") from e
     if not isinstance(data, dict):
