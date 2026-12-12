@@ -6,7 +6,9 @@
 #
 # CI installs .github/ci-requirements.txt, so a bad update there fails its own pull
 # request. CI does not install scripts/mutation/requirements.txt: before merging an
-# update to it, run scripts/mutation/mutate.py on a branch that holds the update.
+# update to it, run scripts/mutation/mutate.py on a branch that holds the update. Then run
+# `uv pip check --python .mutation/venv`: mutate.py installs the file with --no-deps, so
+# only this check finds two pins that conflict.
 
 version: 2
 updates:
