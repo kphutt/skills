@@ -1,3 +1,11 @@
+# Everything the mutation command installs: poodle and pytest, and what they need. Every
+# package is pinned with its hashes. There is no requirements.in on purpose: with one here,
+# Dependabot would rebuild this file with pip-compile on Linux, which can drop colorama, the
+# Windows-only pin.
+# Regenerate with uv, taking only releases at least seven days old:
+#   uv pip compile <file holding poodle==X.Y.Z and pytest==X.Y.Z> --universal --generate-hashes
+#     --only-binary :all: --python-version 3.13 --no-annotate --no-header
+#     --exclude-newer <an exact UTC time seven days back, e.g. 2026-12-04T14:30:00Z>
 bracex==3.2.4 \
     --hash=sha256:82e9e738b63fca213c33211d30b0b1ca330896a1091736e78da2c1bcda93ab30 \
     --hash=sha256:c1e67eb59f81445dee15b2c588b7c81352b697cfbd6c4931a2943ea6b71eb5ea

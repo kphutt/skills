@@ -1,0 +1,37 @@
+# Dependabot opens pull requests that move the pins in the CI workflow and in the two
+# hash-locked requirement files. No version is proposed until it is 7 days old.
+#
+# Two pins still move by hand: the gitleaks version in ci.yml, which must match the
+# hook's rev in .pre-commit-config.yaml, and the pins in that file.
+#
+# CI installs .github/ci-requirements.txt, so a bad update there fails its own pull
+# request. CI does not install scripts/mutation/requirements.txt: before merging an
+# update to it, run scripts/mutation/mutate.py on a branch that holds the update.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directories:
+      - /.github
+      - /scripts/mutation
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      python:
+        patterns: ["*"]
