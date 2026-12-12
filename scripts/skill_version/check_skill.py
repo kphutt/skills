@@ -22,6 +22,7 @@ The rules: docs/designs/skill-checklist.md.
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,9 @@ from skill_version import (
 
 # Each license a skill may name, and the words the repo's LICENSE file then opens with.
 LICENSES = {"MIT": "MIT License"}
+
+# A bare `Status:` takes the next line as its text. A code block, a rule or a heading is none.
+WORDS = re.compile(r"[^#\w]*\w")
 
 
 def needed(folder: Path, name: str) -> str:
@@ -69,7 +73,7 @@ def check_readme(folder: Path) -> list[str]:
         else:
             parts[-1].append(line)
     intro, *bodies = parts
-    if not any(STATUS.findall("\n".join(intro))):
+    if not any(WORDS.match(said) for said in STATUS.findall("\n".join(intro))):
         findings.append("no 'Status:' line before the first '## ' heading")
     if "before and after" not in titles:
         return [*findings, "no '## Before and after' section"]

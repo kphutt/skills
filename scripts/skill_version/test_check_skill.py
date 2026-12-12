@@ -90,6 +90,13 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         ("", [NO_STATUS, NO_SECTION]),
         (README.replace("Status", "State"), [NO_STATUS]),
         (README.replace(": v0.1.0, works on one file at a time.", ":"), [NO_STATUS]),
+        (
+            README.replace(": v0.1.0, works on one file at a time.", ":\n\n```\nv0.1.0\n```"),
+            [NO_STATUS],
+        ),
+        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n---"), [NO_STATUS]),
+        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n### Install"), [NO_STATUS]),
+        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n`demo` works."), []),
         (README.replace("Status", "## Use\n\nStatus"), [NO_STATUS]),
         (README.replace("Status: v0.1.0", "```\nStatus: v0.1.0\n```\n"), [NO_STATUS]),
         (README.replace("Before and after", "Example"), [NO_SECTION]),
