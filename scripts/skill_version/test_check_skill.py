@@ -95,7 +95,7 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
             README.replace(SAYS, ":\n\n```\nv0.1.0\n```"),
             [NO_STATUS],
         ),
-        (README.replace(SAYS, ":\n\n---"), [NO_STATUS]),
+        (README.replace(SAYS, ":\n\n---\n\nInstall it."), [NO_STATUS]),
         (README.replace(SAYS, ":\n\n### Install"), [NO_STATUS]),
         (README.replace(SAYS, ":\n\n`demo` works."), []),
         (README.replace(SAYS, ":\n\n<!-- later -->"), [NO_STATUS]),
@@ -139,7 +139,7 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("Status", "Demo.\nStatus"), []),
         (README.replace("Status", "Demo.  \nStatus"), []),
         (README.replace("Status", "### Status").replace(SAYS, "\n\nWorks."), []),
-        (README.replace(SAYS, ":\n\n    code"), [NO_STATUS]),
+        (README.replace(SAYS, ":\n\n    code\n\nInstall it."), [NO_STATUS]),
     ],
 )
 def test_the_readme(repo, readme, found):
