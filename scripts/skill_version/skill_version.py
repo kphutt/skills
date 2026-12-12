@@ -39,6 +39,8 @@ STATUS = re.compile(
 )
 V_NUMBER = re.compile(r"(?<![\w.])v(\d(?:[\w.+-]*\w)?)", re.IGNORECASE)
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+# What `unfenced` leaves where a fenced code block stood.
+BLOCK = "```"
 
 
 class Unreadable(Exception):
@@ -69,8 +71,8 @@ def read(folder: Path, name: str) -> str | None:
         raise Unreadable(f"can't read the file: {e}") from e
 
 
-def skill_versions(text: str) -> list[str]:
-    """`metadata.version` in a SKILL.md, as a list of one, or an empty list."""
+def frontmatter(text: str) -> dict:
+    """The keys in a SKILL.md's frontmatter."""
     lines = text.splitlines()
     if not lines or lines[0].rstrip() != "---":
         raise Unreadable("no frontmatter: the first line must be ---")
@@ -83,6 +85,12 @@ def skill_versions(text: str) -> list[str]:
         raise Unreadable(f"the frontmatter is not valid YAML: {e}") from e
     if not isinstance(data, dict):
         raise Unreadable("the frontmatter is not a set of keys")
+    return data
+
+
+def skill_versions(text: str) -> list[str]:
+    """`metadata.version` in a SKILL.md, as a list of one, or an empty list."""
+    data = frontmatter(text)
     if "version" in data:
         raise Unreadable("version must sit under metadata, not at the top level")
     if "metadata" not in data:
@@ -99,7 +107,7 @@ def skill_versions(text: str) -> list[str]:
 
 
 def unfenced(text: str) -> list[str]:
-    """The lines outside fenced code blocks."""
+    """The lines outside fenced code blocks, with one BLOCK line where each block stood."""
     out: list[str] = []
     fence = ""
     for line in text.splitlines():
@@ -107,6 +115,7 @@ def unfenced(text: str) -> list[str]:
         if fence:
             if mark and mark[1].startswith(fence) and not mark[2].strip():
                 fence = ""
+                out.append(BLOCK)
         elif mark:
             fence = mark[1]
         else:
