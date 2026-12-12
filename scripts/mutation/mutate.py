@@ -9,6 +9,9 @@ from the base (origin/main unless --base says otherwise), and runs the tests on 
 The tests are `pytest -x -q <folder>`, where the folder is the file's own unless --tests
 names another. A mutant counts as killed only when a test fails or collection stops.
 
+The first line of output is `commit <hash>`, the full hash of the commit it tests. It can
+stop before that line only over a path's characters or a git command that fails.
+
 It exits 0 only when every mutant on the changed lines was killed. It exits 1 when one
 survived, timed out or broke the run, when the tests fail with no mutant, when no mutant
 lands on a changed line, when the file or its tests have uncommitted changes, or when a
@@ -345,6 +348,9 @@ def run(
             print(f"path has a character this command refuses: {path}")
             return 1
     root = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
+    # Looked up once, so the commit named here is the one tested even if HEAD moves later.
+    head = git("rev-parse", "HEAD", cwd=root)
+    print(f"commit {head}", flush=True)
     for path in (module, tests):
         if not (root / path).exists():
             print(f"no such path: {path}")
@@ -353,14 +359,14 @@ def run(
     if git("status", "--porcelain", "--", module, tests, NOT_CACHE, cwd=root):
         print(f"{module} or {tests} has uncommitted changes; commit them first")
         return 1
-    fork = git("merge-base", base, "HEAD", cwd=root)
+    fork = git("merge-base", base, head, cwd=root)
     # interHunkContext=0 keeps git from joining hunks across unchanged lines.
     diff = ["-c", "diff.interHunkContext=0", "diff", "-U0", "--no-ext-diff", "--no-textconv"]
-    lines = changed_lines(git(*diff, fork, "HEAD", "--", module, cwd=root))
+    lines = changed_lines(git(*diff, fork, head, "--", module, cwd=root))
     if not lines:
         print(f"{module} has no line changed since {base}")
         return 1
-    if NO_MUTATE.search(git("show", f"HEAD:{module}", cwd=root)):
+    if NO_MUTATE.search(git("show", f"{head}:{module}", cwd=root)):
         print(f"{module} has a nomut or 'pragma: no mutate' comment, which would hide mutants")
         return 1
     print(f"mutating lines {sorted(lines)} of {module}")
@@ -380,7 +386,7 @@ def run(
         own.mkdir()
         (own / "empty.toml").write_text("", encoding="utf-8")
         tree, out = Path(tmp) / "tree", own / "poodle.json"
-        git("worktree", "add", "--quiet", "--detach", str(tree), "HEAD", cwd=root)
+        git("worktree", "add", "--quiet", "--detach", str(tree), head, cwd=root)
         admin = None
         try:
             admin = git("rev-parse", "--absolute-git-dir", cwd=tree)
