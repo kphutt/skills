@@ -39,8 +39,6 @@ STATUS = re.compile(
 )
 V_NUMBER = re.compile(r"(?<![\w.])v(\d(?:[\w.+-]*\w)?)", re.IGNORECASE)
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-# What `unfenced` leaves where a fenced code block stood.
-BLOCK = "```"
 
 
 class Unreadable(Exception):
@@ -107,7 +105,7 @@ def skill_versions(text: str) -> list[str]:
 
 
 def unfenced(text: str) -> list[str]:
-    """The lines outside fenced code blocks, with one BLOCK line where each block stood."""
+    """The lines outside fenced code blocks."""
     out: list[str] = []
     fence = ""
     for line in text.splitlines():
@@ -115,7 +113,6 @@ def unfenced(text: str) -> list[str]:
         if fence:
             if mark and mark[1].startswith(fence) and not mark[2].strip():
                 fence = ""
-                out.append(BLOCK)
         elif mark:
             fence = mark[1]
         else:

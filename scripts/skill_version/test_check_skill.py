@@ -108,13 +108,11 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("Status", "The `<!--` mark opens a comment.\n\nStatus"), []),
         (README.replace("## Before", "   <!-- draft\n\n## Before"), [NO_SECTION]),
         (README.replace(SAYS, f"{SAYS} No `<!--` here.") + "<!-- later -->\n", []),
-        (README.replace(SAYS, f"{SAYS} No ``a `\n<!--`` here.") + "<!-- later -->\n", []),
+        (README.replace(SAYS, f"{SAYS} No ``a\n` <!--`` here.") + "<!-- later -->\n", []),
         (
             README.replace("Status", "A ` mark.\n\n<!-- Status").replace("file", "` -->"),
             [NO_STATUS],
         ),
-        (README.replace("Status", "> ``` <!-- `` Status").replace("file", "-->"), [NO_STATUS]),
-        (README.replace("Status", "> `` <!-- ``` Status").replace("file", "-->"), [NO_STATUS]),
         (README.replace("Status", "```\n```\n<!-- Status").replace("file", "-->"), [NO_STATUS]),
         (
             README.replace("Status", "```\n```\n<!-- Status").replace(
@@ -132,7 +130,16 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (README.replace("```text\nout", "### After\n\n```text\nout"), []),
         (README.replace("## Before", "## How it works\n\n## Before"), [WRONG_ORDER]),
         (README.replace("## How it works", "## Limits"), []),
-        (README + "```\n", ["demo/README.md: a fenced code block never closes"]),
+        (README.replace("## Before", "See a <!-- b\n\n## Before") + "\nx -->\n", []),
+        (README.replace("and after", "and after ##"), []),
+        (README.replace("## Before and after", "Before and after\n---"), []),
+        (README.replace("## Before and after", "## <b>Before</b> and `after`"), []),
+        (README.replace("## Before and after", "> ## Before and after"), [NO_SECTION]),
+        (README.replace("Status", "<b>Status</b>"), []),
+        (README.replace("Status", "Demo.\nStatus"), []),
+        (README.replace("Status", "Demo.  \nStatus"), []),
+        (README.replace("Status", "### Status").replace(SAYS, "\n\nWorks."), []),
+        (README.replace(SAYS, ":\n\n    code"), [NO_STATUS]),
     ],
 )
 def test_the_readme(repo, readme, found):

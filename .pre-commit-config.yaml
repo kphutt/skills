@@ -128,8 +128,11 @@ repos:
         entry: python -m pytest -q scripts/skill_version
         language: python
         additional_dependencies:
-          # The same pins as the backlogs tests above, and PyYAML to read the frontmatter.
+          # The same pins as the backlogs tests above, PyYAML to read the frontmatter, and
+          # markdown-it-py (with mdurl, which it needs) to read a README.
           - pyyaml==6.0.4
+          - markdown-it-py==4.3.0
+          - mdurl==0.1.2
           - pytest==9.2.0
           - pluggy==1.7.0
           - iniconfig==2.3.1
@@ -149,6 +152,8 @@ repos:
         additional_dependencies:
           # The same pins as the one version per skill check above.
           - pyyaml==6.0.4
+          - markdown-it-py==4.3.0
+          - mdurl==0.1.2
           - pytest==9.2.0
           - pluggy==1.7.0
           - iniconfig==2.3.1

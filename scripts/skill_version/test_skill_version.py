@@ -6,7 +6,7 @@ Run: python -m pytest scripts/skill_version
 from pathlib import Path
 
 import pytest
-from skill_version import check, unfenced
+from skill_version import check
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -111,10 +111,6 @@ def test_a_readme_status_line_must_match(findings, line):
     assert findings({"SKILL.md": skill("0.1.0"), "README.md": text}) == mismatch(
         "README.md", "0.2.0", "0.1.0"
     )
-
-
-def test_a_marker_stands_where_a_code_block_stood():
-    assert unfenced("a\n~~~text\nb\n~~~\nc\n") == ["a", "```", "c"]
 
 
 def test_only_the_status_lines_own_text_is_read(findings):
