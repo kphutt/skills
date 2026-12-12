@@ -103,6 +103,11 @@ def test_a_readme_status_line_must_match(findings, line):
     )
 
 
+def test_only_the_status_lines_own_text_is_read(findings):
+    text = "Needs tool v9.0.0.\nStatus: early\nNeeds tool v9.1.0.\nStatus: v0.1.0\n"
+    assert findings({"SKILL.md": skill("0.1.0"), "README.md": text}) == []
+
+
 def test_every_version_in_the_status_line_is_checked(findings):
     files = {"SKILL.md": skill("0.1.0"), "README.md": "Status: v0.1.0, not v0.1 or v0.2.0.\n"}
     assert findings(files) == [
@@ -124,43 +129,54 @@ def test_fenced_examples_are_not_read(findings):
     files = {
         "SKILL.md": skill("0.1.0"),
         "CHANGELOG.md": "```\n## 9.0.0\n~~~\n```\n## 0.1.0\n",
-        "README.md": "~~~~text\nStatus: v9.0.0\n~~~\n~~~~ not a close\n~~~~~\nStatus: v0.1.0\n",
+        "README.md": "~~~~text\nStatus: v9.0.0\n~~~\n~~~~ not a close\n  ~~~~~\nStatus: v0.1.0\n",
     }
     assert findings(files) == []
+
+
+CLOSES = "a fenced code block never closes"
+HAS_NO_VERSION = "the newest release heading has no version"
+IN_A_HEADING = "a version must be in a '## ' heading"
+NO_FRONTMATTER = "no frontmatter: the first line must be ---"
+NOT_KEYS = "metadata is not a set of keys"
+NOT_SEMVER = "metadata.version must be a string like '0.1.0', found"
 
 
 @pytest.mark.parametrize(
     ("name", "text", "said"),
     [
-        ("SKILL.md", "", "no frontmatter"),
-        ("SKILL.md", "# demo\n---\nname: demo\n---\n", "no frontmatter"),
-        ("SKILL.md", "---\nname: demo\n", "never closes"),
-        ("SKILL.md", "---\nname: [demo\n---\n", "not valid YAML"),
-        ("SKILL.md", "---\ndemo\n---\n", "frontmatter is not a set of keys"),
-        ("SKILL.md", "---\nversion: 0.1.0\n---\n", "must sit under metadata"),
-        ("SKILL.md", "---\nmetadata: 0.1.0\n---\n", "metadata is not a set of keys"),
-        ("SKILL.md", "---\nmetadata:\n---\n", "metadata is not a set of keys"),
-        ("SKILL.md", "---\nmetadata:\n  version:\n---\n", "found None"),
-        ("SKILL.md", "---\nmetadata:\n  version: 0.1\n---\n", "found 0.1"),
-        ("SKILL.md", skill("v0.1.0"), "found 'v0.1.0'"),
-        ("SKILL.md", skill("0.01.0"), "found '0.01.0'"),
-        ("SKILL.md", b"\xff", "can't read the file"),
-        ("skill.md", skill("0.1.0"), "must be named SKILL.md, found skill.md"),
-        ("Changelog.md", "## 0.1.0\n", "must be named CHANGELOG.md, found Changelog.md"),
-        ("CHANGELOG.md", "## v0.1.0\n", "has no version: ## v0.1.0"),
-        ("CHANGELOG.md", "## Added\n\n## 0.1.0\n", "has no version: ## Added"),
-        ("CHANGELOG.md", "## 0.1.0beta\n", "has no version: ## 0.1.0beta"),
-        ("CHANGELOG.md", "# 0.1.0\n", "must be in a '## ' heading: # 0.1.0"),
-        ("CHANGELOG.md", "[v0.1.0]\n--------\n", "must be in a '## ' heading: [v0.1.0]"),
-        ("CHANGELOG.md", "```\n## 0.1.0\n", "never closes"),
-        ("README.md", "~~~\nStatus: v0.1.0\n", "never closes"),
+        ("SKILL.md", "", NO_FRONTMATTER),
+        ("SKILL.md", "# demo\n---\nname: demo\n---\n", NO_FRONTMATTER),
+        ("SKILL.md", "---\nname: demo\n", "the frontmatter never closes"),
+        ("SKILL.md", "---\nname: [demo\n---\n", "the frontmatter is not valid YAML: while"),
+        ("SKILL.md", "---\ndemo\n---\n", "the frontmatter is not a set of keys"),
+        (
+            "SKILL.md",
+            "---\nversion: 0.1.0\n---\n",
+            "version must sit under metadata, not at the top level",
+        ),
+        ("SKILL.md", "---\nmetadata: 0.1.0\n---\n", NOT_KEYS),
+        ("SKILL.md", "---\nmetadata:\n---\n", NOT_KEYS),
+        ("SKILL.md", "---\nmetadata:\n  version:\n---\n", f"{NOT_SEMVER} None"),
+        ("SKILL.md", "---\nmetadata:\n  version: 0.1\n---\n", f"{NOT_SEMVER} 0.1"),
+        ("SKILL.md", skill("v0.1.0"), f"{NOT_SEMVER} 'v0.1.0'"),
+        ("SKILL.md", skill("0.01.0"), f"{NOT_SEMVER} '0.01.0'"),
+        ("SKILL.md", b"\xff", "can't read the file: 'utf-8'"),
+        ("skill.md", skill("0.1.0"), "the file must be named SKILL.md, found ['skill.md']"),
+        ("Changelog.md", "", "the file must be named CHANGELOG.md, found ['Changelog.md']"),
+        ("CHANGELOG.md", "## v0.1.0\n", f"{HAS_NO_VERSION}: ## v0.1.0"),
+        ("CHANGELOG.md", "## Added\n\n## 0.1.0\n", f"{HAS_NO_VERSION}: ## Added"),
+        ("CHANGELOG.md", "## 0.1.0beta\n", f"{HAS_NO_VERSION}: ## 0.1.0beta"),
+        ("CHANGELOG.md", "# 0.1.0\n", f"{IN_A_HEADING}: # 0.1.0"),
+        ("CHANGELOG.md", "[v0.1.0]\n--------\n", f"{IN_A_HEADING}: [v0.1.0]"),
+        ("CHANGELOG.md", "```\n## 0.1.0\n", CLOSES),
+        ("README.md", "~~~\nStatus: v0.1.0\n", CLOSES),
     ],
 )
 def test_a_part_that_cannot_be_read_is_a_finding(findings, name, text, said):
-    found = findings({name: text})
-    assert len(found) == 1
-    assert found[0].startswith("demo/")
-    assert said in found[0]
+    canonical = {"skill.md": "SKILL.md", "Changelog.md": "CHANGELOG.md"}.get(name, name)
+    (found,) = findings({name: text})
+    assert found.startswith(f"demo/{canonical}: {said}")
 
 
 def test_every_folder_is_checked(tmp_path):
@@ -174,4 +190,5 @@ def test_every_folder_is_checked(tmp_path):
 @pytest.mark.parametrize("name", ["missing", "."])
 def test_no_skill_folders_is_a_finding(tmp_path, name):
     (tmp_path / "file.txt").write_text("", encoding="utf-8")
-    assert len(check(tmp_path / name)) == 1
+    skills = tmp_path / name
+    assert check(skills) == [f"{skills.name}: no skill folders found"]

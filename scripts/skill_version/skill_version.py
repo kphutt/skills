@@ -31,10 +31,10 @@ UNRELEASED = re.compile(r"\[?unreleased\]?(?:\s.*)?", re.IGNORECASE)
 RELEASE = re.compile(rf"(?:\[({SEMVER})\]|({SEMVER}))(?:\s.*)?")
 # A line that opens with a version, whatever heading marks stand before it.
 STRAY = re.compile(r"[\s#\[*_v]*\d+\.\d+\.\d+")
-STATUS = re.compile(r"[\s>#*_]*status[\s*_]*(?::|$)(.*)", re.IGNORECASE)
-V_NUMBER = re.compile(r"(?<![\w.])v(\d[\w.+-]*)", re.IGNORECASE)
+# `Status:` and the text after it. With nothing after it on that line, the next line's text.
+STATUS = re.compile(r"^[\s>#*_]*status[\s*_]*(?::|$)[\s*_]*(.*)", re.IGNORECASE | re.MULTILINE)
+V_NUMBER = re.compile(r"(?<![\w.])v(\d(?:[\w.+-]*\w)?)", re.IGNORECASE)
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-PLACES = ("SKILL.md", "CHANGELOG.md", "README.md")
 
 
 class Unreadable(Exception):
@@ -47,23 +47,23 @@ def read(folder: Path, name: str) -> str | None:
     if not found:
         return None
     if found != [name]:
-        raise Unreadable(f"the file must be named {name}, found {', '.join(found)}")
+        raise Unreadable(f"the file must be named {name}, found {found}")
     try:
         return (folder / name).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
         raise Unreadable(f"can't read the file: {e}") from e
 
 
-def source_version(text: str) -> str | None:
-    """`metadata.version` in a SKILL.md, or None when it has none."""
+def skill_versions(text: str) -> list[str]:
+    """`metadata.version` in a SKILL.md, as a list of one, or an empty list."""
     lines = text.splitlines()
     if not lines or lines[0].rstrip() != "---":
         raise Unreadable("no frontmatter: the first line must be ---")
-    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), None)
-    if end is None:
+    ends = [i for i, line in enumerate(lines) if line.rstrip() == "---"]
+    if len(ends) < 2:
         raise Unreadable("the frontmatter never closes")
     try:
-        data = yaml.safe_load("\n".join(lines[1:end]))
+        data = yaml.safe_load("\n".join(lines[: ends[1]]))
     except yaml.YAMLError as e:
         raise Unreadable(f"the frontmatter is not valid YAML: {e}") from e
     if not isinstance(data, dict):
@@ -71,16 +71,16 @@ def source_version(text: str) -> str | None:
     if "version" in data:
         raise Unreadable("version must sit under metadata, not at the top level")
     if "metadata" not in data:
-        return None
+        return []
     metadata = data["metadata"]
     if not isinstance(metadata, dict):
         raise Unreadable("metadata is not a set of keys")
     if "version" not in metadata:
-        return None
+        return []
     version = metadata["version"]
     if not isinstance(version, str) or not re.fullmatch(SEMVER, version):
         raise Unreadable(f"metadata.version must be a string like '0.1.0', found {version!r}")
-    return version
+    return [version]
 
 
 def unfenced(text: str) -> list[str]:
@@ -119,44 +119,36 @@ def changelog_versions(text: str) -> list[str]:
 
 
 def readme_versions(text: str) -> list[str]:
-    """Every version in a README's status line. A bare `Status` takes the next line's text."""
-    lines = [line for line in unfenced(text) if line.strip()]
-    versions: list[str] = []
-    for i, line in enumerate(lines):
-        status = STATUS.match(line)
-        if status:
-            said = status[1] if status[1].strip("*_ \t") else " ".join(lines[i + 1 : i + 2])
-            versions += [v.rstrip(".") for v in V_NUMBER.findall(said)]
-    return versions
+    """Every version in a README's status line."""
+    said = " ".join(STATUS.findall("\n".join(unfenced(text))))
+    return V_NUMBER.findall(said)
+
+
+READERS = {
+    "SKILL.md": skill_versions,
+    "CHANGELOG.md": changelog_versions,
+    "README.md": readme_versions,
+}
 
 
 def check_folder(folder: Path) -> list[str]:
     findings: list[str] = []
-    read_as = (
-        lambda text: [source_version(text)],
-        changelog_versions,
-        readme_versions,
-    )
-    stated: list[list[str | None]] = []
-    for name, versions_in in zip(PLACES, read_as, strict=True):
+    stated: dict[str, list[str]] = {}
+    for name, versions_in in READERS.items():
         try:
             text = read(folder, name)
-            stated.append([] if text is None else versions_in(text))
+            stated[name] = [] if text is None else versions_in(text)
         except Unreadable as e:
             findings.append(f"{folder.name}/{name}: {e}")
-            stated.append([])
     if findings:
         return findings
-    source = stated[0][0] if stated[0] else None
-    for name, versions in zip(PLACES[1:], stated[1:], strict=True):
-        for version in versions:
-            if version != source:
-                wanted = source or "no version"
-                findings.append(
-                    f"{folder.name}/{name}: states {version}, "
-                    f"but metadata.version in SKILL.md states {wanted}"
-                )
-    return findings
+    source = "".join(stated["SKILL.md"]) or "no version"
+    return [
+        f"{folder.name}/{name}: states {version}, but metadata.version in SKILL.md states {source}"
+        for name, versions in stated.items()
+        for version in versions
+        if version != source
+    ]
 
 
 def check(skills: Path) -> list[str]:
