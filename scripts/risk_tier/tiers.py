@@ -221,13 +221,11 @@ def _masked(lines: tuple[str, ...]) -> list[tuple[str, ...]]:
     return masked
 
 
-def _is_bump(f: ChangedFile, added: list, removed: list, manifest: bool) -> bool:
-    own = manifest and any(OWN_VERSION.match(parts[0]) for parts in added + removed)
+def _is_bump(f: ChangedFile, added: list, removed: list) -> bool:
     return (
         f.status == "modified"
         and bool(added)
         and all(len(parts) != 1 for parts in added + removed)
-        and not own
         and sorted(added) == sorted(removed)
     )
 
@@ -237,8 +235,7 @@ def _dependency_file(f: ChangedFile, ctx: Context) -> list[Reason]:
     if f.added_lines is None or f.removed_lines is None:
         return [_unreadable(f.path)]
     added, removed = _masked(f.added_lines), _masked(f.removed_lines)
-    manifest = _matches(f.path, ctx.tier_map.manifests)
-    if _is_bump(f, added, removed, manifest) and ctx.author in ("maintainer", "dependabot"):
+    if _is_bump(f, added, removed) and ctx.author in ("maintainer", "dependabot"):
         return [Reason(f.path, "dependency bump", 0)]
     return [Reason(f.path, "dependency file", 1)]
 
@@ -252,6 +249,10 @@ def _manifest_signals(f: ChangedFile) -> list[Reason]:
     known = {parts[::2] for parts in _masked(f.removed_lines)}
     if any(parts[::2] not in known for parts in _masked(f.added_lines)):
         reasons.append(Reason(f.path, "manifest change beyond versions", 2))
+    # This over-flags too: a dependency in table form ([dependencies.x]) has the same version
+    # line, and the changed lines don't say which table they are in.
+    if any(OWN_VERSION.match(line.strip()) for line in f.added_lines):
+        reasons.append(Reason(f.path, "package version", 2))
     if any(INSTALL_SCRIPT.search(line) for line in f.added_lines):
         reasons.append(Reason(f.path, "install script", 2))
     return reasons
