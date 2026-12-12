@@ -139,8 +139,10 @@ def check(skills: Path) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Check each opted-in skill.")
-    parser.add_argument("skills", type=Path, help="the folder that holds the skills")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("skills", type=Path)
     findings, waiting = check(parser.parse_args(argv).skills.resolve())
     for finding in findings:
         print(finding)
