@@ -260,7 +260,7 @@ pattern = "docs/**/*.gif"
 tier = 0
 reason = "doc image"
 
-# One section per repo. An unknown repo gets only the rules above.
+# One section per repo, named without its owner. A repo with no section is an error.
 
 [[repo.skills]]
 pattern = "skills/**"

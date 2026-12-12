@@ -5,7 +5,7 @@ reads from git and GitHub and returns a `Result`. The caller adds `map_version` 
 `load_map`), `base_sha` and `head_sha`.
 
 Any error gives T2. That covers an unreadable or misshapen map, an empty file list, an
-unknown author or status, and a binary or truncated diff that a signal needed to read.
+unknown author, status or repo, and a binary or truncated diff that a signal needed to read.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ HASH_LINE = re.compile(
 )
 # A version: digits with a dot, plus a plain pre-release suffix such as rc1 or -beta.2.
 VERSION = re.compile(r"(\d+)(?:\.\d+)+(?:-?(?:rc|alpha|beta|a|b)\.?\d+)?")
+# The host of a URL, kept whole so that a numeric host is not read as a version.
+HOST = re.compile(r"""//[^/\s"']+""")
 OWN_VERSION = re.compile(r"""["']?version["']?\s*[:=]""")
 SECRET = re.compile(r"\bsecrets\b")
 INSTALL_SCRIPT = re.compile(r"""["'](?:pre|post)?install["']\s*:""")
@@ -206,13 +208,15 @@ def _unreadable(path: str) -> Reason:
 
 def _masked(lines: tuple[str, ...]) -> list[tuple[str, ...]]:
     """Each changed line split around its versions: text, major, text, major, ..., text.
-    Blank lines, whole-line comments and whole-line hashes are dropped."""
-    texts = (line.strip().rstrip(",\\").strip() for line in lines)
-    return [
-        tuple(VERSION.split(text))
-        for text in texts
-        if text and not text.startswith("#") and not HASH_LINE.fullmatch(text)
-    ]
+    The last text also lists the line's URL hosts. Blank lines, whole-line comments and
+    whole-line hashes are dropped."""
+    masked = []
+    for line in lines:
+        text = line.strip().rstrip(",\\").strip()
+        if text and not text.startswith("#") and not HASH_LINE.fullmatch(text):
+            *parts, last = VERSION.split(text)
+            masked.append((*parts, last + str(HOST.findall(text))))
+    return masked
 
 
 def _is_bump(f: ChangedFile, added: list, removed: list, manifest: bool) -> bool:
@@ -317,11 +321,13 @@ def _classify(
     tier_map = load_map(map_text)
     if author not in AUTHORS:
         raise InputError(f"unknown author kind {author!r}")
+    if repo not in tier_map.repos:
+        raise InputError(f"the map has no section for the repo {repo!r}")
     if not files:
         raise InputError("the PR has no changed files")
     ctx = Context(
         tier_map,
-        tier_map.common + tier_map.repos.get(repo, ()),
+        tier_map.common + tier_map.repos[repo],
         author,
         frozenset(registered),
         check_passed,

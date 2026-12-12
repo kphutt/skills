@@ -105,10 +105,18 @@ def test_pattern_matches_top_level_and_nested():
 def test_repo_section_applies_only_to_its_repo():
     skills = run([f("skills/x/notes.md")], repo="skills")
     assert skills.tier == 2
-    other = run([f("skills/x/notes.md")], repo="unknown-repo")
-    assert other.tier == 0
+    assert run([f("skills/x/notes.md")], repo="gdmutant").tier == 0
     assert run([f("gdmutant/a.py")], repo="gdmutant").tier == 2
     assert run([f("gdmutant/a.py")], repo="skills").tier == 1
+
+
+@pytest.mark.parametrize("repo", ["unknown-repo", "kphutt/skills", "Skills", ""])
+def test_a_repo_the_map_does_not_know_is_an_error(repo):
+    r = run([f("README.md")], repo=repo)
+    assert r.tier == 2
+    assert [x.rule for x in r.reasons] == [
+        f"classifier error: InputError: the map has no section for the repo {repo!r}"
+    ]
 
 
 def test_repo_sections():
@@ -269,7 +277,7 @@ def test_deleted_test_or_check_file_is_t2():
         "tests/x.txt",
         "src/check_x.py",
     ):
-        r = run([f(path, "deleted", removed_lines=("x",))], repo="none")
+        r = run([f(path, "deleted", removed_lines=("x",))], repo="gdmutant")
         assert rules_of(r)[(path, "deleted test")] == 2, path
 
 
@@ -466,7 +474,7 @@ def test_the_committed_map_loads():
 
 def test_the_map_is_t2_to_change():
     assert run([f("scripts/risk_tier/tier_map.toml")]).tier == 2
-    assert run([f("other/tier_map.toml")], repo="x").tier == 2
+    assert run([f("other/tier_map.toml")], repo="gdmutant").tier == 2
 
 
 def test_the_committed_map_has_every_t0_rule_below_its_exclusions():
@@ -709,6 +717,15 @@ def test_a_changed_host_in_a_resolved_url_is_not_a_bump():
     assert bump([same], [old], path="package-lock.json").tier == 0
 
 
+def test_a_changed_numeric_host_is_not_a_version():
+    old = '"resolved": "http://10.0.0.1/a-1.0.0.tgz"'
+    new = '"resolved": "http://10.66.6.6/a-1.1.0.tgz"'
+    assert bump([new], [old], path="package-lock.json").tier == 1
+    assert bump([new], [old], path="package.json").tier == 2
+    same = '"resolved": "http://10.0.0.1/a-1.1.0.tgz"'
+    assert bump([same], [old], path="package-lock.json").tier == 0
+
+
 def test_a_new_item_in_a_one_line_list_is_over_flagged():
     r = bump(
         ['dependencies = ["a>=1.1", "evil>=1.0"]'], ['dependencies = ["a>=1.0"]'], "pyproject.toml"
@@ -812,7 +829,7 @@ def test_release_and_publish_yaml_are_t3(path):
     ],
 )
 def test_self_executing_and_agent_paths_are_t2(path):
-    assert run([f(path)], repo="none").tier == 2
+    assert run([f(path)], repo="gdmutant").tier == 2
 
 
 def test_security_md_is_a_doc_and_docs_are_not_all_t0():
