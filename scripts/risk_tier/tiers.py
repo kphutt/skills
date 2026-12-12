@@ -249,6 +249,8 @@ def _manifest_signals(f: ChangedFile) -> list[Reason]:
     known = {parts[::2] for parts in _masked(f.removed_lines)}
     if any(parts[::2] not in known for parts in _masked(f.added_lines)):
         reasons.append(Reason(f.path, "manifest change beyond versions", 2))
+    # This over-flags too: a dependency in table form ([dependencies.x]) has the same version
+    # line, and the changed lines don't say which table they are in.
     if any(OWN_VERSION.match(line.strip()) for line in f.added_lines):
         reasons.append(Reason(f.path, "package version", 2))
     if any(INSTALL_SCRIPT.search(line) for line in f.added_lines):

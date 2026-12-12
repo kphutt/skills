@@ -42,7 +42,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - Merge and review rules: the conventions the gate enforces, the pre-merge reviewer's method and per-repo settings, the merge command's checks, the tier map, `CODEOWNERS`, and the defect-shape section of `AGENTS.md`.
 - Self-executing code, which runs on a machine once merged: hooks, setup scripts, committed scripts, and `skills/**`, since a `SKILL.md` is an instruction to an agent. The one exception is the three files (`-backlog.md`, `-archive.md`, `-notes.md`) of each backlog the prefix registry lists, which follow the T0 backlog-only rule; a kit's backlog templates stay T2.
 - Anything that ships: the paths the map marks as deployed or published.
-- Diff signals: a new direct dependency, a change to the package's own version, an `install` or `postinstall` script, a file made executable, a deleted test or check file, net-removed asserts in tests, and a classifier error.
+- Diff signals: a new direct dependency, a change to the package's own version, an `install` or `postinstall` script, a file made executable, a deleted test or check file, net-removed asserts in tests, and a classifier error. A dependency in table form, such as `[dependencies.serde]`, has a version line that looks like the package's own, so a bump there is T2 as well.
 
 **T0: a lighter gate, only when every file qualifies.**
 - Backlog-only: only the backlog, archive and notes files of backlogs the prefix registry lists, from one backlog or several, and the repo's backlog check passes. A repo with no registry but a `<repo>-backlog.md` at its root registers that file and its `-archive.md` and `-notes.md` siblings.

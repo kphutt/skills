@@ -817,6 +817,12 @@ def test_a_manifest_line_that_sets_its_own_version_is_a_release():
     assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "Cargo.lock").tier == 0
 
 
+def test_a_dependency_in_table_form_over_flags_as_a_release():
+    # The line under [dependencies.serde] is the same as the one under [package].
+    r = bump(['version = "1.0.2"'], ['version = "1.0.1"'], "Cargo.toml")
+    assert {(x.rule, x.tier) for x in r.reasons} == {("dependency bump", 0), ("package version", 2)}
+
+
 def test_a_hand_written_requirements_file_is_a_manifest():
     r = bump(["evil==1.0"], [], path="requirements.txt")
     assert r.tier == 2
