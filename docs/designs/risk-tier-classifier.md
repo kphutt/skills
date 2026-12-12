@@ -45,7 +45,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - Diff signals: a new direct dependency, an `install` or `postinstall` script, a file made executable, a deleted test or check file, net-removed asserts in tests, and a classifier error.
 
 **T0: a lighter gate, only when every file qualifies.**
-- Backlog-only: only the backlog, archive and notes files of backlogs the prefix registry lists, from one backlog or several, and the repo's backlog check passes.
+- Backlog-only: only the backlog, archive and notes files of backlogs the prefix registry lists, from one backlog or several, and the repo's backlog check passes. A repo with no registry but a `<repo>-backlog.md` at its root registers that file and its `-archive.md` and `-notes.md` siblings.
 - Doc-only: `*.md` and image files under `docs/` (png, jpg, jpeg, gif), but not `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, reviewer prompts, or any file a script parses.
 - Dependency bump: only version strings and hashes change, in a manifest and its lockfile, for existing packages, within one major version, authored by Dependabot or the maintainer.
 - Size cap: more than 300 changed lines raises T0 to T1. The 300 is a starting value for SK-47 to calibrate.

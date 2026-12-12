@@ -269,6 +269,16 @@ def test_not_executable_adds_no_signal():
     assert ("docs/run.md", "executable") not in rules_of(run([f("docs/run.md")]))
 
 
+def test_symlink_or_submodule_is_t2_even_on_a_doc_path():
+    r = run([f("docs/link.md", "added", special=True)])
+    assert r.tier == 2
+    assert rules_of(r)[("docs/link.md", "symlink or submodule")] == 2
+
+
+def test_not_special_adds_no_signal():
+    assert ("docs/a.md", "symlink or submodule") not in rules_of(run([f("docs/a.md")]))
+
+
 def test_deleted_test_or_check_file_is_t2():
     for path in (
         "src/test_a.py",
