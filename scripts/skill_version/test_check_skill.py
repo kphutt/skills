@@ -29,6 +29,7 @@ out
 more
 ```
 """
+SAYS = ": v0.1.0, works on one file at a time."
 NO_SECTION = "demo/README.md: no '## Before and after' section"
 NO_STATUS = "demo/README.md: no 'Status:' line before the first '## ' heading"
 WRONG_ORDER = "demo/README.md: '## Before and after' must come before '## How it works'"
@@ -89,14 +90,24 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         (None, ["demo/README.md: README.md is missing"]),
         ("", [NO_STATUS, NO_SECTION]),
         (README.replace("Status", "State"), [NO_STATUS]),
-        (README.replace(": v0.1.0, works on one file at a time.", ":"), [NO_STATUS]),
+        (README.replace(SAYS, ":"), [NO_STATUS]),
         (
-            README.replace(": v0.1.0, works on one file at a time.", ":\n\n```\nv0.1.0\n```"),
+            README.replace(SAYS, ":\n\n```\nv0.1.0\n```"),
             [NO_STATUS],
         ),
-        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n---"), [NO_STATUS]),
-        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n### Install"), [NO_STATUS]),
-        (README.replace(": v0.1.0, works on one file at a time.", ":\n\n`demo` works."), []),
+        (README.replace(SAYS, ":\n\n---"), [NO_STATUS]),
+        (README.replace(SAYS, ":\n\n### Install"), [NO_STATUS]),
+        (README.replace(SAYS, ":\n\n`demo` works."), []),
+        (README.replace(SAYS, ":\n\n<!-- later -->"), [NO_STATUS]),
+        (README.replace(SAYS, ": #12 tracks the beta."), []),
+        (README.replace(SAYS, ": <!-- later --> works. <!-- now -->"), []),
+        (
+            README.replace("Status", "<!--\nStatus").replace("## Before", "-->\n## Before"),
+            [NO_STATUS],
+        ),
+        (README.replace("Status", "The `<!--` mark opens a comment.\n\nStatus"), []),
+        (README.replace("## Before", "   <!-- draft\n\n## Before"), [NO_SECTION]),
+        (README.replace("## How", "<!--\n## How") + "-->\n", []),
         (README.replace("Status", "## Use\n\nStatus"), [NO_STATUS]),
         (README.replace("Status: v0.1.0", "```\nStatus: v0.1.0\n```\n"), [NO_STATUS]),
         (README.replace("Before and after", "Example"), [NO_SECTION]),

@@ -41,8 +41,11 @@ from skill_version import (
 # Each license a skill may name, and the words the repo's LICENSE file then opens with.
 LICENSES = {"MIT": "MIT License"}
 
+# A reader never sees a comment. One that starts a line and never closes hides the rest.
+COMMENT = re.compile(r"<!--.*?-->|^ {0,3}<!--.*", re.DOTALL | re.MULTILINE)
+
 # A bare `Status:` takes the next line as its text. A code block, a rule or a heading is none.
-WORDS = re.compile(r"[^#\w]*\w")
+WORDS = re.compile(r"(?!#+\s)\W*\w")
 
 
 def needed(folder: Path, name: str) -> str:
@@ -65,7 +68,8 @@ def check_readme(folder: Path) -> list[str]:
     titles: list[str] = []
     # The lines before the first `## ` heading, then the lines under each one.
     parts: list[list[str]] = [[]]
-    for line in unfenced(needed(folder, "README.md")):
+    seen = COMMENT.sub("", "\n".join(unfenced(needed(folder, "README.md"))))
+    for line in seen.split("\n"):
         heading = HEADING.match(line)
         if heading:
             titles.append(heading[1].strip().lower())
