@@ -46,7 +46,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 
 **T0: a lighter gate, only when every file qualifies.**
 - Backlog-only: only the backlog, archive and notes files of backlogs the prefix registry lists, from one backlog or several, and the repo's backlog check passes.
-- Doc-only: `*.md` and `docs/**`, but not `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, reviewer prompts, or any file a script parses.
+- Doc-only: `*.md` and image files under `docs/` (png, jpg, jpeg, gif), but not `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, reviewer prompts, or any file a script parses.
 - Dependency bump: only version strings and hashes change, in a manifest and its lockfile, for existing packages, within one major version, authored by Dependabot or the maintainer.
 - Size cap: more than 300 changed lines raises T0 to T1. The 300 is a starting value for SK-47 to calibrate.
 
@@ -68,7 +68,7 @@ Each file gets a tier, and **the PR takes the highest tier of any file or signal
 - **Claude Code auto mode** lets safe actions through on an allowlist, sends the rest to a classifier, and strips the agent's own messages from what that classifier sees. https://www.anthropic.com/research/claude-code-auto-mode
 - **Research on risk-targeted review.** A randomized trial on over 15,000 diffs in the top 5% by predicted defect risk gave each an extra recommended reviewer. The share of those diffs whose final version fell below the risk threshold rose 9.56%, and review time rose 0.45%. https://dl.acm.org/doi/10.1145/3803437.3805220. This is the evidence for T2's second reader.
 
-**Build or adopt.** Approvals fits in shape, but whether the current plan includes it and how its runs are billed are open, and SK-46's PR settles them in a Decision line. Either way the map copies Approvals' shape (path rules, highest wins, an observe mode, a base-branch read), so a later move to it is a translation of one file.
+**Build or adopt.** Build. Approvals fits in shape, but [its docs](https://code.claude.com/docs/en/approvals) limit it to Team and Enterprise plans and bill it by tokens, and the maintainer's plan is an individual one. The map copies Approvals' shape (path rules, highest wins, an observe mode, a base-branch read), so a later move to it is a translation of one file.
 
 ## What the later steps must show
 
