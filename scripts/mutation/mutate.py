@@ -9,8 +9,8 @@ from the base (origin/main unless --base says otherwise), and runs the tests on 
 The tests are `pytest -x -q <folder>`, where the folder is the file's own unless --tests
 names another. A mutant counts as killed only when a test fails or collection stops.
 
-The first line of output is `commit <hash>`, the full hash of the commit it tests. It can
-stop before that line only over a path's characters or a git command that fails.
+Every run that tests a mutant prints `commit <hash>` as its first line of output, the full
+hash of the commit it tests.
 
 It exits 0 only when every mutant on the changed lines was killed. It exits 1 when one
 survived, timed out or broke the run, when the tests fail with no mutant, when no mutant
