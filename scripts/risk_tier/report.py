@@ -12,6 +12,9 @@ the file beside this script. The requirements are docs/designs/risk-tier-classif
 An error on one PR gives that PR a T2 record whose reason says what failed. The run goes on
 and exits 1, and lists those PRs on stderr. A repo that cannot be listed or cloned stops the
 run with exit 2.
+
+The backlog check runs each repo's own check script, as it stood at the PR's base commit, so
+name only repos you trust.
 """
 
 from __future__ import annotations
@@ -248,6 +251,8 @@ def tier_pr(git_dir, work: Path, repo: str, pr: dict, map_text: str):
     """The result, base commit and changed-line count of one PR."""
     name = repo.rpartition("/")[2]
     merge, head = pr["mergeCommit"], pr["headRefOid"]
+    if merge and merge["oid"] == head:
+        raise ValueError("the merge commit is the PR head, so git can't show where the PR began")
     target = f"{merge['oid']}^1" if merge else pr["baseRefOid"]
     base = git(git_dir, "merge-base", target, head).decode().strip()
     files = changed_files(git_dir, base, head)
@@ -340,7 +345,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
             failed += bad
             tally = " ".join(f"{t}={n}" for t, n in sorted(counts.items())) or "no PRs"
             print(f"{repo}: {tally}", file=sys.stderr)
-    except (RunError, OSError) as err:
+    except (RunError, OSError, ValueError) as err:
         print(f"stopped: {err}", file=sys.stderr)
         return 2
     for line in failed:

@@ -572,6 +572,17 @@ def test_a_pr_whose_merge_commit_is_gone_is_read_from_its_recorded_base(run_all,
     assert (rec["tier"], rec["base_sha"], rec["changed_lines"]) == ("T0", world["c0"], 1)
 
 
+def test_a_fast_forwarded_pr_is_an_error_not_a_tier_for_its_last_commit(monkeypatch, world):
+    tip = world["tips"]["by_merge"]
+    fake_world(monkeypatch, {"o/skills": world["sk"]}, {"o/skills": [pr(1, tip, tip)]})
+    code, records, _err = run_main(["o/skills"])
+    assert (code, records[0]["tier"], records[0]["base_sha"]) == (1, "T2", None)
+    assert records[0]["reasons"][0]["rule"] == (
+        "report error: ValueError: the merge commit is the PR head, "
+        "so git can't show where the PR began"
+    )
+
+
 def test_summary_counts_by_tier_per_repo(run_all):
     err = run_all["err"]
     assert "o/skills: T0=6 T1=3 T2=3" in err
@@ -809,6 +820,13 @@ def test_gh_is_called_with_the_given_arguments(monkeypatch):
     monkeypatch.setattr(report, "run_ok", lambda cmd, cwd=None: seen.append(cmd) or b'[{"a": 1}]')
     assert report.gh_json(["pr", "list"]) == [{"a": 1}]
     assert seen == [["gh", "pr", "list"]]
+
+
+def test_a_list_that_is_not_json_stops_the_run(monkeypatch):
+    monkeypatch.setattr(report, "run_ok", lambda cmd, cwd=None: b"not json")
+    code, records, err = run_main(["o/skills"])
+    assert (code, records) == (2, [])
+    assert err.startswith("stopped: ")
 
 
 def test_a_repo_is_cloned_bare_and_its_pull_heads_fetched(monkeypatch, tmp_path):
