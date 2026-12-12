@@ -42,7 +42,7 @@ LICENSES = {"MIT": "MIT License"}
 def needed(folder: Path, name: str) -> str:
     text = read(folder, name)
     if text is None:
-        raise Unreadable("the file is missing")
+        raise Unreadable(f"{name} is missing")
     return text
 
 
@@ -80,7 +80,7 @@ def check_readme(text: str) -> list[str]:
 
 def check_license(text: str, repo: Path) -> list[str]:
     name = frontmatter(text).get("license")
-    if name not in LICENSES:
+    if name not in list(LICENSES):
         return [f"license must be one of {sorted(LICENSES)}, found {name!r}"]
     if not needed(repo, "LICENSE").startswith(LICENSES[name]):
         return [f"license is {name}, but the repo's LICENSE file is not the {LICENSES[name]}"]
