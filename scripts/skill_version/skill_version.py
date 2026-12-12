@@ -47,12 +47,12 @@ class Unreadable(Exception):
 class UniqueKeys(yaml.SafeLoader):
     """A loader that refuses a repeated key, where PyYAML alone keeps the last one."""
 
-    def construct_mapping(self, node, deep=False):
+    def construct_mapping(self, node, **options):
         keys = [key.value for key, _ in node.value]
         for key in keys:
             if keys.count(key) > 1:
                 raise Unreadable(f"the frontmatter repeats the key {key}")
-        return super().construct_mapping(node, deep)
+        return super().construct_mapping(node, **options)
 
 
 def read(folder: Path, name: str) -> str | None:
