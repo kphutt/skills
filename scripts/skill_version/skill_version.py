@@ -120,8 +120,8 @@ def changelog_versions(text: str) -> list[str]:
 
 def readme_versions(text: str) -> list[str]:
     """Every version in a README's status line."""
-    said = " ".join(STATUS.findall("\n".join(unfenced(text))))
-    return V_NUMBER.findall(said)
+    said = STATUS.findall("\n".join(unfenced(text)))
+    return [version for line in said for version in V_NUMBER.findall(line)]
 
 
 READERS = {
@@ -142,7 +142,7 @@ def check_folder(folder: Path) -> list[str]:
             findings.append(f"{folder.name}/{name}: {e}")
     if findings:
         return findings
-    source = "".join(stated["SKILL.md"]) or "no version"
+    source = next(iter(stated["SKILL.md"]), "no version")
     return [
         f"{folder.name}/{name}: states {version}, but metadata.version in SKILL.md states {source}"
         for name, versions in stated.items()
