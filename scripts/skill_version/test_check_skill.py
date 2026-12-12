@@ -113,10 +113,13 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
             README.replace("Status", "A ` mark.\n\n<!-- Status").replace("file", "` -->"),
             [NO_STATUS],
         ),
-        (README.replace("Status", "A ``` <!-- `` Status").replace("file", "-->"), [NO_STATUS]),
+        (README.replace("Status", "> ``` <!-- `` Status").replace("file", "-->"), [NO_STATUS]),
+        (README.replace("Status", "> `` <!-- ``` Status").replace("file", "-->"), [NO_STATUS]),
         (README.replace("Status", "```\n```\n<!-- Status").replace("file", "-->"), [NO_STATUS]),
         (
-            README.replace("Status", "```\n```\n<!-- Status").replace("file", "-->\n```\n```"),
+            README.replace("Status", "```\n```\n<!-- Status").replace(
+                "file at a time.", "-->\n```\n```"
+            ),
             [NO_STATUS],
         ),
         (README.replace("## How", "<!--\n## How") + "-->\n", []),
