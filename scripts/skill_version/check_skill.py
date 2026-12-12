@@ -47,12 +47,20 @@ def needed(folder: Path, name: str) -> str:
     return text
 
 
-def check_readme(text: str) -> list[str]:
+def failures(check, *args) -> list[str]:
+    """What the check finds, or the one part that it can't read."""
+    try:
+        return check(*args)
+    except Unreadable as e:
+        return [str(e)]
+
+
+def check_readme(folder: Path) -> list[str]:
     findings = []
     titles: list[str] = []
     # The lines before the first `## ` heading, then the lines under each one.
     parts: list[list[str]] = [[]]
-    for line in unfenced(text):
+    for line in unfenced(needed(folder, "README.md")):
         heading = HEADING.match(line)
         if heading:
             titles.append(heading[1].strip().lower())
@@ -115,20 +123,16 @@ def check(skills: Path) -> tuple[list[str], list[str]]:
     for folder in folders:
         try:
             skill = read(folder, "SKILL.md")
-            if skill is None or not skill_versions(skill):
-                waiting.append(folder.name)
-                continue
-            findings += [
-                f"{folder.name}/SKILL.md: {f}" for f in check_license(skill, skills.parent)
-            ]
+            opted_in = skill is not None and skill_versions(skill)
         except Unreadable as e:
             findings.append(f"{folder.name}/SKILL.md: {e}")
             continue
-        try:
-            readme = check_readme(needed(folder, "README.md"))
-        except Unreadable as e:
-            readme = [str(e)]
-        findings += [f"{folder.name}/README.md: {f}" for f in readme]
+        if not opted_in:
+            waiting.append(folder.name)
+            continue
+        license_failures = failures(check_license, skill, skills.parent)
+        findings += [f"{folder.name}/SKILL.md: {f}" for f in license_failures]
+        findings += [f"{folder.name}/README.md: {f}" for f in failures(check_readme, folder)]
         if any(folder.rglob("*.py")):
             with_code.append(folder)
     return findings + check_tests(skills, with_code), waiting
