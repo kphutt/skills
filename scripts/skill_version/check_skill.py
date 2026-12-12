@@ -41,8 +41,13 @@ from skill_version import (
 # Each license a skill may name, and the words the repo's LICENSE file then opens with.
 LICENSES = {"MIT": "MIT License"}
 
-# A reader never sees a comment. One that starts a line and never closes hides the rest.
-COMMENT = re.compile(r"<!--.*?-->|^ {0,3}<!--.*", re.DOTALL | re.MULTILINE)
+# A reader never sees a comment. One that starts a line and never closes hides the rest. A
+# `<!--` inside a code span is no comment, so the group matches what stays: a code block's
+# marker, or a code span, which can wrap over lines but not past a blank one.
+COMMENT = re.compile(
+    r"(^```$|(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\2(?!`))|<!--.*?-->|^ {0,3}<!--.*",
+    re.DOTALL | re.MULTILINE,
+)
 
 # A bare `Status:` takes the next line as its text. A code block, a rule or a heading is none.
 WORDS = re.compile(r"(?!#+\s)\W*\w")
@@ -68,7 +73,7 @@ def check_readme(folder: Path) -> list[str]:
     titles: list[str] = []
     # The lines before the first `## ` heading, then the lines under each one.
     parts: list[list[str]] = [[]]
-    seen = COMMENT.sub("", "\n".join(unfenced(needed(folder, "README.md"))))
+    seen = COMMENT.sub(r"\1", "\n".join(unfenced(needed(folder, "README.md"))))
     for line in seen.split("\n"):
         heading = HEADING.match(line)
         if heading:

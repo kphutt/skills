@@ -107,6 +107,18 @@ def test_a_folder_with_no_version_has_not_opted_in(repo):
         ),
         (README.replace("Status", "The `<!--` mark opens a comment.\n\nStatus"), []),
         (README.replace("## Before", "   <!-- draft\n\n## Before"), [NO_SECTION]),
+        (README.replace(SAYS, f"{SAYS} No `<!--` here.") + "<!-- later -->\n", []),
+        (README.replace(SAYS, f"{SAYS} No ``a `\n<!--`` here.") + "<!-- later -->\n", []),
+        (
+            README.replace("Status", "A ` mark.\n\n<!-- Status").replace("file", "` -->"),
+            [NO_STATUS],
+        ),
+        (README.replace("Status", "A ``` <!-- `` Status").replace("file", "-->"), [NO_STATUS]),
+        (README.replace("Status", "```\n```\n<!-- Status").replace("file", "-->"), [NO_STATUS]),
+        (
+            README.replace("Status", "```\n```\n<!-- Status").replace("file", "-->\n```\n```"),
+            [NO_STATUS],
+        ),
         (README.replace("## How", "<!--\n## How") + "-->\n", []),
         (README.replace("Status", "## Use\n\nStatus"), [NO_STATUS]),
         (README.replace("Status: v0.1.0", "```\nStatus: v0.1.0\n```\n"), [NO_STATUS]),
