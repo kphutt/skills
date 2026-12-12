@@ -13,9 +13,10 @@ A folder opts in by setting `metadata.version` in its `SKILL.md`. Each one must 
 - when it holds a `.py` file, at least one test that `pytest skills` collects from it, in a
   run where every test passes.
 
-It prints one line per failure, then the folders that have not opted in, by name. It exits 0
-when nothing failed, else 1. A part that is missing or can't be read is a failure, never a
-skip. The rules: docs/designs/skill-checklist.md.
+It prints one line per failure, with pytest's own output after it when the tests fail, then
+the folders that have not opted in, by name. It exits 0 when nothing failed, else 1. A part
+that is missing or can't be read is a failure, never a skip.
+The rules: docs/designs/skill-checklist.md.
 """
 
 from __future__ import annotations
