@@ -6,7 +6,8 @@ version, and each must then equal the source:
 - `CHANGELOG.md`: the first `## ` heading that is not `Unreleased`, written `## 0.1.0` or
   `## [0.1.0]`, with an optional date after it.
 - `README.md`: every `vX.Y.Z` in the status line, the line whose first word is `Status`,
-  followed by a colon, a dash, a table bar or nothing.
+  followed by a colon, a dash, a table bar or nothing. `Status-code` is one word, not a
+  dash after `Status`.
 
 A folder that states no version anywhere passes. A part that is there but can't be read is a
 finding, never a skip. The rules: docs/designs/one-version-number.md.
@@ -34,7 +35,7 @@ RELEASE = re.compile(rf"(?:\[({SEMVER})\]|({SEMVER}))(?:\s.*)?")
 STRAY = re.compile(r"[\s#\[*_v]*\d+\.\d+\.\d+")
 # The status line's text. With nothing after `Status` on that line, the next line's text.
 STATUS = re.compile(
-    r"^[\W_]*status[\s*_]*(?:[:|]|[-\u2013\u2014]\s|$)[\s*_]*(.*)", re.IGNORECASE | re.MULTILINE
+    r"^[\W_]*status(?!-\w)[\s*_]*(?:[-:|\u2013\u2014]|$)[\s*_]*(.*)", re.IGNORECASE | re.MULTILINE
 )
 V_NUMBER = re.compile(r"(?<![\w.])v(\d(?:[\w.+-]*\w)?)", re.IGNORECASE)
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")

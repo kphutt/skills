@@ -11,7 +11,7 @@ The version lives in one place: the `metadata.version` field of the skill's `SKI
 Each must match the source, or state no version:
 
 - The newest version heading in the skill's `CHANGELOG.md`, when the file exists (`## 0.1.0`, or `## [0.1.0]`, with an optional date after it). An `Unreleased` heading above it is allowed.
-- Every `vX.Y.Z` string in the README's status line. That is the line whose first word is `Status`, followed by a colon, a dash, a table bar or nothing. With nothing after it on that line, the next line of text counts.
+- Every `vX.Y.Z` string in the README's status line. That is the line whose first word is `Status`, followed by a colon, a dash, a table bar or nothing. A hyphen that joins `Status` to the next word, as in `Status-code`, is not a dash. With nothing after it on that line, the next line of text counts.
 - The git tag that releases the skill. It is checked at release time only, since a tag comes after the merge.
 
 ## How it is checked
