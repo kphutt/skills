@@ -253,14 +253,18 @@ class RealCommitTest(unittest.TestCase):
 
     # The terms variable.
 
-    def test_unset_variable_clean_commit_passes_with_notice(self) -> None:
+    def test_unset_variable_blocks_a_clean_commit(self) -> None:
         del self.env["PUBLIC_READINESS_WORDS"]
+        self.assertBlocked(self.commit_file("doc.txt", b"clean\n"))
+
+    def test_none_clean_commit_passes_with_notice(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = "none"
         moved, out = self.commit_file("doc.txt", b"clean\n")
         self.assertTrue(moved, out)
         self.assertIn("private terms not checked", out)
 
-    def test_unset_variable_term_commit_passes_with_notice(self) -> None:
-        del self.env["PUBLIC_READINESS_WORDS"]
+    def test_none_term_commit_passes_with_notice(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = "none"
         moved, out = self.commit_file("doc.txt", f"{TERM}\n".encode())
         self.assertTrue(moved, out)
         self.assertIn("private terms not checked", out)
