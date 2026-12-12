@@ -227,7 +227,7 @@ def test_new_direct_dependency_is_t2():
     files = [f("package.json", added_lines=('"evil": "1.0.0"',), removed_lines=())]
     r = run(files)
     assert r.tier == 2
-    assert rules_of(r)[("package.json", "new dependency")] == 2
+    assert rules_of(r)[("package.json", "manifest change beyond versions")] == 2
 
 
 def test_new_dependency_in_lockfile_is_not_direct():
@@ -316,9 +316,14 @@ def test_secret_reference_in_a_workflow_is_t3():
     assert rules_of(r)[(".github/workflows/ci.yml", "secret reference")] == 3
 
 
-def test_workflow_without_a_secret_stays_t2():
-    files = [f(".github/workflows/ci.yml", added_lines=("run: echo secrets",), removed_lines=())]
+def test_workflow_without_the_word_secrets_stays_t2():
+    files = [f(".github/workflows/ci.yml", added_lines=("run: echo secret", "x: mysecrets"))]
     assert run(files).tier == 2
+
+
+@pytest.mark.parametrize("line", ["a: ${{ secrets['X'] }}", "secrets: inherit", "x: secrets.Y"])
+def test_the_word_secrets_in_a_workflow_is_t3(line):
+    assert run([f(".github/workflows/ci.yml", added_lines=(line,))]).tier == 3
 
 
 def test_removing_a_secret_reference_is_not_flagged():
@@ -466,7 +471,13 @@ def test_the_map_is_t2_to_change():
 
 def test_the_committed_map_has_every_t0_rule_below_its_exclusions():
     m = load_map(MAP_TEXT)
-    assert {r.pattern for r in m.common if r.tier == 0} == {"**/*.md", "docs/**"}
+    assert {r.pattern for r in m.common if r.tier == 0} == {
+        "**/*.md",
+        "docs/**/*.png",
+        "docs/**/*.jpg",
+        "docs/**/*.jpeg",
+        "docs/**/*.gif",
+    }
 
 
 def edit(old, new):
@@ -491,7 +502,7 @@ BAD_MAPS = {
     "missing reason": edit('reason = "release workflow"', ""),
     "empty reason": edit('reason = "release workflow"', 'reason = ""'),
     "unknown rule key": edit('reason = "release workflow"', 'reason = "x"\nnote = "y"'),
-    "empty pattern": edit('pattern = ".github/workflows/*release*.yml"', 'pattern = ""'),
+    "empty pattern": edit('pattern = ".github/workflows/*release*.y*ml"', 'pattern = ""'),
     "bad cap": edit("size_cap = 300", "size_cap = 0"),
     "bool cap": edit("size_cap = 300", "size_cap = true"),
     "string cap": edit("size_cap = 300", 'size_cap = "300"'),
@@ -597,8 +608,8 @@ def test_tier_name():
 
 def test_map_text_is_the_only_map_input():
     # A different map gives a different answer: the map is data, not code.
-    text = edit('pattern = "docs/**"\ntier = 0', 'pattern = "docs/**"\ntier = 3')
-    assert run([f("docs/a.txt")], map_text=text).tier == 3
+    text = edit('pattern = "**/*.md"\ntier = 0', 'pattern = "**/*.md"\ntier = 3')
+    assert run([f("docs/a.md")], map_text=text).tier == 3
 
 
 def test_bump_with_the_same_nonversion_line_on_both_sides_is_not_t0():
@@ -619,15 +630,15 @@ def test_mode_is_a_known_status():
 
 def test_a_new_name_is_flagged_even_when_another_name_left():
     files = [f("package.json", added_lines=('"b": "1.0.0"',), removed_lines=('"a": "1.0.0"',))]
-    assert rules_of(run(files))[("package.json", "new dependency")] == 2
+    assert rules_of(run(files))[("package.json", "manifest change beyond versions")] == 2
 
 
 def test_a_hash_line_is_not_a_new_dependency():
     files = [f("package.json", added_lines=('"integrity": "sha512-abc"',), removed_lines=())]
-    assert ("package.json", "new dependency") not in rules_of(run(files))
+    assert ("package.json", "manifest change beyond versions") not in rules_of(run(files))
 
 
-def test_a_changed_value_under_the_same_name_is_not_a_new_dependency():
+def test_a_changed_value_in_a_manifest_is_over_flagged_on_purpose():
     files = [
         f(
             "package.json",
@@ -635,19 +646,17 @@ def test_a_changed_value_under_the_same_name_is_not_a_new_dependency():
             removed_lines=('"description": "a"',),
         )
     ]
-    r = run(files)
-    assert ("package.json", "new dependency") not in rules_of(r)
-    assert r.tier == 1
+    assert run(files).tier == 2
 
 
 def test_one_file_can_carry_several_reasons():
     files = [f("scripts/x/package.json", became_executable=True, added_lines=('"evil": "1.0.0"',))]
     r = run(files)
     assert [x.rule for x in r.reasons] == [
-        "scripts/**",
+        "**/scripts/**",
         "dependency file",
         "executable",
-        "new dependency",
+        "manifest change beyond versions",
     ]
     wf = f(".github/workflows/ci.yml", became_executable=True, added_lines=("a: secrets.B",))
     assert [x.rule for x in run([wf]).reasons] == [
@@ -657,7 +666,7 @@ def test_one_file_can_carry_several_reasons():
     ]
     t = f("scripts/test_a.py", became_executable=True, added_lines=(), removed_lines=("assert 1",))
     assert [x.rule for x in run([t]).reasons] == [
-        "scripts/**",
+        "**/scripts/**",
         "executable",
         "removed asserts: 1",
     ]
@@ -667,3 +676,142 @@ def test_several_files_add_up():
     r = run([f("docs/a.md"), f("src/b.py"), f("src/c.py", "renamed", old_path="src/d.py")])
     assert [x.path for x in r.reasons] == ["docs/a.md", "src/b.py", "src/c.py", "src/d.py"]
     assert r.unmatched == 3
+
+
+# The dependency check masks versions and compares everything else
+
+
+def bump(added, removed, path="package.json", **kw):
+    return run([f(path, added_lines=tuple(added), removed_lines=tuple(removed), **kw)])
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        '"a": { "version": "1.1.0", "features": ["x"] }',
+        '"a": { "version": "1.1.0", "git": "https://x.test/a" }',
+        '"a": { "version": "1.1.0", "index": "https://x.test/simple" }',
+        '"a": "1.1.0", "evil": "1.0.0"',
+    ],
+)
+def test_extra_content_beside_a_version_is_not_a_bump(added):
+    r = bump([added], ['"a": { "version": "1.0.0" }'], path="Cargo.lock")
+    assert r.tier == 1
+    r = bump([added], ['"a": { "version": "1.0.0" }'], path="Cargo.toml")
+    assert r.tier == 2
+
+
+def test_a_changed_host_in_a_resolved_url_is_not_a_bump():
+    old = '"resolved": "https://registry.test/a/-/a-1.0.0.tgz"'
+    new = '"resolved": "https://evil.test/a/-/a-1.1.0.tgz"'
+    assert bump([new], [old], path="package-lock.json").tier == 1
+    same = '"resolved": "https://registry.test/a/-/a-1.1.0.tgz"'
+    assert bump([same], [old], path="package-lock.json").tier == 0
+
+
+def test_a_new_item_in_a_one_line_list_is_over_flagged():
+    r = bump(
+        ['dependencies = ["a>=1.1", "evil>=1.0"]'], ['dependencies = ["a>=1.0"]'], "pyproject.toml"
+    )
+    assert r.tier == 2
+
+
+@pytest.mark.parametrize(
+    "line", ['"hash-wasm": "4.0.1"', "evil==1.0  # hash", "evil==1.0 # sha256"]
+)
+def test_a_word_hash_in_a_line_does_not_hide_it(line):
+    r = bump([line], [], path="requirements.txt")
+    assert r.tier == 2
+
+
+def test_whole_line_hashes_comments_and_blank_lines_are_dropped():
+    added = [
+        "a==1.1.0 \\",
+        "    --hash=sha256:abc123 \\",
+        "# note",
+        "",
+        '"integrity": "sha512-QQ+/="',
+    ]
+    removed = ["a==1.0.0 \\", "    --hash=sha256:def456", 'checksum = "00ff"']
+    assert bump(added, removed, "requirements.txt").tier == 0
+
+
+def test_a_trailing_comma_or_backslash_is_ignored_but_other_text_is_not():
+    assert bump(['"a": "1.1.0",'], ['"a": "1.0.0"']).tier == 0
+    assert bump(['"a": "1.1.0" x'], ['"a": "1.0.0"'], "Cargo.lock").tier == 1
+    assert bump(['"a": "1.1.0" X'], ['"a": "1.0.0"'], "Cargo.lock").tier == 1
+
+
+def test_versions_with_a_prerelease_suffix_and_several_majors():
+    assert bump(['a = "1.1.0-rc1"'], ['a = "1.0.0"'], "Cargo.lock").tier == 0
+    assert bump(['a = "1.1.0-beta.2"'], ['a = "1.0.0"'], "Cargo.lock").tier == 0
+    assert bump(['a = "1.1.0-rc1 x"'], ['a = "1.0.0"'], "Cargo.lock").tier == 1
+    assert bump(['a = ">=1.1,<2.0"'], ['a = ">=1.0,<2.0"'], "Cargo.lock").tier == 0
+    assert bump(['a = ">=1.1,<3.0"'], ['a = ">=1.0,<2.0"'], "Cargo.lock").tier == 1
+
+
+def test_a_manifest_line_that_sets_its_own_version_is_not_a_bump():
+    assert bump(['"version": "1.1.0"'], ['"version": "1.0.0"']).tier == 1
+    assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "pyproject.toml").tier == 1
+    assert bump(['version = "1.1.0"'], ['version = "1.0.0"'], "Cargo.lock").tier == 0
+
+
+def test_a_hand_written_requirements_file_is_a_manifest():
+    r = bump(["evil==1.0"], [], path="requirements.txt")
+    assert r.tier == 2
+    assert bump(["poodle==1.5.0"], ["poodle==1.4.0"], path="requirements.txt").tier == 0
+
+
+def test_renaming_a_test_away_is_a_deleted_test():
+    r = run([f("src/x.py", "renamed", old_path="src/test_x.py", added_lines=(), removed_lines=())])
+    assert rules_of(r)[("src/x.py", "deleted test")] == 2
+
+
+def test_renaming_between_test_paths_or_non_test_paths_is_not():
+    to_test = f("src/test_y.py", "renamed", old_path="src/test_x.py")
+    assert ("src/test_y.py", "deleted test") not in rules_of(run([to_test]))
+    plain = f("src/y.py", "renamed", old_path="src/x.py")
+    assert ("src/y.py", "deleted test") not in rules_of(run([plain]))
+    into = f("src/test_y.py", "renamed", old_path="src/y.py")
+    assert ("src/test_y.py", "deleted test") not in rules_of(run([into]))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".github/workflows/release.yaml",
+        ".github/workflows/publish.yaml",
+    ],
+)
+def test_release_and_publish_yaml_are_t3(path):
+    assert run([f(path)]).tier == 3
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scripts/a.py",
+        "tools/scripts/a.py",
+        ".github/actions/x/action.yml",
+        ".githooks/pre-push",
+        "web/.husky/pre-commit",
+        "setup.py",
+        "pkg/setup.sh",
+        ".claude/settings.json",
+        "GEMINI.md",
+        ".github/copilot-instructions.md",
+        ".ruff.toml",
+        "web/eslint.config.js",
+    ],
+)
+def test_self_executing_and_agent_paths_are_t2(path):
+    assert run([f(path)], repo="none").tier == 2
+
+
+def test_security_md_is_a_doc_and_docs_are_not_all_t0():
+    assert run([f("SECURITY.md")]).tier == 0
+    assert run([f("docs/page.html")]).tier == 1
+    assert run([f("docs/tool.py")]).tier == 1
+    assert run([f("docs/a/b.gif")]).tier == 0
+    assert run([f("docs/b.jpg")]).tier == 0
+    assert run([f("docs/b.jpeg")]).tier == 0

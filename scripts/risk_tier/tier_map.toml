@@ -26,6 +26,7 @@ manifests = [
   "**/pyproject.toml",
   "**/Cargo.toml",
   "**/requirements*.in",
+  "**/requirements*.txt",
 ]
 lockfiles = [
   "**/package-lock.json",
@@ -33,7 +34,6 @@ lockfiles = [
   "**/yarn.lock",
   "**/Cargo.lock",
   "**/uv.lock",
-  "**/requirements*.txt",
 ]
 tests = [
   "**/test_*.py",
@@ -49,12 +49,12 @@ workflows = [".github/workflows/**"]
 
 # T3: the maintainer decides.
 [[common]]
-pattern = ".github/workflows/*release*.yml"
+pattern = ".github/workflows/*release*.y*ml"
 tier = 3
 reason = "release workflow"
 
 [[common]]
-pattern = ".github/workflows/*publish*.yml"
+pattern = ".github/workflows/*publish*.y*ml"
 tier = 3
 reason = "publish workflow"
 
@@ -145,11 +145,6 @@ tier = 2
 reason = "decides who reviews"
 
 [[common]]
-pattern = "**/SECURITY.md"
-tier = 2
-reason = "security policy"
-
-[[common]]
 pattern = "**/AGENTS.md"
 tier = 2
 reason = "agent rules and defect shapes"
@@ -165,12 +160,62 @@ tier = 2
 reason = "instructions to an agent"
 
 [[common]]
+pattern = ".github/actions/**"
+tier = 2
+reason = "CI action code"
+
+[[common]]
+pattern = "**/.githooks/**"
+tier = 2
+reason = "git hook"
+
+[[common]]
+pattern = "**/.husky/**"
+tier = 2
+reason = "git hook"
+
+[[common]]
+pattern = "**/setup.py"
+tier = 2
+reason = "runs on install"
+
+[[common]]
+pattern = "**/setup.sh"
+tier = 2
+reason = "setup script"
+
+[[common]]
+pattern = "**/.claude/**"
+tier = 2
+reason = "agent config"
+
+[[common]]
+pattern = "**/GEMINI.md"
+tier = 2
+reason = "agent instructions"
+
+[[common]]
+pattern = ".github/copilot-instructions.md"
+tier = 2
+reason = "agent instructions"
+
+[[common]]
+pattern = "**/.ruff.toml"
+tier = 2
+reason = "linter config"
+
+[[common]]
+pattern = "**/eslint.config.*"
+tier = 2
+reason = "linter config"
+
+[[common]]
 pattern = "**/tier_map.toml"
 tier = 2
 reason = "the tier map"
 
 [[common]]
-pattern = "scripts/**"
+pattern = "**/scripts/**"
 tier = 2
 reason = "committed script, runs on a machine once merged"
 
@@ -196,9 +241,24 @@ tier = 0
 reason = "doc-only"
 
 [[common]]
-pattern = "docs/**"
+pattern = "docs/**/*.png"
 tier = 0
-reason = "doc-only"
+reason = "doc image"
+
+[[common]]
+pattern = "docs/**/*.jpg"
+tier = 0
+reason = "doc image"
+
+[[common]]
+pattern = "docs/**/*.jpeg"
+tier = 0
+reason = "doc image"
+
+[[common]]
+pattern = "docs/**/*.gif"
+tier = 0
+reason = "doc image"
 
 # One section per repo. An unknown repo gets only the rules above.
 
@@ -231,11 +291,6 @@ reason = "release steps, read by people running a release"
 pattern = "docs/release-exclusions.md"
 tier = 2
 reason = "release input"
-
-[[repo.gdmutant]]
-pattern = "docs/data/**"
-tier = 1
-reason = "data that scripts read"
 
 [[repo.gdmutant]]
 pattern = "CHANGELOG.md"

@@ -1,7 +1,7 @@
 """The tier rules of the PR risk-tier classifier. Pure: no git, no network, no subprocess.
 
-The requirements are docs/designs/risk-tier-classifier.md. `classify` takes what part 2
-reads from git and GitHub and returns a `Result`. Part 2 adds `map_version` (from
+The requirements are docs/designs/risk-tier-classifier.md. `classify` takes what the caller
+reads from git and GitHub and returns a `Result`. The caller adds `map_version` (from
 `load_map`), `base_sha` and `head_sha`.
 
 Any error gives T2. That covers an unreadable or misshapen map, an empty file list, an
@@ -21,9 +21,15 @@ MAP_KEYS = {"version", "size_cap", "labels", "signals", "common", "repo"}
 SIGNAL_KEYS = {"manifests", "lockfiles", "tests", "workflows"}
 RULE_KEYS = {"pattern", "tier", "reason"}
 
-HASH = re.compile(r"\b(sha\d+|integrity|checksum|hash)\b", re.IGNORECASE)
-ENTRY = re.compile(r"""^[-\s]*["']?([\w@./-]+)["']?\s*(?:[=:<>~!^]+|\s)(.*)$""")
-MAJOR = re.compile(r"(\d+)\.\d+")
+# A line that is only a hash, so a bump may change it.
+HASH_LINE = re.compile(
+    r"""--hash=\w+:[0-9a-f]+|["']?(?:integrity|checksum|hash)["']?\s*[:=]\s*["'](?:\w+[-:])?[\w+/=]+["']""",
+    re.IGNORECASE,
+)
+# A version: digits with a dot, plus a plain pre-release suffix such as rc1 or -beta.2.
+VERSION = re.compile(r"(\d+)(?:\.\d+)+(?:-?(?:rc|alpha|beta|a|b)\.?\d+)?")
+OWN_VERSION = re.compile(r"""["']?version["']?\s*[:=]""")
+SECRET = re.compile(r"\bsecrets\b")
 INSTALL_SCRIPT = re.compile(r"""["'](?:pre|post)?install["']\s*:""")
 ASSERT = re.compile(r"\b(?:assert|expect)")
 NONE = "no rule matched"
@@ -198,27 +204,24 @@ def _unreadable(path: str) -> Reason:
 # Signals read from the diff
 
 
-def _entry(text: str) -> tuple[str, str | None]:
-    """(name, major version) of a changed line. The major is None without a version."""
-    match = ENTRY.match(text)
-    if not match:
-        return text, None
-    version = MAJOR.search(match.group(2))
-    return match.group(1), version and version.group(1)
+def _masked(lines: tuple[str, ...]) -> list[tuple[str, ...]]:
+    """Each changed line split around its versions: text, major, text, major, ..., text.
+    Blank lines, whole-line comments and whole-line hashes are dropped."""
+    texts = (line.strip().rstrip(",\\").strip() for line in lines)
+    return [
+        tuple(VERSION.split(text))
+        for text in texts
+        if text and not text.startswith("#") and not HASH_LINE.fullmatch(text)
+    ]
 
 
-def _entries(lines: tuple[str, ...]) -> list[tuple[str, str | None]]:
-    """The entry of each changed line, without blank lines and hashes."""
-    texts = (line.strip() for line in lines)
-    return [_entry(text) for text in texts if text and not HASH.search(text)]
-
-
-def _is_bump(f: ChangedFile, added: list, removed: list) -> bool:
-    versions = [major for _, major in added + removed]
+def _is_bump(f: ChangedFile, added: list, removed: list, manifest: bool) -> bool:
+    own = manifest and any(OWN_VERSION.match(parts[0]) for parts in added + removed)
     return (
         f.status == "modified"
         and bool(added)
-        and all(versions)
+        and all(len(parts) != 1 for parts in added + removed)
+        and not own
         and sorted(added) == sorted(removed)
     )
 
@@ -227,8 +230,9 @@ def _dependency_file(f: ChangedFile, ctx: Context) -> list[Reason]:
     """A manifest or lockfile is T0 only for a version bump by a trusted author, else T1."""
     if f.added_lines is None or f.removed_lines is None:
         return [_unreadable(f.path)]
-    added, removed = _entries(f.added_lines), _entries(f.removed_lines)
-    if _is_bump(f, added, removed) and ctx.author in ("maintainer", "dependabot"):
+    added, removed = _masked(f.added_lines), _masked(f.removed_lines)
+    manifest = _matches(f.path, ctx.tier_map.manifests)
+    if _is_bump(f, added, removed, manifest) and ctx.author in ("maintainer", "dependabot"):
         return [Reason(f.path, "dependency bump", 0)]
     return [Reason(f.path, "dependency file", 1)]
 
@@ -237,17 +241,17 @@ def _manifest_signals(f: ChangedFile) -> list[Reason]:
     if f.added_lines is None or f.removed_lines is None:
         return [_unreadable(f.path)]
     reasons = []
-    names = {name for name, _ in _entries(f.added_lines)}
-    if names - {name for name, _ in _entries(f.removed_lines)}:
-        reasons.append(Reason(f.path, "new dependency", 2))
+    # On purpose this over-flags: any added line that differs beyond its versions counts,
+    # such as a new package, a new key or a changed source.
+    known = {parts[::2] for parts in _masked(f.removed_lines)}
+    if any(parts[::2] not in known for parts in _masked(f.added_lines)):
+        reasons.append(Reason(f.path, "manifest change beyond versions", 2))
     if any(INSTALL_SCRIPT.search(line) for line in f.added_lines):
         reasons.append(Reason(f.path, "install script", 2))
     return reasons
 
 
 def _test_signals(f: ChangedFile) -> list[Reason]:
-    if f.status == "deleted":
-        return [Reason(f.path, "deleted test", 2)]
     if f.added_lines is None or f.removed_lines is None:
         return [_unreadable(f.path)]
     count = sum(1 for line in f.removed_lines if ASSERT.search(line))
@@ -260,7 +264,7 @@ def _test_signals(f: ChangedFile) -> list[Reason]:
 def _workflow_signals(f: ChangedFile) -> list[Reason]:
     if f.added_lines is None:
         return [_unreadable(f.path)]
-    if any("secrets." in line for line in f.added_lines):
+    if any(SECRET.search(line) for line in f.added_lines):
         return [Reason(f.path, "secret reference", 3)]
     return []
 
@@ -270,7 +274,11 @@ def _signals(f: ChangedFile, ctx: Context) -> list[Reason]:
     reasons = []
     if f.became_executable:
         reasons.append(Reason(f.path, "executable", 2))
-    if _matches(f.path, tm.tests):
+    is_test = _matches(f.path, tm.tests)
+    gone = f.status == "deleted" or (bool(f.old_path) and not is_test)
+    if gone and _matches(f.old_path or f.path, tm.tests):
+        reasons.append(Reason(f.path, "deleted test", 2))
+    elif is_test:
         reasons += _test_signals(f)
     if _matches(f.path, tm.manifests):
         reasons += _manifest_signals(f)
