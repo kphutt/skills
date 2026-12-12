@@ -486,8 +486,8 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
             first_name.setdefault(key, name)
         if not re.search(r"\w", cells[3]):
             problems.append(
-                f"{who} has an empty Rows cell: archive the feature once the maintainer confirms "
-                "its Done when held, or list its open rows"
+                f"{who} has an empty Rows cell: archive the feature in the same PR on proof of its "
+                "Done when, or list its open rows"
             )
             continue
         tokens = [t.strip() for t in cells[3].split(",")]
