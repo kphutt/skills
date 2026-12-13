@@ -32,11 +32,13 @@ example a private tracker's ID pattern: `re:\\b(?:ABC|XYZ)-\\d+\\b`. A
 pattern that matches empty text is an error. The file is read as UTF-8, with
 or without a byte order mark.
 
-While the variable is unset, the gate prints one line saying the private terms
-were not checked, skips only that check, and runs every other one. So a fresh
-clone can commit without the private list. Once the variable is set, the list
-must be usable: an empty value, a file that cannot be read or decoded, a file
-inside the repository, a file with no terms or a bad line stops the gate.
+While the variable is unset, the gate stops, so a commit can never pass with
+the private terms silently unchecked. Someone without a private list, such as
+an outside contributor, sets the variable to `none`: the gate then prints one
+line saying the private terms were not checked, skips only that check, and
+runs every other one. Any other value must name a usable list: an empty value,
+a file that cannot be read or decoded, a file inside the repository, a file
+with no terms or a bad line stops the gate.
 
 A finding names its kind, file and line, never the matched text, because the
 output can land in logs and the match is exactly what must not. A file whose
@@ -55,7 +57,8 @@ import sys
 from pathlib import Path
 
 ENV = "PUBLIC_READINESS_WORDS"
-UNSET_NOTICE = f"private terms not checked: {ENV} unset"
+OPT_OUT = "none"
+SKIP_NOTICE = f"private terms not checked: {ENV}={OPT_OUT}"
 NOREPLY = re.compile(r"(?:\d+\+)?[^@+\s]+@users\.noreply\.github\.com|noreply@github\.com", re.I)
 # A POSIX home path ends at a separator, a quote, a bracket, a space or the end.
 END = r"(?=[/\s\"'`)>\]]|$)"
@@ -101,10 +104,15 @@ def git(*args: str) -> tuple[int, str]:
 
 
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
-    """Return the private term patterns, or None when the variable is unset."""
+    """Return the private term patterns, or None when the variable is `none`."""
     if ENV not in os.environ:
-        return None
+        raise GateError(
+            f"{ENV} is unset, so the private terms cannot be checked. Point it at the terms"
+            f" file, or set it to {OPT_OUT} to commit without that check"
+        )
     name = os.environ[ENV].strip()
+    if name == OPT_OUT:
+        return None
     if not name:
         raise GateError(f"{ENV} is set but empty. Unset it, or point it at the terms file")
     # Never echo the path: it is a private local path itself.
@@ -308,7 +316,7 @@ def main(argv: list[str]) -> int:
             raise GateError("usage: commit_gate.py staged | commit_gate.py message FILE")
         terms = load_terms()
         if terms is None:
-            print(f"commit gate: {UNSET_NOTICE}", file=sys.stderr)
+            print(f"commit gate: {SKIP_NOTICE}", file=sys.stderr)
         pats = [("path", re.compile(p)) for p in PATHS] + (terms or [])
         found = check_staged(pats) if argv[0] == "staged" else check_message(argv[1], pats)
     except GateError as e:

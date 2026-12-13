@@ -18,9 +18,10 @@
 # pre-push, and only when their kit or this file changed.
 #
 # The commit gate checks for private local paths and personal addresses on
-# every machine. To check the maintainer's private terms as well, point
-# PUBLIC_READINESS_WORDS at that file, kept outside the repo. While the variable
-# is unset the gate says "private terms not checked" and runs everything else.
+# every machine, and the private terms in the file PUBLIC_READINESS_WORDS
+# names, kept outside the repo. While the variable is unset the gate refuses
+# every commit. Without a private list (an outside contributor, say), set it to
+# none: the gate then says "private terms not checked" and runs the rest.
 minimum_pre_commit_version: "3.2.0"
 default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg, pre-push]
 default_stages: [pre-commit]
