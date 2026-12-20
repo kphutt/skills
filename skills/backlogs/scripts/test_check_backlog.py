@@ -3654,6 +3654,7 @@ def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
         ("Ask: Publish the guide? It is ready.", "Publish the guide? It is ready."),
         ("Ask: Publish the guide? It is ready.", "Publish the guide"),
         ("Ask: Pick a or b. Then c.", "Pick a or b."),
+        ("Ask: Pick a or b", "Pick a or b."),
         ("Ask: Pick a   or b. Then c.", "Pick a or  b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
