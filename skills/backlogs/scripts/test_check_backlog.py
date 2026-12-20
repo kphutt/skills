@@ -3591,7 +3591,7 @@ def test_index_line_that_copies_the_ask_is_clean(tmp_path, line):
 
 @pytest.mark.parametrize(
     "line",
-    ["Say yes or no to the public guide", "say yes or no", "say yes or no to the public guide x"],
+    ["Say yes or no to the public guide", "say yes or n", "say yes or no to the public guide x"],
 )
 def test_index_line_that_differs_from_the_ask_is_a_note(tmp_path, line):
     needs = NEED_HEAD + f"- XY-2: {line}\n\n"
@@ -3599,7 +3599,8 @@ def test_index_line_that_differs_from_the_ask_is_a_note(tmp_path, line):
     assert code == 0, out
     assert check_notes(out) == [
         "check: XY-2's line in 'Needs the maintainer' differs from its row's ask; copy the "
-        "ask's first sentence: 'say yes or no to the public guide'"
+        "ask or its first sentence, word for word: 'say yes or no to the public guide. "
+        "Recommended: yes, because each claim is cited'"
     ]
 
 
@@ -3650,28 +3651,32 @@ def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
     "step, line",
     [
         ("Ask: Publish the guide? It is ready.", "Publish the guide?"),
-        ("Ask: Publish the guide! It is ready.", "Publish the guide!"),
-        ("Ask: Pick a or b. Then c? Then d!", "Pick a or b"),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide? It is ready."),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide"),
+        ("Ask: Pick a or b. Then c.", "Pick a or b."),
+        ("Ask: Pick a   or b. Then c.", "Pick a or  b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
         ("Ask: Pick a host, e.g. Fly or Render. It is ready.", "Pick a host, e.g. Fly or Render"),
-        ("Ask: Pick a host, i.e. one. It is ready.", "Pick a host, i.e. one"),
-        ("Ask: Pick Fly vs. Render. It is ready.", "Pick Fly vs. Render"),
-        ("Ask: Pick a, b, etc. as hosts. It is ready.", "Pick a, b, etc. as hosts"),
-        ("Ask: Pick a host, E.G. Fly. It is ready.", "Pick a host, E.G. Fly"),
+        ("Ask: Set the retries to the max. Then merge.", "Set the retries to the max"),
+        (
+            "Ask: Name the branch to use as the ref. Then merge.",
+            "Name the branch to use as the ref",
+        ),
         ("Ask: Bump to 1.5 now. It is ready.", "Bump to 1.5 now"),
-        ("Ask: Pick it. e.g. Fly.", "Pick it"),
-        ("Ask: Pick a, b, Etc. as hosts. It is ready.", "Pick a, b, Etc. as hosts"),
-        ("Ask: Pick a host, e.g. Fly", "Pick a host, e.g. Fly"),
+        ("Missing: which format to use", "which format"),
     ],
 )
-def test_index_line_copies_the_ask_up_to_its_first_sentence_end(tmp_path, step, line):
+def test_index_line_that_copies_the_ask_or_its_start_is_clean(tmp_path, step, line):
     needs = NEED_HEAD + f"- XY-2: {line}\n\n"
     assert with_needs(tmp_path, needs, ready=ask_row(step)) == (0, "clean\n")
 
 
-@pytest.mark.parametrize("line", ["Publish the guide", "Publish the guide? It is ready"])
-def test_index_line_that_stops_elsewhere_than_the_first_sentence_end_is_a_note(tmp_path, line):
+@pytest.mark.parametrize(
+    "line", ["Publish the gui", "Publish the guide? It was", "Publish a guide", "Bump to 1"]
+)
+def test_index_line_that_is_not_the_start_of_the_ask_word_for_word_is_a_note(tmp_path, line):
     needs = NEED_HEAD + f"- XY-2: {line}\n\n"
-    code, out = with_needs(tmp_path, needs, ready=ask_row("Ask: Publish the guide? It is ready."))
+    step = "Ask: Publish the guide? It is ready. Bump to 1.5 now."
+    code, out = with_needs(tmp_path, needs, ready=ask_row(step))
     assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out

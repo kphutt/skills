@@ -45,10 +45,11 @@ before In progress, holds `- <ID>: <what to do>` lines or one `- none`: every li
 open row whose Who is `maintainer`, and every such row is listed. A file without the section
 passes unless it has an index line anywhere, which is an index under the wrong heading.
 A row with Who `maintainer` outside On hold names its ask: its Next step starts `Ask: ` or
-`Missing: ` and text, and an index line copies the ask's first sentence. Any other row whose
-Next step mentions the maintainer names an open maintainer row's ID. These three print `check:`
-notes for now and never change the exit code. A block that matches RULES_SHA256_PREVIOUS, the
-kit's block before it last changed, is a note too, until the repo's next sync copies the new one.
+`Missing: ` and text, and an index line copies the ask or its start, word for word. Any other
+row whose Next step mentions the maintainer names an open maintainer row's ID. These three
+print `check:` notes for now and never change the exit code. A block that matches
+RULES_SHA256_PREVIOUS, the kit's block before it last changed, is a note too, until the repo's
+next sync copies the new one.
 `#` headings are read as Markdown renders them. The `## How this file works` rules block holds
 one `Rules block from <owner>/<repo> backlogs at <commit>.` line, and its sha256 and this
 script's own sha256 match the kit's (RULES_SHA256, CHECKER_SHA256), or a `Local edit: rules
@@ -134,7 +135,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "2acd09100d8af0b3511bce43fecde0a8bf938bdd58fd42fa1f64b78597f35a46"
+CHECKER_SHA256 = "b0bbe356f76e16ebcdc94379f6a5abcf7d3156d6d19962118224325f09580119"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -156,8 +157,6 @@ SHORT_ABBREVIATIONS = {
     *("mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"),
     *("sec", "vol", "ver", "ref", "esp", "incl", "avg", "min", "max"),
 }
-# An ask's first sentence also runs past `vs.`, a common shape in a choice between two options.
-ASK_ABBREVIATIONS = SHORT_ABBREVIATIONS | {"vs"}
 # Only a Description longer than this is flagged, whatever its punctuation: a short row is never
 # a false positive, and a row that is really long still is.
 MIN_FLAG_CHARS = 200
@@ -761,26 +760,21 @@ def plain(text: str) -> str:
     return " ".join(text.replace("\\|", "|").split()).removesuffix(".")
 
 
-def first_sentence(text: str) -> str:
-    """The text up to its first sentence end (`.`, `?` or `!`, then a space), made plain.
+def copies_start(line: str, ask: str) -> bool:
+    """Whether `line` is the whole of `ask` or its start, word for word, ending at a word's end.
 
-    A full stop after a dotted abbreviation such as `e.g` or `i.e`, after `vs`, or after a
-    SHORT_ABBREVIATIONS word does not end the sentence. A decimal such as `1.5` has no space.
+    No sentence is parsed: an abbreviation, a decimal or a question mark can't cut it wrong.
     """
-    for m in re.finditer(r"(?<=[.?!])\s", text):
-        word = re.search(r"(?:[A-Za-z]\.)*[A-Za-z]+\.$", text[: m.start()])
-        if word and (word[0].count(".") > 1 or word[0][:-1].lower() in ASK_ABBREVIATIONS):
-            continue
-        return plain(text[: m.start()])
-    return plain(text)
+    return re.match(re.escape(plain(line)) + r"(?!\w)", plain(ask)) is not None
 
 
 def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: list[str]) -> None:
     """Note each maintainer row with no ask, and each other row that waits on the maintainer.
 
     `index` maps each ID the Needs the maintainer index lists to its text, which must copy the
-    first sentence of the row's ask. An On hold row's ask is fixed by its section, so it has
-    none to check. A row whose cells could not be read is already reported and is skipped.
+    row's ask or its start, such as its first sentence. An On hold row's ask is fixed by its
+    section, so it has none to check. A row whose cells could not be read is already reported
+    and is skipped.
     """
     holders = {rid for rid, cells in rows if cells and cells.get("Who") == NEEDS_WHO}
     for rid, cells in rows:
@@ -804,10 +798,10 @@ def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: li
                 f"check: {rid} has Who {NEEDS_WHO!r} but its Next step names no ask; start it "
                 "'Ask: <the one thing the maintainer must decide or do>', or set Who to 'agent'"
             )
-        elif rid in index and plain(index[rid]) != first_sentence(m.group(1)):
+        elif rid in index and not copies_start(index[rid], m.group(1)):
             notes.append(
-                f"check: {rid}'s line in '{NEEDS}' differs from its row's ask; copy the ask's "
-                f"first sentence: {first_sentence(m.group(1))!r}"
+                f"check: {rid}'s line in '{NEEDS}' differs from its row's ask; copy the ask or "
+                f"its first sentence, word for word: {plain(m.group(1))!r}"
             )
 
 
