@@ -44,6 +44,11 @@ section passes. An optional `## Needs the maintainer` section, after the Next ID
 before In progress, holds `- <ID>: <what to do>` lines or one `- none`: every listed ID is an
 open row whose Who is `maintainer`, and every such row is listed. A file without the section
 passes unless it has an index line anywhere, which is an index under the wrong heading.
+A row with Who `maintainer` outside On hold names its ask: its Next step starts `Ask: ` or
+`Missing: ` and text, and an index line copies the ask's first sentence. Any other row whose
+Next step mentions the maintainer names an open maintainer row's ID. These three print `check:`
+notes for now and never change the exit code. A block that matches RULES_SHA256_PREVIOUS, the
+kit's block before it last changed, is a note too, until the repo's next sync copies the new one.
 `#` headings are read as Markdown renders them. The `## How this file works` rules block holds
 one `Rules block from <owner>/<repo> backlogs at <commit>.` line, and its sha256 and this
 script's own sha256 match the kit's (RULES_SHA256, CHECKER_SHA256), or a `Local edit: rules
@@ -113,6 +118,14 @@ OPTIONAL_RULE = re.compile(r"- [^.]* \(optional\)\.")  # a bullet a repo may lea
 # optional bullets. The kit's tests recompute it from the template.
 RULES_SHA256 = frozenset(
     {
+        "3a1fd30988ae1c8466ac95b0fa565049d41982e4052d26b1baf9a80fe7cd0f1d",
+        "bdb06ffac0d2df0e6d8281377758406df3105be1be5d681b9b92e6ba4529649a",
+    }
+)
+# The kit's previous block, as RULES_SHA256 held it before the block last changed. A block that
+# matches it is only a note, so a repo's gate stays green until its next sync copies the new one.
+RULES_SHA256_PREVIOUS = frozenset(
+    {
         "4b57cc19a962cdc6b96039e5da274168aaf28b84a9ec9379718a48ac06fc37f2",
         "73e784e04d593445365d6e77a808ae4e44f1922c7776530015b96b2c10db9115",
     }
@@ -121,7 +134,7 @@ RULES_SHA256 = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "9bd494aa7db3915b30cd394b5767d54415f12b52d15bd0fc06993b8112c5b490"
+CHECKER_SHA256 = "e14d5673f93553e121d43dc0f7f90ddb9a018729dbf857433839ca96053cd9e3"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -186,6 +199,10 @@ ON_HOLD_STEPS = ("Ready", "Needs definition")  # a Next step starts with one of 
 # The optional Needs the maintainer index, between the Next ID line and In progress.
 NEEDS = "Needs the maintainer"
 NEEDS_WHO = "maintainer"
+# A row with Who maintainer is its gate's one home: its Next step starts with the ask, the one
+# thing the maintainer must decide or do. `Missing: ` is a decision row's ask. A row that waits
+# on the maintainer points to such a row by ID instead of restating the ask.
+ASK = re.compile(r"(?:Ask|Missing): +(\S.*)")
 # A heading, read the CommonMark way: up to three leading spaces, one to six `#`, a space or a
 # tab, then the name, with any closing run of `#` (after a space or a tab) not part of it.
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t](.*)")
@@ -737,6 +754,47 @@ def check_needs(
             )
 
 
+def first_sentence(text: str) -> str:
+    """The text up to its first `. `, with runs of whitespace as one space and no final `.`."""
+    return " ".join(re.split(r"\.\s", text, maxsplit=1)[0].split()).removesuffix(".")
+
+
+def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: list[str]) -> None:
+    """Note each maintainer row with no ask, and each other row that waits on the maintainer.
+
+    `index` maps each ID the Needs the maintainer index lists to its text, which must copy the
+    first sentence of the row's ask. An On hold row's ask is fixed by its section, so it has
+    none to check. A row whose cells could not be read is already reported and is skipped.
+    """
+    holders = {rid for rid, cells in rows if cells and cells.get("Who") == NEEDS_WHO}
+    for rid, cells in rows:
+        if cells is None:
+            continue
+        step = cells.get("Next step", "")
+        if cells.get("Who") != NEEDS_WHO:
+            named = set(re.findall(rf"(?<![\w-]){prefix}-{ID_NUMBER}(?!\w)", step))
+            if "maintainer" in step.lower() and not named & holders:
+                notes.append(
+                    f"check: {rid} has Who {cells.get('Who')!r} but its Next step waits on the "
+                    "maintainer; name the ID of the maintainer row that holds the ask, or set "
+                    f"Who to {NEEDS_WHO!r}"
+                )
+            continue
+        if section_of.get(rid) == ON_HOLD:
+            continue
+        m = ASK.fullmatch(step)
+        if m is None:
+            notes.append(
+                f"check: {rid} has Who {NEEDS_WHO!r} but its Next step names no ask; start it "
+                "'Ask: <the one thing the maintainer must decide or do>', or set Who to 'agent'"
+            )
+        elif rid in index and first_sentence(index[rid]) != first_sentence(m.group(1)):
+            notes.append(
+                f"check: {rid}'s line in '{NEEDS}' differs from its row's ask; copy the ask's "
+                f"first sentence: {first_sentence(m.group(1))!r}"
+            )
+
+
 def is_date(text: str) -> bool:
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         return False
@@ -1009,7 +1067,9 @@ def checker_text(text: str) -> str:
     return CHECKER_FIELD.sub(r"\g<1>" + "0" * 64 + r"\g<2>", text.replace("\r\n", "\n"))
 
 
-def check_rules(raw: str, stripped: str, prefix: str, own: str, problems: list[str]) -> None:
+def check_rules(
+    raw: str, stripped: str, prefix: str, own: str, problems: list[str], notes: list[str]
+) -> None:
     """The rules block names its kit commit and matches the kit, or declares its edit.
 
     `raw` is the backlog as written and `stripped` the same text without comments, line for line.
@@ -1063,7 +1123,14 @@ def check_rules(raw: str, stripped: str, prefix: str, own: str, problems: list[s
         problems.append(f"section '{RULES}' has {len(sources)} source lines, expected 1")
     text = rules_text(lines[start:end], shown[start:end], prefix)
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    if digest not in RULES_SHA256 and digest != edits.get("rules"):
+    if digest in RULES_SHA256 or digest == edits.get("rules"):
+        pass
+    elif digest in RULES_SHA256_PREVIOUS:
+        notes.append(
+            f"check: the rules block is the kit's previous one (sha256 {digest}); copy the kit's "
+            "current block and script at the next sync"
+        )
+    else:
         problems.append(
             f"the rules block differs from the kit's (sha256 {digest}); copy the kit's block, "
             f"or declare the edit in it with 'Local edit: rules sha256 {digest}.'"
@@ -1357,7 +1424,7 @@ def main(argv: list[str]) -> int:
             problems.append(f"section '{required}' has 0 tables, expected 1")
     check_top_rows(top, problems)
     own = Path(__file__).read_bytes().decode("utf-8")
-    check_rules(raw["backlog"], backlog, prefix, own, problems)
+    check_rules(raw["backlog"], backlog, prefix, own, problems, notes)
     board = [rid for rid, _ in rows]  # every open row, in the order it appears in the backlog
     open_ids = set(board)
     open_cells = dict(rows)  # every open row's cells by column name, None when unreadable
@@ -1386,6 +1453,7 @@ def main(argv: list[str]) -> int:
     # which would turn the check off unseen. A heading typed `#Needs ...` is not one, so its lines
     # fall under Links or Overview: no section is exempt. `- none` alone does not count, since a
     # `## Known issues` section over `- none` is ordinary content. One finding per section.
+    index: dict[str, str] = {}
     if NEEDS not in names:
         heading, seen = (0, "no heading"), set()
         for n, text in enumerate(backlog_lines, start=1):
@@ -1406,6 +1474,10 @@ def main(argv: list[str]) -> int:
             if n > start and (end is None or n < end)
         ]
         check_needs(body, open_cells, set(ids), prefix, problems)
+        for _, text in body:  # a well-formed line; for an ID listed twice, its first line
+            if (m := index_entry(text, prefix)) and re.search(r"\w", m.group(2)):
+                index.setdefault(m.group(1), m.group(2))
+    check_asks([r for r in rows if r[0] in open_ids], section_of, index, prefix, notes)
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         problems.append(f"an ID is used twice: {dupes}")
