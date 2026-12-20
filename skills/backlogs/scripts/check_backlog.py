@@ -134,7 +134,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "4e6a39d9689def50378055d6b9f76f2823c2d6dd94b89a02fb2b972e1282d803"
+CHECKER_SHA256 = "2acd09100d8af0b3511bce43fecde0a8bf938bdd58fd42fa1f64b78597f35a46"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -156,6 +156,8 @@ SHORT_ABBREVIATIONS = {
     *("mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"),
     *("sec", "vol", "ver", "ref", "esp", "incl", "avg", "min", "max"),
 }
+# An ask's first sentence also runs past `vs.`, a common shape in a choice between two options.
+ASK_ABBREVIATIONS = SHORT_ABBREVIATIONS | {"vs"}
 # Only a Description longer than this is flagged, whatever its punctuation: a short row is never
 # a false positive, and a row that is really long still is.
 MIN_FLAG_CHARS = 200
@@ -760,8 +762,17 @@ def plain(text: str) -> str:
 
 
 def first_sentence(text: str) -> str:
-    """The text up to its first sentence end (`.`, `?` or `!`, then a space), made plain."""
-    return plain(re.split(r"(?<=[.?!])\s", text)[0])
+    """The text up to its first sentence end (`.`, `?` or `!`, then a space), made plain.
+
+    A full stop after a dotted abbreviation such as `e.g` or `i.e`, after `vs`, or after a
+    SHORT_ABBREVIATIONS word does not end the sentence. A decimal such as `1.5` has no space.
+    """
+    for m in re.finditer(r"(?<=[.?!])\s", text):
+        word = re.search(r"(?:[A-Za-z]\.)*[A-Za-z]+\.$", text[: m.start()])
+        if word and (word[0].count(".") > 1 or word[0][:-1].lower() in ASK_ABBREVIATIONS):
+            continue
+        return plain(text[: m.start()])
+    return plain(text)
 
 
 def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: list[str]) -> None:

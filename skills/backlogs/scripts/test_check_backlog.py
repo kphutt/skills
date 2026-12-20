@@ -3654,6 +3654,15 @@ def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
         ("Ask: Pick a or b. Then c? Then d!", "Pick a or b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
         ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
+        ("Ask: Pick a host, e.g. Fly or Render. It is ready.", "Pick a host, e.g. Fly or Render"),
+        ("Ask: Pick a host, i.e. one. It is ready.", "Pick a host, i.e. one"),
+        ("Ask: Pick Fly vs. Render. It is ready.", "Pick Fly vs. Render"),
+        ("Ask: Pick a, b, etc. as hosts. It is ready.", "Pick a, b, etc. as hosts"),
+        ("Ask: Pick a host, E.G. Fly. It is ready.", "Pick a host, E.G. Fly"),
+        ("Ask: Bump to 1.5 now. It is ready.", "Bump to 1.5 now"),
+        ("Ask: Pick it. e.g. Fly.", "Pick it"),
+        ("Ask: Pick a, b, Etc. as hosts. It is ready.", "Pick a, b, Etc. as hosts"),
+        ("Ask: Pick a host, e.g. Fly", "Pick a host, e.g. Fly"),
     ],
 )
 def test_index_line_copies_the_ask_up_to_its_first_sentence_end(tmp_path, step, line):
