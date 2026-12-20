@@ -2434,7 +2434,7 @@ def test_script_source_names_no_repo():
 
 
 NEED_HEAD = "## Needs the maintainer\n\n"
-MROW = "| XY-2 | a | maintainer | d | n | `run.py` works |\n"
+MROW = "| XY-2 | a | maintainer | d | Ask: a | `run.py` works |\n"
 
 
 def with_needs(tmp_path, section, ready=MROW, next_id="XY-3", **kw):
@@ -2472,10 +2472,14 @@ def test_needs_covers_blocked_on_hold_and_needs_definition_rows(tmp_path):
 
 @pytest.mark.parametrize("drop", ["XY-3", "XY-4", "XY-5"])
 def test_needs_each_section_must_be_listed(tmp_path, drop):
-    blocked = "| XY-3 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    blocked = "| XY-3 | b | maintainer | d | Ask: x | ok | 2026-11-01 |\n"
     held = ON_HOLD_HEAD + held_row(id="XY-4")
-    extra = "| XY-5 | e | maintainer | d | Missing: a call | ok |\n"
-    lines = "".join(f"- {i}: x\n" for i in ("XY-2", "XY-3", "XY-4", "XY-5") if i != drop)
+    extra = "| XY-5 | e | maintainer | d | Missing: x | ok |\n"
+    lines = "".join(
+        f"- {i}: {'a' if i == 'XY-2' else 'x'}\n"
+        for i in ("XY-2", "XY-3", "XY-4", "XY-5")
+        if i != drop
+    )
     code, out = with_needs(
         tmp_path,
         NEED_HEAD + lines + "\n",
@@ -3424,3 +3428,256 @@ def test_rendered_rule_behind_a_skipped_line_comment_is_hashed(tmp_path, hidden)
     # A line is left out of the hash only by what renders, never by its raw text.
     code, out = rules_case(tmp_path, rules_block() + hidden + "\n")
     assert code == 1 and DIFFERS in out, out
+
+
+def test_block_that_matches_the_kits_previous_block_is_only_a_note(tmp_path, monkeypatch):
+    # Between a change to the template's block and a repo's next sync, the old block still
+    # passes, with a note that says to copy the new one.
+    monkeypatch.setattr(_script_module(), "RULES_SHA256_PREVIOUS", frozenset({RULE_DIGEST}))
+    code, out = rules_case(tmp_path, rules_block(rules=None))
+    assert code == 0, out
+    assert check_notes(out) == [
+        f"check: the rules block is the kit's previous one (sha256 {RULE_DIGEST}); copy the "
+        "kit's current block and script at the next sync"
+    ]
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_current_or_declared_block_gets_no_previous_note(tmp_path, monkeypatch, declared):
+    monkeypatch.setattr(_script_module(), "RULES_SHA256_PREVIOUS", frozenset({RULE_DIGEST}))
+    kit = None if declared else {RULE_DIGEST}
+    block = rules_block() if declared else rules_block(rules=None)
+    assert rules_case(tmp_path, block, kit, monkeypatch) == (0, "clean\n")
+
+
+# --- One home for each human gate -----------------------------------------------------------
+# A row with Who maintainer names its ask in its own Next step. Any other row that waits on it
+# points to it by ID. The checks are notes for now, so they never change the exit code.
+
+NO_ASK = (
+    "check: XY-2 has Who 'maintainer' but its Next step names no ask; start it 'Ask: <the one "
+    "thing the maintainer must decide or do>', or set Who to 'agent'"
+)
+
+
+def restated(rid):
+    return (
+        f"check: {rid} has Who 'agent' but its Next step waits on the maintainer; name the ID "
+        "of the maintainer row that holds the ask, or set Who to 'maintainer'"
+    )
+
+
+def ask_row(step, rid="XY-2", who="maintainer"):
+    return f"| {rid} | a | {who} | d | {step} | `run.py` works |\n"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Ask: say yes or no to the licence",
+        "Missing: which licence to use",
+        "Ask:  pick one. Recommended: MIT, because the kit uses it",
+    ],
+)
+def test_maintainer_row_with_an_ask_is_clean(tmp_path, step):
+    assert run(tmp_path, backlog(ready=ask_row(step))) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Open the PR that adds the cache",  # agent work under Who maintainer
+        "Waiting on: the maintainer's yes or no to the guide",  # a wait, not an ask
+        "Ask:",
+        "ask: pick one",
+        "Ask:pick one",
+        "Asks: pick one",
+        "Missing:",
+        "Then Ask: pick one",
+        "n",
+    ],
+)
+def test_maintainer_row_without_an_ask_is_a_note(tmp_path, step):
+    code, out = run(tmp_path, backlog(ready=ask_row(step)))
+    assert code == 0 and out.endswith("clean\n"), out
+    assert check_notes(out) == [NO_ASK]
+
+
+def test_maintainer_row_in_blocked_needs_an_ask_too(tmp_path):
+    blocked = "| XY-2 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    code, out = run(tmp_path, backlog(blocked=blocked))
+    assert code == 0 and check_notes(out) == [NO_ASK], out
+
+
+def test_on_hold_maintainer_row_needs_no_ask(tmp_path):
+    # Its ask is fixed by the section: say go, or keep holding.
+    assert with_on_hold(tmp_path, ON_HOLD_HEAD + HELD) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Get the maintainer's yes for a run of about 2 hours, then run it",
+        "Merge it once the maintainer's machine setup sets the variable",
+        "Ask the Maintainer to confirm the name, then rename it",
+        "Rename it once the MAINTAINERS file names a second reviewer",
+    ],
+)
+def test_agent_row_that_waits_on_the_maintainer_is_a_note(tmp_path, step):
+    code, out = run(tmp_path, backlog(ready=ask_row(step, who="agent")))
+    assert code == 0 and check_notes(out) == [restated("XY-2")], out
+
+
+def test_agent_row_that_names_the_maintainer_rows_id_is_clean(tmp_path):
+    ready = ask_row("Ask: confirm the name") + ask_row(
+        "Rename it after XY-2, the maintainer's call", rid="XY-3", who="agent"
+    )
+    assert run(tmp_path, backlog(next_id="XY-4", ready=ready)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize("named", ["XY-1", "XY-3", "AB-2", "XY-22"])
+def test_agent_row_naming_no_open_maintainer_row_is_a_note(tmp_path, named):
+    # XY-1 is archived and XY-3 is an agent row, so neither holds the ask; AB-2 and XY-22 are
+    # not this backlog's XY-2.
+    ready = ask_row(f"Rename it after {named}, once the maintainer says", who="agent") + ask_row(
+        "n", rid="XY-3", who="agent"
+    )
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
+    assert code == 0 and check_notes(out) == [restated("XY-2")], out
+
+
+def test_agent_row_with_no_word_for_the_maintainer_is_clean(tmp_path):
+    assert run(tmp_path, backlog(ready=ask_row("Run it once CI is green", who="agent")))[0] == 0
+    assert check_notes(run(tmp_path, backlog(ready=ROW_TWO))[1]) == []
+
+
+GUIDE = "Ask: say yes or no to the public guide. Recommended: yes, because each claim is cited"
+
+
+def test_one_gate_with_one_home_and_pointers_is_clean(tmp_path):
+    # One confirm, written once: the maintainer row holds it, the index copies it, and the
+    # rows that wait on it name its ID.
+    ready = (
+        ask_row(GUIDE)
+        + ask_row("Publish the guide after XY-2", rid="XY-3", who="agent")
+        + ask_row("Update the links once XY-2 is settled", rid="XY-4", who="agent")
+    )
+    needs = NEED_HEAD + "- XY-2: say yes or no to the public guide\n\n"
+    assert run(tmp_path, backlog(next_id="XY-5", ready=ready, needs=needs)) == (0, "clean\n")
+
+
+def test_one_gate_restated_in_other_rows_is_a_note_for_each(tmp_path):
+    ready = (
+        ask_row(GUIDE)
+        + ask_row("Publish it once the maintainer says yes to the guide", rid="XY-3", who="agent")
+        + ask_row("Update the links after the maintainer's yes", rid="XY-4", who="agent")
+    )
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=ready))
+    assert code == 0 and check_notes(out) == [restated("XY-3"), restated("XY-4")], out
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "say yes or no to the public guide",
+        "say yes or no to the public guide.",
+        "say  yes or no to the  public guide",
+    ],
+)
+def test_index_line_that_copies_the_ask_is_clean(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    assert run(tmp_path, backlog(ready=ask_row(GUIDE), needs=needs)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Say yes or no to the public guide", "say yes or n", "say yes or no to the public guide x"],
+)
+def test_index_line_that_differs_from_the_ask_is_a_note(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    code, out = run(tmp_path, backlog(ready=ask_row(GUIDE), needs=needs))
+    assert code == 0, out
+    assert check_notes(out) == [
+        "check: XY-2's line in 'Needs the maintainer' differs from its row's ask; copy the "
+        "ask or its first sentence, word for word: 'say yes or no to the public guide. "
+        "Recommended: yes, because each claim is cited'"
+    ]
+
+
+def test_index_line_is_compared_with_a_missing_ask_too(tmp_path):
+    needs = NEED_HEAD + "- XY-2: pick a format\n\n"
+    row = ask_row("Missing: which format to use")
+    code, out = run(tmp_path, backlog(ready=row, needs=needs))
+    assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out
+
+
+def test_index_line_of_a_row_with_no_ask_gets_only_the_no_ask_note(tmp_path):
+    needs = NEED_HEAD + "- XY-2: pick a format\n\n"
+    code, out = run(tmp_path, backlog(ready=ask_row("Waiting on: a format"), needs=needs))
+    assert code == 0 and check_notes(out) == [NO_ASK], out
+
+
+def test_index_line_of_an_on_hold_row_is_free_text(tmp_path):
+    needs = NEED_HEAD + "- XY-3: say go or keep holding\n\n"
+    text = backlog(next_id="XY-4", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD, needs=needs)
+    assert run(tmp_path, text) == (0, "clean\n")
+
+
+def test_maintainer_rows_with_no_index_section_are_not_a_finding(tmp_path):
+    # The ask lives in the row, so a backlog may leave the index out.
+    assert run(tmp_path, backlog(ready=ask_row(GUIDE))) == (0, "clean\n")
+
+
+def test_a_row_with_the_wrong_cell_count_does_not_stop_the_ask_check(tmp_path):
+    ready = "| XY-2 | a | agent | d | n |\n" + ask_row("n", rid="XY-3")
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
+    assert code == 1 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-3")], out
+
+
+def test_an_on_hold_row_does_not_stop_the_ask_check(tmp_path):
+    # Research comes after On hold, so its rows are read after the On hold rows.
+    research = "\n## Research\n\n" + HEAD + ask_row("n", rid="XY-4")
+    text = backlog(next_id="XY-5", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD + research)
+    code, out = run(tmp_path, text)
+    assert code == 0 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-4")], out
+
+
+def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: ...\n\n")
+    assert code == 1 and check_notes(out) == [], out
+
+
+@pytest.mark.parametrize(
+    "step, line",
+    [
+        ("Ask: Publish the guide? It is ready.", "Publish the guide?"),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide? It is ready."),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide"),
+        ("Ask: Pick a or b. Then c.", "Pick a or b."),
+        ("Ask: Pick a or b", "Pick a or b."),
+        ("Ask: Pick a   or b. Then c.", "Pick a or  b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
+        ("Ask: Pick a host, e.g. Fly or Render. It is ready.", "Pick a host, e.g. Fly or Render"),
+        ("Ask: Set the retries to the max. Then merge.", "Set the retries to the max"),
+        (
+            "Ask: Name the branch to use as the ref. Then merge.",
+            "Name the branch to use as the ref",
+        ),
+        ("Ask: Bump to 1.5 now. It is ready.", "Bump to 1.5 now"),
+        ("Missing: which format to use", "which format"),
+    ],
+)
+def test_index_line_that_copies_the_ask_or_its_start_is_clean(tmp_path, step, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    assert with_needs(tmp_path, needs, ready=ask_row(step)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "line", ["Publish the gui", "Publish the guide? It was", "Publish a guide", "Bump to 1"]
+)
+def test_index_line_that_is_not_the_start_of_the_ask_word_for_word_is_a_note(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    step = "Ask: Publish the guide? It is ready. Bump to 1.5 now."
+    code, out = with_needs(tmp_path, needs, ready=ask_row(step))
+    assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out

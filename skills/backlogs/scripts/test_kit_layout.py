@@ -322,6 +322,9 @@ def test_kit_rules_hashes_are_the_templates_block():
     lines = template_rules_lines()
     assert sum(bool(mod.OPTIONAL_RULE.match(line)) for line in lines) == 1
     assert mod.rules_digests(lines, "<PREFIX>") == mod.RULES_SHA256
+    # The previous block's hashes are the ones the block had before it last changed.
+    assert len(mod.RULES_SHA256_PREVIOUS) == len(mod.RULES_SHA256)
+    assert not mod.RULES_SHA256_PREVIOUS & mod.RULES_SHA256
 
 
 def test_template_rules_block_names_its_kit_commit():
