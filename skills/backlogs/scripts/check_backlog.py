@@ -134,7 +134,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "e14d5673f93553e121d43dc0f7f90ddb9a018729dbf857433839ca96053cd9e3"
+CHECKER_SHA256 = "0c627f0ad50db0806bdb8038f6d7496c804c6529b0d85d23cf0e4f991d129402"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -756,7 +756,7 @@ def check_needs(
 
 def first_sentence(text: str) -> str:
     """The text up to its first `. `, with runs of whitespace as one space and no final `.`."""
-    return " ".join(re.split(r"\.\s", text, maxsplit=1)[0].split()).removesuffix(".")
+    return " ".join(re.split(r"\.\s", text)[0].split()).removesuffix(".")
 
 
 def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: list[str]) -> None:

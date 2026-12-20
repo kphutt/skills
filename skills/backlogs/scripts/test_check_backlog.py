@@ -3625,3 +3625,22 @@ def test_index_line_of_an_on_hold_row_is_free_text(tmp_path):
 def test_maintainer_rows_with_no_index_section_are_not_a_finding(tmp_path):
     # The ask lives in the row, so a backlog may leave the index out.
     assert run(tmp_path, backlog(ready=ask_row(GUIDE))) == (0, "clean\n")
+
+
+def test_a_row_with_the_wrong_cell_count_does_not_stop_the_ask_check(tmp_path):
+    ready = "| XY-2 | a | agent | d | n |\n" + ask_row("n", rid="XY-3")
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
+    assert code == 1 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-3")], out
+
+
+def test_an_on_hold_row_does_not_stop_the_ask_check(tmp_path):
+    # Research comes after On hold, so its rows are read after the On hold rows.
+    research = "\n## Research\n\n" + HEAD + ask_row("n", rid="XY-4")
+    text = backlog(next_id="XY-5", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD + research)
+    code, out = run(tmp_path, text)
+    assert code == 0 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-4")], out
+
+
+def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: ...\n\n")
+    assert code == 1 and check_notes(out) == [], out
