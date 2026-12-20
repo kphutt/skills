@@ -1,5 +1,6 @@
 """Tests for check_backlog.py. Run: python -m pytest scripts/test_check_backlog.py"""
 
+import hashlib
 import importlib.util
 import io
 import os
@@ -42,8 +43,42 @@ def backlog(next_id="XY-3", ready="", blocked="", extra="", features="", on_hold
     return text if on_hold is None else text + "\n## On hold\n\n" + on_hold
 
 
-def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
-    (tmp_path / "p-backlog.md").write_text(text, encoding="utf-8")
+SOURCE = "Rules block from o/r backlogs at 1234567.\n"
+RULE = "- A test rule for XY-12.\n"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def checker_digest(path=SCRIPT):
+    """The script's sha256 as its self-check reads it, worked out here without the script."""
+    text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    zeros = r"\g<1>" + "0" * 64 + r"\g<2>"
+    return sha(re.sub(r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', zeros, text))
+
+
+# The test rule as the script hashes it: heading and bullet, no blank line, prefix generic.
+RULE_DIGEST = sha("## How this file works\n- A test rule for <PREFIX>-12.")
+
+
+def rules_block(body=RULE, source=SOURCE, rules=RULE_DIGEST, checker="script"):
+    """A rules block that is not the kit's, so it declares its edits, as a repo with edits would.
+
+    The checker's hash is worked out at test time, so a mutant of the script still passes here
+    and only a test of the self-check itself can catch it.
+    """
+    edits = f"Local edit: rules sha256 {rules}.\n" if rules else ""
+    if checker == "script":
+        checker = checker_digest()
+    edits += f"Local edit: checker sha256 {checker}.\n" if checker else ""
+    return f"## How this file works\n\n{source}{edits}\n{body}"
+
+
+def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n", rules=None):
+    if rules is None:
+        rules = "\n" + rules_block()
+    (tmp_path / "p-backlog.md").write_text(text + rules, encoding="utf-8")
     (tmp_path / "p-archive.md").write_text(archive, encoding="utf-8")
     (tmp_path / "p-notes.md").write_text(notes, encoding="utf-8")
 
@@ -117,8 +152,8 @@ def run_process(*args, env=None, cwd=None):
     return r.returncode, r.stdout
 
 
-def run(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
-    write_files(tmp_path, text, archive, notes)
+def run(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n", rules=None):
+    write_files(tmp_path, text, archive, notes, rules)
     return run_script("p", "XY", tmp_path)
 
 
@@ -441,9 +476,9 @@ def test_unclosed_comment_is_a_finding(tmp_path):
 def test_empty_file_is_a_finding(tmp_path, kind):
     files = {"text": backlog(ready=ROW_TWO), "archive": ARCHIVE, "notes": MARKER + "# p notes\n"}
     files["text" if kind == "backlog" else kind] = " \n"
-    code, out = run(tmp_path, **files)
+    code, out = run(tmp_path, **files, rules="" if kind == "backlog" else None)
     # An empty file also lacks everything the other checks look for, so more findings follow.
-    extra = {"backlog": 6, "archive": 3, "notes": 1}[kind]
+    extra = {"backlog": 7, "archive": 3, "notes": 1}[kind]
     assert code == 1 and findings(out)[0] == f"p-{kind}.md is empty"
     assert len(findings(out)) == 1 + extra, out
 
@@ -1344,7 +1379,8 @@ def test_project_name_outside_the_allowed_form_exits_two(tmp_path, project):
 
 @pytest.mark.parametrize("project", ["gdmutant", "example-kit", "my_project.v2", "P2"])
 def test_project_name_in_the_allowed_form_is_read(tmp_path, project):
-    (tmp_path / f"{project}-backlog.md").write_text(backlog(ready=ROW_TWO), encoding="utf-8")
+    text = backlog(ready=ROW_TWO) + "\n" + rules_block()
+    (tmp_path / f"{project}-backlog.md").write_text(text, encoding="utf-8")
     (tmp_path / f"{project}-archive.md").write_text(ARCHIVE, encoding="utf-8")
     (tmp_path / f"{project}-notes.md").write_text(MARKER + "# notes\n", encoding="utf-8")
     assert run_script(project, "XY", tmp_path)[0] == 0
@@ -1564,18 +1600,21 @@ def test_an_effort_cell_in_a_row_of_the_new_layout_is_a_finding(tmp_path):
 
 # --- Where the rules block sits -------------------------------------------------------------
 
-RULES = "## How this file works\n\n- IDs come from the Next ID line.\n- Order is position.\n\n"
+TWO_RULES = "- IDs come from the Next ID line.\n- Order is position.\n"
+RULES = (
+    rules_block(TWO_RULES, rules=sha("## How this file works\n" + TWO_RULES.rstrip("\n"))) + "\n"
+)
 
 
 def test_rules_block_at_the_bottom_is_clean(tmp_path):
     text = backlog(ready=ROW_TWO).rstrip("\n") + "\n\n" + RULES
-    assert run(tmp_path, text)[0] == 0
+    assert run(tmp_path, text, rules="")[0] == 0
 
 
 def test_rules_block_at_the_top_is_clean(tmp_path):
     text = backlog(ready=ROW_TWO).replace(MARKER, MARKER + "\n" + RULES, 1)
     assert text.index("How this file works") < text.index("## In progress")
-    assert run(tmp_path, text)[0] == 0
+    assert run(tmp_path, text, rules="")[0] == 0
 
 
 # --- The format marker ----------------------------------------------------------------------
@@ -2546,7 +2585,15 @@ NO_SECTION = (
     ],
 )
 def test_renamed_index_with_an_entry_fails(tmp_path, heading):
-    code, out = with_needs(tmp_path, heading + "\n\n- XY-2: pick\n\n")
+    section = heading + "\n\n- XY-2: pick\n\n"
+    if heading == "## How this file works":
+        # The index sits inside the rules block, so the block declares it, and is the only one.
+        edits = rules_block("", source="", rules=sha(heading + "\n- <PREFIX>-2: pick"))
+        section += SOURCE + edits.split("\n", 2)[2] + "\n"
+        text = backlog(next_id="XY-3", ready=MROW, needs=section)
+        code, out = run(tmp_path, text, rules="")
+    else:
+        code, out = with_needs(tmp_path, section)
     assert_only(
         code, out, f"line 6 is a 'Needs the maintainer' {RENAMED} {heading!r}, {NO_SECTION}"
     )
@@ -3093,3 +3140,242 @@ def test_only_the_first_table_of_a_section_gives_its_top_row(tmp_path):
     second = f"\n{HEAD}| XY-3 | b | agent | d | n | ok |\n"
     text = backlog(next_id="XY-4", ready=ROW_TWO + second)
     assert_only(*run(tmp_path, text), "section 'Ready to build' has 2 tables, expected 1")
+
+
+# --- The rules block names its kit commit and matches the kit -------------------------------
+
+DIFFERS = "the rules block differs from the kit's"
+
+
+def rules_case(tmp_path, block, kit=None, monkeypatch=None):
+    """Run a backlog whose rules block is `block`; `kit` stands in for the kit's own hashes."""
+    if kit is not None:
+        monkeypatch.setattr(_script_module(), "RULES_SHA256", frozenset(kit))
+    return run(tmp_path, backlog(ready=ROW_TWO), rules="\n" + block)
+
+
+def test_block_that_matches_the_kit_passes_with_no_declaration(tmp_path, monkeypatch):
+    block = rules_block(rules=None)
+    assert rules_case(tmp_path, block, {RULE_DIGEST}, monkeypatch) == (0, "clean\n")
+
+
+def test_block_that_differs_from_the_kit_fails_and_names_its_hash(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(rules=None))
+    assert_only(code, out, f"{DIFFERS} (sha256 {RULE_DIGEST})")
+    assert f"'Local edit: rules sha256 {RULE_DIGEST}.'" in out
+
+
+def test_declared_rules_edit_passes(tmp_path):
+    assert rules_case(tmp_path, rules_block()) == (0, "clean\n")
+
+
+def test_declaration_of_another_hash_does_not_pass(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(rules="0" * 64))
+    assert_only(code, out, f"{DIFFERS} (sha256 {RULE_DIGEST})")
+
+
+def test_one_kit_hash_of_several_is_enough(tmp_path, monkeypatch):
+    block = rules_block(rules=None)
+    assert rules_case(tmp_path, block, {"0" * 64, RULE_DIGEST}, monkeypatch)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda b: b.replace("XY-12", "XY-13"),
+        lambda b: b.replace("test rule", "test  rule"),
+        lambda b: b + "- One more rule.\n",
+        lambda b: b.replace("- A test", "<!-- c -->\n- A test"),
+        lambda b: b.replace("XY-12", "AXY-12"),
+    ],
+)
+def test_any_change_to_the_text_of_the_block_is_caught(tmp_path, change):
+    code, out = rules_case(tmp_path, change(rules_block()))
+    assert_only(code, out, DIFFERS)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda b: b.replace("\n\n", "\n\n\n"),
+        lambda b: b.replace("rule for XY-12.", "rule for XY-12.   "),
+        lambda b: b.replace("\n- A test", "Next ID: XY-3\n\n- A test"),
+    ],
+)
+def test_blank_lines_trailing_spaces_and_next_id_do_not_count(tmp_path, change):
+    assert rules_case(tmp_path, change(rules_block()))[0] == 0
+
+
+def test_block_ends_at_the_next_heading_of_any_level(tmp_path):
+    block = rules_block() + "\n### Later\n\n- Not part of the block.\n"
+    assert rules_case(tmp_path, block)[0] == 0
+
+
+def test_lines_under_a_later_heading_do_not_name_the_source(tmp_path):
+    block = rules_block(source="") + "\n### Later\n\n" + SOURCE
+    assert_only(*rules_case(tmp_path, block), "section 'How this file works' has no source line")
+
+
+def test_heading_inside_a_comment_does_not_end_the_block(tmp_path):
+    block = rules_block().replace("- A test", "<!--\n## Hidden\n-->\n- A test")
+    assert_only(*rules_case(tmp_path, block), DIFFERS)
+
+
+def test_block_with_no_source_line_fails_with_the_adoption_step(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source=""))
+    assert_only(code, out, "section 'How this file works' has no source line")
+    assert "Rules block from <owner>/<repo> backlogs at <commit>." in out
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Rules block from o/r backlogs at 12345.",
+        "Rules block from o/r backlogs at 1234567",
+        "Rules block from o/r backlogs at 123456G.",
+        "Rules block from o/r backlogs at ABCDEF1.",
+        "Rules block from backlogs at 1234567.",
+        "Rules block from o/r at 1234567.",
+        "rules block from o/r backlogs at 1234567.",
+        "Rules  block from o/r backlogs at 1234567.",
+        "Rules block from o/r backlogs at " + "1" * 41 + ".",
+        "Rules block from o/r backlogs at 1234567. Extra.",
+    ],
+)
+def test_malformed_source_line_fails(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block(source=line + "\n"))
+    assert_only(code, out, "is a malformed source line")
+
+
+@pytest.mark.parametrize("sha", ["1234567", "1" * 40, "0123456789abcdef"])
+def test_source_line_takes_a_short_or_full_commit_and_any_repo(tmp_path, sha):
+    line = f"Rules block from some-owner/my.repo_2 backlogs at {sha}.\n"
+    assert rules_case(tmp_path, rules_block(source=line))[0] == 0
+
+
+def test_source_line_names_its_line_number(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source="Rules block from x backlogs.\n"))
+    line = (
+        (tmp_path / "p-backlog.md")
+        .read_text(encoding="utf-8")
+        .split("\n")
+        .index("Rules block from x backlogs.")
+    )
+    assert_only(code, out, f"line {line + 1} is a malformed source line")
+
+
+def test_two_source_lines_fail(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source=SOURCE + SOURCE))
+    assert_only(code, out, "section 'How this file works' has 2 source lines, expected 1")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Local edit: rules sha256 abc.",
+        "Local edit: rules sha256 " + "A" * 64 + ".",
+        "Local edit: rule sha256 " + "a" * 64 + ".",
+        "Local edit: rules sha256 " + "a" * 64,
+        "Local edits: rules sha256 " + "a" * 64 + ".",
+        "local edit: checker sha256 " + "a" * 64 + ".",
+    ],
+)
+def test_malformed_local_edit_line_fails(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block().replace(SOURCE, SOURCE + line + "\n"))
+    assert_only(code, out, "is a malformed Local edit line")
+
+
+@pytest.mark.parametrize("kind", ["rules", "checker"])
+def test_second_local_edit_of_the_same_part_fails(tmp_path, kind):
+    block = rules_block()
+    line = next(x for x in block.split("\n") if x.startswith(f"Local edit: {kind} "))
+    code, out = rules_case(tmp_path, block.replace(SOURCE, SOURCE + line + "\n"))
+    assert_only(code, out, f"declares a second Local edit of the {kind}")
+
+
+@pytest.mark.parametrize("heading", ["## How this files works", "### How this file works", ""])
+def test_missing_or_renamed_rules_section_fails(tmp_path, heading):
+    block = rules_block().replace("## How this file works", heading)
+    code, out = rules_case(tmp_path, block)
+    assert_only(code, out, "section 'How this file works' is missing or renamed")
+
+
+def test_only_the_first_rules_section_is_read(tmp_path):
+    block = rules_block() + "\n## How this file works\n\n- Other.\n"
+    code, out = rules_case(tmp_path, block)
+    assert "How this file works" in out and DIFFERS not in out, out
+
+
+def copied_checker(tmp_path, edit=""):
+    """A copy of the script whose kit hash is its own, worked out here; `edit` is then added."""
+    path = tmp_path / "kit" / "check_backlog.py"
+    path.parent.mkdir()
+    path.write_bytes(SCRIPT.read_bytes())
+    own = re.sub(
+        r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$',
+        r"\g<1>" + checker_digest(path) + r"\g<2>",
+        path.read_text(encoding="utf-8"),
+    )
+    path.write_text(own + edit, encoding="utf-8", newline="\n")
+    return path
+
+
+def run_copy(path, tmp_path, checker):
+    write_files(tmp_path, backlog(ready=ROW_TWO), rules="\n" + rules_block(checker=checker))
+    r = subprocess.run(
+        [sys.executable, str(path), "p", "XY", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=_private_free_env(None),
+    )
+    return r.returncode, r.stdout
+
+
+def test_checker_that_matches_its_kit_hash_passes_with_no_declaration(tmp_path):
+    assert run_copy(copied_checker(tmp_path), tmp_path, checker="") == (0, "clean\n")
+
+
+def test_checker_read_with_crlf_line_ends_matches_the_same_hash(tmp_path):
+    path = copied_checker(tmp_path)
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert run_copy(path, tmp_path, checker="") == (0, "clean\n")
+
+
+def test_edited_checker_fails_and_names_its_hash(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    code, out = run_copy(path, tmp_path, checker="")
+    assert_only(
+        code, out, f"check_backlog.py differs from the kit's copy (sha256 {checker_digest(path)}"
+    )
+    assert f"'Local edit: checker sha256 {checker_digest(path)}.'" in out
+
+
+def test_declared_checker_edit_passes(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    assert run_copy(path, tmp_path, checker=checker_digest(path)) == (0, "clean\n")
+
+
+def test_checker_declaration_of_another_hash_does_not_pass(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    code, out = run_copy(path, tmp_path, checker="a" * 64)
+    assert_only(code, out, "check_backlog.py differs from the kit's copy")
+
+
+def test_changing_only_the_kit_hash_value_does_not_change_the_hash(tmp_path):
+    path = copied_checker(tmp_path)
+    before = checker_digest(path)
+    text = re.sub(
+        r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}',
+        r"\g<1>" + "e" * 64,
+        path.read_text(encoding="utf-8"),
+    )
+    path.write_text(text, encoding="utf-8", newline="\n")
+    assert checker_digest(path) == before
+    code, out = run_copy(path, tmp_path, checker="")
+    assert_only(code, out, f"(sha256 {before}, the kit's is {'e' * 64})")
+
+
+def test_help_names_the_checker_hash():
+    code, out = run_script("--help")
+    assert code == 0 and f"checker sha256 {_script_module().CHECKER_SHA256}" in out

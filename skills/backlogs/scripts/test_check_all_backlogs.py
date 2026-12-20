@@ -9,7 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from test_check_backlog import RULE, checker_digest, rules_block
+
 SCRIPT = Path(__file__).with_name("check_all_backlogs.py")
+# Every fixture declares the checker's hash worked out here, so the kit hash is never pinned.
+CHECKER = checker_digest(SCRIPT.with_name("check_backlog.py"))
 MARKER = "<!-- backlog-format: 4 -->\n"
 HEAD = "| # | Item | Who | Description | Next step | Done when |\n|---|---|---|---|---|---|\n"
 BLOCKED = (
@@ -23,7 +27,8 @@ REGISTRY_HEAD = "## Prefix registry\n\n| Project | Prefix | Backlog |\n|---|---|
 def backlog(prefix: str, next_id: str = "") -> str:
     return (
         MARKER + f"Next ID: {next_id or prefix + '-1'}\n\n## In progress\n\n{HEAD}\n"
-        f"## Blocked\n\n{BLOCKED}\n## Ready to build\n\n{HEAD}\n## Needs definition\n\n{HEAD}"
+        f"## Blocked\n\n{BLOCKED}\n## Ready to build\n\n{HEAD}\n## Needs definition\n\n{HEAD}\n"
+        + rules_block(RULE.replace("XY-", f"{prefix}-"), checker=CHECKER)
     )
 
 
