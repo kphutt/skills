@@ -3644,3 +3644,25 @@ def test_an_on_hold_row_does_not_stop_the_ask_check(tmp_path):
 def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
     code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: ...\n\n")
     assert code == 1 and check_notes(out) == [], out
+
+
+@pytest.mark.parametrize(
+    "step, line",
+    [
+        ("Ask: Publish the guide? It is ready.", "Publish the guide?"),
+        ("Ask: Publish the guide! It is ready.", "Publish the guide!"),
+        ("Ask: Pick a or b. Then c? Then d!", "Pick a or b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
+    ],
+)
+def test_index_line_copies_the_ask_up_to_its_first_sentence_end(tmp_path, step, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    assert with_needs(tmp_path, needs, ready=ask_row(step)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize("line", ["Publish the guide", "Publish the guide? It is ready"])
+def test_index_line_that_stops_elsewhere_than_the_first_sentence_end_is_a_note(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    code, out = with_needs(tmp_path, needs, ready=ask_row("Ask: Publish the guide? It is ready."))
+    assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out
