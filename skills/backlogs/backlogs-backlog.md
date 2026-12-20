@@ -12,11 +12,6 @@ Open work for the backlogs skill. Closed work is in [backlogs-archive.md](backlo
 
 Next ID: BL-47
 
-## Needs the maintainer
-
-- BL-33: Pick the count of `maintainer` rows at which a board should use the Needs the maintainer index.
-- BL-34: Say whether rows that fit no feature get a standing upkeep feature or sit under none.
-
 ## In progress
 
 | # | Item | Who | Description | Next step | Done when |
@@ -78,8 +73,8 @@ Next ID: BL-47
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
 | BL-4 | Flag a stale backlog | agent | The old boards had a Reviewed date to check; the three-file format has none, so stale needs a new definition. | Write a spec that says what stale means here | A check that runs on every push fails a stale backlog |
-| BL-33 | Decide when a project uses the Needs the maintainer section | maintainer | The section is optional, and its table says to use it when the maintainer wants one place to see what waits on them. A repo with 18 rows set to `maintainer` had no number to tell it when the section pays off, and its 2026-12-10 Decision omitted the index, so a threshold may make it required. | Missing: the count of `maintainer` rows from which the section is recommended or required, set from the boards that already have it, and whether the check fails a board over the count that has no index | a merged change to HOW-TO-START § Needs the maintainer section (optional) |
-| BL-34 | Decide where a row goes in a Features table when no feature fits | maintainer | Every open row must sit in exactly one feature, but flaky-check and other upkeep work serves none of the outcome-led features a project names. | Missing: whether the standard allows a standing upkeep feature or a row listed under none, and how the check treats it | a merged change to HOW-TO-START § Features section (optional) |
+| BL-33 | Decide when a project uses the Needs the maintainer section | agent | The section is optional, and its table says to use it when the maintainer wants one place to see what waits on them. A repo with 18 rows set to `maintainer` had no number to tell it when the section pays off, and its 2026-12-10 Decision omitted the index, so a threshold may make it required. | Missing: the count of `maintainer` rows from which the section is recommended or required, set from the boards that already have it, and whether the check fails a board over the count that has no index. Parked under the Deferred line of 2026-12-19 for BL-33 in the notes; re-check its trigger | a merged change to HOW-TO-START § Needs the maintainer section (optional) |
+| BL-34 | Decide where a row goes in a Features table when no feature fits | agent | Every open row must sit in exactly one feature, but flaky-check and other upkeep work serves none of the outcome-led features a project names. | Missing: whether the standard allows a standing upkeep feature or a row listed under none, and how the check treats it. Parked under the Deferred line of 2026-12-19 for BL-34 in the notes; re-check its trigger | a merged change to HOW-TO-START § Features section (optional) |
 
 ## How this file works
 
