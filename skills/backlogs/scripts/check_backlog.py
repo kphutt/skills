@@ -121,7 +121,7 @@ RULES_SHA256 = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "a2eb01d6a5840c4a5e1e4dacf8be8a4166bb2717e536e520baffca27c401fdc0"
+CHECKER_SHA256 = "9bd494aa7db3915b30cd394b5767d54415f12b52d15bd0fc06993b8112c5b490"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -974,27 +974,33 @@ def load_private_file(path: str, label: str, opts: dict, root: Path) -> str | No
     return None
 
 
-def rules_text(lines: list[str], prefix: str) -> str:
+def rules_text(lines: list[str], shown: list[str], prefix: str) -> str:
     """The block as it is hashed: no blank lines, no source or Local edit line, the prefix generic.
 
-    Trailing spaces are dropped, and every ID's prefix reads `<PREFIX>-`, as in the template. A
-    Next ID line is dropped too, for a block that sits above it.
+    `lines` are the block as written and `shown` the same lines without comments. Trailing spaces
+    are dropped, and every ID's prefix reads `<PREFIX>-`, as in the template. A Next ID line is
+    dropped too, for a block that sits above it. Which lines are dropped is read from `shown`,
+    what renders, so a comment can never hide a rule behind a line that looks skipped.
     """
     skip = (SOURCE_LIKE, LOCAL_LIKE, NEXT_ID_LIKE)
     kept = [
-        line.rstrip() for line in lines if line.strip() and not any(p.match(line) for p in skip)
+        line.rstrip()
+        for line, seen in zip(lines, shown, strict=True)
+        if line.strip() and not any(p.match(seen) for p in skip)
     ]
     return re.sub(rf"\b{re.escape(prefix)}-", "<PREFIX>-", "\n".join(kept))
 
 
 def rules_digests(lines: list[str], prefix: str) -> set[str]:
     """The sha256 of the block once for each subset of its optional bullets left out."""
+    shown = strip_comments("\n".join(lines)).split("\n")
     optional = [i for i, line in enumerate(lines) if OPTIONAL_RULE.match(line)]
     found = set()
     for n in range(len(optional) + 1):
         for gone in itertools.combinations(optional, n):
-            kept = [line for i, line in enumerate(lines) if i not in gone]
-            found.add(hashlib.sha256(rules_text(kept, prefix).encode("utf-8")).hexdigest())
+            keep = [i for i in range(len(lines)) if i not in gone]
+            text = rules_text([lines[i] for i in keep], [shown[i] for i in keep], prefix)
+            found.add(hashlib.sha256(text.encode("utf-8")).hexdigest())
     return found
 
 
@@ -1055,7 +1061,8 @@ def check_rules(raw: str, stripped: str, prefix: str, own: str, problems: list[s
         )
     if len(sources) > 1:
         problems.append(f"section '{RULES}' has {len(sources)} source lines, expected 1")
-    digest = hashlib.sha256(rules_text(lines[start:end], prefix).encode("utf-8")).hexdigest()
+    text = rules_text(lines[start:end], shown[start:end], prefix)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     if digest not in RULES_SHA256 and digest != edits.get("rules"):
         problems.append(
             f"the rules block differs from the kit's (sha256 {digest}); copy the kit's block, "

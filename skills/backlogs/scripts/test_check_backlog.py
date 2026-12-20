@@ -3410,3 +3410,17 @@ def test_comment_on_a_skipped_next_id_line_stays_out_of_the_hash(tmp_path):
     # The Next ID line is skipped whole, so a comment on it is neither hashed nor rendered.
     block = rules_block().replace("\n- A test", "Next ID: XY-3 <!-- extra -->\n\n- A test")
     assert rules_case(tmp_path, block)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<!-- next id --> - A rule nobody declared.",
+        "<!-- rules block from --> - A rule nobody declared.",
+        "<!-- local edit --> - A rule nobody declared.",
+    ],
+)
+def test_rendered_rule_behind_a_skipped_line_comment_is_hashed(tmp_path, hidden):
+    # A line is left out of the hash only by what renders, never by its raw text.
+    code, out = rules_case(tmp_path, rules_block() + hidden + "\n")
+    assert code == 1 and DIFFERS in out, out
