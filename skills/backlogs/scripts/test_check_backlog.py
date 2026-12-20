@@ -3379,3 +3379,28 @@ def test_changing_only_the_kit_hash_value_does_not_change_the_hash(tmp_path):
 def test_help_names_the_checker_hash():
     code, out = run_script("--help")
     assert code == 0 and f"checker sha256 {_script_module().CHECKER_SHA256}" in out
+
+
+def test_heading_right_below_the_rules_heading_ends_the_block(tmp_path):
+    # The block holds only its heading, so it also differs from the kit and declares nothing.
+    block = "## How this file works\n### Later\n\n" + rules_block().split("\n", 2)[2]
+    code, out = rules_case(tmp_path, block)
+    assert code == 1 and "section 'How this file works' has no source line" in out, out
+
+
+def local_edit_line_number(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block().replace(SOURCE, SOURCE + line + "\n"))
+    lines = (tmp_path / "p-backlog.md").read_text(encoding="utf-8").split("\n")
+    return code, out, [i for i, x in enumerate(lines, start=1) if x == line][-1]
+
+
+def test_malformed_local_edit_names_its_line_number(tmp_path):
+    code, out, n = local_edit_line_number(tmp_path, "Local edit: rules sha256 abc.")
+    assert_only(code, out, f"line {n} is a malformed Local edit line")
+
+
+def test_second_local_edit_names_its_line_number(tmp_path):
+    line = f"Local edit: rules sha256 {RULE_DIGEST}."
+    code, out, n = local_edit_line_number(tmp_path, line)
+    # The added line comes first, so the second one is the block's own, the last of the two.
+    assert_only(code, out, f"line {n} declares a second Local edit of the rules")
