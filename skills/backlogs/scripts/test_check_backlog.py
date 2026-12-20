@@ -3404,3 +3404,9 @@ def test_second_local_edit_names_its_line_number(tmp_path):
     code, out, n = local_edit_line_number(tmp_path, line)
     # The added line comes first, so the second one is the block's own, the last of the two.
     assert_only(code, out, f"line {n} declares a second Local edit of the rules")
+
+
+def test_comment_on_a_skipped_next_id_line_stays_out_of_the_hash(tmp_path):
+    # The Next ID line is skipped whole, so a comment on it is neither hashed nor rendered.
+    block = rules_block().replace("\n- A test", "Next ID: XY-3 <!-- extra -->\n\n- A test")
+    assert rules_case(tmp_path, block)[0] == 0
