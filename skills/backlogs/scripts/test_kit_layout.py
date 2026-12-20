@@ -21,10 +21,22 @@ from test_check_backlog import (
     SCRIPT,
     assert_only,
     backlog,
+    checker_digest,
     run,
     run_script,
     with_on_hold,
 )
+
+
+def template_subs():
+    """The guide's step 2 substitutions, and a declared checker edit.
+
+    The declaration holds the script's hash worked out here, so these tests pass for a mutant of
+    the script too, and the mutation run is not blinded by them.
+    """
+    sha = f"1234567.\nLocal edit: checker sha256 {checker_digest()}."
+    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    return {**subs, "<sha>.": sha}
 
 
 def test_script_tests_pass_when_copied_alone_with_the_script(tmp_path):
@@ -73,7 +85,7 @@ def test_run_script_gives_the_script_the_callers_environment(tmp_path, monkeypat
 
 def test_templates_followed_as_the_guide_says(tmp_path):
     assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    subs = template_subs()
     first_row = (
         "| DM-1 | Start the backlog | agent | The three files, `demo-backlog.md` and two more. "
         "| Merge the seeding PR | The check passes |"
@@ -93,7 +105,7 @@ def test_templates_followed_as_the_guide_says(tmp_path):
 
 def filled_template(tmp_path, move_rules_to_top):
     assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    subs = template_subs()
     for kind in ("backlog", "archive", "notes"):
         text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
         for k, v in subs.items():
@@ -203,7 +215,7 @@ def test_notes_template_keeps_decisions_itself():
 
 def test_template_with_its_overview_filled_in_passes(tmp_path):
     assets = SCRIPT.parent.parent / "assets"
-    subs = {"<project>": "demo", "<PREFIX>": "DM", "<prefix>": "dm", "<owner>": "o", "<repo>": "r"}
+    subs = template_subs()
     for kind in ("backlog", "archive", "notes"):
         text = (assets / f"project-{kind}.md").read_text(encoding="utf-8")
         for k, v in subs.items():
@@ -293,3 +305,25 @@ def test_how_to_start_backlog_step_limits_syncs_to_one_a_day():
     step = text[text.index("5. **Write the backlog step down**") :]
     step = step[: step.index("\n6. ")]
     assert "at most one sync PR per repo per day" in step
+
+
+def template_rules_lines():
+    text = (SCRIPT.parent.parent / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    lines = text.split(chr(10))
+    start = lines.index("## How this file works")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))
+    return lines[start:end]
+
+
+def test_kit_rules_hashes_are_the_templates_block():
+    spec = importlib.util.spec_from_file_location("check_backlog", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    lines = template_rules_lines()
+    assert sum(bool(mod.OPTIONAL_RULE.match(line)) for line in lines) == 1
+    assert mod.rules_digests(lines, "<PREFIX>") == mod.RULES_SHA256
+
+
+def test_template_rules_block_names_its_kit_commit():
+    lines = template_rules_lines()
+    assert lines.count("Rules block from kphutt/skills backlogs at <sha>.") == 1

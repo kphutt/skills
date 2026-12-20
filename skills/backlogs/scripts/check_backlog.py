@@ -44,7 +44,11 @@ section passes. An optional `## Needs the maintainer` section, after the Next ID
 before In progress, holds `- <ID>: <what to do>` lines or one `- none`: every listed ID is an
 open row whose Who is `maintainer`, and every such row is listed. A file without the section
 passes unless it has an index line anywhere, which is an index under the wrong heading.
-`#` headings are read as Markdown renders them. `--help` prints the kit version.
+`#` headings are read as Markdown renders them. The `## How this file works` rules block holds
+one `Rules block from <owner>/<repo> backlogs at <commit>.` line, and its sha256 and this
+script's own sha256 match the kit's (RULES_SHA256, CHECKER_SHA256), or a `Local edit: rules
+sha256 <hash>.` or `Local edit: checker sha256 <hash>.` line in the block declares the edit.
+`--help` prints the kit version and this script's kit sha256.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -62,6 +66,8 @@ SIM, UP and I, and `ruff format --check`, all at 100 columns, so a repo can past
 """
 
 import contextlib
+import hashlib
+import itertools
 import os
 import re
 import sys
@@ -89,7 +95,37 @@ UPGRADE_STEPS = {
         "check_backlog.py, copy the kit's tests at the same commit."
     ),
 }
-KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
+# The rules block a repo copies from the kit's template, and the line that names the kit commit
+# it was copied from. The commit is where the copy came from, never the commit that holds it, so
+# no file has to hold its own hash. What the copy must match is checked by content: the sha256 of
+# the block, and the sha256 of this script, are written below. A repo that edits either one on
+# purpose declares the edit with a Local edit line in the block, holding the edited sha256.
+RULES = "How this file works"
+SOURCE_LINE = re.compile(r"Rules block from [\w.-]+/[\w.-]+ backlogs at ([0-9a-f]{7,40})\.")
+SOURCE_LIKE = re.compile(r"\s*rules\s+block\s+from\b", re.I)
+LOCAL_EDIT = re.compile(r"Local edit: (rules|checker) sha256 ([0-9a-f]{64})\.")
+LOCAL_LIKE = re.compile(r"\s*local\s+edits?\b", re.I)
+NEXT_ID_LIKE = re.compile(
+    r"[\W_]*next[\W_]*id\b", re.I
+)  # it changes at every sync, so it is never hashed
+OPTIONAL_RULE = re.compile(r"- [^.]* \(optional\)\.")  # a bullet a repo may leave out
+# sha256 of the template's block as rules_text reads it, once for each way of leaving out its
+# optional bullets. The kit's tests recompute it from the template.
+RULES_SHA256 = frozenset(
+    {
+        "4b57cc19a962cdc6b96039e5da274168aaf28b84a9ec9379718a48ac06fc37f2",
+        "73e784e04d593445365d6e77a808ae4e44f1922c7776530015b96b2c10db9115",
+    }
+)
+# sha256 of this file as checker_text reads it: the value on the next line counts as 64 zeros,
+# the way an IP header checksum is computed with its own field set to zero. It is pinned by the
+# kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
+# that pins it would fail for every mutant and so blind the mutation run.
+CHECKER_SHA256 = "9bd494aa7db3915b30cd394b5767d54415f12b52d15bd0fc06993b8112c5b490"
+CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
+KIT_VERSION = (
+    f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
+)
 FORMAT_MARKER = re.compile(rf"<!-- backlog-format: ({ID_NUMBER}) -->")
 FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
 FORMAT_WINDOW = 5  # the marker must sit within this many lines, counted after any frontmatter
@@ -938,6 +974,110 @@ def load_private_file(path: str, label: str, opts: dict, root: Path) -> str | No
     return None
 
 
+def rules_text(lines: list[str], shown: list[str], prefix: str) -> str:
+    """The block as it is hashed: no blank lines, no source or Local edit line, the prefix generic.
+
+    `lines` are the block as written and `shown` the same lines without comments. Trailing spaces
+    are dropped, and every ID's prefix reads `<PREFIX>-`, as in the template. A Next ID line is
+    dropped too, for a block that sits above it. Which lines are dropped is read from `shown`,
+    what renders, so a comment can never hide a rule behind a line that looks skipped.
+    """
+    skip = (SOURCE_LIKE, LOCAL_LIKE, NEXT_ID_LIKE)
+    kept = [
+        line.rstrip()
+        for line, seen in zip(lines, shown, strict=True)
+        if line.strip() and not any(p.match(seen) for p in skip)
+    ]
+    return re.sub(rf"\b{re.escape(prefix)}-", "<PREFIX>-", "\n".join(kept))
+
+
+def rules_digests(lines: list[str], prefix: str) -> set[str]:
+    """The sha256 of the block once for each subset of its optional bullets left out."""
+    shown = strip_comments("\n".join(lines)).split("\n")
+    optional = [i for i, line in enumerate(lines) if OPTIONAL_RULE.match(line)]
+    found = set()
+    for n in range(len(optional) + 1):
+        for gone in itertools.combinations(optional, n):
+            keep = [i for i in range(len(lines)) if i not in gone]
+            text = rules_text([lines[i] for i in keep], [shown[i] for i in keep], prefix)
+            found.add(hashlib.sha256(text.encode("utf-8")).hexdigest())
+    return found
+
+
+def checker_text(text: str) -> str:
+    """This script's text as it is hashed: LF line ends, and the CHECKER_SHA256 value zeroed."""
+    return CHECKER_FIELD.sub(r"\g<1>" + "0" * 64 + r"\g<2>", text.replace("\r\n", "\n"))
+
+
+def check_rules(raw: str, stripped: str, prefix: str, own: str, problems: list[str]) -> None:
+    """The rules block names its kit commit and matches the kit, or declares its edit.
+
+    `raw` is the backlog as written and `stripped` the same text without comments, line for line.
+    The block runs from its `## How this file works` heading to the next heading of any level.
+    `own` is this script's text.
+    """
+    lines, shown = raw.split("\n"), stripped.split("\n")
+    starts = [i for i, line in enumerate(shown) if read_heading(line) == (2, RULES)]
+    if not starts:
+        problems.append(
+            f"section '{RULES}' is missing or renamed; copy the kit's rules block with its "
+            "source line"
+        )
+        return
+    start = starts[0]
+    end = next(
+        (i for i in range(start + 1, len(shown)) if read_heading(shown[i]) is not None),
+        len(shown),
+    )
+    sources, edits, seen = [], {}, False
+    for n in range(start, end):
+        text = shown[n].strip()
+        if SOURCE_LIKE.match(text):
+            seen = True
+            if SOURCE_LINE.fullmatch(text):
+                sources.append(n)
+            else:
+                problems.append(
+                    f"line {n + 1} is a malformed source line: write 'Rules block from "
+                    "<owner>/<repo> backlogs at <commit>.', with the kit commit in 7 to 40 "
+                    "lowercase hex characters"
+                )
+        elif LOCAL_LIKE.match(text):
+            m = LOCAL_EDIT.fullmatch(text)
+            if m is None:
+                problems.append(
+                    f"line {n + 1} is a malformed Local edit line: write 'Local edit: rules "
+                    "sha256 <64 hex>.' or 'Local edit: checker sha256 <64 hex>.'"
+                )
+            elif m.group(1) in edits:
+                problems.append(f"line {n + 1} declares a second Local edit of the {m.group(1)}")
+            else:
+                edits[m.group(1)] = m.group(2)
+    if not seen:
+        problems.append(
+            f"section '{RULES}' has no source line; add 'Rules block from <owner>/<repo> "
+            "backlogs at <commit>.', naming the kit commit the block and this script were "
+            "copied from"
+        )
+    if len(sources) > 1:
+        problems.append(f"section '{RULES}' has {len(sources)} source lines, expected 1")
+    text = rules_text(lines[start:end], shown[start:end], prefix)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if digest not in RULES_SHA256 and digest != edits.get("rules"):
+        problems.append(
+            f"the rules block differs from the kit's (sha256 {digest}); copy the kit's block, "
+            f"or declare the edit in it with 'Local edit: rules sha256 {digest}.'"
+        )
+    digest = hashlib.sha256(checker_text(own).encode("utf-8")).hexdigest()
+    if digest not in (CHECKER_SHA256, edits.get("checker")):
+        problems.append(
+            f"check_backlog.py differs from the kit's copy (sha256 {digest}, the kit's is "
+            f"{CHECKER_SHA256}); copy the kit's script, or declare the edit in the rules block "
+            f"with 'Local edit: checker sha256 {digest}.' (in the kit itself, set "
+            "CHECKER_SHA256 to the new hash instead)"
+        )
+
+
 HELP = f"""{KIT_VERSION}
 
 usage: check_backlog.py <project> <PREFIX> [root] [options]
@@ -1216,6 +1356,8 @@ def main(argv: list[str]) -> int:
         if required in names and required not in by_section:
             problems.append(f"section '{required}' has 0 tables, expected 1")
     check_top_rows(top, problems)
+    own = Path(__file__).read_bytes().decode("utf-8")
+    check_rules(raw["backlog"], backlog, prefix, own, problems)
     board = [rid for rid, _ in rows]  # every open row, in the order it appears in the backlog
     open_ids = set(board)
     open_cells = dict(rows)  # every open row's cells by column name, None when unreadable
