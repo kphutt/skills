@@ -119,23 +119,23 @@ OPTIONAL_RULE = re.compile(r"- [^.]* \(optional\)\.")  # a bullet a repo may lea
 # optional bullets. The kit's tests recompute it from the template.
 RULES_SHA256 = frozenset(
     {
-        "3a1fd30988ae1c8466ac95b0fa565049d41982e4052d26b1baf9a80fe7cd0f1d",
-        "bdb06ffac0d2df0e6d8281377758406df3105be1be5d681b9b92e6ba4529649a",
+        "0ec595ec9b2a09077638385dfb1ca8044798fcd8e5a230c1f12836d5ab40c247",
+        "fcf4d48be4d3638cefb86eb212e53e2cab85616af4a0e60cb13b46c592015d4a",
     }
 )
 # The kit's previous block, as RULES_SHA256 held it before the block last changed. A block that
 # matches it is only a note, so a repo's gate stays green until its next sync copies the new one.
 RULES_SHA256_PREVIOUS = frozenset(
     {
-        "4b57cc19a962cdc6b96039e5da274168aaf28b84a9ec9379718a48ac06fc37f2",
-        "73e784e04d593445365d6e77a808ae4e44f1922c7776530015b96b2c10db9115",
+        "3a1fd30988ae1c8466ac95b0fa565049d41982e4052d26b1baf9a80fe7cd0f1d",
+        "bdb06ffac0d2df0e6d8281377758406df3105be1be5d681b9b92e6ba4529649a",
     }
 )
 # sha256 of this file as checker_text reads it: the value on the next line counts as 64 zeros,
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "a6955e10f1c89635afcc29ab695c1f42edef239fcd69ffd13738116922b77546"
+CHECKER_SHA256 = "6f4215f706f86eb72480ab58dc5663483e847dd7c0ac3323215a62799a21f66c"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
