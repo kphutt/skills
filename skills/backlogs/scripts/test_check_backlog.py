@@ -3429,6 +3429,14 @@ def test_rendered_rule_behind_a_skipped_line_comment_is_hashed(tmp_path, hidden)
     assert code == 1 and DIFFERS in out, out
 
 
+def test_kit_previous_hashes_are_two_real_digests_apart_from_the_current_ones():
+    mod = _script_module()
+    previous = mod.RULES_SHA256_PREVIOUS
+    assert len(previous) == len(mod.RULES_SHA256) == 2
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in previous)
+    assert not previous & mod.RULES_SHA256
+
+
 def test_block_that_matches_the_kits_previous_block_is_only_a_note(tmp_path, monkeypatch):
     # Between a change to the template's block and a repo's next sync, the old block still
     # passes, with a note that says to copy the new one.
