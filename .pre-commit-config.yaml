@@ -61,7 +61,7 @@ repos:
         pass_filenames: false
         always_run: true
       - id: skill-frontmatter
-        name: every SKILL.md's frontmatter follows the Agent Skills spec
+        name: every SKILL.md's front matter follows the Agent Skills spec
         entry: python scripts/skill_version/check_frontmatter.py skills
         language: python
         additional_dependencies:

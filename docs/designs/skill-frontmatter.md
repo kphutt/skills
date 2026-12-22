@@ -1,4 +1,4 @@
-# Spec: the frontmatter every SKILL.md must have
+# Spec: the front matter every SKILL.md must have
 
 The spec for SK-37 in the [root backlog](../../skills-backlog.md). An AI tool decides whether to load a skill from the few lines at the top of its `SKILL.md`, so those lines must be ones every tool can read.
 
@@ -14,7 +14,7 @@ One rule here is stricter: a field that is present must not be empty.
 
 - **Types.** It accepts a value of the wrong type, such as a `metadata.version` of `1.0` without quotes.
 - **The exact name.** It trims and normalizes the name before it compares it with the folder's.
-- **Reading the file.** It ends the frontmatter at the first `---`, even one inside a value, and never sees the fields after it.
+- **Reading the file.** It ends the front matter at the first `---`, even one inside a value, and never sees the fields after it.
 
 A folder with no `SKILL.md` fails, unless the script lists it as a skill still being moved in. A listed folder that has a `SKILL.md` fails too, and so does a listed name with no folder, so the list can't go stale.
 
