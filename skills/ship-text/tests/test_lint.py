@@ -1,0 +1,502 @@
+"""Tests for scripts/lint.py: which lines Vale reads, and that no failure reads as a clean run."""
+
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import lint
+import pytest
+
+SCRIPT = Path(lint.__file__)
+DASH = chr(0x2014)
+
+# One line that each rule must flag, sent through the wrapper.
+FIRES = {
+    "Apology": "Sorry about that. The path was wrong. Sorry again.",
+    "Attribution": "Co-authored-by: Claude <noreply@example.com>",
+    "BareAdjectives": "The runner is more robust.",
+    "Bold": "This is **important** text.",
+    "ByHand": "I checked it by hand.",
+    "Claims": "This is the fastest runner.",
+    "Counts": "Call `foo` before `bar` runs.",
+    "Deadlines": "Please reply within two days.",
+    "Exclamation": "It works!",
+    "Hedges": "It may potentially fail.",
+    "LGTM": "LGTM, merging.",
+    "Labels": "Next: add a test.",
+    "Leaks": "The file is in ~/code/project.",
+    "Punctuation": f"One thing {DASH} and another.",
+    "RightCall": "Keeping it is the right call.",
+    "Slang": "It is fine imo.",
+    "Standalone": "As discussed, the flag is gone.",
+    "Thanks": "Thanks for the report. The fix is in. Thank you.",
+}
+
+
+def checks(result):
+    return [(a.line, a.check.removeprefix("ShipText.")) for a in result.alerts]
+
+
+def run(*args, stdin=None, cwd=None, env=None):
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), *args], input=stdin, capture_output=True, cwd=cwd, env=env
+    )
+    return (
+        done.returncode,
+        done.stdout.decode("utf-8", "replace"),
+        done.stderr.decode("utf-8", "replace"),
+    )
+
+
+def git(folder, *args):
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    who += ["-c", "core.autocrlf=false", "-c", f"core.hooksPath={folder / 'no-hooks'}"]
+    subprocess.run(["git", *who, *args], cwd=folder, check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    git(tmp_path, "init", "-q")
+    return tmp_path
+
+
+# Each rule reaches the caller.
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("rule", FIRES)
+def test_each_rule_fires_through_the_wrapper(rule):
+    assert rule in [check for _, check in checks(lint.lint_text(FIRES[rule] + "\n"))]
+
+
+def test_every_rule_has_a_line_above():
+    assert set(FIRES) == {p.stem for p in (lint.CONFIG.parent / "styles/ShipText").glob("*.yml")}
+
+
+# Which lines are read.
+
+
+def test_lines_are_split_as_git_splits_them():
+    assert lint.split_lines("a\r\nb\x0cc\u2028d\n\n") == ["a", "b\x0cc\u2028d", ""]
+    assert lint.split_lines("a\nb") == ["a", "b"]
+    assert lint.split_lines("") == []
+
+
+def test_an_unpicked_line_keeps_only_its_structure():
+    lines = ["- item!", "  > 1. quote!", "## head!", "", "plain!", "kept!"]
+    p = lint.PLACEHOLDER
+    assert lint.blank_outside(lines, {6}) == f"- {p}\n  > 1. {p}\n## {p}\n\n{p}\nkept!\n"
+
+
+@pytest.mark.needs_vale
+def test_only_picked_lines_are_flagged_and_keep_their_numbers():
+    result = lint.lint_text("- One!\n\n  Two!\n\nThree!\n", {3})
+    assert checks(result) == [(3, "Exclamation")]
+    assert (result.read, result.skipped) == (1, 0)
+
+
+@pytest.mark.needs_vale
+def test_fenced_code_is_not_read_and_the_text_after_it_is():
+    result = lint.lint_text("Fine.\n\n```\nno!\n```\n\nBad!\n")
+    assert checks(result) == [(7, "Exclamation")]
+    assert (result.read, result.skipped, result.fence_left_open) == (4, 3, False)
+
+
+def test_a_commit_message_leaves_out_gits_notes_and_the_diff():
+    text = "Title\n\n## Mine\n# git's note\nBody\n# ------ >8 ------\ndiff\n"
+    assert lint.commit_message_lines(text) == {1, 2, 3, 5}
+
+
+def test_staged_mode_picks_only_the_added_lines(repo):
+    path = repo / "a.md"
+    path.write_bytes(b"one\ntwo\nthree\nfour\n")
+    git(repo, "add", "a.md")
+    git(repo, "commit", "-qm", "x")
+    path.write_bytes(b"one\n++ new\nthree\nfour\nfive\n")
+    git(repo, "add", "a.md")
+    path.write_bytes(b"not staged\n")
+    here = Path.cwd()
+    try:
+        os.chdir(repo)
+        assert lint.staged("a.md") == ("one\n++ new\nthree\nfour\nfive\n", {2, 5})
+        with pytest.raises(lint.CannotCheck, match="git cat-file failed"):
+            lint.staged("missing.md")
+    finally:
+        os.chdir(here)
+
+
+@pytest.mark.needs_vale
+def test_staged_mode_from_a_subfolder(repo):
+    (repo / "docs").mkdir()
+    (repo / "docs" / "a.md").write_bytes(b"Old!\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "x")
+    (repo / "docs" / "a.md").write_bytes(b"Old!\n\nNew!\n")
+    git(repo, "add", ".")
+    code, out, _ = run("--staged", "a.md", cwd=repo / "docs")
+    assert code == 1
+    assert out.splitlines() == ["a.md:3: ShipText.Exclamation PROSE-38: no exclamation marks."]
+
+
+# The command.
+
+
+@pytest.mark.needs_vale
+def test_a_clean_run_says_what_it_read():
+    code, out, err = run("--stdin", stdin=b"A plain line.\n")
+    assert (code, out) == (0, "")
+    assert "read 1 line(s), skipped 0" in err
+
+
+@pytest.mark.needs_vale
+def test_findings_name_the_file_and_line(tmp_path):
+    path = tmp_path / "d.md"
+    path.write_text("Fine.\n\nBad!\n", encoding="utf-8")
+    code, out, _ = run(str(path))
+    assert code == 1
+    assert out.strip() == f"{path}:3: ShipText.Exclamation PROSE-38: no exclamation marks."
+
+
+@pytest.mark.needs_vale
+def test_a_commit_message_trailer_is_read(tmp_path):
+    path = tmp_path / "msg"
+    path.write_text("Fix it\n\nCo-authored-by: Claude <a@example.com>\n# note!\n", encoding="utf-8")
+    code, out, _ = run("--commit-msg", str(path))
+    assert code == 1
+    assert "msg:3: ShipText.Attribution" in out and "Exclamation" not in out
+
+
+@pytest.mark.needs_vale
+def test_an_unclosed_fence_is_not_a_pass_and_findings_before_it_win():
+    code, _, err = run("--stdin", stdin=b"Fine.\n\n```\nno!\n")
+    assert code == 2 and "never closes" in err
+    assert run("--stdin", stdin=b"Bad!\n\n```\nno!\n")[0] == 1
+
+
+@pytest.mark.parametrize("args", [(), ("--stdin", "x.md"), ("missing.md",)])
+def test_bad_input_is_exit_2(args, tmp_path):
+    code, out, err = run(*args, stdin=b"", cwd=tmp_path)
+    assert (code, out) == (2, "")
+    assert err.startswith("CANNOT CHECK: ")
+
+
+def test_a_file_that_is_not_utf8_is_exit_2(tmp_path):
+    (tmp_path / "a.md").write_bytes(b"\xff\xfe")
+    code, _, err = run("a.md", cwd=tmp_path)
+    assert code == 2 and "not UTF-8" in err
+
+
+# Vale missing, old or broken.
+
+
+def fake_vale(monkeypatch, *, version="vale version 3.26.0", code=0, out="{}", err="boom"):
+    calls = []
+
+    def raw(value):
+        return value if isinstance(value, bytes) else value.encode()
+
+    def runner(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        if "--version" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, raw(version), b"")
+        return subprocess.CompletedProcess(cmd, code, raw(out), raw(err))
+
+    monkeypatch.setattr(lint, "_run", runner)
+    monkeypatch.setattr(lint.os, "access", lambda *_: True)
+    monkeypatch.setattr(lint.os.path, "isfile", lambda _: True)
+    monkeypatch.setenv("PATH", str(Path.cwd()))
+    return calls
+
+
+def test_no_vale_is_exit_2_and_says_how_to_get_it(tmp_path):
+    env = os.environ | {"PATH": str(tmp_path)}
+    code, _, err = run("--stdin", stdin=b"x\n", env=env)
+    assert code == 2 and "https://vale.sh/docs/install" in err
+
+
+def test_a_vale_in_the_current_folder_is_never_run(tmp_path, monkeypatch):
+    (tmp_path / ("vale.exe" if os.name == "nt" else "vale")).write_text("x")
+    (tmp_path / ("vale.exe" if os.name == "nt" else "vale")).chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(["", "."]))
+    with pytest.raises(lint.CannotCheck, match="not on PATH"):
+        lint.vale_binary()
+
+
+@pytest.mark.parametrize("said", ["vale version 3.25.9", "vale version dev", ""])
+def test_an_old_or_unknown_vale_cannot_check(monkeypatch, said):
+    fake_vale(monkeypatch, version=said)
+    with pytest.raises(lint.CannotCheck, match=r"needs Vale 3\.26\.0"):
+        lint.lint_text("x\n")
+
+
+@pytest.mark.parametrize("said", ["vale version 3.26.0", "vale version 3.100.0", "v4.0.0"])
+def test_the_tested_vale_or_a_later_one_is_used(monkeypatch, said):
+    fake_vale(monkeypatch, version=said)
+    assert lint.lint_text("x\n").alerts == []
+
+
+@pytest.mark.parametrize(
+    ("code", "out", "why"),
+    [
+        (2, "{}", "exited 2: boom"),
+        (1, "{}", "reported nothing"),
+        (0, "", "can't be read"),
+        (0, "[]", "can't be read"),
+        (0, '{"a": [], "b": []}', "can't be read"),
+        (1, '{"a": [{"Line": 1}]}', "can't be read"),
+    ],
+)
+def test_a_vale_that_fails_is_never_clean(monkeypatch, code, out, why):
+    fake_vale(monkeypatch, code=code, out=out)
+    with pytest.raises(lint.CannotCheck, match=why):
+        lint.lint_text("x\n")
+
+
+def test_alerts_are_sorted_by_line():
+    found = [{"Line": n, "Check": "ShipText.X", "Message": "m"} for n in (3, 1)]
+    assert [a.line for a in lint.parse(json.dumps({"stdin.md": found}))] == [1, 3]
+
+
+def test_vale_reads_this_kits_config_and_no_other(monkeypatch):
+    monkeypatch.setenv("VALE_STYLES_PATH", "elsewhere")
+    calls = fake_vale(monkeypatch)
+    lint.lint_text("x\n")
+    cmd, kwargs = calls[-1]
+    assert "--no-global" in cmd and f"--config={lint.CONFIG.as_posix()}" in cmd
+    assert "VALE_STYLES_PATH" not in kwargs["env"]
+
+
+def test_nothing_to_read_still_needs_vale(monkeypatch):
+    calls = fake_vale(monkeypatch)
+    result = lint.lint_text("```\nx\n```\n")
+    assert (result.alerts, result.read) == ([], 0)
+    assert len(calls) == 1
+    fake_vale(monkeypatch, version="old")
+    with pytest.raises(lint.CannotCheck):
+        lint.lint_text("")
+
+
+# What Vale is asked, and what each failure says.
+
+
+def test_vale_is_found_asked_its_version_and_run_with_the_whole_call(monkeypatch):
+    monkeypatch.setenv("VALE_STYLES_PATH", "elsewhere")
+    calls = fake_vale(monkeypatch)
+    binary = os.path.join(Path.cwd(), "vale.exe" if os.name == "nt" else "vale")
+    assert lint.lint_text("One line.\n").alerts == []
+    (version_cmd, version_kwargs), (cmd, kwargs) = calls
+    assert (version_cmd, version_kwargs) == ([binary, "--version"], {})
+    assert cmd == [
+        binary,
+        "--no-global",
+        f"--config={lint.CONFIG.as_posix()}",
+        "--ext=.md",
+        "--output=JSON",
+        "--no-wrap",
+    ]
+    assert kwargs["input"] == b"One line.\n"
+    assert kwargs["timeout"] == 60
+    assert kwargs["env"] == {k: v for k, v in os.environ.items() if not k.startswith("VALE_")}
+
+
+def test_the_placeholder_is_a_no_break_space():
+    assert lint.PLACEHOLDER == "\u00a0"
+
+
+def test_the_config_is_this_kits_vale_ini():
+    assert Path(lint.__file__).resolve().parent.parent / "vale" / ".vale.ini" == lint.CONFIG
+    assert lint.CONFIG.is_file()
+
+
+@pytest.mark.parametrize(("os_name", "name"), [("nt", "vale.exe"), ("posix", "vale")])
+def test_vale_is_looked_for_by_the_name_the_platform_uses(monkeypatch, os_name, name):
+    fake_vale(monkeypatch)
+    folder = str(Path.cwd())
+    monkeypatch.setattr(lint.os, "name", os_name)
+    assert lint.vale_binary() == os.path.join(folder, name)
+
+
+def test_no_vale_says_so_in_full(monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.vale_binary()
+    assert str(caught.value) == "Vale is not on PATH. Install it: https://vale.sh/docs/install"
+
+
+def test_an_old_vale_says_what_it_said_and_what_is_needed(monkeypatch):
+    fake_vale(monkeypatch, version="vale version 3.25.9")
+    binary = os.path.join(Path.cwd(), "vale.exe" if os.name == "nt" else "vale")
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.vale_binary()
+    assert str(caught.value) == (
+        f"{binary} says 'vale version 3.25.9'. This style needs Vale 3.26.0 or later."
+    )
+
+
+def test_bytes_that_are_not_utf8_are_read_with_a_replacement_character(monkeypatch):
+    fake_vale(monkeypatch, version=b"\xffvale version 3.26.0")
+    assert lint.vale_binary()
+    out = b'{"a": [{"Line": 1, "Check": "ShipText.X", "Message": "\xff"}]}'
+    fake_vale(monkeypatch, out=out)
+    assert [a.message for a in lint.lint_text("x\n").alerts] == ["\ufffd"]
+
+
+def test_a_failed_vale_says_its_exit_code_and_what_it_printed_cut_at_400(monkeypatch):
+    fake_vale(monkeypatch, code=2, err="e" * 500)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("x\n")
+    assert str(caught.value) == "Vale exited 2: " + "e" * 400
+    fake_vale(monkeypatch, code=2, err=b"bad \xff", out="")
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("x\n")
+    assert str(caught.value) == "Vale exited 2: bad \ufffd"
+    fake_vale(monkeypatch, code=2, err="", out="only on stdout")
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("x\n")
+    assert str(caught.value) == "Vale exited 2: only on stdout"
+
+
+def test_a_vale_that_exits_1_with_no_alerts_says_so(monkeypatch):
+    fake_vale(monkeypatch, code=1)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("x\n")
+    assert str(caught.value) == "Vale exited 1 but reported nothing"
+
+
+@pytest.mark.parametrize(
+    ("out", "why"),
+    [
+        ("z" * 300, "Expecting value: line 1 column 1 (char 0)"),
+        ('{"a": [], "b": []}', "not one text's alerts"),
+        ("[]", "not one text's alerts"),
+        ('{"a": [{"Line": 1}]}', "'Check'"),
+    ],
+)
+def test_output_that_cannot_be_read_says_why_and_shows_the_first_200_characters(out, why):
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.parse(out)
+    assert str(caught.value) == f"Vale's output can't be read ({why}): {out[:200]!r}"
+
+
+def test_a_command_that_cannot_start_says_which(monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise OSError("nope")
+
+    monkeypatch.setattr(lint.subprocess, "run", broken)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint._run(["tool", "first", "second"])
+    assert str(caught.value) == "could not run tool: nope"
+
+
+def test_a_failed_git_says_which_file_and_command_and_what_git_said(monkeypatch):
+    def failed(cmd, **_kwargs):
+        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: bad \xff")
+
+    monkeypatch.setattr(lint, "_run", failed)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint._git("a.md", "cat-file", "blob")
+    assert str(caught.value) == "a.md: git cat-file failed: fatal: bad \ufffd"
+
+
+def test_text_that_is_not_utf8_says_which_file_and_why(tmp_path):
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint._decode(b"\xff", "a.md")
+    assert str(caught.value) == (
+        "a.md is not UTF-8: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+    )
+    missing = tmp_path / "missing.md"
+    try:
+        missing.read_bytes()
+    except OSError as exc:
+        said = str(exc)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.read_file(str(missing))
+    assert str(caught.value) == f"can't read {missing}: {said}"
+
+
+# The command, with Vale faked.
+
+
+def feed_stdin(monkeypatch, data):
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
+
+
+def test_stdin_is_named_in_what_the_command_says(monkeypatch, capsys):
+    fake_vale(monkeypatch)
+    feed_stdin(monkeypatch, b"A line.\n")
+    assert lint.main(["--stdin"]) == 0
+    assert capsys.readouterr().err == "<stdin>: read 1 line(s), skipped 0 as fenced code\n"
+    feed_stdin(monkeypatch, b"\xff")
+    assert lint.main(["--stdin"]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("CANNOT CHECK: <stdin> is not UTF-8: ")
+
+
+def test_an_unclosed_fence_is_said_in_full(monkeypatch, capsys):
+    fake_vale(monkeypatch)
+    feed_stdin(monkeypatch, b"```\nno!\n")
+    assert lint.main(["--stdin"]) == 2
+    assert capsys.readouterr().err == (
+        "<stdin>: read 0 line(s), skipped 2 as fenced code\n"
+        "CANNOT CHECK: <stdin> opens a code fence that never closes, so nothing after it "
+        "was read\n"
+    )
+
+
+def test_no_input_says_what_to_give(capsys):
+    assert lint.main([]) == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: give either file paths or --stdin\n"
+
+
+def test_a_finding_with_a_character_the_console_cannot_print_is_still_printed(monkeypatch):
+    alert = {"Line": 1, "Check": "ShipText.X", "Message": "caf\u00e9"}
+    fake_vale(monkeypatch, code=1, out=json.dumps({"a": [alert]}))
+    feed_stdin(monkeypatch, b"A line.\n")
+    out, err = io.BytesIO(), io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(out, encoding="ascii", newline="\n"))
+    monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(err, encoding="ascii", newline="\n"))
+    assert lint.main(["--stdin"]) == 1
+    sys.stdout.flush()
+    assert out.getvalue() == b"<stdin>:1: ShipText.X caf?\n"
+
+
+def test_the_help_says_what_each_option_does(capsys):
+    with pytest.raises(SystemExit) as caught:
+        lint.main(["--help"])
+    assert caught.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    assert re.search(r"\]\s+Check text against the ship-text Vale style\.\s+positional", text)
+    for said in (
+        "paths files to check",
+        "--staged only the lines the commit adds",
+        "--commit-msg each path is a commit message",
+        "--stdin read the text from stdin",
+    ):
+        assert said in text
+
+
+def import_from_elsewhere(tmp_path, script):
+    """Load `script` by its path from a folder holding a decoy of the module it imports."""
+    for decoy in ("fences.py", "lint.py"):
+        (tmp_path / decoy).write_text("raise ImportError('the wrong module')\n")
+    code = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('loaded', {str(script)!r})\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "print(type(module.main).__name__)\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONSAFEPATH"}
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True
+    )
+    return done.returncode, done.stdout.strip(), done.stderr
+
+
+def test_the_script_finds_its_own_fences_module_from_any_folder(tmp_path):
+    assert import_from_elsewhere(tmp_path, SCRIPT)[:2] == (0, "function")
