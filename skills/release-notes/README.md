@@ -12,7 +12,7 @@ Write release notes and CHANGELOG entries as one short line per change, each wit
 ## The shape
 
 1. A lead of at most four sentences: what this release is.
-2. An upgrade note, only when the same run can now give a different result. Say what moves, bound how far, and say what to compare against ("compare 0.1.8 scores with 0.1.8 scores").
+2. An upgrade note, only when the same run can now give a different result or stop working. Say what changes and what the reader does about it. For a result that moves, bound how far, and say what to compare against ("compare 0.1.8 scores with 0.1.8 scores").
 3. The changes, one line each: what changed, then the PR link, then credit for an outside contributor by @handle.
 4. A link that compares this tag with the previous one.
 
