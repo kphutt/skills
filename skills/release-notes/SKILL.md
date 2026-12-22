@@ -6,7 +6,7 @@ license: MIT
 
 Prepare the text and stop. Do not create or edit a release.
 
-1. A lead of at most four sentences. 2. An upgrade note only when the same run can now give a different result or stop working. 3. One line per change: what changed, PR link, @handle for an outside contributor. 4. A compare link to the previous tag.
+1. A lead of at most four sentences. 2. An upgrade note only when the same run can now give a different result or stop working; say what changes and what the reader does about it. 3. One line per change: what changed, PR link, @handle for an outside contributor. 4. A compare link to the previous tag.
 
 Copy the format of the newest `CHANGELOG.md` entry: grouped (Keep a Changelog headings, in order) or flat (bullets starting Added, Changed, Fixed). Never mix them. Put flags and output strings in code font. No backstory, superlatives or invented thanks. Leave out empty sections.
 

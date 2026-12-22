@@ -72,6 +72,7 @@ These can be checked by a script before the notes go out: every merged PR since 
 
 - Keep a Changelog 1.1.0, for the grouped headings and their order: https://keepachangelog.com/en/1.1.0/
 - Semantic Versioning: https://semver.org/spec/v2.0.0.html
+- "Demystifying Software Release Note Issues on GitHub" (Wu and others), for upgrade notes that cover breaking changes and say what to do: https://arxiv.org/abs/2203.15592
 - Examples of one line per change with a PR link: uv (https://github.com/astral-sh/uv/blob/main/CHANGELOG.md), and cargo-mutants (https://mutants.rs/changelog.html).
 - A public CHANGELOG in this format: [gdmutant CHANGELOG](https://github.com/kphutt/gdmutant/blob/main/CHANGELOG.md).
 - Maintainer decisions: the short version, without backstory, on every release note and CHANGELOG entry (2026-11-14); outside contributors credited by @handle (2026-11-14); a draft that explained every change and caveat was rejected as too long, and a version cut for length rather than purpose dropped new flags.
