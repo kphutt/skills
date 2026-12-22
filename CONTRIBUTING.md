@@ -27,6 +27,12 @@ One check refuses a commit made with a personal email address, because the addre
 git config user.email "ID+USERNAME@users.noreply.github.com"
 ```
 
+The commit check also reads a list of private terms from the file that `PUBLIC_READINESS_WORDS` names, and refuses a commit while that variable is unset. A contributor has no such list, so set it to `none` in the shell you commit from. That skips only the private-terms check, and every other check still runs:
+
+```
+export PUBLIC_READINESS_WORDS=none
+```
+
 CI runs the same checks on your pull request, except the ones that read the commit being made, and also scans the whole history for secrets.
 
 ## Write the pull request
