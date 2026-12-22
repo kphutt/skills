@@ -45,7 +45,7 @@ Goal: the same facts in far fewer words. Run it on each new or much-changed page
 Return it to the caller. Write it to a file only when asked, and never inside the audited repo.
 
 1. **What was done:** one line per item, with full PR URLs.
-2. **Findings, worst first:** confirmed or plausible, what is wrong, where (`file:line` or PR), the evidence, and a fix. End with one "Checked and clean" line naming what passed.
+2. **Findings, worst first:** confirmed or plausible, what is wrong, what it costs (who is misled or what breaks), where (`file:line` or PR), the evidence, and a fix. The cost sets the order. End with one "Checked and clean" line naming what passed.
 3. **Prose and shortening:** the prose items by group, one line each, then the shortening counts.
 4. **Loose ends:** what is still open.
 5. **Not checked, and why** (rule 4).
