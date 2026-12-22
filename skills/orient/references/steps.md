@@ -35,25 +35,26 @@ The order rule, in words: the top In progress row, else the top Ready to build r
 
 ## The marker
 
-A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash, `git rev-parse origin/<default-branch>`: how far you have read what others pushed. Keep the marker in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
+A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash, `git rev-parse origin/<default-branch>`: how far you have read what others pushed. For each file you read that git does not track, ignored or not, it holds the size and modified time, because git cannot say later whether that file changed. Keep the marker in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
 
 - No git: for each file you read, note its size and modified time. A listing command (`ls -l`, or `dir` on Windows) shows both. A content hash is stronger, and a one-line `python -c` can print one.
 - Marker lost (a new session with no notes): this is a first run, not a refresh.
 
 ## Refresh
 
-1. Get the current state. With a remote, run `git fetch` first so you see others' work.
+1. Get the current state. With a remote, run `git fetch` first so you see others' work. Run the commands below from the repo's top folder (`git rev-parse --show-toplevel` prints it). `git diff --name-status` lists paths from there, but `-- <file>` is read from the folder you are in, so from a subfolder the diff would come out empty.
 2. List what changed in the files you read:
    - `git diff --name-status <marker-hash>` shows changes in your copy, committed or not. An added file shows as `A`.
    - `git diff --name-status <remote-hash> origin/<default-branch>` shows what others pushed since you last looked. Use the marker's remote hash here, not its commit hash, which would show your own commits as removed.
    - `git status --short -uall` shows new files git does not track yet, as `??`. Without `-uall`, a new file in a new folder shows only as the folder.
+   - None of these shows a change to a file git does not track, such as an ignored `CLAUDE.local.md` or private notes. For each one you read, compare its size and modified time with the marker's, and read it again if they differ. A new ignored file shows only in a folder listing, so list the folders you looked in again.
 3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog, a notes file or a list of known traps. Ignore the rest. Do not re-read unchanged files.
 4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <remote-hash> origin/<default-branch> -- <file>`. For a new file, read it.
 5. Report one line per change you have not reported before (a pushed change shows up again in the first list once you pull it), for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run. Step 6 still applies.
 6. Check again what lives outside the files, even when no file changed: the hosted tracker, if the project uses one, and whatever the top In progress row waits on. Name the next task again if that or the backlog changed, from the pushed backlog if your copy is behind (see [Look](#look)). Then write a new marker. Its remote hash is now `git rev-parse origin/<default-branch>`, so the next refresh does not list the same pushed changes again.
 7. If the hash is not found (history was rewritten), say so and treat it as a first run.
 
-No git: list the files you read, compare each one's size and modified time with the marker, and read the whole of each file that differs (there is no diff). Say that the comparison is by time and size.
+No git: list the files you read, compare each one's size and modified time with the marker, and read the whole of each file that differs (there is no diff). List the folders you looked in again, to find new files. Say that the comparison is by time and size.
 
 Applies when: you oriented earlier in this session or left a marker. Skip when: you have none.
 

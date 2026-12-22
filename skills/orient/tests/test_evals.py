@@ -185,6 +185,58 @@ def test_a_copy_that_is_behind_gets_its_next_row_from_the_pushed_backlog(tmp_pat
     assert next_row(new) == case["expect"]["next_row"]
 
 
+def test_a_backlog_that_others_added_is_listed_as_new(tmp_path):
+    repo = build({"fixture": "nobacklog"}, tmp_path / "repo")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo), str(clone))
+    (repo / "BACKLOG.md").write_text("a new backlog\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "backlog")
+    git(clone, "fetch", "-q")
+    listed = git(clone, "diff", "--name-status", "HEAD...origin/main")
+    assert listed.split() == ["A", "BACKLOG.md"]
+    assert git(clone, "show", "origin/main:BACKLOG.md") == "a new backlog\n"
+
+
+def test_listed_paths_give_a_diff_only_from_the_top_folder(tmp_path):
+    build({"fixture": "features"}, tmp_path / "pkg")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    marker = git(tmp_path, "rev-parse", "HEAD").strip()
+    (tmp_path / "pkg" / "AGENTS.md").write_text("changed\n", encoding="utf-8")
+    pkg = tmp_path / "pkg"
+    path = git(pkg, "diff", "--name-status", marker).split()[1]
+    assert path == "pkg/AGENTS.md"
+    assert git(pkg, "diff", marker, "--", path) == ""
+    top = git(pkg, "rev-parse", "--show-toplevel").strip()
+    assert "+changed" in git(top, "diff", marker, "--", path)
+
+
+@pytest.mark.parametrize("ignored", [True, False])
+def test_git_hides_a_change_to_an_untracked_file_but_its_size_shows_it(tmp_path, ignored):
+    repo = build({"fixture": "features"}, tmp_path / "repo")
+    if ignored:
+        (repo / ".gitignore").write_text("NOTES.local.md\n", encoding="utf-8")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    marker = git(repo, "rev-parse", "HEAD").strip()
+    notes = repo / "NOTES.local.md"
+
+    def seen():
+        return git(repo, "diff", "--name-status", marker) + git(repo, "status", "--short", "-uall")
+
+    notes.write_text("one\n", encoding="utf-8")
+    before, size = seen(), notes.stat().st_size
+    notes.write_text("one, and more\n", encoding="utf-8")
+    assert seen() == before
+    assert notes.stat().st_size != size
+
+
 def test_waiting_case_names_the_row_to_start_meanwhile():
     case = next(c for c in CASES if c["id"] == "in-progress-row-waits")
     text = (EVALS / "fixtures" / case["overlay"] / "BACKLOG.md").read_text(encoding="utf-8")
