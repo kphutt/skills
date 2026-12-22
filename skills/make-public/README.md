@@ -6,13 +6,15 @@ Take a repository from private to public, built from standalone components. Each
 
 ## Why the going-public set is strict
 
-Changing a repository to public publishes its whole history, not just today's files. That covers every commit and its author address, every branch and tag, every pull request and issue with its comments, releases, and the logs of past workflow runs. GitHub's page on changing visibility says anyone can then fork the repository, and that "Actions history and logs will be visible to everyone" ([docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). Once someone has a clone or a fork, a later fix does not reach their copy.
+Changing a repository to public publishes its whole history, not just today's files. That covers every commit and its author address, every branch and tag, every pull request and issue with its comments, releases, and the logs and artifacts of past workflow runs. GitHub's page on changing visibility says anyone can then fork the repository, and that "Actions history and logs will be visible to everyone" ([docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). Downloading a run's artifacts takes only read access ([docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)). Once someone has a clone or a fork, a later fix does not reach their copy.
 
-A normal clone does not hold every ref. GitHub keeps the commits of each pull request under `refs/pull/`, and they stay readable there after a squash merge or a deleted branch. Fetch them before any scan, and `--all` then covers them:
+A normal clone does not hold every ref. GitHub keeps the latest commits of each pull request under `refs/pull/`, and they stay readable there after a squash merge or a deleted branch. Fetch them before any scan, and `--all` then covers them:
 
 ```sh
 git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'
 ```
+
+One gap stays. A commit that a force-push or a history rewrite replaced is on no ref, so no scan finds it, but GitHub can still show it to anyone who has its SHA. If you know of such a commit and its content cannot be made harmless, see [History decision](#history-decision).
 
 So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -51,7 +53,7 @@ Proof that no secret was ever committed, on any ref.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do).
+- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do), or a decision record names the commit of each finding that stays and confirms that its secret was revoked.
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
@@ -60,7 +62,7 @@ No personal address in commit metadata.
 
 - Needs: none.
 - Adds: Nothing in the repo. Fixing a finding on a branch or tag means a history rewrite, which is only possible before the switch. A rewrite does not fix one in a pull request's commits: see [History decision](#history-decision). A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`, or a decision record accepts each listed address. Each author and committer address is a GitHub noreply address or one you chose to publish.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub
@@ -69,7 +71,7 @@ No personal data and no private people's names in files, commit messages or any 
 
 - Needs: none.
 - Adds: A private terms file kept outside the repository (`--words FILE`). People appear only by their public handle.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
 - When to use it: Before any visibility change.
 
 ### Employer-name scrub
@@ -78,7 +80,7 @@ No employer names (past or present) except in places the maintainer chose.
 
 - Needs: none.
 - Adds: Employer names go on the same private terms file as the personal data scrub. The file lives outside the repository.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list, or a decision record names the commit of each finding that stays and says why it is acceptable.
 - When to use it: Before any visibility change. Describe the work, not where it was done.
 
 ### Private path scrub
@@ -87,7 +89,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -96,7 +98,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 - Needs: none.
 - Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`.
-- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`.
+- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
 ### PR and issue text review
@@ -104,8 +106,8 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: none.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs: read them, or delete the runs.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes, the wiki and the logs of every remaining workflow run have been read.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or delete the runs.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes, the wiki and the logs and artifacts of every remaining workflow run have been read.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -113,7 +115,7 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding there cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the pull request references. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)). A rewrite does change your local copies of those commits, so a scan right after it can say clean while GitHub still holds the finding. Run the fetch from [the top of this page](#why-the-going-public-set-is-strict) again before you scan. `git filter-repo` also removes the `origin` remote, so add it back first.
+- Adds: A decision record that states the choice and why. The record names a finding that stays by its commit, not by its text, since the record may be published too. Rewriting is only possible before the switch. A rewrite replaces commits on branches and tags, but GitHub can still show the old ones to anyone who has their SHA. It does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding in either place cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the commits. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)). A rewrite does change your local copies of those commits, so a scan right after it can say clean while GitHub still holds the finding. Run the fetch from [the top of this page](#why-the-going-public-set-is-strict) again before you scan. `git filter-repo` also removes the `origin` remote, so add it back first.
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 
@@ -278,7 +280,7 @@ Before the Visibility switch, a repo needs these components:
 
 Then the Visibility switch, which needs all of them and the maintainer's go-ahead.
 
-A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
+A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite. One that stays in history goes in the decision record.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
@@ -307,7 +309,7 @@ Examples from one maintainer's public repositories:
 
 - A site went public with no license, so nothing in it could legally be reused. The license came later ([kphutt.github.io #38](https://github.com/kphutt/kphutt.github.io/pull/38)).
 - Three manual sweeps each missed a leak. A test that matches the leak pattern found all three ([gdmutant #190](https://github.com/kphutt/gdmutant/pull/190)).
-- `.mailmap` does not change the address GitHub shows, so a personal address in the commits of a branch or tag can only be removed by a history rewrite before the switch. A rewrite does not reach a pull request's commits ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)).
+- `.mailmap` does not change the address GitHub shows, so a personal address in the commits of a branch or tag can only be removed by a history rewrite before the switch. A rewrite does not reach a pull request's commits ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)), and GitHub can still show a replaced commit to anyone who has its SHA.
 - Files that ship in a package go public twice: once on GitHub and once on the package index ([gdmutant #167](https://github.com/kphutt/gdmutant/pull/167)).
 
 ## Sources
