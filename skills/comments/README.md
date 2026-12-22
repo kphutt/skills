@@ -28,7 +28,7 @@ How to write review comments, replies to contributors, and PR descriptions, so t
    1. Where: `file:line` at the PR's current head.
    2. What happens today: what goes wrong now, in one plain sentence. This is the reason for the ask.
    3. What to change: the outcome, not the implementation. Name a fix only when the obvious one has a trap.
-   4. How a test checks it: a test that fails before the change and passes after it. An open question becomes this slot. Where no test applies, as on a docs-only change, name a command and the output it must give after the change.
+   4. How a test checks it: a test that fails before the change and passes after it. For an open question, slot 2 says what you could not settle, and this slot names the test that settles it, which may pass at once. Where no test applies, as on a docs-only change, name a command and the output it must give after the change.
 5. Fill each slot from what you opened before drafting: the code at the head, the tests that exist, and the real output of a run. A slot you can't fill from those is not ready: open what is missing, or drop the ask.
 6. Don't ask for the obvious, such as a rebase.
 7. Post one consolidated comment. Later rounds say what is done and number only what is still open.
