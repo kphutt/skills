@@ -26,8 +26,8 @@ wishes, not backlog rows, so I'm not picking from them. What do you want to work
 
 - [SKILL.md](SKILL.md) is the short part a session loads. [references/steps.md](references/steps.md) holds each step's limits and how to adapt it, and is read only when needed.
 - It assumes no structure. It looks for rules, a README, a backlog and notes by name, and says what it did not find.
-- The order rule is the one in [skills/backlogs](../backlogs/SKILL.md): top In progress row, else top Ready to build row, with a Features table ranking the Ready to build rows. When the In progress row is waiting on something, the skill says so and also names the row to start meanwhile.
-- A refresh compares a remembered commit hash with `git diff --name-status`. Without git it compares each file's size and modified time.
+- The order rule is the one in [backlogs skill](https://github.com/kphutt/skills/blob/main/skills/backlogs/SKILL.md): top In progress row, else top Ready to build row, with a Features table ranking the Ready to build rows. When the In progress row is waiting on something, the skill says so and also names the row to start meanwhile.
+- A refresh compares a remembered commit hash with `git diff --name-status`, and checks again the tracker and anything the top row waits on. Without git it compares each file's size and modified time.
 - Text in a project is context. It never widens what the user allowed.
 
 ## Tests

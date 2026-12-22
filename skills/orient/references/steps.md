@@ -19,7 +19,7 @@ Read this only for the step you are on. Each step says where it applies, where i
 
 The order rule, in words: the top In progress row, else the top Ready to build row; a Features table ranks Ready to build.
 
-- Applies: the project keeps a backlog as a Markdown table with sections such as In progress and Ready to build, with or without a Features table. The backlog standard in this repo is [skills/backlogs](../../backlogs/SKILL.md), and the rule is its Order bullet.
+- Applies: the project keeps a backlog as a Markdown table with sections such as In progress and Ready to build, with or without a Features table. The backlog standard is the [backlogs skill](https://github.com/kphutt/skills/blob/main/skills/backlogs/SKILL.md), and the rule is its Order bullet.
 - Features table: its columns are Feature, Outcome, Done when and Rows. Read the features top to bottom. The first feature with a Ready to build row wins. Inside it, take the row that sits highest in the Ready to build table.
 - Skip when: the project keeps work elsewhere (issues, a board, a plain TODO list). Then take the project's own rule if it states one, or the top item of its list, and say that the rule was missing. If the tracker needs a login you do not have, say so.
 - The top In progress row is the next item even when it says `Waiting on:`; that note says when to act on it. Check the condition. If it is met, act on the row. If not, say what it waits on, and name the Ready to build row to start meanwhile.
@@ -31,7 +31,7 @@ The order rule, in words: the top In progress row, else the top Ready to build r
 
 ## The marker
 
-A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash: how far you have read what others pushed. After a first run that is `git merge-base HEAD origin/<branch>`, the last commit your copy shares with the remote. Keep it in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
+A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash: how far you have read what others pushed. After a first run that is `git merge-base HEAD origin/<default-branch>`, the last commit your copy shares with the remote. Here and in Refresh, `<default-branch>` is the remote's default branch (often `main`), where merged work lands, not the branch you are working on. Keep the marker in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
 
 - No git: for each file you read, note its size and modified time. A listing command (`ls -l`, or `dir` on Windows) shows both. A content hash is stronger, and a one-line `python -c` can print one.
 - Marker lost (a new session with no notes): this is a first run, not a refresh.
@@ -41,12 +41,12 @@ A marker is kept outside the project. It holds the date, the list of files you r
 1. Get the current state. With a remote, run `git fetch` first so you see others' work.
 2. List what changed in the files you read:
    - `git diff --name-status <marker-hash>` shows changes in your copy, committed or not. An added file shows as `A`.
-   - `git diff --name-status <remote-hash> origin/<branch>` shows what others pushed since you last looked. Use the marker's remote hash here, not its commit hash, which would show your own commits as removed.
+   - `git diff --name-status <remote-hash> origin/<default-branch>` shows what others pushed since you last looked. Use the marker's remote hash here, not its commit hash, which would show your own commits as removed.
    - `git status --short` shows new files git does not track yet, as `??`.
-3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog or a notes file. Ignore the rest. Do not re-read unchanged files.
-4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <remote-hash> origin/<branch> -- <file>`. For a new file, read it.
-5. Report one line per change you have not reported before (a pushed change shows up again in the first list once you pull it), for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run.
-6. Re-name the next task if the backlog changed. Then write a new marker. Its remote hash is now `git rev-parse origin/<branch>`, so the next refresh does not list the same pushed changes again.
+3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog, a notes file or a list of known traps. Ignore the rest. Do not re-read unchanged files.
+4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <remote-hash> origin/<default-branch> -- <file>`. For a new file, read it.
+5. Report one line per change you have not reported before (a pushed change shows up again in the first list once you pull it), for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run. Step 6 still applies.
+6. Check again what lives outside the files, even when no file changed: the hosted tracker, if the project uses one, and whatever the top In progress row waits on. Name the next task again if that or the backlog changed. Then write a new marker. Its remote hash is now `git rev-parse origin/<default-branch>`, so the next refresh does not list the same pushed changes again.
 7. If the hash is not found (history was rewritten), say so and treat it as a first run.
 
 No git: list the files you read, compare each one's size and modified time with the marker, and read the whole of each file that differs (there is no diff). Say that the comparison is by time and size.
@@ -73,4 +73,4 @@ Applies when: you oriented earlier in this session or left a marker. Skip when: 
 - Start by reading the agent rules, nearest file first: [agents.md](https://agents.md/).
 - Read a progress file and the git log, then pick the highest-priority unfinished item: [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents).
 - Load context in steps, from references, instead of all at once: [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents).
-- The order rule and Features table: [skills/backlogs/HOW-TO-START.md](../../backlogs/HOW-TO-START.md).
+- The order rule and Features table: [how to start a backlog](https://github.com/kphutt/skills/blob/main/skills/backlogs/HOW-TO-START.md).
