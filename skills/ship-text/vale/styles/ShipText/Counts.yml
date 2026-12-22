@@ -1,0 +1,94 @@
+# PROSE-29 (25 words a sentence, 60 a list item) and PROSE-31 (one code identifier a
+# sentence, two a list item, a list of bare names exempt). One script, because both need the
+# same split into paragraphs, list items and sentences, and Tengo cannot share code between
+# scripts. Vale's own `list` scope silently drops any item that holds inline code or bold, and
+# its `sentence` scope counts headings and table cells, which the playbook leaves out, so the
+# script reads raw text. Fenced code is NOT handled in the script: callers blank it first
+# (`scripts/lint.py`), so one function decides what code is. Each alert carries its own
+# PROSE ID and count in its message.
+extends: script
+message: "PROSE-29 or PROSE-31"
+level: error
+scope: raw
+script: ShipTextCounts.tengo
+tests:
+  - name: a 26-word sentence fires
+    format: md
+    input: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix."
+    want: "1:1:ShipText.Counts:PROSE-29: a sentence of 26 words. The cap is 25. Rewrite it for purpose, never trim words to pass."
+  - name: a wrapped long sentence fires on its first line
+    format: md
+    input: "Intro line.\n\none two three four five six seven eight nine ten\neleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix."
+    want: "3:1:ShipText.Counts:PROSE-29: a sentence of 26 words. The cap is 25. Rewrite it for purpose, never trim words to pass."
+  - name: twenty-five words and dotted names stay quiet
+    format: md
+    input: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree setup.py v0.1.5."
+    absent: "ShipText.Counts"
+  - name: a 24-word release note sentence stays quiet
+    format: md
+    input: "The check that a mutant is still valid GDScript skips position data it never used, so the tool's own work per mutant is faster."
+    absent: "ShipText.Counts"
+  - name: a 43-word run-on still fires
+    format: md
+    input: "Verdicts changed on the bundled corpus across three configurations, 1 of 41 on one file of a sample project, and no survivor anywhere became a timeout, so the upgrade note lists all three figures in one long run that no reader could follow."
+    contains: "PROSE-29: a sentence of 43 words"
+  - name: a long list item fires
+    format: md
+    input: "- a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j k."
+    want: "1:1:ShipText.Counts:PROSE-29: a list item of 61 words. The cap is about 60. Rewrite it for purpose, never trim words to pass."
+  - name: a list item holding code still counts
+    format: md
+    input: "- `x` a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j k."
+    contains: "a list item of 61 words"
+  - name: two identifiers in a sentence fire
+    format: md
+    input: "Call `foo` before `bar` runs."
+    want: "1:1:ShipText.Counts:PROSE-31: 2 code identifiers in one sentence. The cap is 1. Move exact names to a list or table."
+  - name: three identifiers in a list item fire
+    format: md
+    input: "- Call `a` then `b` and finally `c` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: flags in a list item do not count as identifiers
+    format: md
+    input: "- Use `--runner gdunit4` or `--runner gut`, and `--godot` with a path."
+    absent: "ShipText.Counts"
+  - name: flags beside two names in a list item stay quiet
+    format: md
+    input: "- Call `a` before `b`, with `--one` and `--two value` set."
+    absent: "ShipText.Counts"
+  - name: flags do not hide a third name in a list item
+    format: md
+    input: "- Call `a` before `b` and `c`, with `--one` and `--two value` set."
+    want: "1:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item. The cap is 2. Move exact names to a list or table."
+  - name: short flags do not count either
+    format: md
+    input: "- Pass `-v` and `-Q` then `-j 4` to `run` for the next build."
+    absent: "ShipText.Counts"
+  - name: uppercase flags do not count either
+    format: md
+    input: "- Pass `-Q` and `-X` then `-P` to `run` for the next build."
+    absent: "ShipText.Counts"
+  - name: flags do not shrink the plain-word test for a list of names
+    format: md
+    input: "- Run `a`, `b`, `c` with `--x` and `--y` now."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a dash span that is not a flag still counts
+    format: md
+    input: "- Call `-1` before `-` and `x`, with a few plain words after to pass."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a span with a dash inside, not first, still counts
+    format: md
+    input: "- Call `a-b` before `c` and `d` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: flags in a prose sentence still count
+    format: md
+    input: "Pass `--one` before `--two` to start."
+    want: "1:1:ShipText.Counts:PROSE-31: 2 code identifiers in one sentence. The cap is 1. Move exact names to a list or table."
+  - name: a list of names, a heading and a table stay quiet
+    format: md
+    input: "# One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone\n\n- `a`, `b`, `c`\n- `d`\n\n| a cell with `x` and `y` and one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen |\n|---|\n\nOne name, `x`, in a sentence is fine.\n\n- Call `a` then `b`."
+    absent: "ShipText.Counts"
+  - name: an HTML comment stays quiet
+    format: md
+    input: "<!--\nOne two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone.\n-->\n\nShort."
+    absent: "ShipText.Counts"

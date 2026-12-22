@@ -1,0 +1,37 @@
+# PROSE-34. Chat shorthand in public text. The first list came from the Slang rule in Vale's
+# Google style (MIT), and more words were added. The notice is in vale/LICENSE-Google.
+extends: existence
+message: "PROSE-34: '%s' is chat shorthand. Write it out or cut it."
+level: error
+ignorecase: true
+tokens:
+  - for real
+  - imo
+  - imho
+  - fwiw
+  - tbh
+  - tl;dr
+  - ymmv
+  - rtfm
+  - afaik
+  - afaict
+  - iirc
+  - btw
+  - lol
+  - gonna
+  - wanna
+  - kinda
+  - sorta
+tests:
+  - name: fires
+    format: md
+    input: "For real, pick your runner."
+    want: "1:1:ShipText.Slang:PROSE-34: 'For real' is chat shorthand. Write it out or cut it."
+  - name: imo fires
+    format: md
+    input: "The flag should go, imo."
+    contains: "ShipText.Slang"
+  - name: plain words stay quiet
+    format: md
+    input: "Pick the runner that fits the suite."
+    absent: "ShipText.Slang"

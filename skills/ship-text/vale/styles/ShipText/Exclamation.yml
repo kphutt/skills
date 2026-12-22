@@ -1,0 +1,17 @@
+# PROSE-38. Adapted from the Exclamation rule in Vale's Google style (MIT). The notice is in
+# vale/LICENSE-Google.
+extends: existence
+message: "PROSE-38: no exclamation marks."
+level: error
+nonword: true
+tokens:
+  - '!'
+tests:
+  - name: fires
+    format: md
+    input: "It works!"
+    want: "1:9:ShipText.Exclamation:PROSE-38: no exclamation marks."
+  - name: code stays quiet
+    format: md
+    input: "Use `a != b` here."
+    absent: "ShipText.Exclamation"

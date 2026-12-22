@@ -1,0 +1,24 @@
+# PROSE-21. No deadlines or timelines.
+extends: existence
+message: "PROSE-21: '%s' sets a deadline. Drop the date."
+level: error
+nonword: true
+tokens:
+  - '(?i)\bwithin (?:\d+|a|one|two|three|four|five|six|seven|ten|a few|the next) (?:business )?(?:days?|weeks?|months?)\b'
+  - '(?i)\bby (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|eod|eow|next week|(?:the )?end of (?:the )?(?:day|week|month))\b'
+  - '(?i)\bby (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d'
+  - '\bby \d{4}-\d{2}-\d{2}\b'
+  - '\bASAP\b'
+tests:
+  - name: within two days fires
+    format: md
+    input: "I'll look within two days."
+    want: "1:11:ShipText.Deadlines:PROSE-21: 'within two days' sets a deadline. Drop the date."
+  - name: by a date fires
+    format: md
+    input: "Merge it by 2026-11-20 please."
+    contains: "ShipText.Deadlines"
+  - name: a timeout fact stays quiet
+    format: md
+    input: "A worker that answers within 5 seconds is kept. Sorted by name."
+    absent: "ShipText.Deadlines"

@@ -1,0 +1,31 @@
+# PROSE-22.
+extends: existence
+message: "PROSE-22: '%s' is banned. Use a full stop, comma, colon or parentheses."
+level: error
+nonword: true
+tokens:
+  - ';'
+  - '—'
+  - '–'
+  - '(?<=\s)--(?=\s)'
+tests:
+  - name: semicolon fires
+    format: md
+    input: "One clause; another."
+    want: "1:11:ShipText.Punctuation:PROSE-22: ';' is banned. Use a full stop, comma, colon or parentheses."
+  - name: em dash fires
+    format: md
+    input: "A fact — and a second."
+    contains: "ShipText.Punctuation"
+  - name: en dash fires
+    format: md
+    input: "Pages 1–4 changed."
+    contains: "ShipText.Punctuation"
+  - name: spaced double hyphen fires
+    format: md
+    input: "It runs -- then stops."
+    contains: "ShipText.Punctuation"
+  - name: code, a flag and a URL stay quiet
+    format: md
+    input: "Run `a; b` with --dry-run, see https://example.com/a;b for more."
+    absent: "ShipText.Punctuation"

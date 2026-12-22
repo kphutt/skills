@@ -1,0 +1,24 @@
+# The ShipText Vale style
+
+These rules check the countable part of [the playbook](../references/playbook.md). Each rule file under `styles/ShipText/` names the playbook rule it checks and holds its own test cases.
+
+`scripts/lint.py` runs them, and it's the way to use them. It blanks fenced code first, so your quoted output is never flagged. Vale run directly on these files does read fenced code in some rules.
+
+## Change a rule
+
+1. Edit the rule file, and the matching entry in the playbook.
+2. Add a case to its `tests:` list: one text the rule must flag, or one it must leave alone.
+3. From this folder, run `vale test --coverage styles/ShipText`. It must exit 0.
+
+To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini`. This kit's own tests expect every rule to be on.
+
+## Credit
+
+Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](https://github.com/vale-cli/Google), copyright Joseph Kato, under the MIT License. Its notice is in [LICENSE-Google](LICENSE-Google).
+
+## Known limits
+
+- The rules are for English.
+- They match words and marks, never meaning. `BareAdjectives` and `Claims` know a short list of phrases each.
+- `Leaks` finds common private home paths, and `scripts/lint.py` never shows it fenced code. It doesn't look for names, email addresses, secrets or tracker IDs. Its file says how to add your tracker's key.
+- Tested with Vale 3.26.0. The wrapper refuses an older one.

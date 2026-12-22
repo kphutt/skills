@@ -1,0 +1,25 @@
+# PROSE-33. A hedge is weaker than the fact it hides.
+extends: existence
+message: "PROSE-33: '%s' hedges. State the fact and its condition."
+level: error
+ignorecase: true
+tokens:
+  - (?:may|might|could) potentially
+  - potentially
+  - possibly
+  - arguably
+  - somewhat
+  - perhaps
+  - it seems
+  - it appears that
+  - to some extent
+  - more or less
+tests:
+  - name: fires
+    format: md
+    input: "This may potentially affect some runs."
+    want: "1:6:ShipText.Hedges:PROSE-33: 'may potentially' hedges. State the fact and its condition."
+  - name: a plain condition stays quiet
+    format: md
+    input: "Only runs with timeouts are affected."
+    absent: "ShipText.Hedges"

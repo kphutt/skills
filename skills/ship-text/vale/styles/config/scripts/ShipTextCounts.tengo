@@ -1,0 +1,122 @@
+// PROSE-29 and PROSE-31 for ShipText.Counts. See that rule's comment for why this is a script.
+//
+// `scope` is the raw text. The caller has already blanked fenced code (scripts/lint.py),
+// so this splits the rest into blocks: a paragraph is a run of non-blank lines, and a list item
+// starts at a list marker and runs to the next marker or blank line. Headings, table rows,
+// blockquotes, rules and HTML comments end a block and are not counted.
+text := import("text")
+
+SENT_CAP := 25
+ITEM_CAP := 60
+SENT_CODE_CAP := 1
+ITEM_CODE_CAP := 2
+
+// A word may hold inner dots, so "setup.py" and "v0.1.5" are one word each.
+WORD := `[\p{L}\p{N}](?:[\p{L}\p{N}'’_-]|\.[\p{L}\p{N}])*`
+CODE := `\x60[^\x60\n]+\x60`
+// A code span that opens with one or two dashes and a letter: a flag, with or without its value.
+FLAG := `^\x60--?[A-Za-z]`
+// A sentence ends at . ! or ? followed by space or the end. "setup.py" and "0.1.5" do not end one.
+SENT := `(?:[^.!?]|[.!?]+[^\s.!?])+[.!?]*`
+ITEM := `^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`
+SKIP := `^[ \t]{0,3}(?:#|\||>|<!--|[-*_=][ \t]*[-*_=][ \t]*[-*_=])`
+
+find := func(pat, s) {
+  m := text.re_find(pat, s, -1)
+  if is_undefined(m) { return [] }
+  return m
+}
+
+// Replace every match of `pat` with the same number of "#" bytes, so offsets stay put and the
+// masked text holds no word characters.
+mask := func(s, pat) {
+  out := ""
+  last := 0
+  for m in find(pat, s) {
+    out += s[last:m[0].begin] + text.repeat("#", m[0].end - m[0].begin)
+    last = m[0].end
+  }
+  return out + s[last:]
+}
+
+matches := []
+blocks := []
+cur := undefined
+in_comment := false
+
+for l in find(`(?m)^.*$`, scope) {
+  line := l[0].text
+  if in_comment {
+    if text.contains(line, "-->") { in_comment = false }
+    continue
+  }
+  if text.trim_space(line) == "" || text.re_match(SKIP, line) {
+    if !is_undefined(cur) { blocks = append(blocks, cur) }
+    cur = undefined
+    if text.re_match(`^[ \t]*<!--`, line) && !text.contains(line, "-->") { in_comment = true }
+    continue
+  }
+  if text.re_match(ITEM, line) {
+    if !is_undefined(cur) { blocks = append(blocks, cur) }
+    cur = {kind: "item", begin: l[0].begin, end: l[0].end}
+    continue
+  }
+  if is_undefined(cur) {
+    cur = {kind: "para", begin: l[0].begin, end: l[0].end}
+  } else {
+    cur.end = l[0].end
+  }
+}
+if !is_undefined(cur) { blocks = append(blocks, cur) }
+
+for b in blocks {
+  raw := scope[b.begin:b.end]
+  codes := find(CODE, raw)
+  masked := mask(raw, CODE)
+  masked = mask(masked, `\]\([^)\s]*\)`)
+  masked = mask(masked, `<[^>\n]*>`)
+  masked = mask(masked, `https?://\S+`)
+  if b.kind == "item" { masked = mask(masked, ITEM) }
+
+  for s in find(SENT, masked) {
+    st := s[0]
+    n := len(find(WORD, st.text))
+    if n == 0 { continue }
+    lead := find(`[^\s#]`, st.text)[0][0].begin
+    begin := b.begin + st.begin + lead
+    end := b.begin + st.end
+    if n > SENT_CAP {
+      matches = append(matches, {begin: begin, end: end,
+        message: "PROSE-29: a sentence of " + string(n) + " words. The cap is 25. Rewrite it for purpose, never trim words to pass."})
+    }
+    if b.kind == "para" {
+      c := 0
+      for m in codes {
+        if m[0].begin >= st.begin && m[0].begin < st.end { c += 1 }
+      }
+      if c > SENT_CODE_CAP {
+        matches = append(matches, {begin: begin, end: end,
+          message: "PROSE-31: " + string(c) + " code identifiers in one sentence. The cap is 1. Move exact names to a list or table."})
+      }
+    }
+  }
+
+  if b.kind == "item" {
+    n := len(find(WORD, masked))
+    if n > ITEM_CAP {
+      matches = append(matches, {begin: b.begin, end: b.end,
+        message: "PROSE-29: a list item of " + string(n) + " words. The cap is about 60. Rewrite it for purpose, never trim words to pass."})
+    }
+    // A flag span (`--flag value`, which starts with a dash) is a command-line argument, not
+    // an identifier, so it does not count. A list of exact names is exempt: an item with fewer
+    // plain words than names is one.
+    names := 0
+    for m in codes {
+      if !text.re_match(FLAG, m[0].text) { names += 1 }
+    }
+    if names > ITEM_CODE_CAP && n >= names {
+      matches = append(matches, {begin: b.begin, end: b.end,
+        message: "PROSE-31: " + string(names) + " code identifiers in one list item. The cap is 2. Move exact names to a list or table."})
+    }
+  }
+}

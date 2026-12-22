@@ -1,0 +1,21 @@
+# PROSE-23. Markdown and HTML bold both reach Vale's `strong` scope.
+extends: existence
+message: "PROSE-23: bold '%s'. Use a heading or a list for structure."
+level: error
+scope: strong
+nonword: true
+tokens:
+  - '.+'
+tests:
+  - name: markdown bold fires
+    format: md
+    input: "**New:** a flag."
+    want: "1:3:ShipText.Bold:PROSE-23: bold 'New:'. Use a heading or a list for structure."
+  - name: html bold fires
+    format: md
+    input: "A <b>loud</b> word."
+    contains: "ShipText.Bold"
+  - name: a lone asterisk and code stay quiet
+    format: md
+    input: "Globs like *.py and `**kwargs` are fine."
+    absent: "ShipText.Bold"

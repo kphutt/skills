@@ -1,0 +1,29 @@
+# PROSE-40. No AI attribution. Raw scope, because a trailer line and a footer link are exactly
+# the text Markdown would otherwise reshape.
+extends: existence
+message: "PROSE-40: '%s' is AI attribution. Remove it."
+level: error
+scope: raw
+nonword: true
+tokens:
+  - '(?im)^[ \t]*Co-authored-by:[^\n]*(?:claude|anthropic|copilot|chatgpt|openai|gemini|codex)'
+  - '(?m)^[ \t]*Co-authored-by:[^\n]*\bAI\b'
+  - '(?im)^[ \t]*Claude-Session:'
+  - '(?i)generated (?:with|by) \[?(?:claude|chatgpt|copilot|gemini|codex|an? ai\b)'
+tests:
+  - name: a trailer fires
+    format: md
+    input: "fix: a thing\n\nCo-authored-by: Claude <noreply@anthropic.com>\n"
+    contains: "ShipText.Attribution"
+  - name: a session trailer fires
+    format: md
+    input: "fix: a thing\n\nClaude-Session: https://example.com/s/1\n"
+    contains: "ShipText.Attribution"
+  - name: a footer fires
+    format: md
+    input: "Body.\n\nGenerated with [Claude Code](https://example.com)\n"
+    contains: "ShipText.Attribution"
+  - name: a human co-author stays quiet
+    format: md
+    input: "fix: a thing\n\nCo-authored-by: Ada Lovelace <ada@example.com>\n"
+    absent: "ShipText.Attribution"

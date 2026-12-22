@@ -1,0 +1,52 @@
+# PROSE-15, the countable part. A tripwire, not proof: it catches the narrow shapes that showed
+# up and says nothing about the rest.
+#
+# The `than` family exempts comparisons to the project's own past or present ("than before",
+# "than it is") and to "the truth", which is ground truth, so a score "better than the truth"
+# reports a measurement error. Every exemption is a hole in the rule, so add one only for a
+# false positive you saw. The product-noun guard on "the only", "no other" and "first"
+# keeps "the only file touched" and "run the first test to see" quiet.
+extends: existence
+message: "PROSE-15: '%s' reads as a claim. Cut it, don't narrow it. A clean run is not proof."
+level: error
+nonword: true
+tokens:
+  - '(?i)\bno\s+(?:other|competing|competitor)\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b'
+  - '(?i)\bthe only\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b'
+  - '(?i)\bunlike\s+(?:any|every|most|other|all)\b'
+  - '(?i)\bfirst\s+(?:to\b|(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b)'
+  - '(?i)\b(?:better|faster|safer|simpler|easier|cheaper|more accurate|more reliable)\s+than\s+(?!before\b|previously\b|earlier\b|it was\b|it is\b|it did\b|it does\b|it used\b|they are\b|the previous\b|the old\b|the older\b|the prior\b|the last\b|the former\b|the truth\b|in \d|v?\d)'
+  - '(?i)\b(?:best(?!\s+effort)|fastest|easiest|simplest|most powerful|most advanced|world.?class|cutting.edge|state of the art|blazing(?:ly)?\s+fast|lightning.fast|revolutionary|unparalleled|unmatched|industry.leading|game.chang\w+)\b'
+tests:
+  - name: the only tool fires
+    format: md
+    input: "The only mutation tester that confirms a timeout."
+    want: "1:1:ShipText.Claims:PROSE-15: 'The only mutation tester' reads as a claim. Cut it, don't narrow it. A clean run is not proof."
+  - name: a comparison to another tool fires
+    format: md
+    input: "Faster than ExampleTool on the same corpus."
+    contains: "ShipText.Claims"
+  - name: a superlative fires
+    format: md
+    input: "The fastest way in."
+    contains: "ShipText.Claims"
+  - name: first to fires
+    format: md
+    input: "The first tool to do it."
+    contains: "ShipText.Claims"
+  - name: no other fires
+    format: md
+    input: "No other mutation tester confirms a timeout."
+    contains: "ShipText.Claims"
+  - name: the project's own past stays quiet
+    format: md
+    input: "Faster than before, and better than it is when the suite needs data."
+    absent: "ShipText.Claims"
+  - name: ordinary sentences stay quiet
+    format: md
+    input: "uv.lock is the only file touched. Run the first test to see the output. Best effort only."
+    absent: "ShipText.Claims"
+  - name: ground truth stays quiet
+    format: md
+    input: "A score better than the truth is a measurement error."
+    absent: "ShipText.Claims"
