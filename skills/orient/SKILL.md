@@ -27,7 +27,7 @@ Report: what the project provides, what it lacks, the next task with its ID and 
 
 ## Refresh
 
-Read only what changed since the marker. `git diff --name-status <marker-hash>` lists what changed in your copy, edits not yet committed included. To see what others pushed, run `git fetch` and add `origin/<branch>` to the command. Keep the files you read before, plus any new file that is a rules file, a backlog or a notes file, and ignore the rest. With no git, compare each file's size and modified time with the marker's. Read the diff of each changed file with the same command that listed it, name each change in one line, then write a new marker. Steps, commands and the no-git fallback: [references/steps.md](references/steps.md#refresh).
+Read only what changed since the marker. `git diff --name-status <marker-hash>` lists what changed in your copy, edits not yet committed included, and `git status --short` lists new files git does not track yet. To see what others pushed, run `git fetch`, then `git diff --name-status <marker-hash>...origin/<branch>` (three dots, so your own commits are left out). Keep the files you read before, plus any new file that is a rules file, a backlog or a notes file, and ignore the rest. With no git, compare each file's size and modified time with the marker's. Read the diff of each changed file with the same end points that listed it, name each change in one line, then write a new marker. Steps, commands and the no-git fallback: [references/steps.md](references/steps.md#refresh).
 
 ## Habits that save tokens
 

@@ -41,10 +41,10 @@ A marker is three things kept outside the project: the date, the commit hash, an
 1. Get the current state. With a remote, run `git fetch` first so you see others' work.
 2. List what changed in the files you read:
    - `git diff --name-status <marker-hash>` shows changes in your copy, committed or not. An added file shows as `A`.
-   - `git diff --name-status <marker-hash> origin/<branch>` shows what others pushed and you have not pulled.
+   - `git diff --name-status <marker-hash>...origin/<branch>` (three dots) shows what others pushed and you have not pulled. The three dots leave out your own commits; with a space instead, those would show as removed.
    - `git status --short` shows new files git does not track yet, as `??`.
 3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog or a notes file. Ignore the rest. Do not re-read unchanged files.
-4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <marker-hash> origin/<branch> -- <file>`. For a new file, read it.
+4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <marker-hash>...origin/<branch> -- <file>`. For a new file, read it.
 5. Report one line per change, for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run.
 6. Re-name the next task if the backlog changed. Then write a new marker.
 7. If the hash is not found (history was rewritten), say so and treat it as a first run.

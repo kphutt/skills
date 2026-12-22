@@ -45,6 +45,6 @@ Result on 2026-12-22, with Claude Sonnet and none of the author's settings loade
 | No backlog: says so and asks, instead of choosing a task itself | 0 of 4 | 4 of 4 |
 | Refresh: compares with its first read and opens only what changed, instead of going through the files again | 0 of 4 | 4 of 4 |
 
-On the refresh, all four listed the changes with one git command and then read the diffs. All eight sessions, with and without the skill, named the main changes. The waiting-row and refresh cases with the skill ran on its final wording. The other two cases ran before a last edit to the steps for a waiting row, a split backlog and pushed changes.
+On the refresh, all four listed the changes with one git command and then read the diffs. All eight sessions, with and without the skill, named the main changes. Small edits to the wording followed the runs: the first and third rows ran before the steps for a waiting row and a split backlog were written, and all of them before the final command for changes others pushed. The sample has no remote, so the trials do not cover that command; the tests do.
 
 The skill did not improve the choice of row on these samples, and it cost more, because the agent reads the skill too: about $0.06 against $0.04 for a first run, and $0.10 against $0.07 for a refresh. The sample project has five short files. Whether the refresh pays that back on a large project was not measured.

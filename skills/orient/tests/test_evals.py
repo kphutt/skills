@@ -117,9 +117,15 @@ def test_refresh_commands_see_uncommitted_and_pushed_changes(tmp_path):
     git(repo, "init", "-q", "-b", "main")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "base")
-    marker = git(repo, "rev-parse", "HEAD").strip()
     clone = tmp_path / "clone"
     git(tmp_path, "clone", "-q", str(repo), str(clone))
+
+    # The session's own commit comes before the marker, and nobody else has pushed yet.
+    git(clone, "checkout", "-q", "-b", "mine")
+    (clone / "src" / "feed.py").write_text("# my own change\n", encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "mine")
+    marker = git(clone, "rev-parse", "HEAD").strip()
+    assert git(clone, "diff", "--name-status", f"{marker}...origin/main") == ""
 
     (clone / "AGENTS.md").write_text("an edit not yet committed\n", encoding="utf-8")
     assert git(clone, "diff", "--name-status", marker).split() == ["M", "AGENTS.md"]
@@ -129,9 +135,14 @@ def test_refresh_commands_see_uncommitted_and_pushed_changes(tmp_path):
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "change")
     git(clone, "fetch", "-q")
-    listed = git(clone, "diff", "--name-status", marker, "origin/main")
+    listed = git(clone, "diff", "--name-status", f"{marker}...origin/main")
     assert "A\tdocs/release-checklist.md" in listed
-    assert "unittest discover" in git(clone, "diff", marker, "origin/main", "--", "AGENTS.md")
+    pushed = git(clone, "diff", f"{marker}...origin/main", "--", "AGENTS.md")
+    assert "unittest discover" in pushed
+    assert "my own change" not in git(clone, "diff", f"{marker}...origin/main")
+
+    (clone / "NOTES.md").write_text("new\n", encoding="utf-8")
+    assert "?? NOTES.md" in git(clone, "status", "--short")
 
 
 def test_waiting_case_names_the_row_to_start_meanwhile():
