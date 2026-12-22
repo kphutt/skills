@@ -259,6 +259,40 @@ def test_git_misreads_an_edit_older_than_the_marker_but_its_size_does_not(tmp_pa
     assert rules.stat().st_size != size
 
 
+def test_a_push_to_a_file_with_uncommitted_edits_shows_only_in_the_pushed_list(tmp_path):
+    repo = build({"fixture": "features"}, tmp_path / "repo")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo), str(clone))
+    mine = clone / "AGENTS.md"
+    mine.write_bytes(mine.read_bytes() + b"my own line\n")
+    remote = git(clone, "rev-parse", "origin/main").strip()
+    before = mine.stat()
+
+    theirs = repo / "AGENTS.md"
+    theirs.write_bytes(theirs.read_bytes() + b"Never push to main.\n")
+    git(repo, "commit", "-q", "-am", "rule")
+    git(clone, "fetch", "-q")
+    after = mine.stat()
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    assert git(clone, "diff", "--name-status", remote, "origin/main").split() == ["M", "AGENTS.md"]
+    pushed = git(clone, "diff", remote, "origin/main", "--", "AGENTS.md")
+    assert "+Never push to main." in pushed
+    assert "my own line" not in pushed
+
+
+def test_a_staged_new_file_shows_as_added_not_modified(tmp_path):
+    repo = build({"fixture": "features"}, tmp_path / "repo")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    (repo / "docs" / "notes.md").write_text("new\n", encoding="utf-8")
+    git(repo, "add", ".")
+    assert git(repo, "status", "--short").split() == ["A", "docs/notes.md"]
+
+
 def test_git_does_not_list_a_new_ignored_rules_file(tmp_path):
     repo = build({"fixture": "features"}, tmp_path / "repo")
     (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
