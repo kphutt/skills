@@ -104,17 +104,20 @@ def git(*args: str) -> tuple[int, str]:
 
 
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
-    """Return the private term patterns, or None when the variable is `none`."""
+    """Return the private term patterns, or None when the variable is `none` in any case."""
     if ENV not in os.environ:
         raise GateError(
             f"{ENV} is unset, so the private terms cannot be checked. Point it at the terms"
             f" file, or set it to {OPT_OUT} to commit without that check"
         )
     name = os.environ[ENV].strip()
-    if name == OPT_OUT:
+    if name.lower() == OPT_OUT:
         return None
     if not name:
-        raise GateError(f"{ENV} is set but empty. Unset it, or point it at the terms file")
+        raise GateError(
+            f"{ENV} is set but empty. Point it at the terms file, or set it to {OPT_OUT}"
+            " to commit without that check"
+        )
     # Never echo the path: it is a private local path itself.
     try:
         path = Path(name).expanduser().resolve()

@@ -101,6 +101,24 @@ class CommitGateTest(unittest.TestCase):
         code, err = self.gate("staged")
         self.assertEqual(code, 2)
         self.assertIn("set but empty", err)
+        self.assertNotIn("Unset it", err)
+        self.assertIn(
+            "Point it at the terms file, or set it to none to commit without that check", err
+        )
+
+    def test_empty_variable_never_passes(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = ""
+        self.stage("Nothing private here.\n")
+        self.assertEqual(self.gate("staged")[0], 2)
+
+    def test_none_in_any_case_skips_the_terms_check(self) -> None:
+        for spelling in ("NONE", "None", " none "):
+            with self.subTest(spelling=spelling):
+                self.env["PUBLIC_READINESS_WORDS"] = spelling
+                self.stage("Built at Zanzibar Widgets.\n")
+                code, err = self.gate("staged")
+                self.assertEqual(code, 0)
+                self.assertIn("private terms not checked", err)
 
     def test_refuses_a_missing_terms_file_without_naming_it(self) -> None:
         missing = Path(self.tmp.name) / "secret-place" / "gone.txt"
