@@ -60,7 +60,7 @@ either test framework.
 ## PR descriptions
 
 - Open with a one-sentence TL;DR in plain words: what was wrong, and that it is fixed.
-- Then at most one short technical line: exact names, and any step to run after merge. A block the repository asks of every PR, such as its template's sections, a release-note record or a closing trailer, comes after that line and does not count toward it.
+- Then at most one short technical line: exact names, and any step to run after merge. A block the repository's rules ask for in this PR, such as its template's sections, a release-note record or a closing trailer, does not count toward that line. It comes after the line unless the repository's rule places it elsewhere.
 - No backstory that retells the TL;DR.
 
 ## Checking a draft
@@ -69,6 +69,7 @@ Before it goes out, check that each slot of each ask matches the code you opened
 
 ## Sources
 
-- Maintainer decisions: the review comment shape, every finding an ask, no obvious asks, each ask with where, what and why (2026-11-09), made four slots in order: where as file:line, what happens today, what to change, how a test checks it (2026-12-22); every claim proven by data or a trusted record, and the standing OK for replies that pass every check (2026-11-11); never hand a contributor upkeep we caused, never nudge their schedule, refer to them by @handle (2026-11-14); all text written as if public (2026-11-11); PR bodies open with a plain TL;DR and every PR claim is proven (2026-11-12 and 2026-11-21); no superiority claims and no naming rival products (2026-07-25, clarified 2026-11-11); no employer names outside named places (2026-11-14); a first reply within 48 hours and a closing reply on every report (2026-11-10).
+- Maintainer decisions: the review comment shape, every finding an ask, no obvious asks, each ask with where, what and why (2026-11-09), made four slots in order: where as file:line, what happens today, what to change, how a test checks it (2026-12-22); every claim proven by data or a trusted record, and the standing OK for replies that pass every check (2026-11-11); never hand a contributor upkeep we caused, never nudge their schedule, refer to them by @handle (2026-11-14); all text written as if public (2026-11-11); PR bodies open with a plain TL;DR and every PR claim is proven (2026-11-12 and 2026-11-21); no superiority claims and no naming rival products (2026-07-25, clarified 2026-11-11); no employer names outside named places (2026-11-14); blocks the repository asks for do not count toward the one technical line (2026-12-22); a first reply within 48 hours and a closing reply on every report (2026-11-10).
+- Google's engineering practices, writing good change descriptions: https://google.github.io/eng-practices/review/developer/cl-descriptions.html
 - CHAOSS, time to first response: https://chaoss.community/kb/metric-time-to-first-response/
 - Open Source Guides, best practices for maintainers: https://opensource.guide/best-practices/
