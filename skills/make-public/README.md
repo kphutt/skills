@@ -317,7 +317,7 @@ Examples from one maintainer's public repositories:
 - A site went public with no license, so nothing in it could legally be reused. The license came later ([kphutt.github.io #38](https://github.com/kphutt/kphutt.github.io/pull/38)).
 - Three manual sweeps each missed a leak. A test that matches the leak pattern found all three.
 - `.mailmap` does not change the address GitHub shows, so a personal address in the commits of a branch or tag can only be removed by a history rewrite before the switch. A rewrite does not reach a pull request's commits, and GitHub can still show a replaced commit to anyone who has its SHA.
-- Files that ship in a package go public twice: once on GitHub and once on the package index ([gdmutant #167](https://github.com/kphutt/gdmutant/pull/167)).
+- Files that ship in a package go public twice: once on GitHub and once on the package index.
 
 ## Sources
 
