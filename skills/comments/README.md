@@ -60,7 +60,7 @@ either test framework.
 ## PR descriptions
 
 - Open with a one-sentence TL;DR in plain words: what was wrong, and that it is fixed.
-- Then at most one short technical line: exact names, and any step to run after merge.
+- Then at most one short technical line: exact names, and any step to run after merge. A block the repository asks of every PR, such as its template's sections, a release-note record or a closing trailer, comes after that line and does not count toward it.
 - No backstory that retells the TL;DR.
 
 ## Checking a draft
