@@ -13,6 +13,11 @@ from check_frontmatter import check, main
 GOOD = "name: kit\ndescription: Does a thing. Use when asked.\nlicense: MIT\n"
 
 
+@pytest.fixture(autouse=True)
+def no_folder_is_waiting(monkeypatch):
+    monkeypatch.setattr(check_frontmatter, "NOT_YET", ())
+
+
 @pytest.fixture
 def skills(tmp_path):
     def build(front=GOOD, name="kit", file="SKILL.md"):
@@ -32,6 +37,7 @@ def skills(tmp_path):
         'metadata:\n  version: "0.1.0"\n  author: someone\n',
         "compatibility: Requires git\n",
         "allowed-tools: Read Bash(git:*)\n",
+        'compatibility: "Git --- any version."\n',
     ],
 )
 def test_what_the_spec_allows_passes(skills, extra):
@@ -72,6 +78,30 @@ def test_the_reference_library_finds_what_breaks_the_spec(skills, front, says):
 )
 def test_the_types_the_reference_library_lets_through_are_findings(skills, extra, says):
     assert check(skills(GOOD + extra)) == [f"kit: SKILL.md: {says}"]
+
+
+@pytest.mark.parametrize(
+    ("after", "says"),
+    [
+        ("Use --- when asked.\nversion: x\n", "Unexpected fields in frontmatter: version."),
+        (f"Use --- it.\ncompatibility: {'x' * 501}\n", "exceeds 500 character limit"),
+        (f"Use --- {'x' * 1024}\n", "exceeds 1024 character limit"),
+    ],
+)
+def test_dashes_inside_a_value_hide_nothing_after_them(skills, after, says):
+    (finding,) = check(skills(f"name: kit\ndescription: {after}"))
+    assert says in finding
+
+
+@pytest.mark.parametrize("name", [" kit ", "\uff4bit"])
+def test_a_name_that_only_looks_like_the_folders_is_a_finding(skills, name):
+    assert check(skills(GOOD.replace("kit", f'"{name}"'))) == [
+        f"kit: SKILL.md: name must be exactly the folder's name, found {name!r}"
+    ]
+
+
+def test_a_field_whose_name_is_not_text_is_a_finding(skills):
+    assert check(skills(GOOD + "1: x\n")) == ["kit: SKILL.md: a field's name must be text, found 1"]
 
 
 def test_every_wrong_value_is_named(skills):
@@ -115,6 +145,13 @@ def test_a_folder_on_the_list_that_has_a_skill_is_a_finding(skills, monkeypatch)
     ]
 
 
+def test_a_name_on_the_list_with_no_folder_is_a_finding(skills, monkeypatch):
+    monkeypatch.setattr(check_frontmatter, "NOT_YET", ("gone",))
+    assert check(skills()) == [
+        "gone: it has no folder, so take it off NOT_YET in check_frontmatter.py"
+    ]
+
+
 def test_every_folder_is_checked_in_order(skills):
     skills(None, "b")
     root = skills(None, "a")
@@ -134,11 +171,17 @@ def test_main_prints_the_findings_and_exits_1(skills, monkeypatch, capsys):
     assert capsys.readouterr().out == "a: SKILL.md is missing\nb: SKILL.md is missing\n"
 
 
-def test_the_script_exits_0_and_names_the_folders_without_a_skill(skills, monkeypatch, capsys):
+def test_the_script_exits_0_and_names_the_folders_without_a_skill(
+    skills, tmp_path, monkeypatch, capsys
+):
+    for name in ("one", "two", "ship-text"):
+        skills(None, name)
     monkeypatch.setattr(sys, "argv", ["check_frontmatter.py", str(skills())])
-    monkeypatch.setattr(check_frontmatter, "NOT_YET", ("one", "two"))
+    monkeypatch.setattr(check_frontmatter, "NOT_YET", ("one", "two", "ship-text"))
     assert main() == 0
-    assert capsys.readouterr().out == "all clean; no skill yet in: one, two\n"
+    assert capsys.readouterr().out == "all clean; no skill yet in: one, two, ship-text\n"
+    for name in ("one", "two"):
+        (tmp_path / "skills" / name).rmdir()
     with pytest.raises(SystemExit) as stop:
         runpy.run_path(check_frontmatter.__file__, run_name="__main__")
     assert stop.value.code == 0

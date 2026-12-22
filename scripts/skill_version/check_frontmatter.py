@@ -4,13 +4,19 @@ Run from the repo's root:
 
     python scripts/skill_version/check_frontmatter.py skills
 
-The checker is skills-ref, the spec's own reference library, pinned in .pre-commit-config.yaml.
-It checks which fields are there, the name and the lengths. It does not check the type of
-every value, so this script adds that: `metadata` maps text to text, and every other field is
-text that is not empty.
+The rules come from skills-ref, the spec's own reference library, pinned in
+.pre-commit-config.yaml. It checks which fields are there, the name and the lengths. This script
+adds what it leaves out:
+
+- The type of every value: `metadata` maps text to text, and every other field is text that is
+  not empty.
+- A name that is exactly the folder's. The library trims and normalizes both before it compares.
+- Reading the file. The library ends the frontmatter at the first `---` it finds, even one inside
+  a value, and never sees the fields after it.
 
 It prints one line per finding and exits 1, or exits 0 when there is none. A folder with no
-SKILL.md is a finding, except the ones in NOT_YET, which the output names.
+SKILL.md is a finding, except the ones in NOT_YET, which the output names. So is a name in NOT_YET
+that has no folder.
 The standard and its pinned version: docs/designs/skill-frontmatter.md.
 """
 
@@ -21,7 +27,7 @@ import sys
 from pathlib import Path
 
 from skill_version import Unreadable, frontmatter, read
-from skills_ref import validate
+from skills_ref.validator import validate_metadata
 
 # Folders that hold a backlog but no skill yet. One that gains a SKILL.md must leave this list.
 NOT_YET = ("ship-text",)
@@ -31,7 +37,9 @@ def wrong_types(data: dict) -> list[str]:
     """The values that are not the type the spec gives their field."""
     findings = []
     for field, value in data.items():
-        if field == "metadata":
+        if not isinstance(field, str):
+            findings.append(f"a field's name must be text, found {field!r}")
+        elif field == "metadata":
             if not isinstance(value, dict):
                 findings.append("metadata must be a set of keys")
                 continue
@@ -52,10 +60,14 @@ def check_folder(folder: Path) -> list[str]:
             return [] if folder.name in NOT_YET else ["SKILL.md is missing"]
         if folder.name in NOT_YET:
             return ["it has a SKILL.md now, so take it off NOT_YET in check_frontmatter.py"]
-        findings = wrong_types(frontmatter(text))
+        data = frontmatter(text)
     except Unreadable as e:
         return [f"SKILL.md: {e}"]
-    return [f"SKILL.md: {finding}" for finding in findings + validate(folder)]
+    # The library fails on some wrong types, so it runs only once every type is right.
+    findings = wrong_types(data) or validate_metadata(data, folder)
+    if not findings and data["name"] != folder.name:
+        findings = [f"name must be exactly the folder's name, found {data['name']!r}"]
+    return [f"SKILL.md: {finding}" for finding in findings]
 
 
 def check(skills: Path) -> list[str]:
@@ -63,7 +75,11 @@ def check(skills: Path) -> list[str]:
     folders = sorted(p for p in skills.iterdir() if p.is_dir()) if skills.is_dir() else []
     if not folders:
         return [f"{skills.name}: no skill folders found"]
-    return [f"{folder.name}: {line}" for folder in folders for line in check_folder(folder)]
+    findings = [f"{folder.name}: {line}" for folder in folders for line in check_folder(folder)]
+    gone = [name for name in NOT_YET if name not in {folder.name for folder in folders}]
+    return findings + [
+        f"{name}: it has no folder, so take it off NOT_YET in check_frontmatter.py" for name in gone
+    ]
 
 
 def main() -> int:

@@ -66,7 +66,7 @@ repos:
         language: python
         additional_dependencies:
           # skills-ref is the spec's own checker. It needs strictyaml, click and python-dateutil,
-          # and that last one needs tzdata on Windows. PyYAML is for skill_version.py.
+          # and that last one needs tzdata. PyYAML is for skill_version.py.
           - skills-ref==0.1.1
           - strictyaml==1.7.3
           - click==8.5.1

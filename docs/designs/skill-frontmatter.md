@@ -10,14 +10,19 @@ One rule here is stricter: a field that is present must not be empty.
 
 ## How it is checked
 
-[scripts/skill_version/check_frontmatter.py](../../scripts/skill_version/check_frontmatter.py) runs on every commit and in CI. For each folder under `skills/` it runs [skills-ref](https://pypi.org/project/skills-ref/0.1.1/) 0.1.1, the checker the specification names. That version lets a value of the wrong type through, such as a `metadata.version` of `1.0` without quotes, so the script checks the types itself.
+[scripts/skill_version/check_frontmatter.py](../../scripts/skill_version/check_frontmatter.py) runs on every commit and in CI. For each folder under `skills/` it applies the rules of [skills-ref](https://pypi.org/project/skills-ref/0.1.1/) 0.1.1, the checker the specification names. That version misses three things, so the script does them itself:
 
-A folder with no `SKILL.md` fails, unless the script lists it as a skill still being moved in. A listed folder that has a `SKILL.md` fails too, so the list can't go stale.
+- **Types.** It accepts a value of the wrong type, such as a `metadata.version` of `1.0` without quotes.
+- **The exact name.** It trims and normalizes the name before it compares it with the folder's.
+- **Reading the file.** It ends the frontmatter at the first `---`, even one inside a value, and never sees the fields after it.
+
+A folder with no `SKILL.md` fails, unless the script lists it as a skill still being moved in. A listed folder that has a `SKILL.md` fails too, and so does a listed name with no folder, so the list can't go stale.
 
 ## Known limits
 
 - Fields that only one tool reads, such as Claude Code's `disable-model-invocation`, fail. The specification does not have them.
 - The authors of skills-ref call it a demonstration, not for production use. Here it checks our own files and never runs for a user.
+- The `skills-ref` command itself still refuses a valid file with `---` inside a value. This check accepts it.
 - Nothing announces a change to the specification. Moving to a newer commit is a manual step.
 
 ## Done when
