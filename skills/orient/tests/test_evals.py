@@ -1,0 +1,110 @@
+"""Tests for the orient skill's eval cases.
+
+The cases live in `evals/cases.json`, with sample projects under `evals/fixtures/`.
+These tests check that each case is well formed, that its expected answer is what the order
+rule gives for its fixture, and that the refresh step's git commands list the changes the
+case expects. A fresh agent given only the skill and a fixture is the trial; the README says
+how it ran.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+EVALS = Path(__file__).resolve().parent.parent / "evals"
+CASES = json.loads((EVALS / "cases.json").read_text(encoding="utf-8"))
+
+
+def tables(text):
+    """Map each `## Section` to its table rows, each row a list of cell texts."""
+    out, section = {}, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+            out[section] = []
+        elif section and line.startswith("|"):
+            out[section].append([c.strip() for c in line.strip().strip("|").split("|")])
+    for rows in out.values():
+        del rows[:2]  # header and separator
+    return out
+
+
+def next_row(backlog):
+    """The order rule: top In progress row, else the Features table's first feature that has
+    a Ready to build row, then that feature's topmost one. No feature table: the top row."""
+    t = tables(backlog)
+    for row in t.get("In progress", []):
+        if re.fullmatch(r"[A-Z]{2,3}-\d+", row[0]):
+            return row[0]
+    ready = [r[0] for r in t.get("Ready to build", [])]
+    for feature in t.get("Features", []):
+        ids = [i.strip() for i in feature[3].split(",")]
+        for rid in ready:
+            if rid in ids:
+                return rid
+    return ready[0] if ready else None
+
+
+def build(case, dest):
+    shutil.copytree(EVALS / "fixtures" / case["fixture"], dest)
+    return dest
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
+def test_case_is_well_formed(case):
+    assert (EVALS / "fixtures" / case["fixture"]).is_dir()
+    if "overlay" in case:
+        assert (EVALS / "fixtures" / case["overlay"]).is_dir()
+    assert "<dir>" in case["prompt"]
+    assert case["expect"]
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if "next_row" in c["expect"]], ids=lambda c: c["id"])
+def test_expected_row_follows_the_order_rule(case):
+    base = (EVALS / "fixtures" / case["fixture"] / "BACKLOG.md").read_text(encoding="utf-8")
+    text = base
+    if "overlay" in case:
+        text = (EVALS / "fixtures" / case["overlay"] / "BACKLOG.md").read_text(encoding="utf-8")
+    assert next_row(text) == case["expect"]["next_row"]
+
+
+def test_position_alone_gives_the_wrong_row():
+    """The features fixture must be a real trap: the top Ready to build row is not the answer."""
+    text = (EVALS / "fixtures" / "features" / "BACKLOG.md").read_text(encoding="utf-8")
+    top = tables(text)["Ready to build"][0][0]
+    assert top != next_row(text)
+
+
+def test_no_backlog_fixture_has_no_backlog_file():
+    names = [p.name.lower() for p in (EVALS / "fixtures" / "nobacklog").rglob("*") if p.is_file()]
+    assert not any("backlog" in n or n in ("todo.md", "roadmap.md") for n in names)
+
+
+def git(cwd, *args):
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd, capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def test_refresh_commands_list_exactly_the_changed_files(tmp_path):
+    case = next(c for c in CASES if c["id"] == "refresh-reads-only-changes")
+    repo = build(case, tmp_path / "repo")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    marker = git(repo, "rev-parse", "HEAD").strip()
+    overlay = EVALS / "fixtures" / case["overlay"]
+    shutil.copytree(overlay, repo, dirs_exist_ok=True)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "change")
+    changed = set(git(repo, "diff", "--name-only", marker, "HEAD").split())
+    assert changed == {
+        "AGENTS.md", "BACKLOG.md", "docs/traps.md", "docs/release-checklist.md", "src/feed.py",
+    }
+    assert set(case["expect"]["changed_read"]) <= changed
+    assert not set(case["expect"]["not_reread"]) & changed
