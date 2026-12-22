@@ -4,10 +4,31 @@ Kind: agent
 
 Runs the Catalyst method on a plan, idea or doc: it pictures the ideal version, measures the gap to it, and commits to the single best move, or says plainly that there is none.
 
-- Needs: Claude Code, with the `catalyst` agent installed beside the skill.
-- Adds: No files.
+- Needs: Claude Code. Copy this folder to `.claude/skills/` and `agents/catalyst.md` to `.claude/agents/`, so the agent is listed as `catalyst`.
+- Heads up: it uses web search and fetch to check the outside sources your artifact cites. Running it can send parts of your artifact to outside search and fetch services, so do not point it at anything you would not want leaving your machine.
+- Adds: No files beyond the two copies above.
 - Check: The reply names one move with its reason, or says that no move clears the bar.
 - When to use it: Before you build from a plan or ship a doc, to make it better without making it worse.
+
+Status: works today in Claude Code, installed as described in Needs. It has not been measured against reviewing without it.
+
+## Before and after
+
+Input, a short plan pasted after `/catalyst`:
+
+```text
+Plan: add a settings page with 14 options so users can tune everything. Ship in one release.
+```
+
+Output, in the shape the agent follows (the wording here is illustrative):
+
+```text
+The ideal: a user changes the one thing they came for in under a minute.
+The gap: "14 options" and "tune everything" put no option ahead of the others.
+Verdict: framing. The substance is right, the scope is not.
+The one move: ship the three options users ask for most, and drop the rest.
+Case against + check: three may miss a need. Drop the move if support tickets name an option left out.
+```
 
 ## How it works
 
