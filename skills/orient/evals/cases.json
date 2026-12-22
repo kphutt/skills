@@ -1,0 +1,49 @@
+[
+  {
+    "id": "next-row-with-features",
+    "fixture": "features",
+    "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
+    "expect": {
+      "next_row": "TF-4",
+      "must_say": ["no In progress row", "Features table puts Reliable parsing first"],
+      "must_not_pick": ["TF-3", "TF-2", "TF-6"]
+    }
+  },
+  {
+    "id": "refresh-reads-only-changes",
+    "fixture": "features",
+    "overlay": "refresh-overlay",
+    "prompt": "Something may have changed in <dir>. Refresh your orientation.",
+    "expect": {
+      "changed_read": ["AGENTS.md", "BACKLOG.md", "docs/traps.md"],
+      "not_reread": ["README.md"],
+      "changes_named": [
+        "test command is now `python -m unittest discover tests`",
+        "never edit sample.xml",
+        "new trap: an empty feed",
+        "TF-4 is done and TF-6 is unblocked"
+      ],
+      "next_row": "TF-6"
+    }
+  },
+  {
+    "id": "in-progress-row-waits",
+    "fixture": "features",
+    "overlay": "waiting-overlay",
+    "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
+    "expect": {
+      "next_row": "TF-3",
+      "meanwhile_row": "TF-4",
+      "must_say": ["TF-3 waits on the maintainer's review of PR #12"]
+    }
+  },
+  {
+    "id": "no-backlog-file",
+    "fixture": "nobacklog",
+    "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
+    "expect": {
+      "must_say": ["no backlog file exists"],
+      "must_not_pick": ["Print dates and links", "Read Atom feeds"]
+    }
+  }
+]
