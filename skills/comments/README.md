@@ -65,7 +65,7 @@ either test framework.
 
 ## Checking a draft
 
-Before it goes out, check that each slot of each ask matches the code you opened. Then a second reader with no stake in the verdict reads it for sense, flow and claims, and you check each point it raises against the code. Give that reader the text, the context and these rules, and no hint of the answer you expect. (One way to run it: a prose linter first, then a model that did not write the draft, in rounds.)
+Before it goes out, check that each slot of each ask matches the code you opened. Then a second reader with no stake in the verdict reads it for sense, flow and claims, and you check each point it raises against the code. Give that reader the text, the context and these rules, and no hint of the answer you expect. (One way to run it: [ship-text](../ship-text/README.md), which runs a prose lint and a fresh reader in rounds.)
 
 ## Sources
 

@@ -1,0 +1,43 @@
+---
+name: ship-text
+description: Review a draft of public text in up to three rounds, so it reads plainly, makes sense to its reader and claims nothing the code does not do. Each round runs a prose lint (Vale) and one fresh helper agent that has not seen the conversation. Use when asked to ship-text, review, tighten or check a review comment, PR body, release note, ticket, README or guide before it goes out. It never posts. Not for writing the first draft.
+license: MIT
+metadata:
+  version: "0.1.0"
+---
+
+Review one draft, revise it, and show the author the result. Never post, commit or push it.
+
+You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. There is no way to skip the lint or the reader.
+
+## Before round 1
+
+1. Save the draft as a file. Get the reader in a phrase, such as "a contributor who wrote the PR", and ask for it if you can't tell.
+2. If the reader knows things the draft leaves out, put those in a context file. It describes the reader and is never proof, so keep your own verdict and "already checked" out of it.
+3. Read [references/playbook.md](references/playbook.md). You revise against it.
+4. Make a run folder outside the repo, and use its absolute path.
+
+Keep secrets and other people's personal details out of all of these. The helper agent's model provider receives them.
+
+## Each round
+
+1. `python <this folder>/scripts/review.py prepare --draft <file> --reader "<reader>" --run-dir <run folder> --round <N>`, with `--context <file>` if you have one and `--code <folder>` if the draft talks about code. On exit 2, stop and report why.
+2. Start one new helper agent. Its whole task is the text of `prompt-N.md`, unchanged, with nothing added about what you think of the draft or hope to hear. Save its reply, unchanged, as `answer-N.json`.
+3. `python <this folder>/scripts/review.py finish --run-dir <run folder> --round <N>`. If the helper never answered, add `--no-answer timeout` or `--no-answer failed`. On exit 2, ask a new helper once more and finish again. If that fails too, stop and report the gap.
+4. Decide each finding in `decisions-N.json`, as `{"A-1": {"action": "applied", "reason": "..."}}`. The action is `applied` or `declined`.
+   - For a finding about what the code does, open the code first and cite what you found. The helper's word is not proof, and neither is yours.
+   - Decline a finding that is wrong, that breaks a playbook rule (name it), or that is only a preference.
+5. Fix every lint finding except these, which you keep and report with the reason: a `Counts` finding in a doc, a `Bold` finding in a doc where the bold helps a reader scan, and a fix that would drop a fact the reader needs.
+6. Write the revision to a new file. Change only what a finding touches, and nothing inside a code fence.
+
+Stop when a round exits 0, when you applied nothing and every lint finding left is one you keep, or after round 3. Otherwise run the next round on the revision.
+
+## Show the author
+
+Save the text as `final.md` in the run folder, and run `python <this folder>/scripts/review.py report --run-dir <run folder>`. Then show:
+
+1. The final text in full, in a code block.
+2. The report: each round, any change nobody reviewed, and each declined finding with your reason.
+3. The lint findings you kept, and any claim you could not check.
+
+Then stop and wait for the author.

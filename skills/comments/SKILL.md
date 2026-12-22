@@ -1,6 +1,6 @@
 ---
 name: comments
-description: Write or check a PR review comment, a reply to an issue or outside contributor, or a PR description, so every claim is proven, every finding is an ask with a reason, and nothing private leaks. Use when drafting any of those. It never posts. Not for running a draft through rounds of lint and outside review.
+description: Write or check a PR review comment, a reply to an issue or outside contributor, or a PR description, so every claim is proven, every finding is an ask with a reason, and nothing private leaks. Use when drafting any of those. It never posts. Not for the review loop of lint and fresh-reader rounds (that is /ship-text).
 license: MIT
 ---
 

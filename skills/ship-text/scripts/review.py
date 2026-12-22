@@ -41,7 +41,7 @@ import lint  # noqa: E402
 MAX_ROUNDS = 3
 MAX_PROMPT_CHARS = 30000  # about 5,000 words a reader. A guess, not measured.
 REVIEWER = "A"
-QUESTIONS = ("person", "first-read", "flow", "claim")
+QUESTIONS = ("plain", "first-read", "flow", "claim")
 FIELDS = {"question", "quote", "problem", "suggestion"}
 ACTIONS = ("applied", "declined")
 
@@ -53,7 +53,7 @@ Below is a draft of text. Its reader is: {reader}
 {context}{code}Answer four questions about the draft. Each answer is a list of findings, and an \
 empty list is a valid answer.
 
-1. person: does any phrase read as if a person did not write it?
+1. plain: is any phrase stiff, padded or vague, where plain words would tell this reader more?
 2. first-read: does any sentence fail to make sense to this reader on first read, or can any \
 sentence, word, number or pronoun be read two ways?
 3. flow: does any sentence fail to follow from the one before it?
