@@ -62,7 +62,7 @@ class CommitGateTest(unittest.TestCase):
         code, err = self.gate("staged")
         self.assertEqual(code, 2)
         self.assertIn("PUBLIC_READINESS_WORDS is unset", err)
-        self.assertIn("set it to none", err)
+        self.assertIn("Point it at the terms file, or set it to none to commit without that check", err)
 
     def test_unset_variable_stops_the_message_check(self) -> None:
         del self.env["PUBLIC_READINESS_WORDS"]
