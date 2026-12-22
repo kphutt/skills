@@ -28,7 +28,7 @@ How to write review comments, replies to contributors, and PR descriptions, so t
    1. Where: `file:line` at the PR's current head.
    2. What happens today: what goes wrong now, in one plain sentence. This is the reason for the ask.
    3. What to change: the outcome, not the implementation. Name a fix only when the obvious one has a trap.
-   4. How a test checks it: a test that fails before the change and passes after it. An open question becomes this slot.
+   4. How a test checks it: a test that fails before the change and passes after it. An open question becomes this slot. Where no test applies, as on a docs-only change, name a command and the output it must give after the change.
 5. Fill each slot from what you opened before drafting: the code at the head, the tests that exist, and the real output of a run. A slot you can't fill from those is not ready: open what is missing, or drop the ask.
 6. Don't ask for the obvious, such as a rebase.
 7. Post one consolidated comment. Later rounds say what is done and number only what is still open.
@@ -46,10 +46,10 @@ either test framework.
 
 1. `runner/bounded_output.py:12`: today `BoundedOutput.of` lives in the runner module, which is
    installed for every user, and only tests call it. Please move it into the test helpers. A test
-   that imports the runner module and finds no `BoundedOutput` there checks it.
-2. `tests/test_flood.py:40`: today the test passes whatever the cap is, because it checks only that
-   the run finished. Please make it assert that the output stops at the cap. A test that sets the cap
-   to 10 bytes and expects at most 10 bytes back checks it.
+   that imports the runner module and finds no `of` on `BoundedOutput` checks it.
+2. `runner/bounded_output.py:30`: today output that hits the cap is cut with no notice, so a reader
+   takes it for the whole output. Please make cut output say that it was cut. A test that floods the
+   output and expects the notice at the end checks it.
 ```
 
 ## Replies to issues and outside contributors
@@ -69,6 +69,6 @@ Before it goes out, check that each slot of each ask matches the code you opened
 
 ## Sources
 
-- Maintainer decisions: the review comment shape, every finding an ask, no obvious asks, each ask with where, what and why (2026-11-09); every claim proven by data or a trusted record, and the standing OK for replies that pass every check (2026-11-11); never hand a contributor upkeep we caused, never nudge their schedule, refer to them by @handle (2026-11-14); all text written as if public (2026-11-11); PR bodies open with a plain TL;DR and every PR claim is proven (2026-11-12 and 2026-11-21); no superiority claims and no naming rival products (2026-07-25, clarified 2026-11-11); no employer names outside named places (2026-11-14); a first reply within 48 hours and a closing reply on every report (2026-11-10).
+- Maintainer decisions: the review comment shape, every finding an ask, no obvious asks, each ask with where, what and why (2026-11-09), made four slots in order: where as file:line, what happens today, what to change, how a test checks it (2026-12-22); every claim proven by data or a trusted record, and the standing OK for replies that pass every check (2026-11-11); never hand a contributor upkeep we caused, never nudge their schedule, refer to them by @handle (2026-11-14); all text written as if public (2026-11-11); PR bodies open with a plain TL;DR and every PR claim is proven (2026-11-12 and 2026-11-21); no superiority claims and no naming rival products (2026-07-25, clarified 2026-11-11); no employer names outside named places (2026-11-14); a first reply within 48 hours and a closing reply on every report (2026-11-10).
 - CHAOSS, time to first response: https://chaoss.community/kb/metric-time-to-first-response/
 - Open Source Guides, best practices for maintainers: https://opensource.guide/best-practices/

@@ -1,10 +1,10 @@
-<!-- Fill every <...>. Delete this comment and any slot with nothing to say. Never post from here. -->
+<!-- Fill every <...>. If you can't fill a slot, open what is missing or drop the whole ask. Delete all HTML comments, this one included. Never post from here. -->
 
 Thanks, @<handle>. <Looks good | Looks great | the plain truth, such as "This does not do its job yet">. <One sentence: what the change now does for users.>
 
 <N> asks before I merge:
 
-1. `<file>:<line>`: <Today: what happens now, from the code or a real run.> Please <what to change, as an outcome>. <A test that ... fails before the change and passes after it.>
+1. `<file>:<line>`: <Today: what happens now, from the code or a real run.> Please <what to change, as an outcome>. <A test that ... fails before the change and passes after it. With no test to run, as on a docs-only change: a command and the output it must give.>
 2. `<file>:<line>`: <Today: ...> Please <...>. <A test that ...>
 
 <!-- One ask: write "One ask before I merge:" and drop the numbers. -->
