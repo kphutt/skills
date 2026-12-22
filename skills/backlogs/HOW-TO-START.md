@@ -269,7 +269,7 @@ A habit that helps: open by restating the goal and your assumptions. Read and ex
 A private repo that will go public often has a going-public checklist and a pile of move notes. Both describe work a public reader can't see, and the checklist names exactly what a scan found. Before the visibility switch:
 
 1. Move the going-public checklist and the move notes to a private place outside the repository.
-2. Archive the finished move and going-public rows with neutral wording, or drop them if they would only make sense with the private notes.
+2. Archive the finished move and going-public rows with neutral wording. A row that would only make sense with the private notes is archived too, with a neutral Item and reason, because its ID stays taken.
 3. Keep only forward work in the open tables.
 4. Run the repo's full-history public-readiness scan. If history is kept, the old checklist stays in history, so the history decision has to accept it, or the checklist never enters the repo in the first place. Keeping it out from the start is the cheaper choice.
 
