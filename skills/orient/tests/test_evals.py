@@ -237,6 +237,41 @@ def test_git_hides_a_change_to_an_untracked_file_but_its_size_shows_it(tmp_path,
     assert notes.stat().st_size != size
 
 
+def test_git_misreads_an_edit_older_than_the_marker_but_its_size_does_not(tmp_path):
+    repo = build({"fixture": "features"}, tmp_path / "repo")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    marker = git(repo, "rev-parse", "HEAD").strip()
+    rules = repo / "AGENTS.md"
+    committed = rules.read_bytes()
+    rules.write_bytes(committed + b"one more rule\n")
+    size = rules.stat().st_size
+
+    # Nothing changed since the marker, yet git lists the file.
+    assert git(repo, "diff", "--name-status", marker).split() == ["M", "AGENTS.md"]
+    assert rules.stat().st_size == size
+
+    # The edit is undone, and git lists nothing.
+    rules.write_bytes(committed)
+    assert git(repo, "diff", "--name-status", marker) == ""
+    assert git(repo, "status", "--short", "-uall") == ""
+    assert rules.stat().st_size != size
+
+
+def test_git_does_not_list_a_new_ignored_rules_file(tmp_path):
+    repo = build({"fixture": "features"}, tmp_path / "repo")
+    (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    marker = git(repo, "rev-parse", "HEAD").strip()
+    (repo / "CLAUDE.local.md").write_text("a new rule\n", encoding="utf-8")
+    assert git(repo, "diff", "--name-status", marker) == ""
+    assert git(repo, "status", "--short", "-uall") == ""
+    assert "CLAUDE.local.md" in [p.name for p in repo.iterdir()]
+
+
 def test_waiting_case_names_the_row_to_start_meanwhile():
     case = next(c for c in CASES if c["id"] == "in-progress-row-waits")
     text = (EVALS / "fixtures" / case["overlay"] / "BACKLOG.md").read_text(encoding="utf-8")
