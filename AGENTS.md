@@ -4,6 +4,10 @@
 
 - A check script must turn every structural assumption into a finding; a missing, renamed or misshapen part must fail, never be skipped.
 
+## Kits
+
+- A kit must work for someone with none of the author's setup, such as a work machine or a friend's: plain tools first, the author's own tools only as named examples, no personal paths, accounts or private data, and each rule says where it applies, where it does not and how to adapt it, with its reason and data.
+
 ## Backlog
 
 The repo keeps several backlogs, each with three files: open work in `<project>-backlog.md`, closed work in `<project>-archive.md`, and facts git can't show in `<project>-notes.md`. The rules are in each backlog's "How this file works" block. The maintainer is @kphutt; our own PRs are the ones @kphutt opens.
