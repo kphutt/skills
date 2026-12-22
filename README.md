@@ -47,7 +47,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 - No skill has been measured against working without it yet. Treat each as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
-- catalyst and precedent dispatch their agents by the names they had in the Claude Code plugin they came from, `kphutt:catalyst` and `kphutt:precedent`. Installed from these folders alone, without that plugin, the dispatch is untested.
+- catalyst and precedent need two copies: the skill folder into `.claude/skills/` and the agent file in its `agents/` folder into `.claude/agents/`. The Quick start above copies only the skill folder. Both dispatch by the bare agent names, tested in Claude Code 2.1.355 only.
 - ship-text, a review loop for public text, is not in the repo yet. Its [release plan](docs/plans/ship-text-v0.1-release.md) is.
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 

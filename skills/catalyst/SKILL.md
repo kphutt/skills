@@ -5,6 +5,8 @@ user-invocable: true
 allowed-tools: [Read, Glob, Grep, Agent]
 argument-hint: "<a plan/idea, a file path, or 'this' for the current context>"
 license: MIT
+metadata:
+  version: "0.1.0"
 ---
 
 Delegate to the catalyst subagent and relay its verdict. This skill only resolves the artifact and
@@ -18,19 +20,20 @@ dispatches — the method itself lives inside `agents/catalyst.md` and runs ther
    - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the
      doc under discussion, the subject of the session). If genuinely ambiguous, ask which artifact
      — otherwise proceed.
-2. **Dispatch**: `Agent(subagent_type="kphutt:catalyst", model: opus, prompt: <the resolved
-   artifact, embedded in full>)`. The plugin-qualified `subagent_type` is deliberate — see Notes.
+2. **Dispatch**: `Agent(subagent_type="catalyst", model: opus, prompt: <the resolved
+   artifact, embedded in full>)`.
 3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
 
 ## Notes
 - This is a thin dispatch wrapper; the agent does the work. Improve the method in
   `agents/catalyst.md`, not here.
-- **This skill's own invocation name is `catalyst` (this frontmatter's `name:` field), and Claude
-  Code namespaces a plugin's skills by the plugin they ship in.** This skill ships in the `kphutt`
-  plugin, so it resolves as `/kphutt:catalyst`: the author's name up front, then the tool.
-- **`subagent_type` is plugin-qualified (`kphutt:catalyst`), not bare (`catalyst`).** Agents are
-  namespaced by the plugin they ship in the same way skills are. Using the bare name risks
-  resolving to a different `catalyst` agent installed from somewhere else on the same machine.
+- **Install.** Copy this folder into `.claude/skills/` and copy `agents/catalyst.md` into
+  `.claude/agents/`, as the README says. Claude Code loads the agent from `.claude/agents/`, not
+  from inside the skill folder, and lists it by its bare name `catalyst`.
+- **`subagent_type` is the bare name (`catalyst`).** The namespaced form `kphutt:catalyst` only
+  exists when the kit comes from a plugin; installed from this repo it fails with "Agent type not
+  found". A different `catalyst` agent installed elsewhere on the same machine could answer to the
+  same name, so keep one copy.
 - **Model: Opus is stated both here and in `agents/catalyst.md`'s frontmatter, deliberately.**
   Resolution order for a dispatched subagent is: per-invocation `model` param (this dispatch) →
   agent frontmatter → main conversation's model. The per-invocation param outranks the frontmatter,
