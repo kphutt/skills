@@ -14,7 +14,9 @@ A normal clone does not hold every ref. GitHub keeps the latest commits of each 
 git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'
 ```
 
-One gap stays. A commit that a force-push or a history rewrite replaced is on no ref, so no scan finds it, but GitHub can still show it to anyone who has its SHA. If you know of such a commit and its content cannot be made harmless, see [History decision](#history-decision).
+Two gaps stay. The first: a commit that a force-push or a history rewrite replaced is on no ref, so no scan finds it, but GitHub can still show it to anyone who has its SHA. If you know of such a commit and its content cannot be made harmless, see [History decision](#history-decision).
+
+The second: the readiness script does not read text that someone added while resolving a merge conflict. Read that text yourself with `git log --all --remerge-diff --merges -p`, which needs git 2.35 or newer.
 
 So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -116,10 +118,10 @@ A recorded choice: keep history as it is, rewrite it, or start a new repository 
 
 - Needs: none.
 - Adds: A decision record that states the choice and why. The record names a finding that stays by its commits, not by its text, since the record may be published too. Only the maintainer accepts a finding, and one in today's files is fixed, not accepted. The exception is an employer name in a place the maintainer chose. Rewriting is only possible before the switch. A rewrite replaces commits on branches and tags, but GitHub can still show the old ones to anyone who has their SHA. It does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding in either place cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the commits. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)). A rewrite does change your local copies of those commits, so a scan right after it can say clean while GitHub still holds the finding. Run the fetch from [the top of this page](#why-the-going-public-set-is-strict) again before you scan. `git filter-repo` also removes the `origin` remote, so add it back first.
-- Before accepting: Read every commit that holds the finding. The readiness script shows only the first one and counts the rest as `(+N more)`. These two commands list them all, from file changes and from commit messages. `TERM` is a regular expression, so put a backslash before special characters. For an address in commit metadata, use `git log --all -i -E --author='TERM' --oneline`, then the same with `--committer`.
+- Before accepting: Read every commit that holds the finding. The readiness script shows only the first one and counts the rest as `(+N more)`. These two commands list them all, from file changes and from commit messages. The first needs git 2.35 or newer for `--remerge-diff`, which adds text typed while resolving a merge conflict. `TERM` is a regular expression, so put a backslash before special characters. For an address in commit metadata, use `git log --no-mailmap --all -i -E --author='TERM' --oneline`, then the same with `--committer`. Without `--no-mailmap`, a `.mailmap` file in the repo can hide the address.
 
   ```sh
-  git log --all -i -G'TERM' --oneline
+  git log --all -i --remerge-diff -s -G'TERM' --oneline
   git log --all -i -E --grep='TERM' --oneline
   ```
 
