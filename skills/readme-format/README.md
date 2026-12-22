@@ -35,12 +35,13 @@ A documentation-only repository may leave out Quick start.
 - Write for a newcomer and an expert at once: plain words, short sentences, every term explained once.
 - Badges are optional and go right after the title, with no heading. Use only badges that show a live fact (CI, version, license).
 - Links inside the repository are relative, so they work in forks and clones.
+- Every link works. Check relative links against the files, and open each outside link before the README ships.
 - The README is public text. No private paths, personal data, internal tracker IDs or internal status.
 - A table of contents is only for a README over about 100 lines.
 
 ## Sources
 
-- Standard Readme specification (section order, the 120-character description, license last): https://github.com/RichardLitt/standard-readme/blob/main/spec.md
+- Standard Readme specification (section order, the 120-character description, license last, no broken links): https://github.com/RichardLitt/standard-readme/blob/main/spec.md
 - GitHub Docs, about READMEs (relative links, where GitHub looks for the file): https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
 - Make a README (the reader's questions a README should answer): https://www.makeareadme.com/
 - Examples of the order in practice, from one maintainer's public repositories: a question-led opening and Known limits near the top ([purnell-maneuver](https://github.com/kphutt/purnell-maneuver)), and What it is, Quick start and a License section last ([gdmutant](https://github.com/kphutt/gdmutant)).
