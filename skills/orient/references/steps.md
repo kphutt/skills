@@ -8,6 +8,10 @@ Read this only for the step you are on. Each step says where it applies, where i
 - Skip when: the user told you exactly which files matter. Read those.
 - Adapt: names differ. `AGENTS.md` and `CLAUDE.md` are two common names for the agent rules. If neither exists, a `CONTRIBUTING` file or the README's "development" section is the next best. In a monorepo, a nested rules file is more specific than the root one, so read both ([AGENTS.md](https://agents.md/), nested files). If you are not in a git repo, the same list works with plain folder listings.
 - Large files: read the headings first, then the section you need.
+- With a remote, your copy may be behind it. Run `git fetch`, then `git diff --name-status HEAD...origin/<default-branch>` (three dots). It lists what others pushed since your copy split off, and leaves out your own commits. `<default-branch>` is the remote's default branch (often `main`), where merged work lands, not the branch you are working on.
+  - Nothing listed: your copy has everything that was pushed.
+  - Something listed: say that your copy is behind. For each listed file you read, and any listed new file that is a rules file, a backlog, a notes file or a list of known traps, read the pushed version too: `git show origin/<default-branch>:<file>`. Name the next task from the pushed backlog. A row in your copy may already be done there.
+  - The fetch fails (no network, no login): say that you could not check whether your copy is behind, and go on.
 
 ## Say what is there and what is not
 
@@ -31,7 +35,7 @@ The order rule, in words: the top In progress row, else the top Ready to build r
 
 ## The marker
 
-A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash: how far you have read what others pushed. After a first run that is `git merge-base HEAD origin/<default-branch>`, the last commit your copy shares with the remote. Here and in Refresh, `<default-branch>` is the remote's default branch (often `main`), where merged work lands, not the branch you are working on. Keep the marker in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
+A marker is kept outside the project. It holds the date, the list of files you read, and the commit hash (`git rev-parse HEAD`). With a remote, it also holds a remote hash, `git rev-parse origin/<default-branch>`: how far you have read what others pushed. Keep the marker in your own memory or notes for the session, or in the file your tool provides for notes. Do not write it into the project unless the user asks.
 
 - No git: for each file you read, note its size and modified time. A listing command (`ls -l`, or `dir` on Windows) shows both. A content hash is stronger, and a one-line `python -c` can print one.
 - Marker lost (a new session with no notes): this is a first run, not a refresh.
@@ -42,11 +46,11 @@ A marker is kept outside the project. It holds the date, the list of files you r
 2. List what changed in the files you read:
    - `git diff --name-status <marker-hash>` shows changes in your copy, committed or not. An added file shows as `A`.
    - `git diff --name-status <remote-hash> origin/<default-branch>` shows what others pushed since you last looked. Use the marker's remote hash here, not its commit hash, which would show your own commits as removed.
-   - `git status --short` shows new files git does not track yet, as `??`.
+   - `git status --short -uall` shows new files git does not track yet, as `??`. Without `-uall`, a new file in a new folder shows only as the folder.
 3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog, a notes file or a list of known traps. Ignore the rest. Do not re-read unchanged files.
 4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <remote-hash> origin/<default-branch> -- <file>`. For a new file, read it.
 5. Report one line per change you have not reported before (a pushed change shows up again in the first list once you pull it), for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run. Step 6 still applies.
-6. Check again what lives outside the files, even when no file changed: the hosted tracker, if the project uses one, and whatever the top In progress row waits on. Name the next task again if that or the backlog changed. Then write a new marker. Its remote hash is now `git rev-parse origin/<default-branch>`, so the next refresh does not list the same pushed changes again.
+6. Check again what lives outside the files, even when no file changed: the hosted tracker, if the project uses one, and whatever the top In progress row waits on. Name the next task again if that or the backlog changed, from the pushed backlog if your copy is behind (see [Look](#look)). Then write a new marker. Its remote hash is now `git rev-parse origin/<default-branch>`, so the next refresh does not list the same pushed changes again.
 7. If the hash is not found (history was rewritten), say so and treat it as a first run.
 
 No git: list the files you read, compare each one's size and modified time with the marker, and read the whole of each file that differs (there is no diff). Say that the comparison is by time and size.

@@ -125,7 +125,7 @@ def test_refresh_commands_see_uncommitted_and_pushed_changes(tmp_path):
     (clone / "src" / "feed.py").write_text("# my own change\n", encoding="utf-8")
     git(clone, "commit", "-q", "-am", "mine")
     marker = git(clone, "rev-parse", "HEAD").strip()
-    remote = git(clone, "merge-base", "HEAD", "origin/main").strip()
+    remote = git(clone, "rev-parse", "origin/main").strip()
     assert git(clone, "diff", "--name-status", remote, "origin/main") == ""
 
     (clone / "AGENTS.md").write_text("an edit not yet committed\n", encoding="utf-8")
@@ -150,8 +150,39 @@ def test_refresh_commands_see_uncommitted_and_pushed_changes(tmp_path):
     again = git(clone, "diff", "--name-status", remote, "origin/main")
     assert again.split() == ["M", "docs/traps.md"]
 
-    (clone / "NOTES.md").write_text("new\n", encoding="utf-8")
-    assert "?? NOTES.md" in git(clone, "status", "--short")
+    (clone / "notes").mkdir()
+    (clone / "notes" / "traps.md").write_text("new\n", encoding="utf-8")
+    assert "?? notes/traps.md" in git(clone, "status", "--short", "-uall")
+
+
+def test_a_copy_that_is_behind_gets_its_next_row_from_the_pushed_backlog(tmp_path):
+    case = next(c for c in CASES if c["id"] == "refresh-reads-only-changes")
+    repo = build(case, tmp_path / "repo")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo), str(clone))
+    git(clone, "checkout", "-q", "-b", "mine")
+    (clone / "README.md").write_text("my own change\n", encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "mine")
+
+    def pushed():
+        git(clone, "fetch", "-q")
+        return git(clone, "diff", "--name-status", "HEAD...origin/main").split()
+
+    assert pushed() == []
+    shutil.copytree(EVALS / "fixtures" / case["overlay"], repo, dirs_exist_ok=True)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "change")
+    listed = pushed()
+    assert "BACKLOG.md" in listed
+    assert "README.md" not in listed  # the session's own commit is not listed
+
+    old = (clone / "BACKLOG.md").read_text(encoding="utf-8")
+    new = git(clone, "show", "origin/main:BACKLOG.md")
+    assert next_row(old) != case["expect"]["next_row"]
+    assert next_row(new) == case["expect"]["next_row"]
 
 
 def test_waiting_case_names_the_row_to_start_meanwhile():

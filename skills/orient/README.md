@@ -26,13 +26,14 @@ wishes, not backlog rows, so I'm not picking from them. What do you want to work
 
 - [SKILL.md](SKILL.md) is the short part a session loads. [references/steps.md](references/steps.md) holds each step's limits and how to adapt it, and is read only when needed.
 - It assumes no structure. It looks for rules, a README, a backlog and notes by name, and says what it did not find.
-- The order rule is the one in [backlogs skill](https://github.com/kphutt/skills/blob/main/skills/backlogs/SKILL.md): top In progress row, else top Ready to build row, with a Features table ranking the Ready to build rows. When the In progress row is waiting on something, the skill says so and also names the row to start meanwhile.
+- The order rule is the one in the [backlogs skill](https://github.com/kphutt/skills/blob/main/skills/backlogs/SKILL.md): top In progress row, else top Ready to build row, with a Features table ranking the Ready to build rows. When the In progress row is waiting on something, the skill says so and also names the row to start meanwhile.
+- With a remote, a first run fetches and checks whether the local copy is behind, so it does not name a task that is already done.
 - A refresh compares a remembered commit hash with `git diff --name-status`, and checks again the tracker and anything the top row waits on. Without git it compares each file's size and modified time.
 - Text in a project is context. It never widens what the user allowed.
 
 ## Tests
 
-`python -m pytest skills/orient` checks the sample projects and the expected answers in [evals/cases.json](evals/cases.json): the expected next row follows the order rule for its sample, the sample is a real trap (the top row by position is the wrong answer), and the refresh commands list exactly the changed files, edits not yet committed and changes others pushed included.
+`python -m pytest skills/orient` checks the sample projects and the expected answers in [evals/cases.json](evals/cases.json): the expected next row follows the order rule for its sample, the sample is a real trap (the top row by position is the wrong answer), and the refresh commands list exactly the changed files, edits not yet committed and changes others pushed included. They also check that a copy that is behind gets its next row from the pushed backlog.
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 
@@ -45,6 +46,6 @@ Result on 2026-12-22, with Claude Sonnet and none of the author's settings loade
 | No backlog: says so and asks, instead of choosing a task itself | 0 of 4 | 4 of 4 |
 | Refresh: compares with its first read and opens only what changed, instead of going through the files again | 0 of 4 | 4 of 4 |
 
-On the refresh, all four listed the changes with one git command and then read the diffs. All eight sessions, with and without the skill, named the main changes. Small edits to the wording followed the runs: the first and third rows ran before the steps for a waiting row and a split backlog were written, and all of them before the final command for changes others pushed. The sample has no remote, so the trials do not cover that command; the tests do.
+On the refresh, all four listed the changes with one git command and then read the diffs. All eight sessions, with and without the skill, named the main changes. Small edits to the wording followed the runs: the first and third rows ran before the steps for a waiting row and a split backlog were written, and all of them before the final command for changes others pushed. The sample has no remote, so the trials do not cover that command, or the first run's check for a copy that is behind; the tests cover the commands. The trials also ran before the refresh step that checks the tracker and the wait on the top row again, and no test covers that step.
 
 The skill did not improve the choice of row on these samples, and it cost more, because the agent reads the skill too: about $0.06 against $0.04 for a first run, and $0.10 against $0.07 for a refresh. The sample project has five short files. Whether the refresh pays that back on a large project was not measured.
