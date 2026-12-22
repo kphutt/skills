@@ -1999,12 +1999,11 @@ def test_feature_with_every_row_open_is_clean(tmp_path):
 def test_feature_with_an_empty_rows_cell_says_to_archive_it(tmp_path):
     rows = "| Done | An outcome | A check | |\n| Rest | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_features(tmp_path, features(rows))
-    assert_only(
-        code,
-        out,
-        "feature 'Done' has an empty Rows cell: archive the feature once the maintainer "
-        "confirms its Done when held, or list its open rows",
-    )
+    assert code == 1, out
+    assert findings(out) == [
+        "feature 'Done' has an empty Rows cell: archive the feature in the same "
+        "PR on proof of its Done when, or list its open rows"
+    ], out
 
 
 def test_open_row_that_no_feature_lists_is_a_finding(tmp_path):
@@ -3428,6 +3427,14 @@ def test_rendered_rule_behind_a_skipped_line_comment_is_hashed(tmp_path, hidden)
     # A line is left out of the hash only by what renders, never by its raw text.
     code, out = rules_case(tmp_path, rules_block() + hidden + "\n")
     assert code == 1 and DIFFERS in out, out
+
+
+def test_kit_previous_hashes_are_two_real_digests_apart_from_the_current_ones():
+    mod = _script_module()
+    previous = mod.RULES_SHA256_PREVIOUS
+    assert len(previous) == len(mod.RULES_SHA256) == 2
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in previous)
+    assert not previous & mod.RULES_SHA256
 
 
 def test_block_that_matches_the_kits_previous_block_is_only_a_note(tmp_path, monkeypatch):
