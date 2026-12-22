@@ -6,7 +6,7 @@ The order and rules for a project README, so a newcomer learns what the project 
 
 - Needs: none.
 - Adds: `README.md` at the repository's root.
-- Check: Every required section is there, in the order below, and each command in the file was run and did what the README says.
+- Check: Every required section is there, in the order below, each command in the file was run and did what the README says, and every link works.
 - When to use it: A repository has no README, or a newcomer can't tell from the one it has what the project is or how to try it.
 
 ## The order
@@ -35,7 +35,7 @@ A documentation-only repository may leave out Quick start.
 - Write for a newcomer and an expert at once: plain words, short sentences, every term explained once.
 - Badges are optional and go right after the title, with no heading. Use only badges that show a live fact (CI, version, license).
 - Links inside the repository are relative, so they work in forks and clones.
-- Every link works. Check relative links against the files, and open each outside link before the README ships.
+- Every link works. Check relative links and heading anchors against the files, and open each outside link before the README ships.
 - The README is public text. No private paths, personal data, internal tracker IDs or internal status.
 - A table of contents is only for a README over about 100 lines.
 

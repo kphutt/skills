@@ -309,7 +309,7 @@ Examples from one maintainer's public repositories:
 - GitHub Docs, setting repository visibility: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
 - GitHub Docs, private vulnerability reporting: https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository
 - GitHub Docs, community profiles: https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories
-- GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/approving-workflow-runs-from-forks
+- GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks
 - GitHub Docs, keeping your email address private: https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address
 - CHAOSS, time to first response (First reply within 48 hours): https://chaoss.community/kb/metric-time-to-first-response/
 - gitleaks, full-history scan (Full-history secret scan): https://github.com/gitleaks/gitleaks
