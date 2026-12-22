@@ -108,3 +108,35 @@ def test_refresh_commands_list_exactly_the_changed_files(tmp_path):
     }
     assert set(case["expect"]["changed_read"]) <= changed
     assert not set(case["expect"]["not_reread"]) & changed
+
+
+def test_refresh_commands_see_uncommitted_and_pushed_changes(tmp_path):
+    """The two end points in references/steps.md: your own copy, and the remote branch."""
+    case = next(c for c in CASES if c["id"] == "refresh-reads-only-changes")
+    repo = build(case, tmp_path / "repo")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "base")
+    marker = git(repo, "rev-parse", "HEAD").strip()
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo), str(clone))
+
+    (clone / "AGENTS.md").write_text("an edit not yet committed\n", encoding="utf-8")
+    assert git(clone, "diff", "--name-status", marker).split() == ["M", "AGENTS.md"]
+    assert "not yet committed" in git(clone, "diff", marker, "--", "AGENTS.md")
+
+    shutil.copytree(EVALS / "fixtures" / case["overlay"], repo, dirs_exist_ok=True)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "change")
+    git(clone, "fetch", "-q")
+    listed = git(clone, "diff", "--name-status", marker, "origin/main")
+    assert "A\tdocs/release-checklist.md" in listed
+    assert "unittest discover" in git(clone, "diff", marker, "origin/main", "--", "AGENTS.md")
+
+
+def test_waiting_case_names_the_row_to_start_meanwhile():
+    case = next(c for c in CASES if c["id"] == "in-progress-row-waits")
+    text = (EVALS / "fixtures" / case["overlay"] / "BACKLOG.md").read_text(encoding="utf-8")
+    assert "Waiting on:" in tables(text)["In progress"][0][3]
+    without = re.sub(r"(## In progress\n\n.*?\n.*?\n)\|.*?\n", r"\1", text)
+    assert next_row(without) == case["expect"]["meanwhile_row"]

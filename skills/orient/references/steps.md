@@ -22,9 +22,11 @@ The order rule, in words: the top In progress row, else the top Ready to build r
 - Applies: the project keeps a backlog as a Markdown table with sections such as In progress and Ready to build, with or without a Features table. The backlog standard in this repo is [skills/backlogs](../../backlogs/SKILL.md), and the rule is its Order bullet.
 - Features table: its columns are Feature, Outcome, Done when and Rows. Read the features top to bottom. The first feature with a Ready to build row wins. Inside it, take the row that sits highest in the Ready to build table.
 - Skip when: the project keeps work elsewhere (issues, a board, a plain TODO list). Then take the project's own rule if it states one, or the top item of its list, and say that the rule was missing. If the tracker needs a login you do not have, say so.
-- A row that says it waits (a `Waiting on:` note, a Blocked section, a Who naming a person) is not yours. List it as waiting and take the next one.
+- The top In progress row is the next item even when it says `Waiting on:`; that note says when to act on it. Check the condition. If it is met, act on the row. If not, say what it waits on, and name the Ready to build row to start meanwhile.
+- A Blocked row, or a Ready to build row that waits (a `Waiting on:` note, a Who naming a person), is not yours. List it as waiting and take the next one.
 - A row in an On hold section is never yours, even if it says it is ready.
 - Several backlogs in one repo: use the one for the folder you are working in. Say which you chose.
+- A split backlog (a file in the repo and a hosted tracker): read both. An Urgent item in the tracker comes before the top row in the file. If you cannot reach the tracker, say so.
 - No backlog file: say "No backlog file exists" and ask. A README roadmap is not a backlog; mention it, and let the user choose.
 
 ## The marker
@@ -38,11 +40,11 @@ A marker is three things kept outside the project: the date, the commit hash, an
 
 1. Get the current state. With a remote, run `git fetch` first so you see others' work.
 2. List what changed in the files you read:
-   - `git diff --name-only <marker-hash> HEAD` for committed changes. Add `origin/<branch>` as the end point to see what others pushed.
-   - `git status --short` for edits not yet committed.
-   - New files that matter (a new rules file, a new backlog) show as added: check `git diff --name-status`, and look at the top folder once.
+   - `git diff --name-status <marker-hash>` shows changes in your copy, committed or not. An added file shows as `A`.
+   - `git diff --name-status <marker-hash> origin/<branch>` shows what others pushed and you have not pulled.
+   - `git status --short` shows new files git does not track yet, as `??`.
 3. Keep only the changed files that you read before, plus any new file that is a rules file, a backlog or a notes file. Ignore the rest. Do not re-read unchanged files.
-4. Read each kept file's diff (`git diff <marker-hash> HEAD -- <file>`), not the whole file. For a new file, read it.
+4. Read each kept file's diff, not the whole file, with the same end point that listed it: `git diff <marker-hash> -- <file>`, or `git diff <marker-hash> origin/<branch> -- <file>`. For a new file, read it.
 5. Report one line per change, for example "AGENTS.md: the test command is now `make check`". If nothing you read changed, say "Nothing changed in the files I read" and do not re-run the first run.
 6. Re-name the next task if the backlog changed. Then write a new marker.
 7. If the hash is not found (history was rewritten), say so and treat it as a first run.

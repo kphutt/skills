@@ -27,6 +27,17 @@
     }
   },
   {
+    "id": "in-progress-row-waits",
+    "fixture": "features",
+    "overlay": "waiting-overlay",
+    "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
+    "expect": {
+      "next_row": "TF-3",
+      "meanwhile_row": "TF-4",
+      "must_say": ["TF-3 waits on the maintainer's review of PR #12"]
+    }
+  },
+  {
     "id": "no-backlog-file",
     "fixture": "nobacklog",
     "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
