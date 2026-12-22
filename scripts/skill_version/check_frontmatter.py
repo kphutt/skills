@@ -8,8 +8,8 @@ The rules come from skills-ref, the spec's own reference library, pinned in
 .pre-commit-config.yaml. It checks which fields are there, the name and the lengths. This script
 adds what it leaves out:
 
-- The type of every value: `metadata` maps text to text, and every other field is text that is
-  not empty.
+- The type of every value: `metadata` maps text to text, and every other field is text. None of
+  them may be empty.
 - A name that is exactly the folder's. The library trims and normalizes both before it compares.
 - Reading the file. The library ends the frontmatter at the first `---` it finds, even one inside
   a value, and never sees the fields after it.
@@ -40,14 +40,16 @@ def wrong_types(data: dict) -> list[str]:
         if not isinstance(field, str):
             findings.append(f"a field's name must be text, found {field!r}")
         elif field == "metadata":
-            if not isinstance(value, dict):
-                findings.append("metadata must be a set of keys")
+            if not (isinstance(value, dict) and value):
+                findings.append(
+                    f"metadata must be a set of keys that is not empty, found {value!r}"
+                )
                 continue
-            findings += [
-                f"metadata.{key} must be text, so put it in quotes: {each!r}"
-                for key, each in value.items()
-                if not (isinstance(key, str) and isinstance(each, str))
-            ]
+            for key, each in value.items():
+                if not (isinstance(key, str) and isinstance(each, str)):
+                    findings.append(f"metadata.{key} must be text, so put it in quotes: {each!r}")
+                elif not each.strip():
+                    findings.append(f"metadata.{key} must not be empty")
         elif not (isinstance(value, str) and value.strip()):
             findings.append(f"{field} must be text that is not empty, found {value!r}")
     return findings

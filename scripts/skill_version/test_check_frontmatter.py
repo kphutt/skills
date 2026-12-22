@@ -65,7 +65,11 @@ def test_the_reference_library_finds_what_breaks_the_spec(skills, front, says):
 @pytest.mark.parametrize(
     ("extra", "says"),
     [
-        ("metadata: text\n", "metadata must be a set of keys"),
+        ("metadata: text\n", "metadata must be a set of keys that is not empty, found 'text'"),
+        ("metadata: {}\n", "metadata must be a set of keys that is not empty, found {}"),
+        ("metadata:\n", "metadata must be a set of keys that is not empty, found None"),
+        ('metadata:\n  author: ""\n', "metadata.author must not be empty"),
+        ('metadata:\n  author: " "\n', "metadata.author must not be empty"),
         ("metadata:\n  version: 1.0\n", "metadata.version must be text, so put it in quotes: 1.0"),
         ("metadata:\n  1: x\n", "metadata.1 must be text, so put it in quotes: 'x'"),
         (
