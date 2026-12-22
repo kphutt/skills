@@ -1,8 +1,8 @@
 # skills
 
-Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
+Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, in reviewing plans, and in auditing finished work.
 
-Status: pre-1.0. Six kits are here, and none is measured yet. A seventh, ship-text, is still being moved in.
+Status: pre-1.0. Eight kits are here, and none is measured yet. A ninth, ship-text, is still being moved in.
 
 ## What it is
 
@@ -13,8 +13,10 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | Skill | Kind | What it does |
 |---|---|---|
 | [backlogs](skills/backlogs/README.md) | template | Tracks a repo's work in three Markdown files, with a script that checks them |
+| [catalyst](skills/catalyst/README.md) | agent | Finds the single best move to improve a plan or doc, or says there is none |
 | [comments](skills/comments/README.md) | guide | Writes review comments, replies to contributors and PR descriptions where every claim is proven |
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
+| [precedent](skills/precedent/README.md) | agent | Finds cited prior art for a plan or doc and the single best idea to pull in from it |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
 | [work-audit](skills/work-audit/README.md) | playbook | Audits finished work for what review missed, and proposes shorter text with the same facts |
@@ -45,6 +47,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 - No skill has been measured against working without it yet. Treat each as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
+- catalyst and precedent dispatch their agents by the names they had in the Claude Code plugin they came from, `kphutt:catalyst` and `kphutt:precedent`. Installed from these folders alone, without that plugin, the dispatch is untested.
 - ship-text, a review loop for public text, is not in the repo yet. Its [release plan](docs/plans/ship-text-v0.1-release.md) is.
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 

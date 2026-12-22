@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalyst &amp; Precedent — two moves, mirrored</title>
+<style>
+  :root {
+    --ground:#f2f4f6; --surface:#ffffff; --ink:#1a1d22; --muted:#59616d; --line:#e1e5ea;
+    --cat:#a75f28; --cat-ink:#8a4e20; --cat-soft:#f6ede2;
+    --pre:#166e73; --pre-ink:#12595d; --pre-soft:#e4f0ef;
+    --spine:#515c74; --spine-soft:#eceef3;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --ground:#13161a; --surface:#1b1f25; --ink:#e7e9ed; --muted:#98a1ae; --line:#2a3038;
+    --cat:#dc9c5d; --cat-ink:#e8b078; --cat-soft:#28201a;
+    --pre:#48b1b6; --pre-ink:#63c1c5; --pre-soft:#152829;
+    --spine:#8c95a9; --spine-soft:#1e242c;
+  }}
+  :root[data-theme="dark"]{
+    --ground:#13161a; --surface:#1b1f25; --ink:#e7e9ed; --muted:#98a1ae; --line:#2a3038;
+    --cat:#dc9c5d; --cat-ink:#e8b078; --cat-soft:#28201a;
+    --pre:#48b1b6; --pre-ink:#63c1c5; --pre-soft:#152829;
+    --spine:#8c95a9; --spine-soft:#1e242c;
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);
+    line-height:1.6;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1060px;margin:0 auto;padding:clamp(1.4rem,4vw,3.4rem) clamp(1.1rem,4vw,2rem) 4rem;}
+
+  /* ---- header ---- */
+  header{margin-bottom:2.6rem;}
+  .eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 .9rem;}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(2.1rem,6vw,3.3rem);line-height:1.05;
+    letter-spacing:-.01em;margin:0;text-wrap:balance;}
+  h1 .amp{color:var(--muted);font-style:italic;font-weight:400;padding:0 .12em;}
+  h1 .c{color:var(--cat-ink);} h1 .p{color:var(--pre-ink);}
+  .thesis{font-family:var(--serif);font-size:clamp(1.05rem,2.4vw,1.3rem);color:var(--muted);
+    max-width:40ch;margin:1rem 0 0;line-height:1.4;text-wrap:balance;}
+
+  /* ---- duality strip ---- */
+  .duality{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2.2rem 0 2.8rem;}
+  .ask{border:1px solid var(--line);border-radius:11px;padding:1.15rem 1.25rem;background:var(--surface);}
+  .ask .q{font-family:var(--serif);font-size:1.12rem;line-height:1.32;margin:0 0 .7rem;text-wrap:balance;}
+  .ask .tags{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);}
+  .ask.cat{border-top:3px solid var(--cat);} .ask.cat .q{color:var(--cat-ink);}
+  .ask.pre{border-top:3px solid var(--pre);} .ask.pre .q{color:var(--pre-ink);}
+
+  /* ---- two columns ---- */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;}
+  .col{background:var(--surface);border:1px solid var(--line);border-radius:13px;
+    padding:clamp(1.2rem,3vw,1.7rem);display:flex;flex-direction:column;gap:1.35rem;}
+  .name{font-family:var(--serif);font-size:1.7rem;font-weight:600;margin:0;letter-spacing:-.01em;}
+  .col.cat .name{color:var(--cat-ink);} .col.pre .name{color:var(--pre-ink);}
+  .essence{margin:.35rem 0 0;font-size:.98rem;color:var(--ink);}
+  .northstar{margin:.75rem 0 0;font-size:.86rem;color:var(--muted);font-style:italic;
+    border-left:2px solid var(--line);padding-left:.7rem;}
+
+  .lbl{font-family:var(--mono);font-size:.68rem;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 .8rem;}
+  ol.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:flex;flex-direction:column;gap:.75rem;}
+  ol.steps li{display:grid;grid-template-columns:1.7rem 1fr;gap:.7rem;align-items:start;}
+  ol.steps li::before{counter-increment:s;content:counter(s);font-family:var(--mono);font-size:.78rem;
+    font-weight:600;width:1.7rem;height:1.7rem;display:grid;place-items:center;border-radius:6px;
+    font-variant-numeric:tabular-nums;}
+  .cat ol.steps li::before{background:var(--cat-soft);color:var(--cat-ink);}
+  .pre ol.steps li::before{background:var(--pre-soft);color:var(--pre-ink);}
+  ol.steps b{font-weight:600;}
+  ol.steps span{color:var(--muted);}
+  ol.steps .txt{font-size:.92rem;line-height:1.45;}
+
+  .facet{border-top:1px solid var(--line);padding-top:1rem;}
+  .facet p{margin:.35rem 0 0;font-size:.9rem;line-height:1.5;}
+  .facet .k{font-size:.9rem;}
+  .facet .k b{font-weight:600;}
+  .warn2{display:flex;flex-direction:column;gap:.4rem;margin-top:.55rem;}
+  .warn2 .w{font-size:.86rem;color:var(--muted);padding-left:.9rem;position:relative;line-height:1.4;}
+  .warn2 .w::before{content:"";position:absolute;left:0;top:.55em;width:.4rem;height:.4rem;border-radius:50%;}
+  .cat .warn2 .w::before{background:var(--cat);}
+  .pre .warn2 .w::before{background:var(--pre);}
+
+  /* ---- shared spine band ---- */
+  .spine{margin:1.4rem 0 0;background:var(--spine-soft);border:1px solid var(--line);
+    border-radius:13px;padding:clamp(1.3rem,3vw,1.9rem);}
+  .spine .lbl{color:var(--spine);}
+  .spine h2{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:.15rem 0 .3rem;}
+  .spine .sub{font-size:.92rem;color:var(--muted);margin:0 0 1.3rem;max-width:60ch;}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin:0 0 1.4rem;
+    font-family:var(--mono);font-size:.8rem;}
+  .flow .node{background:var(--surface);border:1px solid var(--line);border-radius:7px;
+    padding:.4rem .7rem;color:var(--ink);}
+  .flow .node.term{border-color:var(--spine);color:var(--spine);font-weight:600;}
+  .flow .arw{color:var(--muted);}
+  .shared-traits{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.7rem;}
+  .trait{font-size:.86rem;line-height:1.4;padding-left:.9rem;position:relative;color:var(--ink);}
+  .trait::before{content:"";position:absolute;left:0;top:.5em;width:.42rem;height:.42rem;
+    border-radius:50%;background:var(--spine);}
+  .trait b{font-weight:600;}
+  .trait span{color:var(--muted);}
+
+  /* ---- run footer ---- */
+  .run{margin:1.4rem 0 0;border:1px dashed var(--line);border-radius:13px;
+    padding:clamp(1.2rem,3vw,1.7rem);}
+  .run .lbl{color:var(--muted);}
+  .run p{margin:.2rem 0 0;font-size:.92rem;line-height:1.55;color:var(--ink);max-width:66ch;}
+  .run code{font-family:var(--mono);font-size:.85em;background:var(--spine-soft);
+    padding:.1rem .4rem;border-radius:4px;}
+  .run .diff{margin-top:.85rem;font-size:.88rem;color:var(--muted);}
+  .run .diff b{color:var(--pre-ink);font-weight:600;}
+
+  footer{margin-top:2.6rem;font-family:var(--mono);font-size:.72rem;color:var(--muted);
+    letter-spacing:.04em;text-align:center;}
+
+  a:focus-visible,li:focus-visible{outline:2px solid var(--pre);outline-offset:2px;}
+
+  @media (max-width:720px){
+    .duality,.cols{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Two moves for putting an idea in its best form</p>
+    <h1><span class="c">Catalyst</span><span class="amp">&amp;</span><span class="p">Precedent</span></h1>
+    <p class="thesis">The same skeleton, run by opposite engines — one <em>imagines</em> the ideal from within, the other <em>discovers</em> it from what already exists.</p>
+  </header>
+
+  <section class="duality" aria-label="The core question each asks">
+    <div class="ask cat">
+      <p class="q">&ldquo;What&rsquo;s the best version of <em>this</em> idea?&rdquo;</p>
+      <p class="tags">imagined &middot; internal &middot; top-down</p>
+    </div>
+    <div class="ask pre">
+      <p class="q">&ldquo;What has the world already <em>proven</em> — and what&rsquo;s the one thing worth pulling in?&rdquo;</p>
+      <p class="tags">discovered &middot; external &middot; bottom-up</p>
+    </div>
+  </section>
+
+  <div class="cols">
+    <!-- CATALYST -->
+    <article class="col cat">
+      <div>
+        <h2 class="name">Catalyst</h2>
+        <p class="essence">Backcast the ideal from the artifact&rsquo;s own purpose, then name the single highest-leverage move to close the gap.</p>
+        <p class="northstar">Make it better without making it worse.</p>
+      </div>
+
+      <div>
+        <p class="lbl">The method &mdash; 4 steps</p>
+        <ol class="steps">
+          <li><span class="txt"><b>Backcast the ideal.</b> <span>The ideal version as a concrete, measurable standard — not platitudes.</span></span></li>
+          <li><span class="txt"><b>Measure the honest gap.</b> <span>Where it falls short, grounded in a quote — verify against the real code/state, don&rsquo;t assume.</span></span></li>
+          <li><span class="txt"><b>Structural or framing?</b> <span>Decide decisively: wrong substance, or right substance poorly sequenced/scoped.</span></span></li>
+          <li><span class="txt"><b>The single best move.</b> <span>ONE change — prefer subtraction — concrete enough to act on.</span></span></li>
+        </ol>
+      </div>
+
+      <div class="facet">
+        <p class="lbl">Grounding</p>
+        <p class="k">Verify against the artifact&rsquo;s <b>own code / state</b>.</p>
+      </div>
+      <div class="facet">
+        <p class="lbl">Guardrail &mdash; one-sided</p>
+        <div class="warn2">
+          <p class="w">Manufacturing a finding — inventing a change to have an answer.</p>
+        </div>
+        <p class="k" style="margin-top:.6rem;color:var(--muted);font-size:.86rem;">+ argue the case <b>against your own move</b>, and one falsifiable check that would drop it.</p>
+      </div>
+    </article>
+
+    <!-- PRECEDENT -->
+    <article class="col pre">
+      <div>
+        <h2 class="name">Precedent</h2>
+        <p class="essence">Survey wide across what already exists, then pull the single most transferable proven idea into the artifact.</p>
+        <p class="northstar">Stop reinventing the wheel — without cargo-culting a wheel that doesn&rsquo;t fit.</p>
+      </div>
+
+      <div>
+        <p class="lbl">The method &mdash; 5 steps</p>
+        <ol class="steps">
+          <li><span class="txt"><b>Frame the problem.</b> <span>State it precisely; extract the concrete keywords to search on.</span></span></li>
+          <li><span class="txt"><b>Search broad.</b> <span>Cast wide across real sources — prior work, category leaders, patterns, standards, literature.</span></span></li>
+          <li><span class="txt"><b>Appraise &amp; narrow.</b> <span>Weight by relevance + credibility; narrow to the closest evidence.</span></span></li>
+          <li><span class="txt"><b>Discover &amp; re-fit the ideal.</b> <span>Extract the transferable <em>principle</em> — why it works — and re-fit it to your context. Abstracted, never copied.</span></span></li>
+          <li><span class="txt"><b>The single best move.</b> <span>ONE thing to pull in, mapped element-by-element against the artifact.</span></span></li>
+        </ol>
+      </div>
+
+      <div class="facet">
+        <p class="lbl">Grounding</p>
+        <p class="k">Cite a <b>real external source</b> — URL, paper, product, patent, standard — and reason from it.</p>
+      </div>
+      <div class="facet">
+        <p class="lbl">Guardrail &mdash; two-sided</p>
+        <div class="warn2">
+          <p class="w"><b>Reinvention</b> — rebuilding something the world already solved better.</p>
+          <p class="w"><b>Cargo-cult</b> — importing a pattern whose context doesn&rsquo;t fit yours.</p>
+        </div>
+        <p class="k" style="margin-top:.6rem;color:var(--muted);font-size:.86rem;">+ a context-fit case-against, and one falsifiable check that would drop the import.</p>
+      </div>
+    </article>
+  </div>
+
+  <!-- SHARED SPINE -->
+  <section class="spine" aria-label="What they share">
+    <p class="lbl">The shared skeleton</p>
+    <h2>Different engines, identical discipline</h2>
+    <p class="sub">Both run the same shape and hold the same line — that&rsquo;s what makes Precedent a true sibling rather than a second tool.</p>
+
+    <div class="flow" role="img" aria-label="Output shape: ideal, then gap, then the one move or honest silence, then case-against plus falsifiable check">
+      <span class="node">the ideal</span><span class="arw">&rarr;</span>
+      <span class="node">the gap</span><span class="arw">&rarr;</span>
+      <span class="node term">the ONE move &nbsp;/&nbsp; honest silence</span><span class="arw">&rarr;</span>
+      <span class="node">case-against + falsifiable check</span>
+    </div>
+
+    <div class="shared-traits">
+      <p class="trait"><b>Independent &amp; unprimed</b> <span>— a fresh reviewer, never nudged toward a verdict.</span></p>
+      <p class="trait"><b>Single best move, or silence</b> <span>— one change, never a list; &ldquo;already good&rdquo; is a valid answer.</span></p>
+      <p class="trait"><b>Never manufactures</b> <span>— refusing to invent a change is the whole point.</span></p>
+      <p class="trait"><b>Iterates to convergence</b> <span>— run again until it goes honestly silent.</span></p>
+    </div>
+  </section>
+
+  <!-- HOW IT RUNS -->
+  <section class="run" aria-label="How each one runs">
+    <p class="lbl">How it runs — the same wrapper</p>
+    <p>Invoke the skill on an artifact &rarr; it resolves the artifact &rarr; loads its own <code>method.md</code> &rarr; dispatches <b>one Opus agent</b> with the method + your artifact embedded &rarr; returns the verdict in the output shape above.</p>
+    <p class="diff">The one structural difference: Precedent&rsquo;s skill grants <b>WebSearch</b> + <b>WebFetch</b> — because its whole job is to go look at what actually exists. Catalyst needs neither. The methods themselves are separate files; the architecture is mirrored, not shared.</p>
+  </section>
+
+  <footer>CATALYST imagines &nbsp;·&nbsp; PRECEDENT discovers &nbsp;·&nbsp; same skeleton, opposite engine</footer>
+</div>
+</body>
+</html>

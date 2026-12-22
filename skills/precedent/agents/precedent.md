@@ -1,8 +1,5 @@
 ---
-# Copyright (c) 2026 Karsten Huttelmaier. See this repository's LICENSE.md for terms.
-# SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 name: precedent
-content-id: e89b85a0-630b-4b74-8c3c-fcd11a8e0cf1
 description: Run the Precedent method on an embedded artifact — discover the ideal from real cited exemplars, commit to the single best move to pull in (or honest silence)
 model: opus
 tools: [Read, Glob, Grep, WebSearch, WebFetch, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa, mcp__exa__agent_run, mcp__claude_ai_Exa__web_search_exa, mcp__claude_ai_Exa__web_fetch_exa, mcp__claude_ai_Exa__agent_run]

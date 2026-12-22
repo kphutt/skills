@@ -1,8 +1,5 @@
 ---
-# Copyright (c) 2026 Karsten Huttelmaier. See this repository's LICENSE.md for terms.
-# SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 name: catalyst
-content-id: 023b0bb0-df54-47da-8ba2-3ec6c7f98bcd
 description: Run the Catalyst method on an embedded artifact — backcast the ideal, measure the gap, commit to the single best move (or honest silence)
 model: opus
 tools: [Read, Glob, Grep, WebSearch, WebFetch]
