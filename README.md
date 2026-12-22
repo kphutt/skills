@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
 
-Status: pre-1.0. Seven kits are here, and none is measured yet. An eighth, ship-text, is still being moved in.
+Status: pre-1.0. Eight kits are here, and none is measured yet. A ninth, ship-text, is still being moved in.
 
 ## What it is
 
@@ -13,6 +13,7 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | Skill | Kind | What it does |
 |---|---|---|
 | [act-by-default](skills/act-by-default/README.md) | guide | Says when an AI agent acts on its own, how it records a choice, and what proof a merge needs |
+| [agent-spend](skills/agent-spend/README.md) | guide | Cuts what an AI coding agent spends in tokens and credits, with a measured or estimated saving for each change |
 | [backlogs](skills/backlogs/README.md) | template | Tracks a repo's work in three Markdown files, with a script that checks them |
 | [comments](skills/comments/README.md) | guide | Writes review comments, replies to contributors and PR descriptions where every claim is proven |
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
