@@ -21,12 +21,13 @@ After, in quiet mode, the same result takes 1,155 characters:
 
 ```text
 python -m pytest -q skills
+(more lines like the next one)
 ........................................................................ [ 87%]
-.....                                                                    [100%]
+(the rest of the dots)
 1071 passed, 14 subtests passed in 169.84s (0:02:49)
 ```
 
-Both print the full detail of a failing test. The default mode, with neither flag, prints 2,147 characters.
+Both name a failing test and show its error. Quiet mode shortens the comparison of the two values, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,147 characters.
 
 ## The sample
 
@@ -50,13 +51,13 @@ The cache is why the first two rows exist. A model has no memory between request
 | Quality it can cost | What you may lose by applying it, and how to keep it. |
 | Measured on, Recheck by | When the figures were read, and when to read them again. Tools and prices change, and some entries will stop being true. |
 
-The order is by the most each entry could have saved in the sample, largest first. SPEND-4 and SPEND-5 have no such figure and come last.
+The order is by the most each entry could have saved in the sample, largest first. The entries overlap: the $11.65 in SPEND-1 is also part of SPEND-3, so do not add them up. SPEND-4 and SPEND-5 have no such figure and come last.
 
 ## SPEND-1: Cut the text every request carries
 
 - **Change:** Shorten what loads at the start of every session: the instructions file, tool and skill lists, and anything a start-up hook adds.
 - **Why:** That text is resent with every request, in the main session and in each helper, whether the task needs it or not.
-- **Saving:** Measured: resending the text of the first request cost $35.73, 20% of the sample's cost, n=2,561 requests. That is the ceiling, since some of it is needed. The first request held 92,598 tokens in the main session and a median of 69,115 in the helpers (n=39), the task's own prompt included. Counted as the first request's tokens times the later requests in that session, at the cache-read price. Cutting 10,000 tokens would have saved about $4.40 in reads.
+- **Saving:** Measured: the text of each session's first request cost $53.64 over the session, 30% of the sample's cost, n=2,561 requests: $35.10 to read it from the cache, $6.89 to write it the first time and $11.65 to write it again after the cache expired. That is the ceiling, since some of the text is needed. The first request held 92,598 tokens in the main session and a median of 69,115 in the helpers (n=39), the task's own prompt included. Counted by taking that many tokens from the front of every later request, priced as the log says they were billed. Text written after the conversation was compacted is left out, because the log does not show how much of it was starting text. Cutting 10,000 tokens would have saved about $4.40 in reads alone.
 - **Source:** The sample above. The vendor gives the same advice: keep the instructions file under 200 lines and move task-specific parts into skills, which load only when used. https://code.claude.com/docs/en/costs
 - **How to apply:**
   1. Start a fresh session and look at what fills it (`/context` in Claude Code). Write the total down.
@@ -65,7 +66,7 @@ The order is by the most each entry could have saved in the sample, largest firs
   4. Move the rest into files the agent opens when needed, and leave one specific line for each, such as "before a release, read RELEASE.md".
 - **How to check it worked:** The total from step 1 is smaller in a new session.
 - **Applies when:** The starting text holds detail most tasks do not use. Many helpers or long sessions make it matter more.
-- **Does not apply when:** The starting text is already short, or every task needs it.
+- **Does not apply when:** The starting text is already short, or every task needs it. If only some helpers need it, cut it for the others: start them with fewer tools and a shorter brief.
 - **Quality it can cost:** An agent may not open a file it should have, and miss a rule. Keep any rule that is costly to break in the text that always loads.
 - **Measured on:** 2026-12-22.
 - **Recheck by:** 2027-03-22.
@@ -82,7 +83,7 @@ The order is by the most each entry could have saved in the sample, largest firs
   3. Pick the model when the task starts. A switch in the middle empties the cache (SPEND-3).
 - **How to check it worked:** Compare cost per model in the usage report, and count retries and reopened tasks. If retries rise for one kind of step, move it back.
 - **Applies when:** The step is narrow, and a wrong result is easy to see.
-- **Does not apply when:** A miss is costly, as in a schema change, a security review or an action that cannot be undone.
+- **Does not apply when:** A miss is costly, as in a schema change, a security review or an action that cannot be undone. Keep the stronger model for that decision, and give the cheaper one only the search that feeds it.
 - **Quality it can cost:** More misses. A test or a reviewer has to check the output, whichever model wrote it.
 - **Measured on:** 2026-12-22.
 - **Recheck by:** 2027-03-22.
@@ -100,7 +101,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **How to check it worked:** Claude Code v2.1.251 or later shows the main conversation's cache misses in `/usage`. For other agents, look for requests with a high cache-write count and a low cache-read count.
 - **Applies when:** The conversation is large, and the wait is longer than the cache lasts.
 - **Does not apply when:** The conversation is small, or its detail is hard to write down, such as a long debugging trail. One rewrite is then the better price.
-- **Keeping the cache for an hour instead:** worth it only with many pauses. For the helpers in this sample it would have cost about $32 in writes against the $34 they did cost, because every write costs more.
+- **Keeping the cache for an hour instead:** worth it only with many pauses. For the helpers in this sample it would have saved about $2 in writes ($32 against the $34 they did cost), because it avoids most rewrites but makes every write dearer.
 - **Quality it can cost:** A fresh conversation knows only what was written down. Note the open questions and what was ruled out, as well as the result.
 - **Measured on:** 2026-12-22.
 - **Recheck by:** 2027-03-22.
@@ -135,13 +136,13 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **How to check it worked:** Compare the character counts of both modes. Then break one test on purpose, and see that the quiet run still names it and shows the error.
 - **Applies when:** The agent reads the output, and most of it reports success.
 - **Does not apply when:** You are chasing a hang or a flaky test and need the order of events. Use verbose mode for that run, or send the full log to a file.
-- **Quality it can cost:** A test that silently stopped running is easier to miss. Keep the count in the summary line and compare it with the last run.
+- **Quality it can cost:** Quiet mode may cut a long failure message short, so the agent needs a second run for that test. A test that silently stopped running is easier to miss. Keep the count in the summary line and compare it with the last run.
 - **Measured on:** 2026-12-22.
 - **Recheck by:** 2027-06-22.
 
 ## Tried, and not backed by the data
 
-**Smaller pull requests.** They may be easier to review, but this repository's data does not show that they take fewer review rounds. Of its 88 pull requests merged up to 2026-12-22, 49 had automated reviews, which stop at three rounds. 12 of the 34 under 150 changed lines reached the third round (35%), and 7 of the 15 larger ones (47%). A gap that size is likely by chance alone with so few pull requests (Fisher's exact test, p=0.53). Tokens spent per merged pull request, over a larger sample, would settle it.
+**Smaller pull requests.** They may be easier to review, but this repository's data does not show that they take fewer review rounds. Of its 88 pull requests merged up to 2026-12-22, 49 had automated reviews, which stop at three rounds. 11 of the 34 under 150 changed lines reached the third round (32%), and 7 of the 15 larger ones (47%). A gap that size is likely by chance alone with so few pull requests (Fisher's exact test, p=0.36). Tokens spent per merged pull request, over a larger sample, would settle it.
 
 **Testing the tests before a pull request opens.** Mutation testing breaks the code on purpose to see whether a test notices. Doing it early should avoid late review rounds, but nothing here counts how often that happens.
 
