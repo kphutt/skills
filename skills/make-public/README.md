@@ -53,7 +53,7 @@ Proof that no secret was ever committed, on any ref.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do), or a decision record names the commit of each finding that stays and confirms that its secret was revoked.
+- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do), or every finding left is in history only and a decision record by the maintainer names its commits and confirms that its secret was revoked.
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
@@ -62,7 +62,7 @@ No personal address in commit metadata.
 
 - Needs: none.
 - Adds: Nothing in the repo. Fixing a finding on a branch or tag means a history rewrite, which is only possible before the switch. A rewrite does not fix one in a pull request's commits: see [History decision](#history-decision). A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`, or a decision record accepts each listed address. Each author and committer address is a GitHub noreply address or one you chose to publish.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`, or a decision record by the maintainer accepts each listed address, naming it by a commit that carries it and not writing it out. Each author and committer address is a GitHub noreply address or one you chose to publish.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub
@@ -71,7 +71,7 @@ No personal data and no private people's names in files, commit messages or any 
 
 - Needs: none.
 - Adds: A private terms file kept outside the repository (`--words FILE`). People appear only by their public handle.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`, or every finding left is in history only and a decision record by the maintainer names its commits and says why it is acceptable.
 - When to use it: Before any visibility change.
 
 ### Employer-name scrub
@@ -80,7 +80,7 @@ No employer names (past or present) except in places the maintainer chose.
 
 - Needs: none.
 - Adds: Employer names go on the same private terms file as the personal data scrub. The file lives outside the repository.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list, or a decision record names the commit of each finding that stays and says why it is acceptable.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list, or every finding left is in history only or in a place the maintainer chose, and a decision record by the maintainer names its commits and says why it is acceptable.
 - When to use it: Before any visibility change. Describe the work, not where it was done.
 
 ### Private path scrub
@@ -89,7 +89,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`, or every finding left is in history only and a decision record by the maintainer names its commits and says why it is acceptable.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -98,7 +98,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 - Needs: none.
 - Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`.
-- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`, or a decision record names the commit of each finding that stays and says why it is acceptable.
+- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`, or every finding left is in history only and a decision record by the maintainer names its commits and says why it is acceptable.
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
 ### PR and issue text review
@@ -115,7 +115,14 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. The record names a finding that stays by its commit, not by its text, since the record may be published too. Rewriting is only possible before the switch. A rewrite replaces commits on branches and tags, but GitHub can still show the old ones to anyone who has their SHA. It does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding in either place cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the commits. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)). A rewrite does change your local copies of those commits, so a scan right after it can say clean while GitHub still holds the finding. Run the fetch from [the top of this page](#why-the-going-public-set-is-strict) again before you scan. `git filter-repo` also removes the `origin` remote, so add it back first.
+- Adds: A decision record that states the choice and why. The record names a finding that stays by its commits, not by its text, since the record may be published too. Only the maintainer accepts a finding, and one in today's files is fixed, not accepted. The exception is an employer name in a place the maintainer chose. Rewriting is only possible before the switch. A rewrite replaces commits on branches and tags, but GitHub can still show the old ones to anyone who has their SHA. It does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding in either place cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the commits. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)). A rewrite does change your local copies of those commits, so a scan right after it can say clean while GitHub still holds the finding. Run the fetch from [the top of this page](#why-the-going-public-set-is-strict) again before you scan. `git filter-repo` also removes the `origin` remote, so add it back first.
+- Before accepting: Read every commit that holds the finding. The readiness script shows only the first one and counts the rest as `(+N more)`. These two commands list them all, from file changes and from commit messages. `TERM` is a regular expression, so put a backslash before special characters.
+
+  ```sh
+  git log --all -i -G'TERM' --oneline
+  git log --all -i --grep='TERM' --oneline
+  ```
+
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 
