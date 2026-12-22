@@ -1,6 +1,6 @@
 ---
 name: agent-spend
-description: Cut what an AI coding agent spends in tokens and credits without losing review quality. A short list of changes, each with a measured or estimated saving, the quality it can cost, and how to check it worked. Use when asked to reduce token use or credit spend, trim an agent's context, or make a run cheaper. Not for choosing a plan or negotiating prices.
+description: Cut what an AI coding agent spends in tokens and credits while keeping the checks that catch mistakes. A short list of changes, each with a measured or estimated saving, the quality it can cost, and how to check it worked. Use when asked to reduce token use or credit spend, trim an agent's context, or make a run cheaper. Not for choosing a plan or negotiating prices.
 license: MIT
 metadata:
   version: "0.1.0"

@@ -4,7 +4,7 @@ Kind: guide
 
 Status: version 0.1.0. Five entries, each with a measured or estimated saving. The measurements come from one long session and its helpers on one repository, so treat the shares as an example and take your own.
 
-How to cut what an AI coding agent spends in tokens and credits, without losing the checks that catch mistakes. It reads as a backlog: take the entries in order, apply one, check it worked, then take the next. It needs no special tooling. Examples name Claude Code because the data comes from it; any agent that reports its token use will do.
+How to cut what an AI coding agent spends in tokens and credits, while keeping the checks that catch mistakes. It reads as a backlog: take the entries in order, apply one, check it worked, then take the next. It needs no special tooling. Examples name Claude Code because the data comes from it; any agent that reports its token use will do.
 
 ## Before and after
 
