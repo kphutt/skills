@@ -8,6 +8,12 @@ Take a repository from private to public, built from standalone components. Each
 
 Changing a repository to public publishes its whole history, not just today's files. That covers every commit and its author address, every branch and tag, every pull request and issue with its comments, releases, and the logs of past workflow runs. GitHub's page on changing visibility says anyone can then fork the repository, and that "Actions history and logs will be visible to everyone" ([docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). Once someone has a clone or a fork, a later fix does not reach their copy.
 
+A normal clone does not hold every ref. GitHub keeps the commits of each pull request under `refs/pull/`, and they stay readable there after a squash merge or a deleted branch. Fetch them before any scan, and `--all` then covers them:
+
+```sh
+git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'
+```
+
 So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
 ## Components
@@ -98,8 +104,8 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: none.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs: read them, or delete the runs.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes, the wiki and the logs of every remaining workflow run have been read.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -107,7 +113,7 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch.
+- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding there cannot be made harmless, for example by replacing a leaked key, choose a new repository.
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 
@@ -307,6 +313,7 @@ Examples from one maintainer's public repositories:
 ## Sources
 
 - GitHub Docs, setting repository visibility: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
+- GitHub Docs, pull request commits and the read-only `refs/pull/`: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
 - GitHub Docs, private vulnerability reporting: https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository
 - GitHub Docs, community profiles: https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories
 - GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks
