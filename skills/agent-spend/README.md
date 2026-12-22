@@ -129,7 +129,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **Saving:** Measured: 46% fewer characters than the default (2,147 down to 1,155) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large.
 - **Source:** This repository's test suite, run with `python -m pytest skills`, once as is, once with `-v` and once with `-q`.
 - **How to apply:**
-  1. Put the quiet command in the agent's instructions (`pytest -q`, `npm test --silent`, `cargo test -q`).
+  1. Put the quiet command in the agent's instructions (`pytest -q`, `cargo test -q`). With npm, pass the test runner's own quiet option after `--`, such as `npm test -- --test-reporter=dot` for Node's built-in runner; `npm test --silent` hides only npm's own lines.
   2. In your own scripts, print one result line on success, and every error in full.
   3. Turn a warning that repeats per item into a count and a pointer: `12 files skipped, see skipped.txt`.
   4. Write a status line as information, such as `12 checked, 0 failed`, so the agent does not take it for a task.
@@ -142,7 +142,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 
 ## Tried, and not backed by the data
 
-**Smaller pull requests.** They may be easier to review, but this repository's data does not show that they take fewer review rounds. Of its 88 pull requests merged up to 2026-12-22, 49 had automated reviews, which stop at three rounds. 11 of the 34 under 150 changed lines reached the third round (32%), and 7 of the 15 larger ones (47%). A gap that size is likely by chance alone with so few pull requests (Fisher's exact test, p=0.36). Tokens spent per merged pull request, over a larger sample, would settle it.
+**Smaller pull requests.** They may be easier to review, but this repository's data does not show that they take fewer review rounds. Of its 88 pull requests merged up to and including #59 on 2026-12-22, 49 had automated reviews, which stop at three rounds. 11 of the 34 under 150 changed lines reached the third round (32%), and 7 of the 15 larger ones (47%). A gap that size is likely by chance alone with so few pull requests (Fisher's exact test, p=0.36). Tokens spent per merged pull request, over a larger sample, would settle it.
 
 **Testing the tests before a pull request opens.** Mutation testing breaks the code on purpose to see whether a test notices. Doing it early should avoid late review rounds, but nothing here counts how often that happens.
 
