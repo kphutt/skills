@@ -59,7 +59,7 @@ Proof that no secret was ever committed, on any ref.
 No personal address in commit metadata.
 
 - Needs: none.
-- Adds: Nothing in the repo. Fixing a finding means a history rewrite, which is only possible before the switch. A `.mailmap` file does not help: GitHub's pages still show the original address.
+- Adds: Nothing in the repo. Fixing a finding on a branch or tag means a history rewrite, which is only possible before the switch. A rewrite does not fix one in a pull request's commits: see [History decision](#history-decision). A `.mailmap` file does not help: GitHub's pages still show the original address.
 - Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
@@ -113,7 +113,7 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding there cannot be made harmless, for example by replacing a leaked key, choose a new repository.
+- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not reach the commits GitHub keeps for pull requests, because `refs/pull/` is read-only. If a finding there cannot be made harmless, for example by replacing a leaked key, choose a new repository or ask GitHub Support to remove the pull request references. Support does that only for sensitive data it agrees cannot be fixed another way ([docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 

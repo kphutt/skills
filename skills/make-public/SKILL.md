@@ -6,9 +6,10 @@ license: MIT
 
 A repo going public exposes its whole history, so every scan covers all refs. Never change visibility. Report findings and stop.
 
-1. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
-2. Run `gitleaks git --log-opts="--all" .`. The script does not do this scan.
-3. Also need: README, LICENSE, PR and issue text review, and a history decision. A personal email in commits can only be fixed by a rewrite before the switch.
-4. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.
+1. Fetch the commits GitHub keeps for pull requests, which a normal clone leaves out: `git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'`.
+2. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
+3. Run `gitleaks git --log-opts="--all" .`. The script does not do this scan.
+4. Also need: README, LICENSE, PR and issue text review, a read of the logs of past workflow runs (or delete those runs), and a history decision. A personal email in commits can only be fixed before the switch. A rewrite fixes it on branches and tags but not in a pull request's commits: see "History decision" in the playbook.
+5. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.
 
 Playbook: [README.md](README.md).
