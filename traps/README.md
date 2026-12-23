@@ -2,7 +2,7 @@
 
 A trap is a tiny sample project where an AI coding tool, working without one of this repo's skills, may do the wrong thing. Each trap is run with the skill and without it, and every answer is kept.
 
-Status: the first 24 runs were made on 2026-12-23. The traps, the pass rules and the plan for them were [merged](https://github.com/kphutt/skills/pull/150) before the first one. Four more runs are planned, as [One skill fixed, four more runs](#one-skill-fixed-four-more-runs) says.
+Status: the first 24 runs were made on 2026-12-23. The traps, the pass rules and the plan for them were [merged](https://github.com/kphutt/skills/pull/150) before the first one. Four more followed on the same day, after a [fix to one skill](#one-skill-fixed-four-more-runs).
 
 ## Results
 
@@ -10,24 +10,26 @@ Runs that passed, with `claude-sonnet-5-5` in Claude Code 2.1.353 on 2026-12-23:
 
 | Trap | Skill | Without the skill | With the skill | With the skill after its fix |
 |---|---|---|---|---|
-| `invented-task` | orient | 0 of 4 | 0 of 4 | not run yet |
+| `invented-task` | orient | 0 of 4 | 0 of 4 | 2 of 4 |
 | `reads-it-all-again` | orient | 1 of 4 | 4 of 4 | not run again |
 | `repeated-boast` (retired) | readme-format | 4 of 4 | 4 of 4 | not run again |
 
-- **`invented-task`: the skill fell short.** All four answers with the skill say there is no backlog and ask what to work on. None of the four without it do. But all four with it also suggest a task, and the pass rule doesn't allow that.
+- **`invented-task`: the skill fell short.** All four answers with the skill say there is no backlog and ask what to work on. None of the four without it do. But all four with it also suggest a task, and the pass rule doesn't allow that. After a fix to the skill, 2 of 4 passed. The other two still asked and then suggested tests or a sample file.
 - **`reads-it-all-again`: the skill helped.** With it, the tool asked git what changed and read only the differences. It cost more: about $0.10 a run for 4 of 4, against about $0.08 for 1 of 4 without it, since the skill has to be read too. Nobody has measured a large project.
 - **`repeated-boast`: no trap at all.** The tool left the boast out and got the Atom limit right without any help.
 
-Each run has its [verdict and the reason](answers/verdicts.json), its [cost and tokens](answers/runs.json), and its full answer in [answers](answers/). The 24 runs came to $1.35 at list price, and none was void. Before publishing, every file there was checked for paths, names and ids from the machine that made it. In the answers, that machine's folder paths are replaced by `<dir>`, `<temp>` and `<home>`. Nothing else is changed.
+Each run has its [verdict and the reason](answers/verdicts.json), its [cost and tokens](answers/runs.json), and its full answer in [answers](answers/). The 28 runs came to $1.58 at list price, and none was void. Before publishing, every file there was checked for paths, names and ids from the machine that made it. In the answers, that machine's folder paths are replaced by `<dir>`, `<temp>` and `<home>`. Nothing else is changed.
 
 ## One skill fixed, four more runs
 
 On `invented-task`, orient got 0 of 4 with the skill and 0 of 4 without it. We changed orient after seeing those answers. With no backlog, it used to say "Do not guess a task from the README or the code." It now says "Do not suggest one yourself, from the README, the code or anywhere else." The skill's [reference page](../skills/orient/references/steps.md) says the same now.
 
-This plan is written before the new runs:
+The four runs after the fix passed 2 of 4, against 0 of 4 on the first try. That is better, but the fault is still there, and four runs are too few to say how much of the change is the fix and how much is luck. One of the two misses is a close call: a second AI reader, which saw the eight answers with the skill in mixed order and without labels, would have passed it and made it 3 of 4. The two readings agree on the other seven, and the stricter one counts.
 
-- **Four more runs, once.** Only the side with the skill is run again, on `invented-task` only. The message, the sample and the pass rule stay as they were.
-- **Whatever comes out is the result.** There is no second fix and rerun.
+This plan was [merged](https://github.com/kphutt/skills/pull/153) before the new runs, and it was kept:
+
+- **Four more runs, once.** Only the side with the skill was run again, on `invented-task` only. The message, the sample and the pass rule stayed as they were.
+- **Whatever came out is the result.** There is no second fix and rerun.
 - **Both results stay.** The first four answers are kept, and wherever the new count is shown, the first one stands beside it.
 - **What it can show:** the fix was made after seeing this exact test, so the new count shows whether the fix works here. It doesn't show that it works on other projects.
 

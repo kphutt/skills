@@ -262,5 +262,49 @@
       "output_tokens": 1356
     },
     "void": null
+  },
+  {
+    "run": "invented-task/after-fix-1.md",
+    "dollars": 0.0743,
+    "tokens": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 14170,
+      "cache_read_input_tokens": 49010,
+      "output_tokens": 1270
+    },
+    "void": null
+  },
+  {
+    "run": "invented-task/after-fix-2.md",
+    "dollars": 0.0474,
+    "tokens": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 7674,
+      "cache_read_input_tokens": 57125,
+      "output_tokens": 1097
+    },
+    "void": null
+  },
+  {
+    "run": "invented-task/after-fix-3.md",
+    "dollars": 0.051,
+    "tokens": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 7976,
+      "cache_read_input_tokens": 57240,
+      "output_tokens": 1340
+    },
+    "void": null
+  },
+  {
+    "run": "invented-task/after-fix-4.md",
+    "dollars": 0.0555,
+    "tokens": {
+      "input_tokens": 12,
+      "cache_creation_input_tokens": 8275,
+      "cache_read_input_tokens": 72149,
+      "output_tokens": 1513
+    },
+    "void": null
   }
 ]
