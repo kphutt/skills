@@ -296,8 +296,9 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(
             f"      also at {commit} the name of file #2, {commit} file #1 (name withheld), "
             f"{commit} file #2 (name withheld), "
-            "the name of ref 2 that `git for-each-ref` lists, tag #1 (name withheld) message, "
-            "the name of ref 3 that `git for-each-ref` lists, tag #2 (name withheld) message\n",
+            "the name of ref 2 that `git for-each-ref` lists, "
+            "the name of ref 3 that `git for-each-ref` lists, "
+            "tag #1 (name withheld) message, tag #2 (name withheld) message\n",
             out)
 
     def test_a_file_keeps_its_number_in_every_commit(self) -> None:
@@ -617,6 +618,21 @@ class ReadinessTest(unittest.TestCase):
                     self.assertIn(f"{inner} message", out)
                     self.assertEqual(f"{outer} message" in out, text != "x", out)
                     git(self.repo, "tag", "-d", inner, outer)
+
+    def test_every_ref_that_leads_to_a_tag_is_named(self) -> None:
+        git(self.repo, "-c", "user.email=ana@example.com", "tag", "-a", "in", "-m",
+            "Zanzibar Widgets")
+        inner = self.plumb("rev-parse", "in")
+        git(self.repo, "update-ref", "refs/tags/same", inner)
+        for outer in ("out", "out2"):
+            git(self.repo, "tag", "-a", outer, "-m", "x", "in")
+        for one, two in (("in", "same"), (f"tag {inner[:10]} behind out",
+                                          f"tag {inner[:10]} behind out2")):
+            out = self.found()
+            self.assertIn(f" at {one} message (+1 more)\n      also at {two} message\n", out)
+            self.assertIn(f" at {one} (+1 more)\n      also at {two}\n", out)
+            self.assertIn(", and 3 tag messages with ", out)
+            subprocess.run(["git", "tag", "-d", "in", "same"], cwd=self.repo, capture_output=True)
 
     def test_a_private_name_is_withheld_for_a_tag_behind_it(self) -> None:
         self.words.write_text("re:^zanzibar\nWidgets\n", encoding="utf-8")
