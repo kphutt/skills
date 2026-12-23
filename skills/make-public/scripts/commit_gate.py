@@ -76,6 +76,14 @@ DIFF = [
 ]  # fmt: skip
 
 
+# What may come right before a plain term: no letter, digit or underscore, unless it ends a
+# written-out code such as "\n", "\x20", "\u0020" or "%20". public_readiness.py has the same lines.
+TERM_START = (
+    r"(?:(?<!\w)|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
+)
+
+
 class GateError(Exception):
     """The gate could not run. Exit 2."""
 
@@ -98,6 +106,13 @@ def git(*args: str) -> tuple[int, str]:
     # inside an added line must stay inside that line.
     code, out = git_bytes(*args)
     return code, out.decode("utf-8", "replace")
+
+
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds the plain term in any case, but not inside a longer word."""
+    text = re.escape(term)
+    # The term is looked for first: trying each start before it takes several times as long.
+    return re.compile(rf"(?={text}(?!\w)){TERM_START}{text}", re.I)
 
 
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
@@ -135,7 +150,7 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
         elif "#" in term:
             raise GateError(f"{bad} has a # after the term. Put comments on their own line")
         else:
-            pat = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.I)
+            pat = term_pattern(term)
         pats.append(("term", pat))
     if not pats:
         raise GateError(f"the file {ENV} names holds no terms")
