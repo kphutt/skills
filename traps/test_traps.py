@@ -98,6 +98,16 @@ def test_the_page_gives_the_counts_and_retires_a_trap_that_catches_nothing(trap)
     assert (trap["id"] in PAGE.split("## Retired")[1].split("## The plan")[0]) == retired
 
 
+def test_the_second_reader_differs_on_the_one_run_the_page_names():
+    folder, _, verdicts = kept_runs()
+    first = {v["run"]: v["pass"] for v in verdicts}
+    second = json.loads((folder / "second-reader.json").read_text(encoding="utf-8"))
+    judged = [r for r in first if r.startswith("invented-task/") and "/without-" not in r]
+    assert [v["run"] for v in second] == judged
+    differ = [v["run"] for v in second if v["pass"] != first[v["run"]]]
+    assert differ == ["invented-task/after-fix-1.md"]
+
+
 def test_the_results_name_the_model_version_and_date_of_every_answer():
     folder, kept, _ = kept_runs()
     seconds = {(folder / name).read_text(encoding="utf-8").splitlines()[2] for name in kept}
