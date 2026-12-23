@@ -1158,7 +1158,7 @@ class ReadinessTest(unittest.TestCase):
                 commit = self.plumb("commit-tree", tree, "-m", "a change")
                 self.plumb("update-ref", "refs/heads/quoted", commit)
                 _, out = self.run_script("--words", str(self.words))
-                self.assertIn(f" at {commit[:7]} file #1 (name withheld)", out)
+                self.assertIn(f" at {commit[:7]} file #2 (name withheld)", out)
                 self.assertNotIn("zanzibar", out.lower())
                 _, out = self.run_script()
                 self.assertIn(f" at {commit[:7]} {term}.md", out)
@@ -1175,7 +1175,7 @@ class ReadinessTest(unittest.TestCase):
                     self.plumb("update-ref", "refs/heads/quoted", commit)
                     _, out = self.run_script("--words", str(self.words))
                     plain = 'plain "ZW" \u00e4.md'
-                    shown = plain if "plain" in name else "file #1 (name withheld)"
+                    shown = plain if "plain" in name else "file #2 (name withheld)"
                     self.assertIn(f" at {commit[:7]} {shown}", out)
 
     def commit_file_named(self, name: str) -> None:
