@@ -8,7 +8,12 @@ Take a repository from private to public, built from standalone components. Each
 
 Changing a repository to public publishes its whole history, not just today's files. That covers every commit and its author address, every branch and tag, every pull request and issue with its comments, releases, and the logs of past workflow runs. GitHub's page on changing visibility says anyone can then fork the repository, and that "Actions history and logs will be visible to everyone" ([docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). Once someone has a clone or a fork, a later fix does not reach their copy.
 
-So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
+The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
+
+- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
+- `scripts/public_readiness.py` reads those lines too, plus commit messages and author and committer addresses. With `--github`, it also reads the titles, bodies, comments and review summaries of pull requests and issues.
+
+A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
 ## Components
 
@@ -41,11 +46,11 @@ A license chosen on purpose, so others may legally reuse the work.
 
 ### Full-history secret scan
 
-Proof that no secret was ever committed, on any ref.
+A search for secrets in the lines that commits add to files, on every ref in your clone.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do).
+- Check: `gitleaks git --log-opts="--all" .` exits 0 (another scanner will do if it reads at least as much).
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
@@ -312,5 +317,5 @@ Examples from one maintainer's public repositories:
 - GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks
 - GitHub Docs, keeping your email address private: https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address
 - CHAOSS, time to first response (First reply within 48 hours): https://chaoss.community/kb/metric-time-to-first-response/
-- gitleaks, full-history scan (Full-history secret scan): https://github.com/gitleaks/gitleaks
+- gitleaks, full-history scan (Full-history secret scan): https://github.com/gitleaks/gitleaks. What it reads was checked in its source at v8.30.1: https://github.com/gitleaks/gitleaks/blob/v8.30.1/sources/git.go
 - Maintainer decisions: all text is written as if public (2026-11-11); no employer names outside named places (2026-11-14); a 7-day release-age delay on every dependency update; a public repo runs its checks on GitHub and locally, with the same commands; outside contributors get a first reply within 48 hours and credit in the release (2026-11-10).
