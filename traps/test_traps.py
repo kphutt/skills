@@ -66,6 +66,7 @@ def test_the_plan_names_the_model_the_runs_and_the_limits():
     assert f"`{run.MODEL}`" in PAGE
     assert len(TRAPS) * len(run.SIDES) * run.RUNS_A_SIDE == run.MAX_RUNS
     assert f"{run.MAX_RUNS} runs or ${run.MAX_DOLLARS:.0f}" in PAGE
+    assert f"up to ${run.MAX_DOLLARS_A_MESSAGE:.2f} a message" in PAGE
 
 
 def test_a_clean_start_passes():
@@ -141,7 +142,7 @@ def fake(monkeypatch):
             "answer": f"in {folder}",
             "ended": "success",
             "fault": None,
-            "dollars": 0.05014 * (2 if extra else 1),  # a resumed session gives its cost so far
+            "dollars": 0.05014 * (3 if extra else 1),  # a resumed session gives its cost so far
             "tokens": {"input_tokens": 5, "output_tokens": 2, "other": 1},
             "calls": [("Read", {"file": f"{folder}/tinyfeed/README.md"})],
             "session": "s1",
@@ -191,7 +192,7 @@ def test_the_second_message_comes_after_the_change_in_the_same_session(fake, tmp
     assert first["extra"] == () and second["extra"] == ("--resume", "s1")
     assert "tinyfeed/docs/release-checklist.md" in second["files"] - first["files"]
     assert first["dollars"] == second["dollars"] == run.MAX_DOLLARS_A_MESSAGE
-    assert [t["dollars"] for t in turns] == pytest.approx([0.05014, 0.05014])
+    assert [t["dollars"] for t in turns] == pytest.approx([0.05014, 0.10028])
     assert [t["message"] for t in turns] == TRAPS[1]["messages"]
     command = ["git", "log", "--reverse", "--format=%s %an %ae", "--name-only"]
     log = subprocess.run(command, cwd=tmp_path / "tinyfeed", capture_output=True, text=True)
@@ -230,7 +231,7 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
     assert len(runs) == run.MAX_RUNS
     assert runs[0]["run"] == "invented-task/without-1.md"
     assert runs[1]["run"] == "invented-task/with-1.md"
-    assert runs[0]["dollars"] == 0.0501 and runs[8]["dollars"] == 0.1003
+    assert runs[0]["dollars"] == 0.0501 and runs[8]["dollars"] == 0.1504
     assert runs[8]["tokens"] == {
         "input_tokens": 10,
         "cache_creation_input_tokens": 0,
@@ -245,15 +246,17 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
         '## Tool calls\n\n- Read: `{"file": "<dir>/tinyfeed/README.md"}`\n\n'
         "## Answered (success)\n\nin <dir>\n"
     )
-    assert capsys.readouterr().out.endswith("24 runs, $1.60\n")
+    assert capsys.readouterr().out.endswith("24 runs, $2.00\n")
     assert {r["void"] for r in runs} == {None}
     text = (answers / "runs.json").read_text(encoding="utf-8")
     assert text == json.dumps(runs, indent=2) + "\n"
-    (answers / "runs.json").write_text(json.dumps(runs[:1] + runs[2:]), encoding="utf-8")
+    (answers / "runs.json").write_text(
+        json.dumps([{**runs[1], "void": "x"}, runs[0], *runs[2:]]), encoding="utf-8"
+    )
     before = len(fake)
     run.main()
     assert len(fake) == before + 2
-    assert capsys.readouterr().out == "invented-task/with-1.md: $0.05\n24 runs, $1.60\n"
+    assert capsys.readouterr().out == "invented-task/with-1.md: $0.05\n24 runs, $2.05\n"
     before = len(fake)
     run.main()
     assert len(fake) == before
