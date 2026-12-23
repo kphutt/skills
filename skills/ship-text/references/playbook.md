@@ -34,8 +34,8 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 
 A cap is a signal to rewrite, never to trim words until the count passes. A cut that drops a fact the reader needs is still wrong (PROSE-14).
 
-- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code blocks, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable in part: `Counts` checks list items only.
-- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable in part: `Counts` checks list items only.
+- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code blocks, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable in part: `Counts` checks list items only, and a reader checks sentences.
+- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable in part: `Counts` checks list items only, and a reader checks sentences.
 
 ## Words
 

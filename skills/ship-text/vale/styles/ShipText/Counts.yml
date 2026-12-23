@@ -1,5 +1,5 @@
 # The list-item caps of PROSE-29 (about 60 words) and PROSE-31 (two code identifiers, a list of bare
-# names exempt). The two rules also cap a sentence, and nothing checks that. One script, because
+# names exempt). The two rules also cap a sentence, and only a reader checks that. One script, because
 # both need the same list items, and Tengo cannot share code between scripts. Vale's own `list` scope
 # silently drops any item that holds inline code or bold, so the script reads raw text. A code block
 # is NOT handled in the script: callers blank it first (`scripts/lint.py`), so one function decides
