@@ -370,3 +370,168 @@ def test_kit_rules_hashes_are_the_templates_block():
 def test_template_rules_block_names_its_kit_commit():
     lines = template_rules_lines()
     assert lines.count("Rules block from kphutt/skills backlogs at <sha>.") == 1
+
+
+def test_the_row_bar_bars_a_promise_the_done_when_does_not_check():
+    kit = SCRIPT.parent.parent
+    guide = (kit / "HOW-TO-START.md").read_text(encoding="utf-8")
+    readme = (kit / "README.md").read_text(encoding="utf-8").split(chr(10))
+    homes = {
+        "README.md": next(line for line in readme if line.startswith("13. Row bar.")),
+        "SKILL.md": (kit / "SKILL.md").read_text(encoding="utf-8"),
+        "template": next(x for x in template_rules_lines() if x.startswith("- Row bar.")),
+        "guide": guide[guide.index("## The row bar") : guide.index("## Audit an existing")],
+    }
+    rule = "A Description may not promise more than its Done when checks. Split the rest into rows"
+    assert [name for name, text in homes.items() if rule not in text] == []
+
+
+def test_the_columns_rule_matches_the_templates_tables():
+    kit = SCRIPT.parent.parent
+    template = (kit / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    columns = {}
+    for part in template.split("\n## ")[1:]:
+        head = re.search(r"^\| # \|.*$", part, re.M)
+        if head:
+            columns[part.split("\n")[0]] = head[0]
+    base = columns.pop("Ready to build")
+    assert columns.pop("Blocked") == base + " Since |"
+    assert "In progress" in columns and set(columns.values()) == {base}
+    readme = (kit / "README.md").read_text(encoding="utf-8")
+    assert "the same columns, and Blocked and On hold add `Since`" in readme
+
+
+def test_the_skills_description_names_no_tracker_product():
+    text = (SCRIPT.parent.parent / "SKILL.md").read_text(encoding="utf-8")
+    described = re.search(r"^description: (.+)$", text, re.M)[1]
+    products = "asana|clickup|jira|linear|monday|notion|shortcut|trello"
+    assert not re.search(rf"\b({products})\b", described, re.I)
+    assert "another tracker" in described
+
+
+def guide_text():
+    return (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+
+
+def between(text, start, end):
+    text = text[text.index(start) :]
+    return text[: text.index(end, len(start))]
+
+
+def test_the_guide_never_counts_the_rules_that_hold_on_every_path():
+    assert re.findall(r"^.*rules hold on every path:$", guide_text(), re.M) == [
+        "These rules hold on every path:"
+    ]
+
+
+def test_the_guide_explains_its_words_for_tools_a_reader_may_not_have():
+    text = guide_text()
+    assert "alert routine" not in text and "reviewer binding" not in text
+    first = text[: text.index("orient step") + len("orient steps)")]
+    assert first.endswith("the steps a new session takes to find its next item (the orient steps)")
+
+
+def test_a_done_item_goes_to_the_notes_and_never_becomes_a_row():
+    text = guide_text()
+    assert "A row for an item that is done" not in text
+    assert "An item that is already done gets no row and no ID." in text
+
+
+def test_a_baseline_read_may_run_before_the_plan_merges():
+    section = between(guide_text(), "## Decide before measuring", "\n## ")
+    assert "The first run is the first one with the change in place." in section
+    assert "may both run before the plan merges" in section
+
+
+def test_both_seed_steps_check_the_figures_in_the_notes_too():
+    lines = [x for x in guide_text().splitlines() if "`chore(backlog): seed`" in x]
+    assert len(lines) == 2
+    for line in lines:
+        assert "in each line of the notes file, against the source it cites" in line
+
+
+def test_the_resume_test_is_the_bar_and_the_script_a_floor():
+    section = between(guide_text(), "### The resume test", "\n## ")
+    assert "This test is the bar, and the script is only a floor" in section
+    assert "Whether each term is defined is checked by a person." in section
+    kit = SCRIPT.parent.parent
+    readme = (kit / "README.md").read_text(encoding="utf-8")
+    script = between(readme, "## The check script", "\n## ")
+    assert "The resume test is the bar, and this script is only a floor" in script
+    assert "Whether each term is defined is checked by a person." in script
+
+
+def test_setup_says_to_replace_the_kit_path_in_the_first_row():
+    step = between(guide_text(), "\n2. **Copy the three templates**", "\n3. ")
+    before_row = step[: step.index("| <PREFIX>-1 |")]
+    assert (
+        "replace `<kit>/scripts/check_backlog.py` with the script's path in your repo" in before_row
+    )
+
+
+def test_the_date_test_of_a_sync_reads_the_last_sync_not_the_setup_pr():
+    agents = (SCRIPT.parents[3] / "AGENTS.md").read_text(encoding="utf-8")
+    for text in (guide_text(), agents):
+        assert "If that sync's commit date in UTC is today, stop here" in text
+        assert "If its commit date" not in text
+
+
+def test_the_readme_and_the_guide_agree_that_the_tests_are_optional():
+    readme = (SCRIPT.parent.parent / "README.md").read_text(encoding="utf-8")
+    assert "copies the tests too" not in readme
+    assert "can copy the tests too. They are optional" in readme
+
+
+def test_the_guide_names_the_tests_that_need_a_real_process():
+    assert "drop those that need a real process" in guide_text()
+
+
+def test_the_audit_defines_a_known_working_branch():
+    item = next(x for x in guide_text().splitlines() if "is a known working branch" in x)
+    assert "one with an open PR, or one that a Decision line in the notes file names" in item
+    assert "Report a merged branch that is still on origin" in item
+
+
+def test_the_first_sync_has_a_place_to_start_from():
+    agents = SCRIPT.parents[3] / "AGENTS.md"
+    for text in (guide_text(), agents.read_text(encoding="utf-8")):
+        step = next(x for x in text.splitlines() if "Find the last sync:" in x)
+        assert "this is the first sync: start from the setup PR's commit." in step
+
+
+def test_the_first_row_can_be_done_before_its_pr_merges():
+    row = next(x for x in guide_text().splitlines() if "| Start the backlog |" in x)
+    cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+    assert cells[4] == "Merge the seeding PR once the check passes on its branch"
+    assert cells[5].startswith("On the seeding PR's branch, `python <kit>/scripts/")
+    assert cells[5].endswith("` exits 0")
+
+
+def test_the_guide_defines_its_kit_path_before_using_it():
+    text = guide_text()
+    assert text.index("`<kit>` on this page is the path to") == text.index("`<kit>")
+    assert text.index("`<kit>` on this page is the path to") < text.index("<kit>/")
+
+
+def test_the_guide_says_what_a_repo_that_copies_the_script_takes():
+    text = between(guide_text(), "If you copy the script into your repo:", "\n\nEvery input")
+    for part in (
+        "`check_all_backlogs.py` if you have more than one backlog",
+        "The tests are optional.** They need pytest.",
+        "Drop `test_kit_layout.py`.",
+        "The sample IDs and email addresses",
+        "limits how many processes",
+        "license header",
+        "`Local edit: checker sha256` line",
+    ):
+        assert part in text, part
+
+
+def test_the_kit_says_what_it_needs_and_what_to_do_without_gh():
+    kit = SCRIPT.parent.parent
+    readme = (kit / "README.md").read_text(encoding="utf-8")
+    needs = next(x for x in readme.splitlines() if x.startswith("- Needs: "))
+    assert "Python 3.10 or later" in needs and "`gh`" in needs
+    calls = [x for x in guide_text().splitlines() if re.search(r"`gh [a-z]", x)]
+    assert len(calls) == 3
+    assert [x[:60] for x in calls if "ithout `gh`" not in x] == []

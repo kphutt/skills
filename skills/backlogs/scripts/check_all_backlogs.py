@@ -1,6 +1,6 @@
 """Check every backlog in a repo that keeps more than one. Exit 0 clean, 1 on a finding, 2 on error.
 
-Usage: check_all_backlogs.py <project> [root] [-- CHECK_BACKLOG_OPTIONS...]
+Usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]
 
 `<project>` is the root project: its notes file, `<project>-notes.md` in `[root]`, holds the
 prefix registry, a `## Prefix registry` section with one table:
@@ -26,6 +26,30 @@ prefix, project or path may appear twice. Then it runs `check_backlog.py`, from 
 folder, on each registered backlog's folder with that row's project and prefix. Everything after
 `--` is passed to every run unchanged, for example `--private-file PATH`. The
 `CHECK_BACKLOG_PRIVATE_FILE` variable reaches each run through the environment.
+
+With `--merged`, the script also flags a done row that is still open. It reads the commits of the
+branch checked out in `[root]` from git, following only the first parent of a merge. In each one,
+the last line that starts with `Closes:`, in any letter case, is its trailer, along with any
+indented lines right under it. If no line starts that way, a `Closes:` at the very end of the
+message with only row IDs after it is the trailer. A trailer that starts with `none` closes nothing.
+In any other, each row ID counts, whatever stands between them. An ID that is still a row in a
+registered backlog is a finding, which names the ID and the merged PR. The PR number comes from the
+subject, `... (#40)` or `Merge pull request #40`; without one, the commit hash is shown. Whole IDs
+match, so `BL-1` never matches `BL-16`. An old ID from a table of moved rows is not followed to its
+new ID, so look those up by hand.
+
+A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
+not a finding. In In progress the highest `#N` in a row is taken for the PR it waits for, so that PR
+still counts. The script can't tell a PR from an issue, so a higher issue number in such a row hides
+a merged PR it names.
+
+The script prints how many commits it read and how many had a trailer. It also prints a note for
+each trailer that names neither an ID nor `none`, for text beside an ID that only looks like one,
+such as `on-1` or `ON1`, and for each ID that only an earlier `Closes:` line names. A note is not a
+finding, because a commit on the main branch can't be corrected, so the check could never pass
+again. If git can't run or fails, or the clone is shallow, that is a finding. Between a merge and
+the next sync a merged row is rightly still open, so run this in the backlog step, on a fresh main
+branch, not in CI.
 
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
@@ -55,7 +79,17 @@ DELIMITER_CELL = re.compile(r":?-+:?")
 SUFFIX = "-backlog.md"
 SKIP_DIRS = {".git"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
-USAGE = "usage: check_all_backlogs.py <project> [root] [-- CHECK_BACKLOG_OPTIONS...]"
+USAGE = "usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]"
+ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
+# Like git, takes a following line that starts with a space or a tab as part of the same trailer.
+CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
+# A squash can also join the trailer to the end of the last paragraph.
+CLOSES_AT_END = re.compile(r"\bcloses:((?:[ ,]*[A-Z]{2,3}-[0-9]+)+)\s*\Z", re.IGNORECASE)
+NEAR_ID = re.compile(r"(?<![\w-])[A-Za-z]{2,3}-?[0-9]+(?![\w-])")  # `on-1`, `ON1`, `ON-1`
+ANCHOR = re.compile(r'^<a id="[^"]*"></a>')  # an open row's ID may carry one
+CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
+PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
+SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
 
 
 def split_cells(line: str) -> list[str]:
@@ -142,6 +176,91 @@ def find_backlogs(root: Path) -> list[str]:
     return sorted(found)
 
 
+def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
+    """Each open row's ID, with its file and the PRs it names as `#N`.
+
+    A row in In progress links the PR that will finish it, so there the highest number is left out.
+    """
+    found: dict[str, tuple[str, set[int]]] = {}
+    for path in paths:
+        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        heading = ""
+        for line in text.split("\n"):  # not splitlines(): it also splits on form feeds and U+2028
+            if line.startswith("## "):
+                heading = line.rstrip()
+            if line.startswith("|"):  # a table's header line has no ID, so no PR ever closes it
+                named = set(map(int, PR_REF.findall(line)))
+                if named and heading == "## In progress":
+                    named.remove(max(named))
+                row_id = ANCHOR.sub("", split_cells(line)[0])
+                found[row_id] = (path, named)
+    return found
+
+
+def merged_commits(root: Path, problems: list[str]) -> list[str]:
+    """Each commit of the branch checked out in `root`: its short hash, then its message."""
+    outputs = []
+    for command in (
+        ["rev-parse", "--is-shallow-repository"],
+        ["log", "--first-parent", "--no-show-signature", "-z", "--format=%h%n%B"],
+    ):
+        try:
+            r = subprocess.run(
+                ["git", *command],
+                check=False,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                cwd=root,
+            )
+        except OSError:
+            problems.append("--merged: `git` could not run")
+            return []
+        if r.returncode != 0:
+            problems.append(f"--merged: `git {command[0]}` failed with exit {r.returncode}")
+            return []
+        outputs.append(r.stdout)
+    if outputs[0].strip() != "false":
+        problems.append("--merged: this clone is shallow, so older commits are missing")
+        return []
+    return [c for c in outputs[1].split("\0") if c]
+
+
+def closed_but_open(
+    commits: list[str], rows: dict[str, tuple[str, set[int]]], problems: list[str]
+) -> None:
+    """Flag each open row that a commit's `Closes:` line names, and print what was read."""
+    trailers, unread = 0, []
+    for text in commits:
+        commit, _, message = text.partition("\n")
+        subject = SUBJECT_PR.search(message.partition("\n")[0].rstrip())
+        number = int(subject.group(1) or subject.group(2)) if subject else None
+        by = f"PR #{number}" if subject else f"commit {commit}"
+        found = CLOSES.findall(message) or CLOSES_AT_END.findall(message)
+        if not found:
+            continue
+        trailers += 1
+        *earlier, ids = [
+            [] if CLOSES_NONE.match(line) else list(dict.fromkeys(ROW_ID.findall(line)))
+            for line in found
+        ]
+        dropped = [i for line in earlier for i in line if i not in ids]
+        if dropped:
+            unread.append(f"note: an earlier Closes: line of {by} was not read: {dropped}")
+        if not ids and not CLOSES_NONE.match(found[-1]):
+            unread.append(f"note: the Closes: line of {by} names no row ID: {found[-1].strip()!r}")
+        slips = [text for text in NEAR_ID.findall(found[-1]) if text not in ids]
+        if ids and slips:
+            unread.append(f"note: the Closes: line of {by} has text like a row ID: {slips}")
+        for row_id in ids:
+            path, named = rows.get(row_id, ("", {number}))
+            if number not in named:
+                problems.append(f"{by} closes {row_id}, which is still open in {path}")
+    print(f"commits read: {len(commits)}, with a Closes: line: {trailers}")
+    for line in unread:
+        print(line)
+
+
 def parse_args(argv: list[str]):
     args, forwarded = argv[1:], []
     if "--" in args:
@@ -149,9 +268,12 @@ def parse_args(argv: list[str]):
         args, forwarded = args[:cut], args[cut + 1 :]
     if args in (["-h"], ["--help"]) and not forwarded:
         return "help"
+    merged = "--merged" in args
+    if merged:
+        args.remove("--merged")  # given twice, the second one is refused below
     if not 1 <= len(args) <= 2 or any(a.startswith("-") for a in args):
         return None
-    return args[0], (args[1] if len(args) > 1 else "."), forwarded
+    return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged
 
 
 def main(argv: list[str]) -> int:
@@ -164,7 +286,7 @@ def main(argv: list[str]) -> int:
     if parsed is None:
         print(USAGE)
         return 2
-    project, root_arg, forwarded = parsed
+    project, root_arg, forwarded, merged = parsed
     if not PROJECT.fullmatch(project):
         print(f"project must be ASCII letters, digits, '.', '_' and '-', got {project!r}")
         return 2
@@ -244,6 +366,12 @@ def main(argv: list[str]) -> int:
     for path in sorted(known):
         if not (root / path).is_file():
             problems.append(f"{path} is registered but does not exist")
+
+    if merged:
+        commits = merged_commits(root, problems)
+        if commits:
+            rows = open_rows(root, [path for _, _, path in registry if (root / path).is_file()])
+            closed_but_open(commits, rows, problems)
 
     worst = 1 if problems else 0
     for p in problems:

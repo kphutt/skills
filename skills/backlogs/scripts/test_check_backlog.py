@@ -251,6 +251,64 @@ def test_bad_prefix_is_rejected_for_the_prefix(tmp_path):
         assert "missing:" not in out
 
 
+def test_a_wrong_prefix_is_one_finding(tmp_path):
+    rows = "".join(f"| XY-{n} | a | agent | d | n | `run.py` works |\n" for n in range(2, 22))
+    write_files(tmp_path, backlog(next_id="XY-22", ready=rows))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+    assert run_script("p", "ZZ", tmp_path) == want
+    # The archive alone, and the Next ID line alone, are enough to tell.
+    write_files(tmp_path, backlog(next_id="").replace("Next ID: \n", ""))
+    assert run_script("p", "ZZ", tmp_path) == want
+    write_files(tmp_path, backlog(next_id="XY-1"), archive=MARKER + ARCHIVE_HEAD)
+    assert run_script("p", "ZZ", tmp_path) == want
+
+
+@pytest.mark.parametrize("name", ["UTF-8 output", "UTF-8"])
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Features",
+        "## Features ##",
+        "## Features ",
+        "   ## Features",
+        "##\tFeatures",
+        "## Features\n\n### All",
+        "## Features\n\n# Note",
+    ],
+)
+def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path, name, heading):
+    section = features(f"| {name} | o | d | XY-2 |\n").replace("## Features", heading)
+    write_files(tmp_path, backlog(ready=ROW_TWO, features=section))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+    assert run_script("p", "ZZ", tmp_path) == want
+
+
+def test_a_comment_left_open_does_not_blame_the_prefix(tmp_path):
+    text = backlog(next_id="ZZ-3", ready="<!-- note\n" + ROW_TWO)
+    write_files(tmp_path, text, archive=MARKER + ARCHIVE_HEAD)
+    code, out = run_script("p", "XY", tmp_path)
+    assert code == 1 and "prefix mismatch" not in out
+
+
+def test_a_file_with_two_prefixes_gets_its_own_findings(tmp_path):
+    other = "  | ZZ-2 | b | agent | d | n | ok |\n"
+    sample = "\n<!-- sample\n| ZZ-9 | b | agent | d | n | ok |\n-->\n"
+    for text, archive in (
+        (backlog(ready=ROW_TWO + other), ARCHIVE),
+        (backlog(next_id="ZZ-3", ready=ROW_TWO), ARCHIVE),
+        (backlog(ready=ROW_TWO), ARCHIVE.replace("XY", "ZZ").replace("xy", "zz")),
+    ):
+        write_files(tmp_path, text, archive=archive)
+        for prefix in ("XY", "ZZ", "QQ"):
+            code, out = run_script("p", prefix, tmp_path)
+            assert code == 1 and "prefix mismatch" not in out
+    # A sample row in a comment is not one of the file's IDs.
+    write_files(tmp_path, backlog(ready=ROW_TWO) + sample)
+    assert "expected ZZ, found XY\n1 finding(s)" in run_script("p", "ZZ", tmp_path)[1]
+
+
 def test_comment_touching_a_table_row(tmp_path):
     # Marked as a sample, so touching the table is the only fault.
     touching = backlog(ready=ROW_TWO + f"<!-- sample\n{ROW_NINE}-->\n")
