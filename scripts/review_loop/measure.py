@@ -14,9 +14,9 @@ reads: `gh api` GET calls, and `git diff` in a clone you name.
     git -C CLONE fetch origin "+refs/pull/*/head:refs/pull/*/head"
     python scripts/review_loop/measure.py --repo OWNER/NAME --since 2026-12-07 --git-dir CLONE
 
-`--repo` is the repo on GitHub. `--since` is a UTC date: only changes whose first PR was opened on
-or after it count. `--last N` also gives the one-PR rate of the newest N finished changes. Without
-`--git-dir`, a clone that holds the PR heads, the fix-made share is not measured.
+`--repo` is the repo on GitHub, as OWNER/NAME. `--since` is a UTC date: only changes whose first
+PR was opened on or after it count. `--last N` also gives the one-PR rate of the newest N finished
+changes. Without `--git-dir`, a clone that holds the PR heads, the fix-made share is not measured.
 
 Exit codes: 0 measured, 2 the data could not be read well enough to trust the numbers.
 """
@@ -278,10 +278,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--repo", required=True, metavar="OWNER/NAME")
-    parser.add_argument("--since", required=True, metavar="YYYY-MM-DD")
-    parser.add_argument("--last", type=int, metavar="N")
-    parser.add_argument("--git-dir", metavar="CLONE")
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--since", required=True)
+    parser.add_argument("--last", type=int)
+    parser.add_argument("--git-dir")
     args = parser.parse_args(argv)
     differ = partial(changed_lines, args.git_dir) if args.git_dir else None
     try:

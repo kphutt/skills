@@ -420,6 +420,14 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
     assert set(asked) == {("clone", "a", "b", "f.md")}
 
 
+def test_a_share_is_given_in_whole_percent():
+    assert [measure.share(*pair) for pair in ((2, 2), (2, 3), (0, 0))] == [
+        "2 of 2 (100%)",
+        "2 of 3 (66%)",
+        "0 of 0",
+    ]
+
+
 def test_without_a_clone_only_the_rate_is_measured(monkeypatch, capsys):
     monkeypatch.setattr(measure, "fetch", lambda repo: [pull(1, "x", "open", [review(1)])])
     assert measure.main(["--repo", "o/r", "--since", SINCE]) == 0
