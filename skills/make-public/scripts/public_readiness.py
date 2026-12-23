@@ -13,6 +13,12 @@ With --github OWNER/REPO it also scans pull request and issue titles, bodies,
 comments and review bodies through the GitHub CLI (`gh`), because a visibility
 change publishes those too.
 
+The --words file has the format commit_gate.py reads: one term per line, `#`
+lines are comments, and a line that starts with `re:` is a case-sensitive
+regular expression. The output never shows a term, because it can land in a
+log. A `word` finding names the term's line in that file. Any other finding on
+a line that holds a term, and a file name that holds one, is shown as withheld.
+
 It does not look for secrets. Run a full-history secret scanner for that, such
 as `gitleaks git --log-opts="--all" .`. The summary says so every time.
 
@@ -36,6 +42,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
 DEFAULT_PATHS = [
@@ -44,6 +51,7 @@ DEFAULT_PATHS = [
     r"/home/(?!runner/)[A-Za-z0-9._-]+/",  # Linux home folders, CI runner excluded
 ]
 SNIPPET = 120
+WITHHELD = "a match (withheld, because a private term is beside it)"
 # Each history finding kind belongs to one component of the make-public kit.
 # The flag is the input a component needs before it searches for anything;
 # None means it always runs.
@@ -70,40 +78,78 @@ def split_lines(text: str) -> list[str]:
     return text.split("\n")
 
 
-def load_words(path: Path, repo: Path) -> list[str]:
+def stop(message: str) -> NoReturn:
+    print(message, file=sys.stderr)
+    raise SystemExit(2)
+
+
+def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:
+    """Each term's line number, the pattern that finds it and the one that hides it.
+
+    The second also matches inside a longer word, so no output shows a term's text.
+    """
     path = path.resolve()
     if path.is_relative_to(repo.resolve()):
-        print(
-            "--words must be outside the repository, so the list is never committed",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
-    terms = [w.strip() for w in split_lines(path.read_text(encoding="utf-8"))]
-    return [w for w in terms if w and not w.startswith("#")]
+        stop("--words must be outside the repository, so the list is never committed")
+    # No message echoes the path or a term: both are private.
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        stop("the --words file is not UTF-8. Save it as UTF-8")
+    except OSError:
+        stop("the --words file cannot be read")
+    words = []
+    for number, line in enumerate(text.splitlines(), 1):
+        term = line.strip()
+        if not term or term.startswith("#"):
+            continue
+        bad = f"line {number} of the --words file"
+        if term.startswith("re:"):
+            try:
+                find = re.compile(term[3:])
+            except re.error:
+                stop(f"{bad} is not a valid regex")
+            if find.search(""):
+                stop(f"{bad} matches empty text, so it would match every line")
+            hide = find
+        elif "#" in term:
+            stop(f"{bad} has a # after the term. Put comments on their own line")
+        else:
+            find = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.I)
+            hide = re.compile(re.escape(term), re.I)
+        words.append((number, find, hide))
+    return words
 
 
-def build_patterns(args: argparse.Namespace, repo: Path) -> list[tuple[str, re.Pattern[str]]]:
-    pats: list[tuple[str, re.Pattern[str]]] = []
-    for p in DEFAULT_PATHS + args.path_pattern:
-        pats.append(("path", re.compile(p)))
-    for p in args.id_pattern:
-        pats.append(("id", re.compile(p)))
-    if args.words:
-        for w in load_words(Path(args.words), repo):
-            pats.append(("word", re.compile(r"(?<!\w)" + re.escape(w) + r"(?!\w)", re.I)))
-    return pats
+class Patterns:
+    """What to search for, and what the output must not show."""
+
+    def __init__(self, args: argparse.Namespace, repo: Path) -> None:
+        self.shown = [("path", re.compile(p)) for p in DEFAULT_PATHS + args.path_pattern]
+        self.shown += [("id", re.compile(p)) for p in args.id_pattern]
+        self.words = load_words(Path(args.words), repo) if args.words else []
+
+    def private(self, text: str) -> bool:
+        return any(hide.search(text) for _, _, hide in self.words)
 
 
-def scan_text(text: str, where: str, pats, found: dict) -> None:
+def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
     for line in split_lines(text):
-        for kind, pat in pats:
+        for number, find, _ in pats.words:
+            if find.search(line):
+                found.setdefault(("word", number), []).append((where, ""))
+        for kind, pat in pats.shown:
             m = pat.search(line)
-            if m:
+            if not m:
+                continue
+            if pats.private(line):
+                found.setdefault((kind, WITHHELD), []).append((where, ""))
+            else:
                 key = (kind, m.group(0).lower())
                 found.setdefault(key, []).append((where, line.strip()[:SNIPPET]))
 
 
-def check_emails(repo: Path, allow: set[str]) -> tuple[int, dict]:
+def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
     code, out = run(["git", "log", "--all", "--format=%h%x00%ae%x00%ce"], repo)
     if code != 0:
         return 2, {}
@@ -114,11 +160,12 @@ def check_emails(repo: Path, allow: set[str]) -> tuple[int, dict]:
         h, ae, ce = line.split("\x00")
         for e in {ae, ce}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
-                found.setdefault(("email", e.lower()), []).append((h, "commit metadata"))
+                shown = WITHHELD if pats.private(e) else e.lower()
+                found.setdefault(("email", shown), []).append((h, ""))
     return 0, found
 
 
-def check_history(repo: Path, pats, exclude: list[str]) -> tuple[int, dict]:
+def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, dict]:
     # One pass over every commit's message and patch, on every ref.
     code, out = run(
         ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=@@commit %h%n%B"],
@@ -127,13 +174,14 @@ def check_history(repo: Path, pats, exclude: list[str]) -> tuple[int, dict]:
     if code != 0:
         return 2, {}
     found: dict = {}
-    commit, path = "?", "message"
+    commit, path, label = "?", "message", "message"
     for line in split_lines(out):
         if line.startswith("@@commit "):
-            commit, path = line.split(" ", 1)[1], "message"
+            commit, path, label = line.split(" ", 1)[1], "message", "message"
             continue
         if line.startswith("+++ b/"):
             path = line[6:]
+            label = "a file (name withheld)" if pats.private(path) else path
             continue
         if line.startswith(("---", "+++", "diff --git", "index ", "@@ ")):
             continue
@@ -141,11 +189,12 @@ def check_history(repo: Path, pats, exclude: list[str]) -> tuple[int, dict]:
             continue  # only added lines; removed ones were added by an earlier commit
         if path != "message" and any(fnmatch.fnmatch(path, g) for g in exclude):
             continue
-        scan_text(line, f"{commit} {path}", pats, found)
+        added = line if path == "message" else line[1:]
+        scan_text(added, f"{commit} {label}", pats, found)
     return 0, found
 
 
-def check_github(slug: str, pats) -> tuple[int, dict]:
+def check_github(slug: str, pats: Patterns) -> tuple[int, dict]:
     if not shutil.which("gh"):
         return 2, {}
     found: dict = {}
@@ -181,15 +230,22 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
     for (kind, match), hits in sorted(found.items()):
         where, text = hits[0]
         more = f" (+{len(hits) - 1} more)" if len(hits) > 1 else ""
-        print(f"  {kind}: {match!r} at {where}{more}")
-        if text != "commit metadata":
+        if kind == "word":
+            shown = f"the term on line {match} of the --words file"
+        else:
+            shown = match if match == WITHHELD else repr(match)
+        print(f"  {kind}: {shown} at {where}{more}")
+        if text:
             print(f"      {text}")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", default=".", help="repository to scan (default: .)")
-    ap.add_argument("--words", help="file of private terms, one per line, kept OUTSIDE the repo")
+    ap.add_argument(
+        "--words",
+        help="file of private terms, kept OUTSIDE the repo: one per line, or re: and a regex",
+    )
     ap.add_argument(
         "--id-pattern",
         action="append",
@@ -224,14 +280,17 @@ def main() -> int:
     if run(["git", "rev-parse", "--git-dir"], repo)[0] != 0:
         print(f"not a git repository: {repo}", file=sys.stderr)
         return 2
-    pats = build_patterns(args, repo)
+    pats = Patterns(args, repo)
 
     # A scrub counts as requested only when it has something to search for,
     # so a --words file holding only comments is not a pass either.
-    kinds = {kind for kind, _ in pats}
-    given = {"--id-pattern REGEX": "id" in kinds, "--words FILE": "word" in kinds}
+    given = {"--id-pattern REGEX": bool(args.id_pattern), "--words FILE": bool(pats.words)}
     results = [
-        ("personal email scrub", *check_emails(repo, {e.lower() for e in args.allow_email}), None)
+        (
+            "personal email scrub",
+            *check_emails(repo, {e.lower() for e in args.allow_email}, pats),
+            None,
+        )
     ]
     hcode, hfound = check_history(repo, pats, args.exclude_path)
     for name, kind, needs in COMPONENTS:
