@@ -14,6 +14,10 @@ reads: `gh api` GET calls, and `git diff` in a clone you name.
     git -C CLONE fetch origin "+refs/pull/*/head:refs/pull/*/head"
     python scripts/review_loop/measure.py --repo OWNER/NAME --since 2026-12-07 --git-dir CLONE
 
+`--repo` is the repo on GitHub. `--since` is a UTC date: only changes whose first PR was opened on
+or after it count. `--last N` also gives the one-PR rate of the newest N finished changes. Without
+`--git-dir`, a clone that holds the PR heads, the fix-made share is not measured.
+
 Exit codes: 0 measured, 2 the data could not be read well enough to trust the numbers.
 """
 
@@ -44,7 +48,6 @@ def gh(path: str) -> list:
     run = subprocess.run(
         ["gh", "api", "--paginate", "--slurp", path],
         capture_output=True,
-        text=True,
         encoding="utf-8",
     )
     if run.returncode:
@@ -135,7 +138,7 @@ def changes(prs: list[dict], since: str) -> dict:
             "branch": branch,
             "prs": [pr["number"] for pr in group],
             "rounds": rounds,
-            "done": max(pr["merged"] or pr["closed"] or "" for pr in group),
+            "done": max(pr["closed"] or "" for pr in group),
         }
         at_cap = bool(last) and max(r["round"] for r in last) >= last[-1]["cap"]
         if "merged" in states:
@@ -177,7 +180,6 @@ def changed_lines(git_dir: str, old: str, new: str, path: str) -> set[int] | Non
     run = subprocess.run(
         ["git", "-C", git_dir, "diff", "-U0", old, new, "--", path],
         capture_output=True,
-        text=True,
         encoding="utf-8",
         errors="replace",
     )
@@ -200,7 +202,7 @@ def fix_made(prs: list[dict], since: str, differ) -> dict:
         full, _ = full_reviews(pr)
         for i, review in enumerate(full):
             earlier = [r for r in full[:i] if r["round"] < review["round"]]
-            if review["round"] < 2 or not earlier:
+            if not earlier:
                 continue
             out["late_rounds"] += 1
             counted += review["p1"] + review["p2"] + review["p3"]
@@ -210,7 +212,7 @@ def fix_made(prs: list[dict], since: str, differ) -> dict:
                     or note["pull_request_review_id"] != review["review_id"]
                 ):
                     continue
-                level = FINDING.match(note.get("body") or "")
+                level = FINDING.match(note["body"])
                 if not level:
                     continue
                 end = note.get("original_line") or note.get("line")
@@ -273,15 +275,13 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--repo", required=True, help="OWNER/NAME on GitHub")
-    parser.add_argument(
-        "--since", required=True, help="first PR opened on or after, YYYY-MM-DD, UTC"
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--last", type=int, help="also give the rate of the newest N finished changes"
-    )
-    parser.add_argument("--git-dir", help="a clone that holds the PR heads, for the fix-made share")
+    parser.add_argument("--repo", required=True, metavar="OWNER/NAME")
+    parser.add_argument("--since", required=True, metavar="YYYY-MM-DD")
+    parser.add_argument("--last", type=int, metavar="N")
+    parser.add_argument("--git-dir", metavar="CLONE")
     args = parser.parse_args(argv)
     differ = partial(changed_lines, args.git_dir) if args.git_dir else None
     try:

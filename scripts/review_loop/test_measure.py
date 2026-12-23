@@ -5,6 +5,7 @@ The diff tests build a real git repo in a temp folder. Only the `gh` calls are f
 
 import json
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import measure
@@ -69,6 +70,27 @@ def test_a_second_pr_from_the_same_branch_is_one_change_and_a_miss():
 def test_a_branch_name_used_again_after_a_merge_is_a_new_change():
     prs = [pull(1, "x", "merged", [review(1)]), pull(2, "x", "merged", [review(1)])]
     assert rate(prs) == (2, 2)
+    prs = [
+        pull(1, "x", "merged", [review(1)]),
+        pull(2, "x", "closed", CAPPED),
+        pull(3, "x", "merged", [review(1)]),
+        pull(4, "x", "merged", [review(1)]),
+    ]
+    assert [c["prs"] for c in measure.changes(prs, SINCE)["merged"]] == [[1], [2, 3], [4]]
+
+
+def test_a_pr_still_open_does_not_make_its_change_the_newest():
+    prs = [
+        pull(1, "x", "open", day=3),
+        pull(2, "x", "merged", [review(1)], day=3),
+        pull(3, "y", "merged", [review(1)], day=5),
+    ]
+    assert rate(prs, 1) == (1, 1)
+
+
+def test_the_cap_that_counts_is_the_newest_reviews():
+    raised = [review(1), review(2), review(3, cap=4)]
+    assert rate([pull(1, "x", "closed", raised)]) == (0, 0)
 
 
 def test_changes_that_did_not_finish_are_not_counted():
@@ -147,6 +169,15 @@ def test_one_unreadable_block_in_ten_is_still_measured():
     assert (result["unparsed"], result["reviews"]) == (1, 10)
 
 
+def test_every_unreadable_block_counts():
+    bad = broken("```review-verdict\n{}\n```")
+    assert measure.full_reviews(pull(1, "x", "merged", [bad, bad])) == ([], 2)
+    good = [pull(n, f"b{n}", "merged", [review(1)]) for n in range(1, 14)]
+    prs = [*good, pull(14, "b14", "merged", [bad]), pull(15, "b15", "merged", [bad])]
+    with pytest.raises(measure.Unreadable, match="2 of 15 review blocks would not parse"):
+        measure.changes(prs, SINCE)
+
+
 def test_a_window_with_no_review_stops_the_run():
     with pytest.raises(measure.Unreadable, match="^no review-verdict block found in the window$"):
         measure.changes([pull(1, "x", "merged", [broken(None), broken("fine")])], SINCE)
@@ -154,7 +185,7 @@ def test_a_window_with_no_review_stops_the_run():
 
 def test_full_reviews_are_read_in_time_order_from_reviews_and_comments():
     body = review(2, "b", (1, 2, 4))["body"]
-    comment = {"created_at": "2030-01-02T00:00:00Z", "body": body}
+    comment = {"created_at": "2030-01-02T00:00:00Z", "body": f"zzz {body}"}
     empty = {"created_at": "2030-01-02T00:00:00Z", "body": None}
     recheck = review(1, "r", kind="recheck")
     pr = pull(
@@ -178,21 +209,23 @@ def late_pr(notes, counts, day=2):
 
 def test_a_finding_on_a_changed_line_is_fix_made_and_a_reply_is_not_a_finding():
     notes = [
-        note(5, "P2"),
-        note(40),
-        note(41, "P1"),
         note(5, in_reply_to_id=1),
         note(5, review_id=1),
         note(5) | {"body": "no level"},
-        note(5) | {"body": None},
+        note(5, "P2"),
+        note(5, "P1"),
+        note(40),
+        note(41, "P1"),
+        note(42, "P2"),
+        note(43, "P2"),
     ]
-    got = measure.fix_made([late_pr(notes, (1, 1, 1))], SINCE, changed({5}))
+    got = measure.fix_made([late_pr(notes, (2, 3, 1))], SINCE, changed({5}))
     assert got == {
-        "fix": 1,
-        "old": 2,
+        "fix": 2,
+        "old": 4,
         "unplaced": 0,
-        "serious_fix": 1,
-        "serious_old": 1,
+        "serious_fix": 2,
+        "serious_old": 3,
         "late_rounds": 1,
         "not_inline": 0,
     }
@@ -206,6 +239,7 @@ def test_a_finding_on_a_changed_line_is_fix_made_and_a_reply_is_not_a_finding():
         ({"original_line": None, "line": 4}, "fix"),
         ({"original_line": None, "line": 6, "start_line": 4}, "fix"),
         ({"original_line": 4}, "fix"),
+        ({"original_line": 3}, "old"),
         ({}, "old"),
     ],
 )
@@ -238,9 +272,14 @@ def test_only_reviews_after_the_first_round_in_the_window_are_read():
 
 
 def test_findings_without_a_line_are_left_out_and_reported():
-    notes = [note(5), note(6), note(None)]
-    got = measure.fix_made([late_pr(notes, (0, 0, 4))], SINCE, changed({5}))
-    assert (got["fix"], got["old"], got["unplaced"], got["not_inline"]) == (1, 1, 1, 1)
+    notes = [note(None), note(None), note(5), note(6), note(5)]
+    got = measure.fix_made([late_pr(notes, (0, 0, 6))], SINCE, changed({5}))
+    assert (got["fix"], got["old"], got["unplaced"], got["not_inline"]) == (2, 1, 2, 1)
+
+
+def test_more_inline_findings_than_the_review_counted_leaves_none_over():
+    got = measure.fix_made([late_pr([note(5), note(6)], (0, 0, 1))], SINCE, changed({5}))
+    assert (got["fix"], got["old"], got["not_inline"]) == (1, 1, 0)
 
 
 def test_no_line_for_more_than_half_the_findings_stops_the_run():
@@ -261,8 +300,8 @@ def clone(tmp_path):
             [*run, *args], check=True, capture_output=True, text=True
         ).stdout.strip()
 
-    def save(text):
-        (tmp_path / "f.md").write_text(text, encoding="utf-8", newline="\n")
+    def save(text, encoding="utf-8"):
+        (tmp_path / "f.md").write_text(text, encoding=encoding, newline="\n")
         (tmp_path / "other.md").write_text(text * 2, encoding="utf-8", newline="\n")
         git("add", ".")
         tree = git("write-tree")
@@ -276,6 +315,11 @@ def test_changed_lines_are_the_new_files_line_numbers(clone):
     old = clone.save("1\n2\n3\n4\n5\n6\n7\n")
     new = clone.save("1\ntwo\n3\n4\nx\ny\n5\n7\n")
     assert measure.changed_lines(clone.path, old, new, "f.md") == {2, 5, 6}
+
+
+def test_a_line_that_is_not_utf8_is_still_counted(clone):
+    old, new = clone.save("1\n"), clone.save("1\n\xff\n", "latin-1")
+    assert measure.changed_lines(clone.path, old, new, "f.md") == {2}
 
 
 def test_a_head_the_clone_does_not_have_gives_no_answer(clone):
@@ -303,7 +347,7 @@ def test_fetch_reads_every_page_of_every_pull_request(monkeypatch):
 
     def run(command, **options):
         assert command[:4] == ["gh", "api", "--paginate", "--slurp"]
-        assert options == {"capture_output": True, "text": True, "encoding": "utf-8"}
+        assert options == {"capture_output": True, "encoding": "utf-8"}
         pages = answers.get(command[4], [[command[4]], []])
         return SimpleNamespace(returncode=0, stdout=json.dumps(pages), stderr="")
 
@@ -336,11 +380,11 @@ def test_a_failed_call_stops_the_run(monkeypatch, capsys):
 
 
 def sample():
-    late = [review(1, "a"), review(2, "b", (0, 1, 2), cap=4)]
+    late = [review(1, "a"), review(2, "b", (0, 2, 2), cap=4)]
     return [
         pull(1, "x", "closed", CAPPED, day=3),
         pull(2, "x", "merged", [review(1)], day=4),
-        pull(3, "y", "merged", late, [note(5, "P2"), note(9)], day=5),
+        pull(3, "y", "merged", late, [note(5, "P2"), note(8, "P2"), note(9)], day=5),
         pull(4, "z", "closed", CAPPED, day=6),
         pull(5, "w", "open", day=7),
         pull(6, "v", "merged", day=7),
@@ -368,8 +412,8 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
         "  review rounds of merged changes: 6 (3.0 each); of those that needed a second PR: 4",
         "  review blocks read 10, unreadable 0; round caps seen: 3, 4"
         " (the cap changed: do not compare the rate with an older one)",
-        "fix-made share: 1 of 2 (50%)",
-        "  P1 and P2 only: 1 of 1 (100%)",
+        "fix-made share: 1 of 3 (33%)",
+        "  P1 and P2 only: 1 of 2 (50%)",
         "  from 5 reviews at round 2 or later; left out, with no line to place:"
         " 0 inline, 1 not inline",
     ]
@@ -395,3 +439,10 @@ def test_the_repo_and_the_window_must_be_named(options):
     with pytest.raises(SystemExit) as stop:
         measure.main(options)
     assert stop.value.code == 2
+
+
+def test_run_as_a_script_its_help_is_the_text_at_the_top():
+    command = [sys.executable, measure.__file__, "--help"]
+    run = subprocess.run(command, capture_output=True, encoding="utf-8")
+    assert run.returncode == 0
+    assert measure.__doc__.splitlines()[2:6] == run.stdout.split("Print two")[1].splitlines()[2:6]
