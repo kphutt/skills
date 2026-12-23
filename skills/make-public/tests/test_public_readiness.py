@@ -20,6 +20,7 @@ pr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pr)
 
 NOREPLY = "1+someone@users.noreply.github.com"
+COMMITS = "personal data and employer-name scrub"
 HOME = "/home/"  # made-up paths are put together, or the commit gate would refuse this file
 
 
@@ -355,9 +356,38 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(" at a tag (name withheld) message\n", out)
 
     def test_a_tagger_address_is_found(self) -> None:
-        git(self.repo, "-c", "user.email=someone@example.com", "tag", "-a", "v1", "-m", "x")
+        git(self.repo, "-c", "user.email=xan@example.com", "tag", "-a", "v1", "-m", "x")
+        git(self.repo, "-c", f"user.email={NOREPLY}", "tag", "-a", "v2", "-m", "x")
         _, out = self.run_script()
-        self.assertIn("  email: 'someone@example.com' at v1\n", out)
+        self.assertIn("  email: 'xan@example.com' at v1\n", out)
+        self.assertIn(", and 2 tag messages with ", out)
+
+    def test_a_private_tag_name_is_withheld_beside_a_tagger_address(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        git(self.repo, "-c", "user.email=x@example.com", "tag", "-a", "zanzibar", "-m", "x")
+        self.assertIn("  email: 'x@example.com' at a tag (name withheld)\n", self.found())
+
+    def test_a_git_command_that_fails_is_never_clean(self) -> None:
+        real = pr.run
+        words = ("--words", str(self.words))
+        for field, check in (("taggeremail", "personal email scrub"), ("taggername", COMMITS),
+                             ("%x01%h", COMMITS), ("commit %h", COMMITS), ("%cn", COMMITS)):
+            def run(cmd: list[str], cwd: Path | None = None, field: str = field):
+                return (1, "") if field in cmd[-1] else real(cmd, cwd)
+
+            with self.subTest(field), mock.patch.object(pr, "run", side_effect=run):
+                code, out = self.run_script(*words)
+                self.assertEqual(code, 2)
+                self.assertIn(f"[{check}] NOT CHECKED: the check could not run\n", out)
+
+    def test_github_that_answers_nothing_has_nothing_to_read(self) -> None:
+        real = pr.run
+        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
+            pr, "run", side_effect=lambda c, cwd=None: (0, "") if c[0] == "gh" else real(c, cwd)
+        ):
+            _, out = self.run_script("--github", "owner/repo")
+        self.assertIn("\n[PR and issue text review] clean\n", out)
+        self.assertIn("\nread 0 pull requests and 0 issues: ", out)
 
     def test_a_term_in_a_file_name_is_found(self) -> None:
         # An empty file has no lines in the diff, so only its name can give it away.
@@ -387,7 +417,7 @@ class ReadinessTest(unittest.TestCase):
         commits = [self.commit(f"{n}.md", "Zanzibar Widgets\n" * 2) for n in "abc"]
         out = self.found()
         places = [f"{c} {n}.md" for c, n in zip(commits, "abc", strict=True)]
-        self.assertIn("(+2 more)\n      also at ", out)
+        self.assertRegex(out, r"\(\+2 more\)\n      also at [^,\n]+, [^,\n]+\n")
         for place in places:
             self.assertEqual(out.count(place), 1, out)
 
@@ -541,7 +571,8 @@ class ReadinessTest(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             code, out = self.run_script("--repo", str(shallow))
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("this clone is shallow", err.getvalue())
+        self.assertEqual(err.getvalue(),
+                         "this clone is shallow. Run git fetch --unshallow, then scan again\n")
 
     def test_file_content_never_passes_for_the_start_of_a_commit(self) -> None:
         (self.repo / ".gitattributes").write_text("*.txt diff\n", encoding="utf-8")

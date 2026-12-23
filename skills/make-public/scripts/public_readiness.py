@@ -246,12 +246,11 @@ def check_history(
         commit, _, rest = text.partition("\n")
         scan_text(rest, f"{commit} message", pats, found)
 
-    for name in names.split("\x00"):
-        name = name.removeprefix("\n")
+    for name in filter(None, names.split("\x00")):
         if name.startswith("\x01"):
             commit = name[1:]
         else:
-            scan_text(name, f"{commit} a file name" if name else "", pats, found)
+            scan_text(name, f"{commit} a file name", pats, found)
 
     scan_patch(patch, pats, exclude, found)
 
