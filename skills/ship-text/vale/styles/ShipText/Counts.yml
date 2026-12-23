@@ -18,7 +18,7 @@ tests:
   - name: a long list item fires
     format: md
     input: "- a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j k."
-    want: "1:1:ShipText.Counts:PROSE-29: a list item of 61 words. The cap is about 60. Rewrite it for purpose, never trim words to pass."
+    want: "1:1:ShipText.Counts:PROSE-29: a list item of 61 words. The cap is about 60. Split it or rewrite it for purpose, never trim words to pass."
   - name: a list item of sixty words stays quiet
     format: md
     input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."

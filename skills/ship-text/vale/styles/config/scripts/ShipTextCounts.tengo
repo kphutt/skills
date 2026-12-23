@@ -146,7 +146,7 @@ for item in items {
   end := item.paras[0].end
   if words > ITEM_CAP {
     matches = append(matches, {begin: begin, end: end,
-      message: "PROSE-29: a list item of " + string(words) + " words. The cap is about 60. Rewrite it for purpose, never trim words to pass."})
+      message: "PROSE-29: a list item of " + string(words) + " words. The cap is about 60. Split it or rewrite it for purpose, never trim words to pass."})
   }
   // A list of exact names is exempt: an item with fewer plain words than names is one.
   if names > ITEM_CODE_CAP && words >= names {

@@ -4,7 +4,7 @@ These rules check the countable part of [the playbook](../references/playbook.md
 
 ## Check your text
 
-Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your PATH. It needs no setup of its own. Then, from the `ship-text` folder:
+Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your PATH. It needs no setup of its own. Then, from the `ship-text` folder, give the script the path to your draft, either in full or from that folder:
 
 ```shell
 python scripts/lint.py path/to/draft.md
