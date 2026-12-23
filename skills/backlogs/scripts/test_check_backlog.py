@@ -2489,6 +2489,26 @@ def test_a_row_pulled_up_by_what_it_blocks_may_pass_a_feature_between(tmp_path):
     assert ordered(tmp_path, ready, [[3], [4], [2]])[0] == 0
 
 
+def test_a_row_pulled_up_passes_the_other_rows_of_that_feature(tmp_path):
+    # XY-2 blocks XY-3, so it may also pass XY-4, which serves the same feature as XY-3.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2"), 4]
+    assert ordered(tmp_path, ready, [[3, 4], [2]])[0] == 0
+
+
+def test_every_branch_of_what_a_row_blocks_is_followed(tmp_path):
+    # XY-2 blocks XY-3 and XY-4, which block XY-5 and XY-6. Either end can be the urgent one.
+    row = {
+        3: (3, "Blocked by XY-2. Blocks XY-5"),
+        4: (4, "Blocked by XY-2. Blocks XY-6"),
+        5: (5, "Blocked by XY-3"),
+        6: (6, "Blocked by XY-4"),
+    }
+    for via, urgent, other, last in ((3, 5, 4, 6), (4, 6, 3, 5)):
+        ready = [(2, "Blocks XY-3, XY-4"), 7, row[via], row[urgent], row[other], row[last]]
+        code, out = ordered(tmp_path, ready, [[urgent], [7], [2, via, other, last]])
+        assert (code, "lower in the Features table" in out) == (0, False), out
+
+
 def test_a_row_below_its_blocker_still_comes_before_a_lower_feature(tmp_path):
     # XY-2 explains why XY-3 is not first. Nothing explains why XY-4 comes before XY-3.
     ready = [(2, "Blocks XY-3"), 4, (3, "Blocked by XY-2")]
