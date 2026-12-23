@@ -196,6 +196,10 @@ def test_on_linux_only_whole_paths_are_swapped(monkeypatch, home):
     assert run.without_paths(words, "/tmp/ab1") == words
     text = run.without_paths(f"`/tmp/ab1/tinyfeed` /tmp/s.xml {home}/x", "/tmp/ab1")
     assert text == "`<dir>/tinyfeed` <temp>/s.xml <home>/x"
+    # a redirect, and a line break as it stands in a saved command
+    said = f"echo hi >{home}/x 2>/tmp/ab1/err; cd a\\n/tmp/ab1/x\\t{home}/y a/n/tmp/x"
+    text = run.without_paths(said, "/tmp/ab1")
+    assert text == "echo hi ><home>/x 2><dir>/err; cd a\\n<dir>/x\\t<home>/y a/n/tmp/x"
 
 
 @pytest.fixture
