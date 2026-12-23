@@ -7,7 +7,8 @@
 # working, and "first to last" is an order. Every exemption is a hole in the rule, so add one
 # only for a false positive you saw. The product-noun guard on "the only", "no other" and
 # "first" keeps "the only file touched" and "run the first test to see" quiet. "Your first project"
-# is the reader's own first, so "first" after "your", "my", "our" or "their" is no claim.
+# is the reader's own first, so "first" after "your", "my", "our" or "their" is no claim. "First to" counts at the start of
+# a sentence or after "is" and the like, since "run it first to see" is a step.
 extends: existence
 message: "PROSE-15: '%s' reads as a claim. Cut it, don't narrow it. A clean run is not proof."
 level: error
@@ -17,7 +18,7 @@ tokens:
   - '(?i:\bthe only\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b)'
   - '(?i:\bunlike\s+(?:any|every|most|other|all)\b)'
   - '(?i:\bthe\s+first\s+to\b(?!\s+the\s+last\b))'
-  - '(?i:(?<!\bthe\s+)\bfirst\s+to\b(?!\s+(?:the\s+)?last\b))'
+  - '(?i:(?:\A|[.!?]\s+|\b(?:is|are|was|were|be|been)\s+|[''’](?:s|re|m)\s+)first\s+to\b(?!\s+(?:the\s+)?last\b))'
   - '(?i:(?<!\b(?:your|my|our|their)\s+(?:very\s+)?)\bfirst\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b)'
   - '(?i:\b(?:better|faster|safer|simpler|easier|cheaper|more accurate|more reliable)\s+than\s+(?!before\b|previously\b|earlier\b|it was\b|it is\b|it did\b|it does\b|it used\b|they are\b|the previous\b|the old\b|the older\b|the prior\b|the last\b|the former\b|the truth\b|in \d|v?\d))'
   - '(?i:\b(?:best(?!\s+effort|\s+(?:[\w-]+\s+)?practices?\b)|fastest|easiest|simplest|most powerful|most advanced|world.?class|cutting.edge|state of the art|blazing(?:ly)?\s+fast|lightning.fast|revolutionary|unparalleled|unmatched|industry.leading|game.chang\w+)\b)'
@@ -85,4 +86,24 @@ tests:
   - name: our tool is the first one still fires
     format: md
     input: "Our tool is the first test runner here."
+    contains: "ShipText.Claims"
+  - name: a step to do first stays quiet
+    format: md
+    input: "Run the tests first to see what fails."
+    absent: "ShipText.Claims"
+  - name: a wrapped step stays quiet
+    format: md
+    input: "Run the tests\nfirst to see what fails."
+    absent: "ShipText.Claims"
+  - name: we are first to fires
+    format: md
+    input: "We're first to ship this."
+    contains: "ShipText.Claims"
+  - name: is first to fires
+    format: md
+    input: "It is first to market."
+    contains: "ShipText.Claims"
+  - name: a second sentence that opens with first to fires
+    format: md
+    input: "It ships today. First to confirm a timeout."
     contains: "ShipText.Claims"
