@@ -1,11 +1,12 @@
-# PROSE-33. A hedge is weaker than the fact it hides.
+# PROSE-33. A hedge is weaker than the fact it hides. "A potentially slow step" names a kind of
+# step, so `potentially` right after an article is left alone.
 extends: existence
 message: "PROSE-33: '%s' hedges. State the fact and its condition."
 level: error
 ignorecase: true
 tokens:
   - (?:may|might|could) potentially
-  - potentially
+  - (?<!\b(?:a|an|the)\s+)potentially
   - possibly
   - arguably
   - somewhat
@@ -19,6 +20,18 @@ tests:
     format: md
     input: "This may potentially affect some runs."
     want: "1:6:ShipText.Hedges:PROSE-33: 'may potentially' hedges. State the fact and its condition."
+  - name: potentially before a verb fires
+    format: md
+    input: "This potentially affects some runs."
+    contains: "ShipText.Hedges"
+  - name: potentially after a form of be fires
+    format: md
+    input: "The build is potentially slow."
+    contains: "ShipText.Hedges"
+  - name: a kind of step stays quiet
+    format: md
+    input: "Skip a potentially slow step."
+    absent: "ShipText.Hedges"
   - name: a plain condition stays quiet
     format: md
     input: "Only runs with timeouts are affected."

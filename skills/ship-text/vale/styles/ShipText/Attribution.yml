@@ -1,7 +1,7 @@
 # PROSE-40. No AI attribution. Raw scope, because a trailer line and a footer link are exactly
 # the text Markdown would otherwise reshape.
 extends: existence
-message: "PROSE-40: '%s' is AI attribution. Remove it."
+message: "PROSE-40: '%s' is AI attribution. Remove it, or turn this rule off where disclosure is asked for."
 level: error
 scope: raw
 nonword: true

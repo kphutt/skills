@@ -1,11 +1,13 @@
 # PROSE-34. Chat shorthand in public text. The first list came from the Slang rule in Vale's
 # Google style (MIT), and more words were added. The notice is in vale/LICENSE-Google.
+# "For real users" is ordinary, so `for real` fires only at the end of a clause or before one of
+# the few words that follow it in chat.
 extends: existence
 message: "PROSE-34: '%s' is chat shorthand. Write it out or cut it."
 level: error
 ignorecase: true
 tokens:
-  - for real
+  - for real(?=\s*(?:[^\w\s]|$)|\s+(?:now|this time|though)\b)
   - imo
   - imho
   - fwiw
@@ -27,6 +29,18 @@ tests:
     format: md
     input: "For real, pick your runner."
     want: "1:1:ShipText.Slang:PROSE-34: 'For real' is chat shorthand. Write it out or cut it."
+  - name: for real at the end fires
+    format: md
+    input: "It works for real."
+    contains: "ShipText.Slang"
+  - name: for real now fires
+    format: md
+    input: "It works for real now."
+    contains: "ShipText.Slang"
+  - name: for real users stays quiet
+    format: md
+    input: "It is tested for real users."
+    absent: "ShipText.Slang"
   - name: imo fires
     format: md
     input: "The flag should go, imo."

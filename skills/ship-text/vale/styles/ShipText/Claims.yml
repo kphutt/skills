@@ -3,9 +3,10 @@
 #
 # The `than` family exempts comparisons to the project's own past or present ("than before",
 # "than it is") and to "the truth", which is ground truth, so a score "better than the truth"
-# reports a measurement error. Every exemption is a hole in the rule, so add one only for a
-# false positive you saw. The product-noun guard on "the only", "no other" and "first"
-# keeps "the only file touched" and "run the first test to see" quiet.
+# reports a measurement error. "Best practice" and "best outside practice" name a common way of
+# working, and "first to last" is an order. Every exemption is a hole in the rule, so add one
+# only for a false positive you saw. The product-noun guard on "the only", "no other" and
+# "first" keeps "the only file touched" and "run the first test to see" quiet.
 extends: existence
 message: "PROSE-15: '%s' reads as a claim. Cut it, don't narrow it. A clean run is not proof."
 level: error
@@ -14,9 +15,11 @@ tokens:
   - '(?i)\bno\s+(?:other|competing|competitor)\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b'
   - '(?i)\bthe only\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b'
   - '(?i)\bunlike\s+(?:any|every|most|other|all)\b'
-  - '(?i)\bfirst\s+(?:to\b|(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b)'
+  - '(?i)\bthe\s+first\s+to\b(?!\s+the\s+last\b)'
+  - '(?i)(?<!\bthe\s+)\bfirst\s+to\b(?!\s+(?:the\s+)?last\b)'
+  - '(?i)\bfirst\s+(?:[\w-]+\s+){0,2}(?:tool|tester|library|framework|package|implementation|runner|engine|project)\b'
   - '(?i)\b(?:better|faster|safer|simpler|easier|cheaper|more accurate|more reliable)\s+than\s+(?!before\b|previously\b|earlier\b|it was\b|it is\b|it did\b|it does\b|it used\b|they are\b|the previous\b|the old\b|the older\b|the prior\b|the last\b|the former\b|the truth\b|in \d|v?\d)'
-  - '(?i)\b(?:best(?!\s+effort)|fastest|easiest|simplest|most powerful|most advanced|world.?class|cutting.edge|state of the art|blazing(?:ly)?\s+fast|lightning.fast|revolutionary|unparalleled|unmatched|industry.leading|game.chang\w+)\b'
+  - '(?i)\b(?:best(?!\s+effort|\s+(?:[\w-]+\s+)?practices?\b)|fastest|easiest|simplest|most powerful|most advanced|world.?class|cutting.edge|state of the art|blazing(?:ly)?\s+fast|lightning.fast|revolutionary|unparalleled|unmatched|industry.leading|game.chang\w+)\b'
 tests:
   - name: the only tool fires
     format: md
@@ -33,6 +36,30 @@ tests:
   - name: first to fires
     format: md
     input: "The first tool to do it."
+    contains: "ShipText.Claims"
+  - name: the first to do it fires
+    format: md
+    input: "The first to confirm a timeout."
+    contains: "ShipText.Claims"
+  - name: first to with no article fires
+    format: md
+    input: "First to confirm a timeout."
+    contains: "ShipText.Claims"
+  - name: the first to last is a claim, not an order
+    format: md
+    input: "The first to last a full day."
+    contains: "ShipText.Claims"
+  - name: an order from first to last stays quiet
+    format: md
+    input: "Read the steps from first to last, or from the first to the last."
+    absent: "ShipText.Claims"
+  - name: best practice stays quiet
+    format: md
+    input: "This is best practice. These are best practices. Compare it with the best outside practice."
+    absent: "ShipText.Claims"
+  - name: best before a product still fires
+    format: md
+    input: "The best runner for your practice project."
     contains: "ShipText.Claims"
   - name: no other fires
     format: md

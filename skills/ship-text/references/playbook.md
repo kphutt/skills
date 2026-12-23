@@ -70,8 +70,8 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 
 ## Marks and phrases
 
-- **PROSE-22.** No em dashes, en dashes, semicolons, or a spaced double hyphen used as a dash. Vary the replacement: a full stop, comma, colon or parentheses. Why: many of them together read as machine-written. Countable (`Punctuation`).
-- **PROSE-23.** No bold, except a real "you could lose work" warning. Where bold carried structure, use headings or lists. Why: heavy bold reads as machine-written too. Countable (`Bold`). This page breaks the rule to make its IDs easy to find.
+- **PROSE-22.** No em dashes, en dashes, semicolons, or a spaced double hyphen used as a dash. Vary the replacement: a full stop, comma, colon or parentheses. Why: a sentence these marks hold together is often two, and two short ones are easier to read. Countable (`Punctuation`).
+- **PROSE-23.** No bold, except a real "you could lose work" warning. Where bold carried structure, use headings or lists. A doc may also use bold where it helps a reader scan, as this page does for its IDs. Why: when much of a text is bold, nothing stands out. Countable (`Bold`, which flags all bold, so in a doc you decide).
 - **PROSE-24.** Never write `by hand`. Say what was done: "I ran it", "approved the run". Countable (`ByHand`).
 - **PROSE-25.** Never edit inside a fenced code block, even to fix the marks above. Why: quoted output is evidence, and "fixing" it makes it false. The lint does not read fenced code. Taste.
 - **PROSE-38.** No exclamation marks. Countable (`Exclamation`).
@@ -79,7 +79,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 ## Leaks and attribution
 
 - **PROSE-39.** No private path, internal tracker ID, internal tool name, secret or third party's personal detail. Repo paths are relative, with forward slashes. A tracker ID may stay in a ticket body. Why: what is public once can be copied for good. Countable in part (`Leaks`, which knows private paths only).
-- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the text goes out under the author's name. If your project asks for one, turn the rule off in `vale/.vale.ini`. Countable (`Attribution`).
+- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default, not advice to hide AI use. Where a project or employer asks you to disclose it, disclose it and turn the rule off in `vale/.vale.ini`. Countable (`Attribution`).
 
 ## Process
 
@@ -111,7 +111,7 @@ Each entry is one list item, so the 60-word cap applies. Design reasoning stays 
 
 ### Docs
 
-A README, decision page or guide follows every rule here except the caps in PROSE-29 and PROSE-31. A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
+A README, decision page or guide follows every rule here except the caps in PROSE-29 and PROSE-31. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
 
 ## Claims and limits
 
