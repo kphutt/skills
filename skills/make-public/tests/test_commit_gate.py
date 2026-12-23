@@ -184,6 +184,20 @@ class CommitGateTest(unittest.TestCase):
                 self.stage(f'print("hi{text}")\n')
                 self.assertEqual(self.gate("staged"), (0, ""))
 
+    def test_a_windows_path_after_a_written_out_code_is_refused(self) -> None:
+        path = "C:" + chr(92).join(["", "Users", "someone", "notes"])
+        self.stage("".join(f'print("hi{code}{path}")\n' for code in CODES))
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        for number in range(1, len(CODES) + 1):
+            self.assertRegex(err, rf"path at notes\.md:{number}\b")
+
+    def test_a_longer_word_before_a_windows_path_passes(self) -> None:
+        path = "C:" + chr(92).join(["", "Users", "someone", "notes"])
+        text = "".join(f'print("hi{c}{path}")\n' for c in NOT_CODES)
+        self.stage(text)
+        self.assertEqual(self.gate("staged"), (0, ""))
+
     def test_regex_term_is_refused(self) -> None:
         self.stage("Fixes QQX-12.\n")
         self.assertEqual(self.gate("staged")[0], 1)
