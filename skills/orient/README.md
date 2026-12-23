@@ -26,7 +26,7 @@ are "Print dates and links" and "Read Atom feeds". Which one do you want, or som
 I'd suggest adding a first unit test and a `sample.xml` before either idea.
 ```
 
-The last line of the second answer is a fault: with no backlog, the skill should not suggest a task. Its wording was fixed after these runs, and the fix has not been tried yet. See Tests.
+The last line of the second answer is a fault: with no backlog, the skill should not suggest a task. Its wording was fixed after these runs. The first try passed 0 of 4, and four runs after the fix passed 2 of 4, so the skill can still do this. See Tests.
 
 ## How it works
 
@@ -47,7 +47,7 @@ On 2026-12-22 an earlier trial made four runs of each case with the skill and fo
 
 On 2026-12-23 two of the cases were run again, with a stricter pass rule written first and every answer kept. They did not repeat all of it. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
 
-- **No backlog: not repeated.** The earlier trial counted 4 of 4 with the skill and 0 of 4 without. The new runs passed 0 of 4 with it and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it are planned.
+- **No backlog: not repeated.** The earlier trial counted 4 of 4 with the skill and 0 of 4 without. The new runs passed 0 of 4 with it and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it passed 2 of 4. The fix was made after seeing this exact test, so that count says nothing about other projects.
 - **Refresh: repeated, by a smaller margin.** The new runs passed 1 of 4 without the skill, at about $0.08 a run, and 4 of 4 with it, at about $0.10 a run. The earlier trial counted 0 of 4 and 4 of 4.
 
 Where the two differ, trust the new runs. The earlier trial:
