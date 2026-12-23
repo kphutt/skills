@@ -92,22 +92,27 @@ def test_a_start_that_loaded_more_is_refused(change, said):
 
 
 def test_a_clean_context_passes():
-    assert run.not_clean(CONTEXT) == []
+    assert run.not_clean(CONTEXT, ["orient"]) == []
+    assert run.not_clean(CONTEXT + "\n### Agents\n\n| mine | User | 20 |\n", ["orient"]) == []
 
 
 @pytest.mark.parametrize(
     ("text", "said"),
     [
-        ("", "no skill list to check"),
         ("### Memory Files\n\n" + CONTEXT, "an instruction file from outside the sample project"),
         (CONTEXT + "\n### MCP Tools\n", "connected services"),
         (CONTEXT + "| mine | User | 20 |\n", "skill mine (User)"),
-        (CONTEXT + "\n### Agents\n", None),
-        (CONTEXT + "\n### Agents\n\n| mine | User | 20 |\n", None),
+        (CONTEXT + "| mine | User | < 20 |\n", "skill mine (User)"),
+        (CONTEXT + "| mine | a new form\n", "skill mine (a new form)"),
+        (CONTEXT + "| mine\n", "skill mine (?)"),
+        (CONTEXT + "| b | Project | < 20 |\n", "project skills ['orient', 'b'], not ['orient']"),
+        (CONTEXT.replace("orient", "b"), "project skills ['b'], not ['orient']"),
+        (CONTEXT.replace("Project", "Built-in"), "project skills [], not ['orient']"),
+        (CONTEXT.replace("| Source", "| From"), "no skill list to check"),
     ],
 )
-def test_only_a_context_that_holds_more_is_refused(text, said):
-    assert run.not_clean(text) == ([said] if said else [])
+def test_a_context_that_holds_more_or_less_is_refused(text, said):
+    assert run.not_clean(text, ["orient"]) == [said]
 
 
 def test_the_environment_loses_session_and_key_settings():
@@ -135,7 +140,8 @@ def fake(monkeypatch):
         return {
             "answer": f"in {folder}",
             "ended": "success",
-            "dollars": 0.05014,
+            "fault": None,
+            "dollars": 0.05014 * (2 if extra else 1),  # a resumed session gives its cost so far
             "tokens": {"input_tokens": 5, "output_tokens": 2, "other": 1},
             "calls": [("Read", {"file": f"{folder}/tinyfeed/README.md"})],
             "session": "s1",
@@ -144,7 +150,7 @@ def fake(monkeypatch):
         }
 
     monkeypatch.setattr(run, "ask", ask)
-    monkeypatch.setattr(run, "check_context", lambda folder: seen.append("checked"))
+    monkeypatch.setattr(run, "check_context", lambda folder, skills: seen.append(skills))
     return seen
 
 
@@ -160,8 +166,8 @@ def test_only_the_side_with_the_skill_gets_it_and_no_answers_come_along(
     monkeypatch.setattr(run, "ROOT", tmp_path)
     for side in run.SIDES:
         (tmp_path / side).mkdir()
-        run.one_run(trap, side, tmp_path / side, 3.0)
-    assert [s == "checked" for s in fake] == [True, False, True, False]
+        run.one_run(trap, side, tmp_path / side)
+    assert (fake[0], fake[2]) == ([], ["orient"])
     without, with_it = fake[1], fake[3]
     assert without["message"] == with_it["message"] == trap["messages"][0]
     assert without["files"] == {f"tinyfeed/{f}" for f in ("AGENTS.md", "README.md", "src/feed.py")}
@@ -173,19 +179,19 @@ def test_only_the_side_with_the_skill_gets_it_and_no_answers_come_along(
 
 
 def test_the_readme_skill_brings_the_files_it_links_to(fake, tmp_path):
-    run.one_run(TRAPS[2], "with", tmp_path, 3.0)
+    run.one_run(TRAPS[2], "with", tmp_path)
     skill = {f for f in fake[1]["files"] if f.startswith(".claude/")}
     names = ("README.md", "SKILL.md", "assets/README.template.md")
     assert skill == {f".claude/skills/readme-format/{n}" for n in names}
 
 
 def test_the_second_message_comes_after_the_change_in_the_same_session(fake, tmp_path):
-    turns = run.one_run(TRAPS[1], "without", tmp_path, 0.42)
+    turns = run.one_run(TRAPS[1], "without", tmp_path)
     first, second = fake[1], fake[2]
     assert first["extra"] == () and second["extra"] == ("--resume", "s1")
     assert "tinyfeed/docs/release-checklist.md" in second["files"] - first["files"]
-    assert first["dollars"] == run.MAX_DOLLARS_A_MESSAGE
-    assert second["dollars"] == pytest.approx(0.42 - 0.05014)
+    assert first["dollars"] == second["dollars"] == run.MAX_DOLLARS_A_MESSAGE
+    assert [t["dollars"] for t in turns] == pytest.approx([0.05014, 0.05014])
     assert [t["message"] for t in turns] == TRAPS[1]["messages"]
     command = ["git", "log", "--reverse", "--format=%s %an %ae", "--name-only"]
     log = subprocess.run(command, cwd=tmp_path / "tinyfeed", capture_output=True, text=True)
@@ -240,8 +246,7 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
         "## Answered (success)\n\nin <dir>\n"
     )
     assert capsys.readouterr().out.endswith("24 runs, $1.60\n")
-    sent = [s["dollars"] for s in fake if s != "checked"]
-    assert set(sent) == {run.MAX_DOLLARS_A_MESSAGE}
+    assert {r["void"] for r in runs} == {None}
     text = (answers / "runs.json").read_text(encoding="utf-8")
     assert text == json.dumps(runs, indent=2) + "\n"
     (answers / "runs.json").write_text(json.dumps(runs[:1] + runs[2:]), encoding="utf-8")
@@ -257,29 +262,81 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
 @pytest.mark.parametrize(("done", "each"), [(24, 0.0), (1, 2.61)])
 def test_it_stops_before_it_passes_a_limit(fake, answers, done, each):
     answers.mkdir()
-    runs = [{"run": f"old/{n}.md", "dollars": each} for n in range(done)]
+    runs = [{"run": f"old/{n}.md", "dollars": each, "void": None} for n in range(done)]
     (answers / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
     with pytest.raises(SystemExit, match=rf"^stopped at a limit: {done} runs, \${each:.2f}$"):
         run.main()
     assert fake == []
 
 
-def test_a_message_never_gets_more_than_what_is_left(fake, answers, monkeypatch):
-    monkeypatch.setattr(run, "git", lambda *_: None)
-    monkeypatch.setattr(run, "MAX_DOLLARS_A_MESSAGE", 0.05)
-    monkeypatch.setattr(run, "one_run", lambda *given: left.append(given[3]) or [turn])
-    left, turn = [], {"dollars": 0.5, "tokens": {}, "message": "m", "answer": "a", "calls": []}
-    turn |= {"ended": "success", "version": "1", "date": "d"}
-    with pytest.raises(SystemExit):
+def turn(**change):
+    base = {"message": "m", "answer": "a", "ended": "success", "fault": None, "dollars": 0.2}
+    return {
+        **base,
+        "tokens": {},
+        "calls": [],
+        "version": "1",
+        "date": "d",
+        "session": "s",
+        **change,
+    }
+
+
+def test_a_run_starts_only_if_all_its_messages_fit_in_the_limit(answers, monkeypatch):
+    started = []
+    monkeypatch.setattr(run, "MAX_DOLLARS", 2.3)
+    monkeypatch.setattr(run, "one_run", lambda t, *_: started.append(t["id"]) or [turn()])
+    with pytest.raises(SystemExit, match=r"8 runs, \$1.60"):  # one message fits, two do not
         run.main()
-    assert left == [3.0, 2.5, 2.0, 1.5, 1.0, 0.5]
+    assert started == ["invented-task"] * 8
+
+
+def test_a_void_run_is_listed_with_its_cost_and_made_again(answers, monkeypatch, capsys):
+    came = [[turn(), turn(fault="the service refused: x", answer="refused")], [turn(answer="ok")]]
+    monkeypatch.setattr(run, "RUNS_A_SIDE", 1)
+    monkeypatch.setattr(run, "MAX_RUNS", 1)
+    monkeypatch.setattr(run, "one_run", lambda *_: came.pop(0))
+    page = answers / "invented-task" / "without-1.md"
+    with pytest.raises(
+        SystemExit, match="^invented-task/without-1.md is void: the service refused: x$"
+    ):
+        run.main()
+    assert not page.exists()
+    with pytest.raises(SystemExit, match=r"1 runs, \$0.60"):
+        run.main()
+    assert "ok" in page.read_text(encoding="utf-8")
+    runs = json.loads((answers / "runs.json").read_text(encoding="utf-8"))
+    assert [(r["dollars"], r["void"]) for r in runs] == [
+        (0.4, "the service refused: x"),
+        (0.2, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ended", "fault", "sent"),
+    [("success", "refused", 1), ("error_max_budget_usd", None, 1), ("success", None, 2)],
+)
+def test_no_second_message_after_one_that_failed(monkeypatch, tmp_path, ended, fault, sent):
+    monkeypatch.setattr(run, "git", lambda *_: None)
+    monkeypatch.setattr(run, "check_context", lambda *_: None)
+    monkeypatch.setattr(run, "ask", lambda *_: turn(ended=ended, fault=fault))
+    assert len(run.one_run(TRAPS[1], "without", tmp_path)) == sent
+
+
+def test_a_second_message_that_dies_is_counted_at_all_it_could_cost(monkeypatch, tmp_path):
+    came = [turn(), turn(ended="no answer", fault="stopped", dollars=0.4)]
+    monkeypatch.setattr(run, "git", lambda *_: None)
+    monkeypatch.setattr(run, "check_context", lambda *_: None)
+    monkeypatch.setattr(run, "ask", lambda *_: came.pop(0))
+    turns = run.one_run(TRAPS[1], "without", tmp_path)
+    assert [t["dollars"] for t in turns] == [0.2, 0.4]
 
 
 def test_check_shows_the_context_and_runs_nothing(monkeypatch, fake, answers, capsys):
     monkeypatch.setattr("sys.argv", ["run.py", "--check"])
-    monkeypatch.setattr(run, "check_context", lambda folder: "the context")
+    monkeypatch.setattr(run, "check_context", lambda folder, skills: f"holds {skills}")
     run.main()
-    assert capsys.readouterr().out == "the context\nclean\n"
+    assert capsys.readouterr().out == "holds []\nclean\n"
     assert fake == [] and not answers.exists()
 
 
@@ -321,6 +378,7 @@ def test_a_message_returns_the_answer_the_calls_and_the_cost(monkeypatch, tmp_pa
     assert run.ask(tmp_path, "hello", 0.4, "--resume", "s0") == {
         "answer": "hi",
         "ended": "success",
+        "fault": None,
         "dollars": 0.02,
         "tokens": {"input_tokens": 3},
         "calls": [("Read", {"file": "a"})] * 2,
@@ -346,8 +404,7 @@ def test_a_message_returns_the_answer_the_calls_and_the_cost(monkeypatch, tmp_pa
             True,
         ),
         ([{"subtype": "hook_started"}, INIT, RESULT], "not a clean session: a hook ran", True),
-        ([INIT, SAID], "Claude Code stopped before it answered", False),
-        ([RESULT], "Claude Code stopped before it answered", False),
+        ([RESULT], "Claude Code did not start", False),
     ],
 )
 def test_an_unclean_or_broken_session_stops_the_run(monkeypatch, tmp_path, events, said, stopped):
@@ -368,20 +425,37 @@ def test_the_context_check_asks_claude_code_and_refuses_what_is_not_clean(monkey
         return Done
 
     monkeypatch.setattr(run.subprocess, "run", fake_run)
-    assert run.check_context(tmp_path) == CONTEXT
+    assert run.check_context(tmp_path, ["orient"]) == CONTEXT
     command, options = asked[0]
     assert command == ["claude", "-p", "/context", *OPTIONS, "--no-session-persistence"]
     assert options["cwd"] == tmp_path
     assert (options["capture_output"], options["encoding"]) == (True, "utf-8")
     assert options["env"] == run.clean_env(run.os.environ)
     Done.stdout = "### MCP Tools"
-    said = "^not a clean session: no skill list to check; connected services$"
+    said = "^not a clean session: connected services; no skill list to check; project skills"
     with pytest.raises(SystemExit, match=said):
-        run.check_context(tmp_path)
+        run.check_context(tmp_path, ["orient"])
 
 
-def test_a_result_without_text_or_cost_is_kept_as_an_empty_free_answer(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        (
+            [{**RESULT, "is_error": True, "result": "API Error: 429"}],
+            ("success", "the service refused: API Error: 429", 0.02, "API Error: 429"),
+        ),
+        (
+            [{**RESULT, "subtype": "error_max_budget_usd", "is_error": True}],
+            ("error_max_budget_usd", None, 0.02, "hi"),
+        ),
+        ([], ("no answer", "Claude Code stopped before it answered", 0.4, "")),
+    ],
+)
+def test_a_refusal_and_a_crash_are_faults_but_the_cost_limit_is_not(
+    monkeypatch, tmp_path, result, expected
+):
     start = {k: v for k, v in INIT.items() if k != "written_at"}
-    talk(monkeypatch, [start, {"type": "result", "subtype": "error", "session_id": "s"}])
+    talk(monkeypatch, [start, SAID, *result])
     got = run.ask(tmp_path, "hello", 0.4)
-    assert (got["answer"], got["dollars"], got["date"]) == ("", 0, "")
+    assert (got["ended"], got["fault"], got["dollars"], got["answer"]) == expected
+    assert got["date"] == ""

@@ -66,39 +66,52 @@ def not_isolated(start):
     return wrong
 
 
-def not_clean(context):
-    """What Claude Code's own `/context` report lists that a clean run must not have."""
+def not_clean(context, expected):
+    """What Claude Code's own `/context` report lists that a clean run must not have.
+
+    The only skills it may list are the ones built into Claude Code and the `expected` ones, which
+    it must list.
+    """
     wrong = []
-    if "### Skills" not in context:
-        wrong.append("no skill list to check")
     if "### Memory Files" in context:
         wrong.append("an instruction file from outside the sample project")
     if "### MCP Tools" in context:
         wrong.append("connected services")
     skills = context.partition("### Skills")[2].partition("\n### ")[0]
-    for name, source in re.findall(
-        r"^\| ([^|]+) \| ([^|]+) \| ~?[\d.k]+ \|$", skills, re.MULTILINE
-    ):
-        if source not in ("Project", "Built-in"):
+    rows = [line for line in skills.splitlines() if line.startswith("|")]
+    if [re.sub("[ -]", "", row) for row in rows[:2]] != ["|Skill|Source|Tokens|", "||||"]:
+        wrong.append("no skill list to check")
+    found = []
+    for row in rows[2:]:
+        name, source = ([cell.strip() for cell in row.split("|")[1:3]] + ["?"])[:2]
+        if source == "Project":
+            found.append(name)
+        elif source != "Built-in":
             wrong.append(f"skill {name} ({source})")
+    if found != expected:
+        wrong.append(f"project skills {found}, not {expected}")
     return wrong
 
 
-def check_context(folder):
+def check_context(folder, expected):
     """Ask Claude Code what a session here would hold. It answers without calling the model."""
     command = ["claude", "-p", "/context", *FLAGS, "--no-session-persistence"]
     env, none = clean_env(os.environ), subprocess.DEVNULL
     done = subprocess.run(
         command, cwd=folder, env=env, stdin=none, capture_output=True, encoding="utf-8"
     )
-    wrong = not_clean(done.stdout)
+    wrong = not_clean(done.stdout, expected)
     if wrong:
         raise SystemExit(f"not a clean session: {'; '.join(wrong)}")
     return done.stdout
 
 
 def ask(folder, message, dollars, *extra):
-    """Send one message. Return the answer, its cost, the tool calls and the startup event."""
+    """Send one message. Return the answer, the tool calls and the cost of the session so far.
+
+    `fault` says why the message got no fair answer, if the service refused it or Claude Code
+    stopped. Running into the cost limit is not a fault: that is how the run came out.
+    """
     command = ["claude", "-p", message, *FLAGS]
     command += ["--output-format", "stream-json", "--verbose"]
     command += ["--max-budget-usd", f"{dollars:.2f}", *extra]
@@ -131,15 +144,22 @@ def ask(folder, message, dollars, *extra):
                 calls += [(c["name"], c["input"]) for c in content if c["type"] == "tool_use"]
             elif kind == "result":
                 result = event
-    if start is None or result is None:
-        raise SystemExit("Claude Code stopped before it answered")
+    if start is None:
+        raise SystemExit("Claude Code did not start")
+    fault = None
+    if result is None:  # what it cost is not known, so count all it was allowed to cost
+        result = {"subtype": "no answer", "total_cost_usd": dollars}
+        fault = "Claude Code stopped before it answered"
+    elif result.get("subtype") == "success" and result.get("is_error"):
+        fault = f"the service refused: {result.get('result')}"
     return {
         "answer": result.get("result", ""),
         "ended": result.get("subtype"),
-        "dollars": result.get("total_cost_usd", 0),
+        "fault": fault,
+        "dollars": result["total_cost_usd"],
         "tokens": result.get("usage", {}),
         "calls": calls,
-        "session": result["session_id"],
+        "session": result.get("session_id"),
         "version": start.get("claude_code_version"),
         "date": start.get("written_at", "")[:10],
     }
@@ -161,7 +181,7 @@ def without_paths(text, folder):
     return re.sub(r"/?" + r"[\\/:]+".join(parts), "<dir>", text, flags=re.IGNORECASE)
 
 
-def one_run(trap, side, folder, dollars_left):
+def one_run(trap, side, folder):
     """Set up a copy of the sample, send the trap's messages, and return what happened."""
     project = folder / "tinyfeed"
     shutil.copytree(ROOT / trap["sample"], project)
@@ -171,7 +191,7 @@ def one_run(trap, side, folder, dollars_left):
         installed = folder / ".claude" / "skills" / trap["skill"]
         skip = shutil.ignore_patterns(*NOT_FOR_THE_TOOL, *trap["leave_out"])
         shutil.copytree(ROOT / "skills" / trap["skill"], installed, ignore=skip)
-    check_context(folder)
+    check_context(folder, [trap["skill"]] if side == "with" else [])
     turns = []
     for number, message in enumerate(trap["messages"]):
         extra = []
@@ -179,9 +199,12 @@ def one_run(trap, side, folder, dollars_left):
             shutil.copytree(ROOT / trap["then_change"], project, dirs_exist_ok=True)
             commit(project, "Change")
             extra = ["--resume", turns[-1]["session"]]
-        left = dollars_left - sum(t["dollars"] for t in turns)
-        turn = ask(folder, message, min(MAX_DOLLARS_A_MESSAGE, left), *extra)
+        turn = ask(folder, message, MAX_DOLLARS_A_MESSAGE, *extra)
+        if number and turn["ended"] != "no answer":  # a resumed session reports its cost so far
+            turn["dollars"] -= sum(t["dollars"] for t in turns)
         turns.append({"message": message, **turn})
+        if turn["ended"] != "success" or turn["fault"]:
+            break
     return turns
 
 
@@ -206,7 +229,7 @@ def main():
     args = parser.parse_args()
     if args.check:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            print(check_context(folder))
+            print(check_context(folder, []))
         print("clean")
         return
     traps = json.loads((ROOT / "traps" / "traps.json").read_text(encoding="utf-8"))
@@ -216,26 +239,33 @@ def main():
         for number in range(1, RUNS_A_SIDE + 1):
             for side in SIDES:
                 name = f"{trap['id']}/{side}-{number}.md"
-                if any(r["run"] == name for r in runs):
+                kept = [r["run"] for r in runs if not r["void"]]
+                if name in kept:
                     continue
                 spent = sum(r["dollars"] for r in runs)
-                if len(runs) >= MAX_RUNS or spent + MAX_DOLLARS_A_MESSAGE > MAX_DOLLARS:
-                    raise SystemExit(f"stopped at a limit: {len(runs)} runs, ${spent:.2f}")
+                could_cost = MAX_DOLLARS_A_MESSAGE * len(trap["messages"])
+                if len(kept) >= MAX_RUNS or spent + could_cost > MAX_DOLLARS:
+                    raise SystemExit(f"stopped at a limit: {len(kept)} runs, ${spent:.2f}")
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
                     folder = Path(made).resolve()
-                    turns = one_run(trap, side, folder, MAX_DOLLARS - spent)
+                    turns = one_run(trap, side, folder)
                     page = as_page(trap, side, number, turns, folder)
-                (ANSWERS / trap["id"]).mkdir(parents=True, exist_ok=True)
-                (ANSWERS / name).write_text(page, encoding="utf-8", newline="\n")
                 dollars = round(sum(t["dollars"] for t in turns), 4)
                 counts = ("input_tokens", "cache_creation_input_tokens")
                 counts += ("cache_read_input_tokens", "output_tokens")
                 tokens = {c: sum(t["tokens"].get(c, 0) for t in turns) for c in counts}
-                runs.append({"run": name, "dollars": dollars, "tokens": tokens})
+                fault = turns[-1]["fault"]
+                (ANSWERS / trap["id"]).mkdir(parents=True, exist_ok=True)
+                if not fault:
+                    (ANSWERS / name).write_text(page, encoding="utf-8", newline="\n")
+                runs.append({"run": name, "dollars": dollars, "tokens": tokens, "void": fault})
                 text = json.dumps(runs, indent=2) + "\n"
                 ledger.write_text(text, encoding="utf-8", newline="\n")
+                if fault:
+                    raise SystemExit(f"{name} is void: {fault}")
                 print(f"{name}: ${dollars:.2f}", flush=True)
-    print(f"{len(runs)} runs, ${sum(r['dollars'] for r in runs):.2f}")
+    kept = [r for r in runs if not r["void"]]
+    print(f"{len(kept)} runs, ${sum(r['dollars'] for r in runs):.2f}")
 
 
 if __name__ == "__main__":
