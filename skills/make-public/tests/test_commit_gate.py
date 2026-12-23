@@ -56,17 +56,31 @@ class CommitGateTest(unittest.TestCase):
         self.stage("Nothing private here.\n")
         self.assertEqual(self.gate("staged"), (0, ""))
 
-    def test_unset_variable_skips_only_the_terms_check(self) -> None:
+    def test_unset_variable_stops_the_gate(self) -> None:
         del self.env["PUBLIC_READINESS_WORDS"]
+        self.stage("Nothing private here.\n")
+        code, err = self.gate("staged")
+        self.assertEqual(code, 2)
+        self.assertIn("PUBLIC_READINESS_WORDS is unset", err)
+        self.assertIn("Point it at the terms file, or set it to none to commit without that check", err)
+
+    def test_unset_variable_stops_the_message_check(self) -> None:
+        del self.env["PUBLIC_READINESS_WORDS"]
+        msg = self.repo / "MSG"
+        msg.write_text("Nothing private here.\n", encoding="utf-8")
+        self.assertEqual(self.gate("message", str(msg))[0], 2)
+
+    def test_none_skips_only_the_terms_check(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = "none"
         self.stage("Built at Zanzibar Widgets.\n")
         code, err = self.gate("staged")
         self.assertEqual(code, 0)
         self.assertEqual(
-            err, "commit gate: private terms not checked: PUBLIC_READINESS_WORDS unset\n"
+            err, "commit gate: private terms not checked: PUBLIC_READINESS_WORDS=none\n"
         )
 
-    def test_unset_variable_still_checks_paths_and_addresses(self) -> None:
-        del self.env["PUBLIC_READINESS_WORDS"]
+    def test_none_still_checks_paths_and_addresses(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = "none"
         self.stage("/home/" + "someone/notes\n")
         self.env["GIT_AUTHOR_EMAIL"] = "someone@example.com"
         code, err = self.gate("staged")
@@ -75,8 +89,8 @@ class CommitGateTest(unittest.TestCase):
         self.assertIn("path at notes.md:1", err)
         self.assertIn("GIT_AUTHOR_IDENT", err)
 
-    def test_unset_variable_still_checks_the_message(self) -> None:
-        del self.env["PUBLIC_READINESS_WORDS"]
+    def test_none_still_checks_the_message(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = "none"
         msg = self.repo / "MSG"
         msg.write_text("Saved under /home/" + "someone/x\n", encoding="utf-8")
         self.assertEqual(self.gate("message", str(msg))[0], 1)
@@ -87,6 +101,24 @@ class CommitGateTest(unittest.TestCase):
         code, err = self.gate("staged")
         self.assertEqual(code, 2)
         self.assertIn("set but empty", err)
+        self.assertNotIn("Unset it", err)
+        self.assertIn(
+            "Point it at the terms file, or set it to none to commit without that check", err
+        )
+
+    def test_empty_variable_never_passes(self) -> None:
+        self.env["PUBLIC_READINESS_WORDS"] = ""
+        self.stage("Nothing private here.\n")
+        self.assertEqual(self.gate("staged")[0], 2)
+
+    def test_none_in_any_case_skips_the_terms_check(self) -> None:
+        for spelling in ("NONE", "None", " none "):
+            with self.subTest(spelling=spelling):
+                self.env["PUBLIC_READINESS_WORDS"] = spelling
+                self.stage("Built at Zanzibar Widgets.\n")
+                code, err = self.gate("staged")
+                self.assertEqual(code, 0)
+                self.assertIn("private terms not checked", err)
 
     def test_refuses_a_missing_terms_file_without_naming_it(self) -> None:
         missing = Path(self.tmp.name) / "secret-place" / "gone.txt"
