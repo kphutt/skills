@@ -245,6 +245,7 @@ class ReadinessTest(unittest.TestCase):
     def test_a_words_file_it_cannot_use_stops_the_run(self) -> None:
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
+            (b"re:z{99999999999}\n", "line 1 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),
@@ -385,6 +386,26 @@ class ReadinessTest(unittest.TestCase):
                 commit = self.commit(name, f"{HOME}someone/{len(name)}\n")
                 _, out = self.run_script()
                 self.assertIn(f" at {commit} {name}", out)
+
+    def test_a_term_is_hidden_in_a_file_name_that_git_quotes(self) -> None:
+        # Written to git directly, because Windows allows neither character in a file name.
+        for term in ('Zanzibar "ZW" Widgets', "CORP\\zanzibar"):
+            with self.subTest(term):
+                self.words.write_text(term + "\n", encoding="utf-8")
+                blob = self.plumb("hash-object", "-w", "--stdin", input=f"{HOME}someone/x\n")
+                tree = self.plumb("mktree", "-z", input=f"100644 blob {blob}\t{term}.md\0")
+                commit = self.plumb("commit-tree", tree, "-m", "a change")
+                self.plumb("update-ref", "refs/heads/quoted", commit)
+                _, out = self.run_script("--words", str(self.words))
+                self.assertIn(f" at {commit[:7]} a file (name withheld)", out)
+                self.assertNotIn("zanzibar", out.lower())
+                _, out = self.run_script()
+                self.assertIn(f" at {commit[:7]} {term}.md", out)
+
+    def plumb(self, *args: str, input: str = "") -> str:
+        done = subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True,
+                              input=input.encode())
+        return done.stdout.decode().strip()
 
     def test_an_address_is_hidden_when_its_lower_case_form_matches(self) -> None:
         self.words.write_text("re:zanzi(?!BAR)\n", encoding="utf-8")

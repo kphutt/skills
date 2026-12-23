@@ -35,6 +35,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import codecs
 import fnmatch
 import json
 import re
@@ -121,7 +122,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         if term.startswith("re:"):
             try:
                 find = re.compile(term[3:])
-            except re.error:
+            except (re.error, OverflowError):  # the second is a repeat count too large
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
@@ -212,7 +213,11 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
             in_hunk = True
         elif line.startswith("+++ ") and not in_hunk:
             # git ends a name that holds a space with a tab, and quotes one with odd characters.
-            path = line[4:].removesuffix("\t").strip('"').removeprefix("b/")
+            path = line[4:].removesuffix("\t")
+            if path.startswith('"'):
+                raw = path[1:-1].encode("utf-8", "surrogateescape")
+                path = codecs.escape_decode(raw)[0].decode("utf-8", "surrogateescape")
+            path = path.removeprefix("b/")
             label = "a file (name withheld)" if pats.private(path) else readings(path)[0]
             skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif in_hunk and not skip and line.startswith("+"):
