@@ -454,6 +454,11 @@ def test_the_resume_test_is_the_bar_and_the_script_a_floor():
     section = between(guide_text(), "### The resume test", "\n## ")
     assert "This test is the bar, and the script is only a floor" in section
     assert "Whether each term is defined is checked by a person." in section
+    kit = SCRIPT.parent.parent
+    readme = (kit / "README.md").read_text(encoding="utf-8")
+    script = between(readme, "## The check script", "\n## ")
+    assert "The resume test is the bar, and this script is only a floor" in script
+    assert "Whether each term is defined is checked by a person." in script
 
 
 def test_the_audit_defines_a_known_working_branch():
