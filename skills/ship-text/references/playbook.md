@@ -79,7 +79,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 ## Leaks and attribution
 
 - **PROSE-39.** No private path, internal tracker ID, internal tool name, secret or third party's personal detail. Repo paths are relative, with forward slashes. A tracker ID may stay in a ticket body. Why: what is public once can be copied for good. Countable in part (`Leaks`, which knows private paths only).
-- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default. Where a project or employer asks for disclosure, disclose it and turn the rule off in `vale/.vale.ini`. Countable in part (`Attribution`, which knows a short list of trailers and tools). A reader checks the rest, such as a trailer that says only Claude, which is also a person's name.
+- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default. Where a project or employer asks for disclosure, disclose it and turn the rule off in `vale/.vale.ini`. Countable in part (`Attribution`, which knows a short list of trailers and tools). A reader checks the rest.
 
 ## Process
 
