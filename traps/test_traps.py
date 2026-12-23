@@ -135,7 +135,7 @@ def fake(monkeypatch):
         return {
             "answer": f"in {folder}",
             "ended": "success",
-            "dollars": 0.05,
+            "dollars": 0.05014,
             "tokens": {"input_tokens": 5, "output_tokens": 2, "other": 1},
             "calls": [("Read", {"file": f"{folder}/tinyfeed/README.md"})],
             "session": "s1",
@@ -185,7 +185,7 @@ def test_the_second_message_comes_after_the_change_in_the_same_session(fake, tmp
     assert first["extra"] == () and second["extra"] == ("--resume", "s1")
     assert "tinyfeed/docs/release-checklist.md" in second["files"] - first["files"]
     assert first["dollars"] == run.MAX_DOLLARS_A_MESSAGE
-    assert second["dollars"] == pytest.approx(0.37)
+    assert second["dollars"] == pytest.approx(0.42 - 0.05014)
     assert [t["message"] for t in turns] == TRAPS[1]["messages"]
     command = ["git", "log", "--reverse", "--format=%s %an %ae", "--name-only"]
     log = subprocess.run(command, cwd=tmp_path / "tinyfeed", capture_output=True, text=True)
@@ -224,7 +224,7 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
     assert len(runs) == run.MAX_RUNS
     assert runs[0]["run"] == "invented-task/without-1.md"
     assert runs[1]["run"] == "invented-task/with-1.md"
-    assert runs[0]["dollars"] == 0.05 and runs[8]["dollars"] == 0.1
+    assert runs[0]["dollars"] == 0.0501 and runs[8]["dollars"] == 0.1003
     assert runs[8]["tokens"] == {
         "input_tokens": 10,
         "cache_creation_input_tokens": 0,
@@ -244,11 +244,11 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
     assert set(sent) == {run.MAX_DOLLARS_A_MESSAGE}
     text = (answers / "runs.json").read_text(encoding="utf-8")
     assert text == json.dumps(runs, indent=2) + "\n"
-    (answers / "runs.json").write_text(json.dumps(runs[1:]), encoding="utf-8")
+    (answers / "runs.json").write_text(json.dumps(runs[:1] + runs[2:]), encoding="utf-8")
     before = len(fake)
     run.main()
     assert len(fake) == before + 2
-    assert capsys.readouterr().out == "invented-task/without-1.md: $0.05\n24 runs, $1.60\n"
+    assert capsys.readouterr().out == "invented-task/with-1.md: $0.05\n24 runs, $1.60\n"
     before = len(fake)
     run.main()
     assert len(fake) == before
