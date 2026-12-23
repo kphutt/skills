@@ -103,3 +103,7 @@ tests:
     format: md
     input: "fix: a thing\n\nAssisted-by: Claude Code\n"
     absent: "ShipText.Attribution"
+  - name: a tool named only in a link's address fires
+    format: md
+    input: "Co-authored-by: [a bot](https://github.com/copilot)"
+    contains: "PROSE-40"

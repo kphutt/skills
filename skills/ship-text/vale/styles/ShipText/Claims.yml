@@ -107,3 +107,7 @@ tests:
     format: md
     input: "It ships today. First to confirm a timeout."
     contains: "ShipText.Claims"
+  - name: better than a name in code fires
+    format: md
+    input: "It is faster than `foo`."
+    contains: "PROSE-15: 'faster than ' reads as a claim."

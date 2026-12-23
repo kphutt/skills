@@ -207,3 +207,155 @@ tests:
     format: md
     input: "-      Call `a`.\n\n  Then `b` before `c` in this run."
     contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: as many words as names is not a list of names
+    format: md
+    input: "- `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a version number is one word
+    format: md
+    input: "- `a` `b` `c` one v1.2.3"
+    absent: "ShipText.Counts"
+  - name: a word with an apostrophe is one word
+    format: md
+    input: "- `a` `b` `c` one don't"
+    absent: "ShipText.Counts"
+  - name: a word with a curly apostrophe is one word
+    format: md
+    input: "- `a` `b` `c` one don’t"
+    absent: "ShipText.Counts"
+  - name: a word with an underscore is one word
+    format: md
+    input: "- `a` `b` `c` one a_b"
+    absent: "ShipText.Counts"
+  - name: a word with a hyphen is one word
+    format: md
+    input: "- `a` `b` `c` one a-b"
+    absent: "ShipText.Counts"
+  - name: a word in another alphabet is counted
+    format: md
+    input: "- `a` `b` `c` one two да"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a nested item is marked on its own line
+    format: md
+    input: "- One.\n  - Call `a` then `b` and finally `c` now."
+    contains: "2:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item"
+  - name: an item with a star is counted
+    format: md
+    input: "* `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: an item with a plus is counted
+    format: md
+    input: "+ `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a number with a bracket starts an item
+    format: md
+    input: "1) `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a heading right after an item is not in it
+    format: md
+    input: "- One two `a` `b`\n# Three `c`"
+    absent: "ShipText.Counts"
+  - name: a comment right after an item ends it
+    format: md
+    input: "- One two `a` `b`\n<!-- x -->\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a table right after an item is not in it
+    format: md
+    input: "- One two `a` `b`\n| `c` | three |\n|---|---|"
+    absent: "ShipText.Counts"
+  - name: a rule of stars ends an item
+    format: md
+    input: "- One two `a` `b`\n***\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule of dashes ends an item
+    format: md
+    input: "- One two `a` `b`\n---\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule of underscores ends an item
+    format: md
+    input: "- One two `a` `b`\n___\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule before a Windows line end ends an item
+    format: md
+    input: "- One two `a` `b`\r\n***\r\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: two stars are not a rule
+    format: md
+    input: "- One two `a` `b`\n**\nthree `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a code span does not cross an underlined heading
+    format: md
+    input: "- `a` `b` `c` one ` two\n  ===\n  three ` four"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a closing tag is not a word
+    format: md
+    input: "- `a` `b` `c` one two </b>"
+    absent: "ShipText.Counts"
+  - name: a tag with a quoted attribute is not counted
+    format: md
+    input: "- `a` `b` `c` one two <a t=\"b\">"
+    absent: "ShipText.Counts"
+  - name: a tag that closes itself is not a word
+    format: md
+    input: "- `a` `b` `c` one two <br/>"
+    absent: "ShipText.Counts"
+  - name: an address in angle brackets is not counted
+    format: md
+    input: "- `a` `b` `c` one two <a@b.co>"
+    absent: "ShipText.Counts"
+  - name: a link with no s in its scheme is not counted
+    format: md
+    input: "- `a` `b` `c` one two http://a.b/c"
+    absent: "ShipText.Counts"
+  - name: a letter after a backslash is a word
+    format: md
+    input: "- `a` `b` `c` one two \\x"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: two backticks do not close a span that one opened
+    format: md
+    input: "- `a` `b` `x `` y` one two"
+    absent: "ShipText.Counts"
+  - name: a lone backtick is not a name
+    format: md
+    input: "- One two three `a` `b` then ` alone"
+    absent: "ShipText.Counts"
+  - name: text right after the shortest comment is counted
+    format: md
+    input: "- One two `a` `b`\n  <!--> three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a line of spaces ends a paragraph
+    format: md
+    input: "- One two `a` `b`\n  \nthree `c`"
+    absent: "ShipText.Counts"
+  - name: the next item is not in this one
+    format: md
+    input: "- One two `a` `b`\n- three `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph after nested items is in none of them
+    format: md
+    input: "- One\n  - Two `a` `b` x\n    - Three\n\nfour `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph left of a tab stop is not in the item
+    format: md
+    input: "-\tOne two `a` `b`\n\n  three `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph left of an item's text four spaces in is not in it
+    format: md
+    input: "-    One two `a` `b`\n\n  three `c`"
+    absent: "ShipText.Counts"
+  - name: an item that starts with indented code begins one space in
+    format: md
+    input: "-     One two `a` `b`\n\n  three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: the same with two tabs
+    format: md
+    input: "-\t\tOne two `a` `b`\n\n  three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph under a nested item belongs to it
+    format: md
+    input: "- One\n  - Two `a` `b`\n\n    three four `c`"
+    contains: "2:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item"
+  - name: a code span parts the words beside it
+    format: md
+    input: "- `b` `c` `d` x y one`a`two"
+    contains: "PROSE-31: 4 code identifiers in one list item"

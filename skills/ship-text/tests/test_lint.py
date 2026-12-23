@@ -39,6 +39,23 @@ FIRES = {
     "Thanks": "Thanks for the report. The fix is in. Thank you.",
 }
 
+# Phrases that a rule must flag each on its own, in any case.
+PHRASES = {
+    "BareAdjectives": "Cleaner, more efficient, more maintainable, more readable, more elegant, "
+    "seamless, seamlessly, streamlined",
+    "ByHand": "By hand",
+    "Claims": "Unlike any, unlike every, unlike most, unlike other, unlike all",
+    "Deadlines": "By Monday, by Tuesday, by Wednesday, by Thursday, by Friday, by Saturday, "
+    "by Sunday, by tomorrow, by tonight, by EOD, by EOW, by next week, by end of day, "
+    "by the end of the week, by the end of month",
+    "Hedges": "Possibly, arguably, somewhat, perhaps, it seems, it appears that, to some extent, "
+    "more or less",
+    "RightCall": "The right call",
+    "Slang": "IMHO, fwiw, tbh, tl;dr, ymmv, rtfm, afaik, afaict, iirc, btw, lol, gonna, wanna, "
+    "kinda, sorta",
+    "Standalone": "See ticket, as agreed, per our discussion, per the conversation, per the chat",
+}
+
 
 def checks(result):
     return [(a.line, a.check.removeprefix("ShipText.")) for a in result.alerts]
@@ -68,6 +85,15 @@ def repo(tmp_path):
 
 
 # Each rule reaches the caller.
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("rule", PHRASES)
+def test_each_phrase_of_a_rule_fires(rule):
+    phrases = PHRASES[rule].split(", ")
+    found = lint.lint_text("".join(f"We say {p} here.\n\n" for p in phrases)).alerts
+    lines = [a.line for a in found if a.check == f"ShipText.{rule}"]
+    assert lines == [2 * n + 1 for n in range(len(phrases))]
 
 
 @pytest.mark.needs_vale
@@ -1167,8 +1193,9 @@ def test_the_script_finds_its_own_fences_module_from_any_folder(tmp_path):
 def test_text_after_blank_code_is_read(blank, line):
     if line[0] == "#" and "\n" in blank or line[0] == "<" and "`" in blank:
         return  # a heading ends at its line, and raw HTML has no code spans
-    text = line.format(blank.replace("\n", "\n  ")) + " the build is more robust now.\n"
-    assert [a.check for a in lint.lint_text(text).alerts] == ["ShipText.BareAdjectives"]
+    text = line.format(blank.replace("\n", "\n  ")) + " the build is more robust now"
+    for end in (".\n", " with `x`.\n"):  # a backtick left over would pair with a later one
+        assert [a.check for a in lint.lint_text(text + end).alerts] == ["ShipText.BareAdjectives"]
 
 
 @pytest.mark.needs_vale

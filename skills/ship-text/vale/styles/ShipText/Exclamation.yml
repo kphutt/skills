@@ -78,3 +78,39 @@ tests:
     format: md
     input: "This is a feat!: read it."
     contains: "Found in 'feat!:'"
+  - name: a GitHub TIP alert stays quiet
+    format: md
+    input: "> [!TIP]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a GitHub IMPORTANT alert stays quiet
+    format: md
+    input: "> [!IMPORTANT]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a GitHub CAUTION alert stays quiet
+    format: md
+    input: "> [!CAUTION]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a revert taken back stays quiet
+    format: md
+    input: "Reapply \"feat!: drop the flag\""
+    absent: "ShipText.Exclamation"
+  - name: a commit type with a hyphen stays quiet
+    format: md
+    input: "my-type!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: a mark with no space after its colon fires
+    format: md
+    input: "feat!:drop the flag"
+    contains: "1:5:ShipText.Exclamation:PROSE-38"
+  - name: a mark that opens the text fires
+    format: md
+    input: "!Stop here."
+    contains: "1:1:ShipText.Exclamation:PROSE-38"
+  - name: two spaces beside a mark are shown as one
+    format: md
+    input: "It works  ! Yes"
+    contains: "Found in 'works ! Yes'"
+  - name: a percent sign beside a mark is shown as written
+    format: md
+    input: "It is 100%! Yes"
+    contains: "Found in '100%! Yes'"
