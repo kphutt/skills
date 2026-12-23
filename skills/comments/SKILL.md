@@ -12,4 +12,4 @@ Write the text, then stop. Never post it.
 - Reply to an issue: first reply within 48 hours, and close with what happened.
 - PR description: a one-sentence plain TL;DR, then at most one technical line. Blocks the repository's rules ask for in this PR do not count toward it, and come after it unless the rule places them elsewhere.
 
-Full rules: [README.md](README.md).
+Full rules: [README.md](README.md). Before you bend a rule, read [why it is there and when to change it](README.md#why-each-rule-and-when-to-change-it).
