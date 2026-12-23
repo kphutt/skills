@@ -304,6 +304,80 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--words", str(self.words))
         self.assertIn("the term on line 1 of the --words file at ", out)
 
+    def save(self, message: str, **files: bytes) -> None:
+        git(self.repo, "config", "core.autocrlf", "false")
+        for name, data in files.items():
+            (self.repo / f"{name}.md").write_bytes(data)
+        git(self.repo, "add", ".")
+        subprocess.run(
+            ["git", "commit", "-q", "--allow-empty", "--cleanup=verbatim", "-F", "-"],
+            cwd=self.repo, check=True, capture_output=True, input=message.encode(),
+        )
+
+    def test_an_accented_term_is_found_and_hidden_however_it_is_stored(self) -> None:
+        one, two = "M\u00fcller", "Mu\u0308ller"
+        for listed in (one, two):
+            self.words.write_text(f"{listed}\n", encoding="utf-8")
+            for data in (one.encode(), two.encode(), one.encode("cp1252")):
+                with self.subTest(listed=listed, data=data):
+                    self.save("x", f=f"{HOME}someone/x at ".encode() + data + b"\n")
+                    _, out = self.run_script("--words", str(self.words))
+                    self.assertIn("the term on line 1 of the --words file at ", out)
+                    self.assertIn(f"path: {pr.WITHHELD} at ", out)
+                    self.assertNotIn("ller", out)
+                    git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+
+    def test_text_that_is_not_utf_8_is_printed_as_cp1252(self) -> None:
+        self.save("x", f=f"{HOME}someone/caf\u00e9\n".encode("cp1252"))
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"      {HOME}someone/caf\u00e9\n", out)
+
+    def test_a_path_is_found_beside_a_byte_that_is_not_utf_8(self) -> None:
+        self.save("x", f="caf\u00e9/secret\n".encode("cp1252"))
+        _, out = self.run_script("--path-pattern", "caf\u00e9/[a-z]+")
+        self.assertIn("path: 'caf\u00e9/secret' at ", out)
+
+    def test_a_line_that_looks_like_a_diff_header_is_searched(self) -> None:
+        term = "Zanzibar Widgets"
+        messages = [
+            f"index {term} records by date",
+            f"--- {term}",
+            f"@@ {term}",
+            f"diff --git {term}",
+            f"+++ b/foo\nfor {term}",
+            f"no line end after {term}",
+        ]
+        for message in messages:
+            with self.subTest(message):
+                self.save(message)
+                _, out = self.run_script("--words", str(self.words))
+                self.assertRegex(out, "the term on line 2 of the --words file at [0-9a-f]+ message")
+                git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+        self.save("x", f=f"a\n++ {term}\n".encode())
+        _, out = self.run_script("--words", str(self.words))
+        self.assertRegex(out, "the term on line 2 of the --words file at [0-9a-f]+ f.md")
+
+    def test_a_removed_line_and_a_message_are_not_read_as_an_added_line(self) -> None:
+        self.save("x", f=b"a\n", g=b"b\n")
+        self.save("y", f=b"", g=b"b\nZanzibar Widgets\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertRegex(out, "the term on line 2 of the --words file at [0-9a-f]+ g.md\n")
+
+    def test_a_file_name_with_odd_characters_is_named_and_can_be_left_out(self) -> None:
+        self.save("x", **{"a": b"a\n", "caf\u00e9": f"{HOME}someone/y\n".encode()})
+        _, out = self.run_script()
+        self.assertRegex(out, "at [0-9a-f]+ caf\u00e9.md\n")
+        _, out = self.run_script("--exclude-path", "caf\u00e9.md")
+        self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
+
+    def test_an_address_is_hidden_when_its_lower_case_form_matches(self) -> None:
+        self.words.write_text("re:zanzi(?!BAR)\n", encoding="utf-8")
+        git(self.repo, "config", "user.email", "ZANZIBAR@x.example")
+        self.save("x")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"email: {pr.WITHHELD} at ", out)
+        self.assertNotIn("zanzibar", out.lower())
+
     def test_a_repository_with_no_commits_is_clean(self) -> None:
         empty = Path(self.tmp.name) / "empty"
         empty.mkdir()

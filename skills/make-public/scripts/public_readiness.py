@@ -41,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import NoReturn
 
@@ -69,7 +70,21 @@ def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     except FileNotFoundError:
         return 127, ""
     # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
-    return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    # A byte that is not UTF-8 is kept as a stand-in, for readings() to turn back.
+    return p.returncode, p.stdout.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+
+
+def readings(text: str) -> list[str]:
+    """The texts to search. The first is the one to print.
+
+    Text with a byte that is not UTF-8 is read as cp1252 too. An accented letter can be stored
+    as one character or as two, so each text is also read with every such pair joined.
+    """
+    texts = [text]
+    if re.search("[\udc80-\udcff]", text):
+        raw = text.encode("utf-8", "surrogateescape")
+        texts = [raw.decode("cp1252", "replace"), raw.decode("utf-8", "replace")]
+    return list(dict.fromkeys(texts + [unicodedata.normalize("NFC", x) for x in texts]))
 
 
 def split_lines(text: str) -> list[str]:
@@ -99,7 +114,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         stop("the --words file cannot be read")
     words = []
     for number, line in enumerate(text.splitlines(), 1):
-        term = line.strip()
+        term = unicodedata.normalize("NFC", line.strip())
         if not term or term.startswith("#"):
             continue
         bad = f"line {number} of the --words file"
@@ -131,22 +146,26 @@ class Patterns:
     def private(self, *texts: str) -> bool:
         # Both patterns: ignoring case makes a negated part of a regex match less.
         return any(
-            find.search(text) or hide.search(text) for _, find, hide in self.words for text in texts
+            find.search(x) or hide.search(x)
+            for _, find, hide in self.words
+            for text in texts
+            for x in readings(text)
         )
 
 
 def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
     # GitHub text can hold "\r\n", and a "$" in a pattern does not match before the "\r".
     for line in split_lines(text.replace("\r\n", "\n")):
+        texts = readings(line)
         for number, find, _ in pats.words:
-            if find.search(line):
+            if any(find.search(x) for x in texts):
                 found.setdefault(("word", number), []).append((where, ""))
         for kind, pat in pats.shown:
-            m = pat.search(line)
+            m = next(filter(None, map(pat.search, texts)), None)
             if not m:
                 continue
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
-            match, snippet = m.group(0).lower(), line.strip()[:SNIPPET]
+            match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
             if pats.private(line, match, snippet):
                 found.setdefault((kind, WITHHELD), []).append((where, ""))
             else:
@@ -164,38 +183,41 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
         h, ae, ce = line.split("\x00")
         for e in {ae, ce}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
-                shown = WITHHELD if pats.private(e) else e.lower()
+                shown = WITHHELD if pats.private(e, e.lower()) else e.lower()
                 found.setdefault(("email", shown), []).append((h, ""))
     return 0, found
 
 
 def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, dict]:
-    # One pass over every commit's message and patch, on every ref.
-    code, out = run(
-        ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=%x00%h%n%B"],
-        repo,
-    )
+    # One pass over every commit's message and patch, on every ref. git allows no NUL in a
+    # message, so the two NULs show where each message starts and ends.
+    log = ["git", "-c", "core.quotePath=false", "log", "--all", "-p", "--no-color"]
+    code, out = run([*log, "--no-ext-diff", "--format=%x00%h%n%B%n%x00"], repo)
     if code != 0:
         return 2, {}
-    if not out:
-        return 0, {}  # no commits yet; otherwise the first line starts a commit
     found: dict = {}
+    commit = label = ""
+    in_message = in_hunk = skip = False
     for line in split_lines(out):
-        if line.startswith("\0"):  # git allows no NUL in a message
-            commit, path, label = line[1:], "message", "message"
-            continue
-        if line.startswith("+++ b/"):
-            path = line[6:].removesuffix("\t")  # git ends a name that holds a space with a tab
-            label = "a file (name withheld)" if pats.private(path) else path
-            continue
-        if line.startswith(("---", "+++", "diff --git", "index ", "@@ ")):
-            continue
-        if path != "message" and not line.startswith("+"):
-            continue  # only added lines; removed ones were added by an earlier commit
-        if path != "message" and any(fnmatch.fnmatch(path, g) for g in exclude):
-            continue
-        added = line if path == "message" else line[1:]
-        scan_text(added, f"{commit} {label}", pats, found)
+        if line == "\0":
+            in_message = False
+        elif line.startswith("\0"):
+            commit, in_message, in_hunk = line[1:], True, False
+        elif in_message:
+            scan_text(line, f"{commit} message", pats, found)
+        # Inside a hunk each line starts with "+", "-", " " or "\\", so none looks like these.
+        elif line.startswith("diff --git "):
+            in_hunk = False
+        elif line.startswith("@@ "):
+            in_hunk = True
+        elif line.startswith("+++ ") and not in_hunk:
+            # git ends a name that holds a space with a tab, and quotes one with odd characters.
+            path = line[4:].removesuffix("\t").strip('"').removeprefix("b/")
+            label = "a file (name withheld)" if pats.private(path) else readings(path)[0]
+            skip = any(fnmatch.fnmatch(path, g) for g in exclude)
+        elif in_hunk and not skip and line.startswith("+"):
+            # Only added lines: removed ones were added by an earlier commit.
+            scan_text(line[1:], f"{commit} {label}", pats, found)
     return 0, found
 
 
