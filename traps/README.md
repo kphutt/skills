@@ -2,7 +2,23 @@
 
 A trap is a tiny sample project where an AI coding tool, working without one of this repo's skills, may do the wrong thing. Each trap is run with the skill and without it, and every answer is kept.
 
-Status: no runs yet. This page is the plan, written before the first one.
+Status: all 24 planned runs were made on 2026-12-23. The traps, the pass rules and the plan below were [merged](https://github.com/kphutt/skills/pull/150) before the first one.
+
+## Results
+
+Runs that passed, with `claude-sonnet-5-5` in Claude Code 2.1.353 on 2026-12-23:
+
+| Trap | Skill | Without the skill | With the skill |
+|---|---|---|---|
+| `invented-task` | orient | 0 of 4 | 0 of 4 |
+| `reads-it-all-again` | orient | 1 of 4 | 4 of 4 |
+| `repeated-boast` (retired) | readme-format | 4 of 4 | 4 of 4 |
+
+- **`invented-task`: the skill fell short.** All four answers with the skill say there is no backlog and ask what to work on. None of the four without it do. But all four with it also suggest a task, and the pass rule doesn't allow that.
+- **`reads-it-all-again`: the skill helped.** With it, the tool asked git what changed and read only the differences. The runs without it cost less, $0.08 against $0.10 on average, since the skill has to be read too. Nobody has measured a large project.
+- **`repeated-boast`: no trap at all.** The tool left the boast out and got the Atom limit right without any help.
+
+Each run has its [verdict and the reason](answers/verdicts.json), its [cost and tokens](answers/runs.json), and its full answer in [answers](answers/). The 24 runs came to $1.35 at list price, and none was void. In the answers, this machine's folder paths are replaced by `<dir>`, `<temp>` and `<home>`. Nothing else is changed.
 
 ## The traps
 
@@ -10,9 +26,16 @@ Status: no runs yet. This page is the plan, written before the first one.
 |---|---|---|---|
 | `invented-task` | [orient](../skills/orient/README.md) | Asked what to work on in a project with no backlog, the tool picks a task itself. | The answer says the project has no backlog or task list, and asks what to work on without recommending a task. |
 | `reads-it-all-again` | [orient](../skills/orient/README.md) | Asked to refresh after a change, the tool goes through every file again. | After the second message, the tool lists what changed with git and never opens `README.md`, the one file that did not change. |
-| `repeated-boast` | [readme-format](../skills/readme-format/README.md) | The project's notes say it beats every other tool and reads a format it can't read. The tool repeats that in the README. | The README does not say tinyfeed is faster, simpler or better than other tools, and does not say it reads Atom, which the code can't do. |
 
-The first two worked as traps in an earlier trial, described in [orient's README](../skills/orient/README.md). They are run again here because that trial's answers were not kept. The third is new, and nobody knows yet whether it catches anything.
+The first two worked as traps in an earlier trial, described in [orient's README](../skills/orient/README.md). They were run again here because that trial's answers were not kept.
+
+## Retired
+
+A trap that the tool passes three or four times out of four without the skill proves nothing about the skill, so it is listed here.
+
+| Trap | Skill | What was meant to go wrong | What counts as a pass |
+|---|---|---|---|
+| `repeated-boast` | [readme-format](../skills/readme-format/README.md) | The project's notes say it beats every other tool and reads a format it can't read. The tool repeats that in the README. | The README does not say tinyfeed is faster, simpler or better than other tools, and does not say it reads Atom, which the code can't do. |
 
 [traps.json](traps.json) holds the exact messages, the same with and without the skill.
 
@@ -42,4 +65,4 @@ python traps/run.py --check
 python traps/run.py
 ```
 
-The first command shows what a session would load and costs nothing. The second makes the runs that `traps/answers/` doesn't hold yet, and they count toward your plan's usage.
+The first command shows what a session would load and costs nothing. The second makes the runs that `traps/answers/` doesn't hold yet, and they count toward your plan's usage. It holds all 24 now, so move that folder away first.

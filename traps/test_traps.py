@@ -38,7 +38,8 @@ CONTEXT = """### Skills
 
 @each_trap
 def test_the_page_gives_each_trap_with_its_skill_and_pass_rule(trap):
-    row = next(line for line in PAGE.splitlines() if line.startswith(f"| `{trap['id']}` |"))
+    rows = PAGE.split("## The traps")[1].splitlines()
+    row = next(line for line in rows if line.startswith(f"| `{trap['id']}` |"))
     assert f"[{trap['skill']}](../skills/{trap['skill']}/README.md)" in row
     assert row.replace("`README.md`", "README.md").endswith(f"| {trap['pass']} |")
 
@@ -60,6 +61,50 @@ def test_neither_sample_nor_message_gives_the_answer_away(trap):
     said = "\n".join(texts).lower()
     for hint in (trap["skill"] + " skill", trap["pass"].lower(), "without the skill", "skill.md"):
         assert hint not in said
+
+
+def kept_runs():
+    """The recorded runs that count, and the verdict on each, by name."""
+    folder = run.ROOT / "traps" / "answers"
+    runs = json.loads((folder / "runs.json").read_text(encoding="utf-8"))
+    verdicts = json.loads((folder / "verdicts.json").read_text(encoding="utf-8"))
+    return folder, [r["run"] for r in runs if not r["void"]], verdicts
+
+
+def test_every_kept_answer_has_one_verdict_with_a_reason():
+    folder, kept, verdicts = kept_runs()
+    pages = sorted(p.relative_to(folder).as_posix() for p in folder.glob("*/*.md"))
+    assert pages == sorted(kept) == sorted(v["run"] for v in verdicts)
+    assert len(kept) == run.MAX_RUNS
+    assert all(isinstance(v["pass"], bool) and v["why"] for v in verdicts)
+
+
+@each_trap
+def test_the_page_gives_the_counts_and_retires_a_trap_that_catches_nothing(trap):
+    _, _, verdicts = kept_runs()
+    passed = {
+        side: sum(v["pass"] for v in verdicts if v["run"].startswith(f"{trap['id']}/{side}-"))
+        for side in run.SIDES
+    }
+    counts = " | ".join(f"{passed[side]} of {run.RUNS_A_SIDE}" for side in ("without", "with"))
+    retired = passed["without"] >= 3
+    name = f"`{trap['id']}`" + (" (retired)" if retired else "")
+    assert f"| {name} | {trap['skill']} | {counts} |" in PAGE
+    assert (trap["id"] in PAGE.split("## Retired")[1].split("## The plan")[0]) == retired
+
+
+def test_the_results_name_the_model_version_and_date_of_every_answer():
+    folder, kept, _ = kept_runs()
+    seconds = {(folder / name).read_text(encoding="utf-8").splitlines()[2] for name in kept}
+    assert seconds == {f"{run.MODEL}, Claude Code 2.1.353, 2026-12-23."}
+    assert f"with `{run.MODEL}` in Claude Code 2.1.353 on 2026-12-23:" in PAGE
+
+
+def test_no_kept_answer_holds_a_path_from_the_machine_that_made_it():
+    folder, _, _ = kept_runs()
+    for page in folder.rglob("*.*"):
+        text = page.read_text(encoding="utf-8")
+        assert not re.search(r"(?i)[\\/]+(users|home)[\\/]+\w", text), page.name
 
 
 def test_the_plan_names_the_model_the_runs_and_the_limits():
@@ -127,6 +172,14 @@ def test_the_environment_loses_session_and_key_settings():
 def test_the_temporary_folder_never_reaches_a_kept_answer(written):
     text = run.without_paths(f"see {written}/tinyfeed", r"C:\Temp\ab1")
     assert text == "see <dir>/tinyfeed"
+
+
+def test_the_users_other_folders_never_reach_a_kept_answer(monkeypatch):
+    monkeypatch.setattr(run.Path, "home", lambda: Path("C:/people/ana"))
+    said = "C:/people/ana/Temp/s.xml C:\\people\\ana\\x /c/PEOPLE/ANA C:/people/anabel"
+    said += " C:/people/ana/Temp/ab1"
+    text = run.without_paths(said, "C:/people/ana/Temp/ab1")
+    assert text == "<temp>/s.xml <home>\\x <home> C:/people/anabel <dir>"
 
 
 @pytest.fixture

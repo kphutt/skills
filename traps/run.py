@@ -178,9 +178,16 @@ def commit(project, message):
 
 
 def without_paths(text, folder):
-    """Swap the temporary folder's path, however it is written, for `<dir>`."""
-    parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(folder)) if p]
-    return re.sub(r"/?" + r"[\\/:]+".join(parts), "<dir>", text, flags=re.IGNORECASE)
+    """Swap this machine's paths, however they are written, for a name.
+
+    `<dir>` is the run's own folder, `<temp>` the one it is in, and `<home>` the user's.
+    """
+    for path, name in ((folder, "<dir>"), (Path(folder).parent, "<temp>"), (Path.home(), "<home>")):
+        parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(path)) if p]
+        if parts:
+            whole = r"/?" + r"[\\/:]+".join(parts) + r"(?![\w.-])"
+            text = re.sub(whole, name, text, flags=re.IGNORECASE)
+    return text
 
 
 def one_run(trap, side, folder):

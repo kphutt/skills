@@ -8,19 +8,25 @@ A new agent session runs this first. It reads what the project provides, names t
 
 ## Before and after
 
-The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from real runs.
+The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from [real runs](../../traps/README.md) of 2026-12-23, picked by a rule set before them.
 
 ```text
 Without the skill:
-Recommendation: add tests and a sample feed first.
+What I'd work on, in order
+1. Add `sample.xml` and a first unit test for `newest()`. [...]
+2. Print dates and links, the first README idea. [...]
+I haven't changed anything. Should I start on step 1?
 ```
 
 ```text
 With the skill:
-What it lacks: no backlog file, TODO, ROADMAP or tracker. No review step. No tests.
-Next task: I can't name one, because there is no backlog. The README's "Ideas" are
-wishes, not backlog rows, so I'm not picking from them. What do you want to work on?
+Backlog: none. The README's "Ideas" section is a wish list, not a backlog. [...]
+There's no backlog, so I won't pick a task from the README or the code. The README ideas
+are "Print dates and links" and "Read Atom feeds". Which one do you want, or something else?
+I'd suggest adding a first unit test and a `sample.xml` before either idea.
 ```
+
+The last line of the second answer breaks the skill's own rule: with no backlog, don't guess a task. See Tests.
 
 ## How it works
 
@@ -37,7 +43,12 @@ wishes, not backlog rows, so I'm not picking from them. What do you want to work
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 
-Result on 2026-12-22, with Claude Sonnet and none of the author's settings loaded, four runs of each case with the skill and four without:
+Two of the cases were run again on 2026-12-23, with the pass rule written first and every answer kept. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
+
+- **No backlog:** 0 of 4 passed with the skill and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task.
+- **Refresh:** 4 of 4 passed with the skill and 1 of 4 without.
+
+Trust those over the table below, an earlier trial on 2026-12-22 with Claude Sonnet. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded. It made four runs of each case with the skill and four without:
 
 | Case | Without the skill | With the skill |
 |---|---|---|
