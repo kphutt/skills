@@ -19,7 +19,7 @@ A clean result covers only that. A person looks at everything else the switch pu
 
 Every component has the same fields:
 
-- Needs: other components it depends on. Real dependencies only. "none" means it stands alone.
+- Needs: other components it depends on. Real dependencies only. It names GitHub if a step uses a GitHub file, setting, page or API, so that step won't work as written on another host. "none" means it stands alone.
 - Adds: the files or settings it creates.
 - Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
 - When to use it: a plain trigger.
@@ -39,7 +39,7 @@ A project README in the standard format.
 
 A license chosen on purpose, so others may legally reuse the work.
 
-- Needs: none.
+- Needs: GitHub, for the check only.
 - Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. Pick a license, such as MIT or Apache-2.0. See [Choosing the license](#choosing-the-license).
 - Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID, and the README's License section (if there is a README) names the same ID.
 - When to use it: The repo is public or about to be. Without a license nobody may reuse the code.
@@ -59,7 +59,7 @@ No personal address in commit metadata.
 
 - Needs: none.
 - Adds: Nothing in the repo. Fixing a finding means a history rewrite, which is only possible before the switch. A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub
@@ -102,7 +102,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 Pull requests, issues, comments and releases are safe to publish.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: Nothing in the repo. Edit or delete text that fails. Read inline review comments, release notes and any wiki pages yourself.
 - Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the inline review comments, release notes and wiki have been read.
 - When to use it: Before any visibility change. The switch publishes all of this text.
@@ -120,7 +120,7 @@ A recorded choice: keep history as it is, rewrite it, or start a new repository 
 
 The flip to public, with its guards on the same day.
 
-- Needs: the going-public set below, all done, and the maintainer's explicit go-ahead.
+- Needs: GitHub, the going-public set below (all done), and the maintainer's explicit go-ahead.
 - Adds: Visibility public, secret scanning and push protection on, fork pull request workflows set to need approval.
 - Check: The repo is public and each of the three settings reads back as set. Read each one after changing it.
 - When to use it: Only when the maintainer says go. This kit never flips visibility itself.
@@ -138,7 +138,7 @@ How to work on the project.
 
 The same checks as the local ones, run on GitHub.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: A workflow that triggers on `pull_request` (never `pull_request_target`), sets `permissions: contents: read`, pins actions to a commit SHA, and includes the full-history secret scan.
 - Check: A test PR runs every check, and the workflow file passes a workflow linter (for example zizmor).
 - When to use it: The repo is public (Actions is free there), or a merge publishes a package or deploys.
@@ -147,7 +147,7 @@ The same checks as the local ones, run on GitHub.
 
 Automatic dependency update PRs.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `.github/dependabot.yml` with an entry for every ecosystem in the repo, GitHub Actions included, each with a 7-day cooldown.
 - Check: Every ecosystem in the repo has an entry with `cooldown: default-days: 7`.
 - When to use it: The repo has any dependencies, including its own workflows.
@@ -156,7 +156,7 @@ Automatic dependency update PRs.
 
 A private way to report a vulnerability.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `SECURITY.md` that sends reports to GitHub's private vulnerability reporting, never a public issue, and says which versions are supported. The private reporting setting turned on.
 - Check: The Security tab offers "Report a vulnerability" to a signed-in user who is not the owner.
 - When to use it: The repo is public, or runs code other people depend on.
@@ -165,7 +165,7 @@ A private way to report a vulnerability.
 
 Forms that tell newcomers what to send.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `.github/ISSUE_TEMPLATE/` with a bug form, a request form and a `config.yml` that points security reports to `SECURITY.md` (drop that link if the repo has no SECURITY.md). A PR template with the `Closes:` line.
 - Check: The new-issue page lists both forms, and a new PR starts from the template.
 - When to use it: The repo takes outside issues or PRs.
@@ -192,7 +192,7 @@ Public work tracking in three Markdown files.
 
 Branch protection that blocks a merge until named checks pass.
 
-- Needs: CI, with at least one run already reported.
+- Needs: GitHub, and CI with at least one run already reported.
 - Adds: A branch protection rule that requires the CI checks. Set it in the same change as the workflow, after a first run has reported: a required check that never reports blocks every PR.
 - Check: `gh api repos/OWNER/REPO/branches/main/protection --jq .required_status_checks.contexts` lists the CI check names.
 - When to use it: A merge publishes a package or deploys, or you want no merge without a green run.
@@ -201,7 +201,7 @@ Branch protection that blocks a merge until named checks pass.
 
 GitHub's score for the community files a public repo has.
 
-- Needs: README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts exactly these files).
+- Needs: GitHub, README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts exactly these files).
 - Adds: Nothing new. It shows the gaps in the files above.
 - Check: `gh api repos/OWNER/REPO/community/profile --jq .health_percentage` prints 100.
 - When to use it: You want GitHub to show the repo as complete.
