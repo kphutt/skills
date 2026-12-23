@@ -866,6 +866,7 @@ def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
         "when XON-1 or XON-1-x is there.",
         "on 1st May.",
         "when UTF-8 is gone.",
+        "when icon-1 ships.",
     ],
 )
 def test_a_trigger_that_has_not_come_due_passes(tmp_path, line, trigger):
@@ -980,6 +981,11 @@ YEAR = "2026, but not in a YYYY-MM-DD date"
         ("when ON - 1 merges.", "ON - 1, not written like a row ID"),
         ("when ON 1 merges.", "ON 1, not written like a row ID"),
         ("when _on-1_ merges.", "on-1, not written like a row ID"),
+        ("when on--1 merges.", "on--1, not written like a row ID"),
+        ("when on_1 merges.", "on_1, not written like a row ID"),
+        ("when on:1 merges.", "on:1, not written like a row ID"),
+        # The date is read first and taken out, so this ID is what is left.
+        ("when ON 2027-01-01 5 ships.", "ON   5, not written like a row ID"),
         ("when ON1 merges, ON1 at last.", "ON1, not written like a row ID"),
         ("when ON-1-ON-2 merge.", "ON-1-ON-2, not written like a row ID"),
         ("after the ON-1-related work.", "ON-1-related, not written like a row ID"),
