@@ -7,7 +7,8 @@ or when its last PR was closed at the round cap and none is open. The second kin
 The fix-made share: of the findings posted in round 2 or later, how many sit on a line that
 changed since the round before. A high share says the fixes bring in the next findings.
 
-Both read the `review-verdict` JSON block that the reviewer ends each review with. The script only
+Both read the `review-verdict` JSON block that the reviewer ends each review with. Anyone can post
+on a public repo, so only blocks from its owner, members and collaborators count. The script only
 reads: `gh api` GET calls, and `git diff` in a clone you name.
 
     git clone --bare https://github.com/OWNER/NAME.git CLONE
@@ -30,11 +31,14 @@ import subprocess
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from functools import partial
 
 VERDICT = re.compile(r"```review-verdict\s*\n(.*?)\n```", re.S)
-FINDING = re.compile(r"\*\*(P[123])\b")
+FINDING = re.compile(r"(?:>.*\n|\s)*(?:\*\*)?(P[123])\b")  # a quoted header may come first
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.M)
+SHA = re.compile(r"[0-9a-f]{40}")
+TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}  # a stranger's block must not move the numbers
 MAX_UNPARSED = 0.10  # more unreadable reviews than this share: print nothing
 MAX_UNPLACED = 0.50  # more late findings without a line than this: print nothing
 
@@ -63,7 +67,7 @@ def fetch(repo: str) -> list[dict]:
         n = pull["number"]
         return {
             "number": n,
-            "branch": pull["head"]["ref"],
+            "branch": pull["head"]["label"],  # owner:branch, so two forks' `patch-1` differ
             "created": pull["created_at"],
             "closed": pull["closed_at"],
             "merged": pull["merged_at"],
@@ -79,10 +83,13 @@ def fetch(repo: str) -> list[dict]:
 
 def full_reviews(pr: dict) -> tuple[list[dict], int]:
     """The PR's full reviews in time order, and how many blocks would not parse."""
-    posts = [(r["submitted_at"], r["id"], r.get("body") or "") for r in pr["reviews"]]
-    posts += [(c["created_at"], None, c.get("body") or "") for c in pr["comments"]]
+    posts = [(r.get("submitted_at"), r["id"], r) for r in pr["reviews"]]
+    posts += [(c["created_at"], None, c) for c in pr["comments"]]
+    # A review you have not submitted yet has no time.
+    posts = [p for p in posts if p[0] and p[2]["author_association"] in TRUSTED]
     found, bad = [], 0
-    for _, review_id, body in sorted(posts, key=lambda p: p[0]):
+    for _, review_id, post in sorted(posts, key=lambda p: p[0]):
+        body = post.get("body") or ""
         if "```review-verdict" not in body:
             continue
         match = VERDICT.search(body)
@@ -95,7 +102,7 @@ def full_reviews(pr: dict) -> tuple[list[dict], int]:
                 "review_id": review_id,
                 "round": int(verdict["round"]),
                 "cap": int(verdict["cap"]),
-                "head": str(verdict["head"]),
+                "head": SHA.fullmatch(verdict["head"]).group(),
                 "p1": int(counts["p1"]),
                 "p2": int(counts["p2"]),
                 "p3": int(counts["p3"]),
@@ -178,7 +185,10 @@ def one_pr_rate(result: dict, last: int | None) -> tuple[int, int]:
 def changed_lines(git_dir: str, old: str, new: str, path: str) -> set[int] | None:
     """The line numbers of `path` at `new` that `old` did not have, or None if git can't tell."""
     run = subprocess.run(
-        ["git", "-C", git_dir, "diff", "-U0", old, new, "--", path],
+        # The reader's own git settings must not change the output, and no name may be an option.
+        ["git", "-C", git_dir, "diff", "--no-ext-diff", "--no-textconv", "--no-color"]
+        + ["-U0", "--inter-hunk-context=0", "--end-of-options", old, new]
+        + ["--", f":(top,literal){path}"],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -196,9 +206,8 @@ def fix_made(prs: list[dict], since: str, differ) -> dict:
     """Sort each round 2+ finding: on a line changed since the round before, or not."""
     out = {"fix": 0, "old": 0, "unplaced": 0, "serious_fix": 0, "serious_old": 0, "late_rounds": 0}
     counted = 0
-    for pr in prs:
-        if pr["created"] < since:
-            continue
+    groups = [group for _, group in one_change_each(prs) if group[0]["created"] >= since]
+    for pr in (pr for group in groups for pr in group):
         full, _ = full_reviews(pr)
         for i, review in enumerate(full):
             earlier = [r for r in full[:i] if r["round"] < review["round"]]
@@ -269,9 +278,22 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
         f"fix-made share: {share(late['fix'], late['fix'] + late['old'])}",
         f"  P1 and P2 only: {share(late['serious_fix'], serious)}",
         f"  from {late['late_rounds']} reviews at round 2 or later; left out, with no line to"
-        f" place: {late['unplaced']} inline, {late['not_inline']} not inline",
+        f" place: {late['unplaced']} inline, {late['not_inline']} not read as inline",
     ]
     return "\n".join(lines)
+
+
+def day(text: str) -> str:
+    """`text`, if it is a date as YYYY-MM-DD: the only form that sorts like GitHub's times."""
+    if datetime.strptime(text, "%Y-%m-%d").strftime("%Y-%m-%d") != text:
+        raise ValueError(text)
+    return text
+
+
+def positive(text: str) -> int:
+    if int(text) < 1:
+        raise ValueError(text)
+    return int(text)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -279,8 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--repo", required=True)
-    parser.add_argument("--since", required=True)
-    parser.add_argument("--last", type=int)
+    parser.add_argument("--since", required=True, type=day)
+    parser.add_argument("--last", type=positive)
     parser.add_argument("--git-dir")
     args = parser.parse_args(argv)
     differ = partial(changed_lines, args.git_dir) if args.git_dir else None

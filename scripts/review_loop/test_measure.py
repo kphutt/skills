@@ -6,6 +6,7 @@ The diff tests build a real git repo in a temp folder. Only the `gh` calls are f
 import json
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import measure
@@ -14,15 +15,20 @@ import pytest
 SINCE = "2030-01-02"
 
 
-def verdict(n, head="h", counts=(0, 0, 0), cap=3, kind="full"):
+def sha(name):
+    return (name * 40)[:40]
+
+
+def verdict(n, head="0", counts=(0, 0, 0), cap=3, kind="full"):
     p1, p2, p3 = counts
-    block = {"kind": kind, "round": n, "cap": cap, "head": head}
+    block = {"kind": kind, "round": n, "cap": cap, "head": sha(head)}
     return json.dumps(block | {"counts": {"p1": p1, "p2": p2, "p3": p3}})
 
 
-def review(n, head="h", counts=(0, 0, 0), cap=3, kind="full"):
+def review(n, head="0", counts=(0, 0, 0), cap=3, kind="full"):
     body = f"text\n```review-verdict\n{verdict(n, head, counts, cap, kind)}\n```\n"
-    return {"submitted_at": f"2030-01-0{n}T00:00:00Z", "id": n, "body": body}
+    posted = {"submitted_at": f"2030-01-0{n}T00:00:00Z", "author_association": "OWNER"}
+    return posted | {"id": n, "body": body}
 
 
 def pull(number, branch, state, reviews=(), inline=(), day=2, comments=()):
@@ -143,7 +149,7 @@ def test_a_change_finishes_when_its_last_pr_does():
 
 
 def broken(body):
-    return {"submitted_at": "2030-01-01T00:00:00Z", "id": 9, "body": body}
+    return review(1) | {"id": 9, "body": body}
 
 
 @pytest.mark.parametrize(
@@ -185,15 +191,41 @@ def test_a_window_with_no_review_stops_the_run():
 
 def test_full_reviews_are_read_in_time_order_from_reviews_and_comments():
     body = review(2, "b", (1, 2, 4))["body"]
-    comment = {"created_at": "2030-01-02T00:00:00Z", "body": f"zzz {body}"}
-    empty = {"created_at": "2030-01-02T00:00:00Z", "body": None}
+    posted = {"created_at": "2030-01-02T00:00:00Z", "author_association": "MEMBER"}
+    comment = posted | {"body": f"zzz {body}"}
+    empty = posted | {"body": None}
     recheck = review(1, "r", kind="recheck")
     pr = pull(
         1, "x", "open", [review(3, "c", cap=4), recheck, review(1, "a")], (), 2, [empty, comment]
     )
     keys = ("review_id", "round", "cap", "head", "p1", "p2", "p3")
-    rows = [(1, 1, 3, "a", 0, 0, 0), (None, 2, 3, "b", 1, 2, 4), (3, 3, 4, "c", 0, 0, 0)]
+    rows = [
+        (1, 1, 3, sha("a"), 0, 0, 0),
+        (None, 2, 3, sha("b"), 1, 2, 4),
+        (3, 3, 4, sha("c"), 0, 0, 0),
+    ]
     assert measure.full_reviews(pr) == ([dict(zip(keys, row, strict=True)) for row in rows], 0)
+
+
+@pytest.mark.parametrize("who", ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR"])
+def test_a_strangers_block_is_not_read(who):
+    forged = review(1) | {"author_association": who}
+    comment = {"created_at": "2030-01-02T00:00:00Z", "author_association": who}
+    pr = pull(1, "x", "open", [forged], comments=[comment | {"body": forged["body"]}])
+    assert measure.full_reviews(pr) == ([], 0)
+    pr["reviews"][0] |= {"author_association": "COLLABORATOR"}
+    assert len(measure.full_reviews(pr)[0]) == 1
+
+
+def test_a_review_not_submitted_yet_is_not_read():
+    draft = {key: value for key, value in review(1).items() if key != "submitted_at"}
+    assert measure.full_reviews(pull(1, "x", "open", [draft])) == ([], 0)
+
+
+@pytest.mark.parametrize("head", ["--output=f", "a" * 39, "a" * 41, "A" * 40, "a" * 40 + "\n", 5])
+def test_a_head_that_is_not_a_full_commit_id_makes_the_block_unreadable(head):
+    body = review(1)["body"].replace(json.dumps(sha("0")), json.dumps(head))
+    assert measure.full_reviews(pull(1, "x", "open", [broken(body)])) == ([], 1)
 
 
 # The fix-made share
@@ -258,7 +290,7 @@ def test_the_heads_compared_are_this_round_and_the_newest_one_of_an_earlier_roun
     again = review(3, "c2", (0, 0, 1)) | {"id": 33, "submitted_at": "2030-01-04T00:00:00Z"}
     reviews = [review(1, "a"), review(2, "b"), review(3, "c"), again]
     measure.fix_made([pull(1, "x", "open", reviews, [note(5, review_id=33)])], SINCE, differ)
-    assert asked == [("b", "c2", "f.md")]
+    assert asked == [(sha("b"), sha("c2"), "f.md")]
 
 
 def test_only_reviews_after_the_first_round_in_the_window_are_read():
@@ -269,6 +301,29 @@ def test_only_reviews_after_the_first_round_in_the_window_are_read():
     assert (got["late_rounds"], got["fix"], got["not_inline"]) == (1, 1, 0)
     on_the_day = late_pr([note(5)], (0, 0, 1)) | {"created": SINCE}
     assert measure.fix_made([on_the_day], SINCE, changed({5}))["fix"] == 1
+
+
+def test_a_later_pr_of_a_change_that_started_before_the_window_is_not_read():
+    first = pull(3, "x", "closed", CAPPED, day=1)
+    got = measure.fix_made([first, late_pr([note(5)], (0, 0, 1))], SINCE, changed({5}))
+    assert got["late_rounds"] == 0
+
+
+@pytest.mark.parametrize(
+    ("body", "found"),
+    [
+        ("**P2** text", 1),
+        ("> [!NOTE]\n> **AI** wrote this.\n\n**P2** text", 1),
+        ("> [!NOTE]\r\n> note\r\n\r\nP2 behaviour. text", 1),
+        ("text, then **P2**", 0),
+        ("P4 text", 0),
+        ("P25 text", 0),
+    ],
+)
+def test_a_finding_opens_with_its_level_after_any_quoted_header(body, found):
+    notes = [note(5) | {"body": body}, note(6)]
+    got = measure.fix_made([late_pr(notes, (0, 1, 0))], SINCE, changed({5}))
+    assert got["serious_fix"] == found
 
 
 def test_findings_without_a_line_are_left_out_and_reported():
@@ -308,7 +363,7 @@ def clone(tmp_path):
         return git("commit-tree", tree, "-m", "x")
 
     git("init", "-q")
-    return SimpleNamespace(path=str(tmp_path), save=save)
+    return SimpleNamespace(path=str(tmp_path), save=save, git=git)
 
 
 def test_changed_lines_are_the_new_files_line_numbers(clone):
@@ -327,12 +382,42 @@ def test_a_head_the_clone_does_not_have_gives_no_answer(clone):
     assert measure.changed_lines(clone.path, old, "0" * 40, "f.md") is None
 
 
+def test_the_readers_git_settings_do_not_change_the_lines(clone):
+    old = clone.save("1\n2\n3\n4\n")
+    new = clone.save("1\ntwo\n3\nfour\n")
+    (Path(clone.path) / ".gitattributes").write_text("*.md diff=quiet\n", encoding="utf-8")
+    for setting in (
+        ("color.ui", "always"),
+        ("diff.external", "echo"),
+        ("diff.quiet.textconv", "echo"),
+        ("diff.interHunkContext", "9"),
+    ):
+        clone.git("config", *setting)
+        assert measure.changed_lines(clone.path, old, new, "f.md") == {2, 4}, setting
+        clone.git("config", "--unset", setting[0])
+
+
+def test_the_path_is_read_from_the_top_of_the_repo_and_as_typed(clone):
+    old, new = clone.save("1\n"), clone.save("1\n2\n")
+    inside = Path(clone.path) / "folder"
+    inside.mkdir()
+    assert measure.changed_lines(str(inside), old, new, "f.md") == {2}
+    assert measure.changed_lines(clone.path, old, new, "*.md") == set()
+
+
+def test_a_head_is_never_read_as_an_option(clone):
+    commit = clone.save("1\n")
+    target = Path(clone.path) / "written.txt"
+    assert measure.changed_lines(clone.path, f"--output={target}", commit, "f.md") is None
+    assert not target.exists()
+
+
 # Reading GitHub
 
 
 def test_fetch_reads_every_page_of_every_pull_request(monkeypatch):
     raw = {
-        "head": {"ref": "x"},
+        "head": {"ref": "x", "label": "o:x"},
         "created_at": "c",
         "closed_at": "d",
         "merged_at": None,
@@ -355,7 +440,7 @@ def test_fetch_reads_every_page_of_every_pull_request(monkeypatch):
     first, second = measure.fetch("o/r")
     assert first == {
         "number": 1,
-        "branch": "x",
+        "branch": "o:x",
         "created": "c",
         "closed": "d",
         "merged": None,
@@ -415,9 +500,9 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
         "fix-made share: 1 of 3 (33%)",
         "  P1 and P2 only: 1 of 2 (50%)",
         "  from 5 reviews at round 2 or later; left out, with no line to place:"
-        " 0 inline, 1 not inline",
+        " 0 inline, 1 not read as inline",
     ]
-    assert set(asked) == {("clone", "a", "b", "f.md")}
+    assert set(asked) == {("clone", sha("a"), sha("b"), "f.md")}
 
 
 def test_a_share_is_given_in_whole_percent():
@@ -447,6 +532,27 @@ def test_the_repo_and_the_window_must_be_named(options):
     with pytest.raises(SystemExit) as stop:
         measure.main(options)
     assert stop.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "option",
+    [["--since", "01/02/2030"], ["--since", "2030-1-2"], ["--last", "0"], ["--last", "-1"]],
+)
+def test_a_date_or_a_count_that_would_mislead_is_refused(option, monkeypatch, capsys):
+    monkeypatch.setattr(measure, "fetch", lambda repo: sample())
+    with pytest.raises(SystemExit) as stop:
+        measure.main(["--repo", "o/r", "--since", SINCE, *option])
+    assert stop.value.code == 2
+    assert (
+        f"invalid {'day' if option[0] == '--since' else 'positive'} value"
+        in capsys.readouterr().err
+    )
+
+
+def test_the_newest_one_change_can_be_asked_for(monkeypatch, capsys):
+    monkeypatch.setattr(measure, "fetch", lambda repo: sample())
+    assert measure.main(["--repo", "o/r", "--since", SINCE, "--last", "1"]) == 0
+    assert "newest 1 finished changes: 0 of 1" in capsys.readouterr().out
 
 
 def test_run_as_a_script_its_help_is_the_text_at_the_top():
