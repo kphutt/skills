@@ -111,7 +111,7 @@ Each entry is one list item, so the 60-word cap applies. Design reasoning stays 
 
 ### Docs
 
-A README, decision page or guide follows every rule here except the caps in PROSE-29 and PROSE-31. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
+A README, decision page or guide follows every rule here, but the caps in PROSE-29 and PROSE-31 are a guide there. `Counts` still flags what goes over them, so in a doc you decide. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
 
 ## Claims and limits
 
