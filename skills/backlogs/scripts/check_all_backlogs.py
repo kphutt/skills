@@ -190,10 +190,10 @@ def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
         heading = ""
         for line in text.splitlines():
             if line.startswith("## "):
-                heading = line[3:].strip()
-            if line.startswith("|") and ROW_ID.fullmatch(split_cells(line)[0]):
+                heading = line.rstrip()
+            if line.startswith("|"):  # a table's header line has no ID, so no PR ever closes it
                 named = set(map(int, PR_REF.findall(line)))
-                if named and heading == "In progress":
+                if named and heading == "## In progress":
                     named.remove(max(named))
                 found[split_cells(line)[0]] = (path, named)
     return found
@@ -277,15 +277,17 @@ def parse_args(argv: list[str]):
         return "help"
     merged: str | None | bool = False  # False: option absent, None: use `gh`, str: FILE
     for i, a in enumerate(args):
-        if a == "--merged-prs":
-            nxt = args[i + 1 : i + 2]
-            merged = nxt[0] if nxt and not nxt[0].startswith("-") else None
-            args = args[:i] + args[i + 1 + len(nxt) :]
-            break
-        if a.startswith("--merged-prs="):
-            merged = a.partition("=")[2]
-            args = args[:i] + args[i + 1 :]
-            break
+        option, equals, value = a.partition("=")
+        if option == "--merged-prs":
+            before, after = args[:i], args[i + 1 :]
+            if equals:
+                merged = value
+            elif after and not after[0].startswith("-"):
+                merged = after.pop(0)
+            else:
+                merged = None
+            args = before + after
+            break  # given twice, the second one is left over and refused below
     if not 1 <= len(args) <= 2 or any(a.startswith("-") for a in args):
         return None
     return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged

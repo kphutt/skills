@@ -599,10 +599,16 @@ def test_bad_files_are_findings(tmp_path):
         f.write_text(text, encoding="utf-8")
         code, out = run("r", repo, "--merged-prs", f)
         assert code == 1, name
-        assert "--merged-prs" in findings(out)[0], name
+        says = (
+            "is not JSON"
+            if name == "notjson"
+            else "is not a JSON list of objects with an integer 'number' and a string 'body'"
+        )
+        assert findings(out) == [f"--merged-prs: {str(f)!r} {says}"], name
     code, out = run("r", repo, "--merged-prs", tmp_path / "missing.json")
     assert code == 1
-    assert "cannot read" in findings(out)[0]
+    missing = str(tmp_path / "missing.json")
+    assert findings(out) == [f"--merged-prs: cannot read {missing!r} as UTF-8 text"]
     f = tmp_path / "binary.json"
     f.write_bytes(b"\xff\xfe\x00")
     assert run("r", repo, "--merged-prs", f)[0] == 1
@@ -614,7 +620,37 @@ def test_no_file_and_no_gh_is_a_finding(tmp_path):
     empty.mkdir()
     code, out = run("r", repo, "--merged-prs", env={"PATH": str(empty)})
     assert code == 1, out
-    assert "`gh` could not run" in findings(out)[0]
+    assert findings(out) == ["--merged-prs: no FILE given and `gh` could not run"]
+
+
+def test_the_option_can_stand_before_the_root(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(tmp_path, "Closes: ON-1")
+    for args in (["--merged-prs", f, repo], [f"--merged-prs={f}", repo]):
+        code, out = run("r", *args)
+        assert code == 1
+        assert findings(out)[1].startswith("PR #40 closes ON-1")
+
+
+def test_the_option_twice_or_with_another_one_prints_the_usage(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(tmp_path)
+    for extra in (
+        ["--merged-prs", f, "--merged-prs", f],
+        [f"--merged-prs={f}", f"--merged-prs={f}"],
+        ["--merged-prs", "--other"],
+        ["--merged-prs", "-x"],
+    ):
+        code, out = run("r", repo, *extra)
+        assert (code, out.startswith("usage:")) == (2, True), out
+
+
+def test_a_backlog_that_is_not_utf8_still_has_its_rows_read(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    path.write_bytes(path.read_bytes().replace(b"Does a thing.", b"Caf\xe9."))
+    _, out = run("r", repo, "--merged-prs", prs_file(tmp_path, "Closes: ON-1"))
+    assert "PR #40 closes ON-1" in out
 
 
 def load_module():
@@ -628,7 +664,15 @@ def fake_run(real, calls, gh_result, root):
     def run_(cmd, *a, **kw):
         calls.append(list(cmd))
         if cmd[0] == "gh":
-            assert kw["cwd"] == root
+            assert kw == {
+                "check": False,  # with True, a failing gh is reported as one that is missing
+                "capture_output": True,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+                "timeout": 120,
+                "cwd": root,
+            }
             if isinstance(gh_result, Exception):
                 raise gh_result
             return subprocess.CompletedProcess(cmd, gh_result[0], gh_result[1], "")
@@ -661,14 +705,19 @@ def test_gh_fallback_reads_merged_prs(tmp_path, monkeypatch, capsys):
 
 def test_gh_failure_and_full_list_are_findings(tmp_path, monkeypatch, capsys):
     repo = repo_with_open_row(tmp_path)
-    for result in ((1, ""), (0, "not json"), FileNotFoundError("gh")):
+    for result, says in (
+        ((1, ""), "`gh pr list` failed with exit 1"),
+        ((0, "not json"), "`gh pr list` is not JSON"),
+        (FileNotFoundError("gh"), "no FILE given and `gh` could not run"),
+        (subprocess.TimeoutExpired("gh", 120), "no FILE given and `gh` could not run"),
+    ):
         code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], result)
         assert code == 1
-        assert "--merged-prs" in out
+        assert findings(out) == [f"--merged-prs: {says}"]
     full = json.dumps([{"number": n, "body": ""} for n in range(1000)])
     code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], (0, full))
     assert code == 1
-    assert "cut short" in out
+    assert findings(out) == ["--merged-prs: `gh` returned 1000 PRs, so the list may be cut short"]
 
 
 def test_without_the_option_gh_is_never_called(tmp_path, monkeypatch, capsys):
