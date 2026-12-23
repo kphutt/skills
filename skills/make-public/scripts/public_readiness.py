@@ -80,6 +80,7 @@ COMPONENTS = [
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
 NOT_REQUESTED = 3
+SLASH = re.compile(r"[\\/]")
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -190,8 +191,9 @@ class Patterns:
         for text in texts:
             m = pat.search(text)
             while m and kind == "path" and plain_path(m[0]) in self.allowed:
-                # The slash that ends one path can start the next.
-                m = pat.search(text, m.end() - m[0].endswith(("/", "\\")))
+                # Another path can start at any slash in this one.
+                slash = SLASH.search(text, m.start() + 1, m.end())
+                m = pat.search(text, slash.start() if slash else m.end())
             if m:
                 return m
         return None

@@ -726,6 +726,11 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--allow-path", f"{HOME}parts/")
         self.assertIn(f"  path: '{HOME}someone/' at ", out)
 
+    def test_a_path_that_starts_inside_an_allowed_one_is_found(self) -> None:
+        self.commit("a.md", f"{HOME}home/someone/notes\n")
+        _, out = self.run_script("--allow-path", f"{HOME}home/")
+        self.assertIn(f"  path: '{HOME}someone/' at ", out)
+
     def test_a_path_after_an_allowed_one_with_backslashes_is_found(self) -> None:
         self.commit("a.md", "\\zq1\\zq2\\\n")
         _, out = self.run_script("--path-pattern", r"\\zq[0-9]\\", "--allow-path", "zq1")
