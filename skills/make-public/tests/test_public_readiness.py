@@ -459,6 +459,37 @@ class ReadinessTest(unittest.TestCase):
                 self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
                 git(self.repo, "reset", "-q", "--soft", "HEAD~1")
 
+    def test_a_term_in_utf_16_is_found_when_git_cuts_a_letter_in_two(self) -> None:
+        # One byte of these letters is a line feed, and a later change can start in the middle.
+        texts = ("\ufeffa\n%s\n", "\ufeff%s", "a\n%s\nb")
+        for term, old, shapes in (("\u4e0a\u6d77", "\u4e0a\u4eac", texts),
+                                  ("\u040aegos", "\u040a", texts[:1])):
+            self.words.write_text(f"{term}\n", encoding="utf-8")
+            for code in ("utf-16-le", "utf-16-be"):
+                for text in shapes:
+                    with self.subTest(term=term, code=code, text=text):
+                        self.save("x", f=(text % old).encode(code))
+                        self.save("x", f=(text % term).encode(code))
+                        self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
+                        git(self.repo, "reset", "-q", "--soft", "HEAD~2")
+
+    def test_each_commit_that_adds_the_same_utf_16_text_is_named(self) -> None:
+        self.words.write_text("\u4e0a\u6d77\n", encoding="utf-8")
+        places = []
+        for text in ("\u4e0a\u6d77", "b", "\u4e0a\u6d77"):
+            self.save("x", f=f"\ufeffa\n{text}\n".encode("utf-16-le"))
+            places.append(f" at {self.short('HEAD')} f.md")
+        found = self.found()
+        self.assertEqual([place in found for place in places], [True, False, True], found)
+
+    def test_a_utf_16_file_that_can_be_read_only_in_part_is_never_clean(self) -> None:
+        self.save("x", f="\ufeffa\n".encode("utf-16-le"))
+        real = pr.run
+        with mock.patch.object(pr, "run", side_effect=lambda c, cwd=None: (
+                (1, "") if "blob" in c else real(c, cwd))):
+            _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"[{COMMITS}] NOT CHECKED: the check could not run\n", out)
+
     def test_a_term_in_an_address_is_found(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         address = "1+zanzibar@users.noreply.github.com"
@@ -687,7 +718,8 @@ class ReadinessTest(unittest.TestCase):
         self.assertTrue(
             out.endswith(
                 "\nread 2 commits: messages, names and addresses of authors and committers, file "
-                "names, and added lines (also those typed while merging)\n"
+                "names, and added lines (also those typed while merging), as UTF-8, Windows-1252 "
+                "or UTF-16 text\n"
                 "read 2 branch and tag names, and 1 tag messages with the name and address of "
                 "their tagger\n"
                 "read 2 pull requests and 1 issues: titles, bodies, conversation comments and review "

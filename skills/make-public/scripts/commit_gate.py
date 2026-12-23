@@ -135,7 +135,7 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
         elif "#" in term:
             raise GateError(f"{bad} has a # after the term. Put comments on their own line")
         else:
-            pat = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.I)
+            pat = re.compile(r"(?<![^\W_])" + re.escape(term) + r"(?![^\W_])", re.I)
         pats.append(("term", pat))
     if not pats:
         raise GateError(f"the file {ENV} names holds no terms")

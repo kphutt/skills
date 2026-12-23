@@ -15,13 +15,16 @@ With --github OWNER/REPO it also scans pull request and issue titles, bodies,
 comments and review bodies through the GitHub CLI (`gh`), because a visibility
 change publishes those too.
 
-The last lines say what the run read. Look at everything else yourself.
+The last lines say what the run read. Look at everything else yourself. A file
+is read as UTF-16 when a line of it, in any commit, has a control character or
+starts with a UTF-16 byte order mark. Each version of such a file is read whole.
 
 The --words file has the format commit_gate.py reads: one term per line, `#`
 lines are comments, and a line that starts with `re:` is a case-sensitive
 regular expression. The output never shows a term, because it can land in a
-log. A `word` finding names the term's line in that file. Any other finding on
-a line that holds a term, and a file name that holds one, is shown as withheld.
+log. A term is found beside an underscore, but not inside a longer word. A
+`word` finding names the term's line in that file. Any other finding on a line
+that holds a term, and a file name that holds one, is shown as withheld.
 
 It does not look for secrets. Run a full-history secret scanner for that, such
 as `gitleaks git --log-opts="--all" .`. The summary says so every time.
@@ -170,8 +173,7 @@ class Patterns:
         return f"a {kind} (name withheld)" if self.private(name, shown) else shown
 
 
-def scan_text(text: str, where: str, pats: Patterns, found: dict, *also: str) -> None:
-    """`also` holds other readings of the same text: a term in one of them is not shown."""
+def scan_text(text: str, where: str, pats: Patterns, found: dict, hide: bool = False) -> None:
     for line in split_lines(text):
         texts = readings(line)
         for number, find, _ in pats.words:
@@ -184,24 +186,51 @@ def scan_text(text: str, where: str, pats: Patterns, found: dict, *also: str) ->
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
             match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
             snippet = "\t".join(map(printable, snippet.split("\t")))
-            hidden = pats.private(line, match, snippet, *also)
+            hidden = hide or pats.private(line, match, snippet)
             # The key holds the match even when it is withheld, so each one gets its own line.
             hit = (where, "" if hidden else snippet)
             found.setdefault((kind, match, hidden), []).append(hit)
 
 
-def scan_added(line: str, where: str, pats: Patterns, found: dict) -> None:
-    """Search an added line, also as UTF-16 when it looks like a part of such a file.
+class Added:
+    """Searches the lines commits add, and reads whole each file that UTF-16 text may be in.
 
-    Git splits lines at a byte, so a line can start or end in the middle of a UTF-16 letter.
+    Git splits lines at a byte, which can be one half of a UTF-16 letter, so no line of such a
+    file can be read alone.
     """
-    texts = [line.replace("\x00", "")]
-    if re.search("[\x00-\x08\x0e-\x1f]|^(\udcff\udcfe|\udcfe\udcff)", line):
-        raw = line.encode("utf-8", "surrogateescape")
-        texts += [raw[i:].decode(c, "replace") for c in ("utf-16-le", "utf-16-be") for i in (0, 1)]
-    also = [part for text in texts for part in split_lines(text)]
-    for text in texts:
-        scan_text(text, where, pats, found, *also)
+
+    def __init__(self, pats: Patterns, found: dict) -> None:
+        self.pats, self.found = pats, found
+        # Each path's contents, by ID, and the places that hold them.
+        self.versions: dict[str, dict[str, dict[str, None]]] = {}
+        self.odd: set[str] = set()
+        self.held: dict[str, list[tuple[str, str]]] = {}
+
+    def line(self, line: str, path: str, blob: str, where: str) -> None:
+        self.versions.setdefault(path, {}).setdefault(blob, {})[where] = None
+        # A control character, or the mark that starts a UTF-16 file.
+        if re.search("[\x00-\x08\x0e-\x1f]|^(\udcff\udcfe|\udcfe\udcff)", line):
+            self.odd.add(path)
+            self.held.setdefault(blob, []).append((line.replace("\x00", ""), where))
+        else:
+            scan_text(line, where, self.pats, self.found)
+
+    def finish(self, repo: Path) -> int:
+        for path in sorted(self.odd):
+            for blob, places in self.versions[path].items():
+                code, text = run([*GIT, "cat-file", "blob", blob], repo)
+                if code:
+                    return code
+                raw = text.encode("utf-8", "surrogateescape")
+                codes = ("utf-16-le", "utf-16-be")
+                texts = [raw[i:].decode(c, "replace") for c in codes for i in (0, 1)]
+                parts = [(text, place) for text in texts for place in places]
+                parts += self.held.pop(blob, [])
+                # A term in one reading would show as odd letters in another.
+                hide = any(self.pats.private(x) for text, _ in parts for x in split_lines(text))
+                for text, place in parts:
+                    scan_text(text, place, self.pats, self.found, hide)
+        return 0
 
 
 # Fixed here, because a user's own git settings can change what git shows.
@@ -295,7 +324,8 @@ def check_history(
         else:
             scan_text(name, f"{commit} a file name", pats, found)
 
-    for where, blobs in scan_patch(patch, pats, exclude, found):
+    added = Added(pats, found)
+    for path, where, blobs in scan_patch(patch, pats, exclude, added):
         texts = []
         for blob in blobs:
             code, text = run([*GIT, "cat-file", "blob", blob], repo) if blob.strip("0") else (0, "")
@@ -303,9 +333,12 @@ def check_history(
                 return 2, {}
             texts.append(text.split("\n"))
         *parents, merged = texts
+        old = set().union(*parents)
         for line in merged:
-            if not any(line in parent for parent in parents):
-                scan_added(line, where, pats, found)
+            if line not in old:
+                added.line(line, path, blobs[-1], where)
+    if added.finish(repo):
+        return 2, {}
 
     for number, (name, tags) in enumerate(refs, 1):
         # A number, because the name can be private.
@@ -315,7 +348,8 @@ def check_history(
             scan_signed([email], text, f"{pats.label(name, 'tag')} message")
     read += [
         f"{len(commits)} commits: messages, names and addresses of authors and committers, "
-        "file names, and added lines (also those typed while merging)",
+        "file names, and added lines (also those typed while merging), as UTF-8, Windows-1252 or "
+        "UTF-16 text",
         f"{len(refs)} branch and tag names, and {sum(len(t) for _, t in refs)} tag messages with "
         "the name and address of their tagger",
     ]
@@ -331,16 +365,17 @@ def unquote(path: str) -> str:
 
 
 def scan_patch(
-    patch: str, pats: Patterns, exclude: list[str], found: dict
-) -> list[tuple[str, list[str]]]:
+    patch: str, pats: Patterns, exclude: list[str], added: Added
+) -> list[tuple[str, str, list[str]]]:
     """Search the added lines. Returns the merged files whose lines git does not print.
 
-    Each comes with its place and the IDs of its contents: one for each parent, then the result.
+    Each comes with its path, its place and the IDs of its contents: one for each parent, then
+    the result.
     """
-    unread: list[tuple[str, list[str]]] = []
+    unread: list[tuple[str, str, list[str]]] = []
     blobs: list[str] = []
     in_hunk = skip = False
-    commit = label = ""
+    commit = path = label = ""
     mark = 1  # how many "+" an added line starts with: one for each parent
     for line in patch.split("\n"):
         # Inside a hunk each line starts with "+", "-", " " or "\\", so none looks like these.
@@ -355,7 +390,7 @@ def scan_patch(
         elif line.startswith("index ") and not in_hunk:
             blobs = re.split(r",|\.\.", line.split(" ")[1])
         elif line == "Binary files differ" and not in_hunk and not skip:
-            unread.append((f"{commit} {label}", blobs))
+            unread.append((path, f"{commit} {label}", blobs))
         elif line.startswith("@@"):
             in_hunk, mark = True, len(line) - len(line.lstrip("@")) - 1
         elif line.startswith("+++ ") and not in_hunk:
@@ -365,7 +400,7 @@ def scan_patch(
             skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif in_hunk and not skip and line.startswith("+" * mark):
             # Only added lines: removed ones were added by an earlier commit.
-            scan_added(line[mark:], f"{commit} {label}", pats, found)
+            added.line(line[mark:], path, blobs[-1], f"{commit} {label}")
     return unread
 
 
