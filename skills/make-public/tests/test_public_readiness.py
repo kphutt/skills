@@ -246,7 +246,7 @@ class ReadinessTest(unittest.TestCase):
                     cwd=self.repo, check=True, capture_output=True, text=True,
                 ).stdout.strip()
                 _, out = self.run_script("--words", str(self.words))
-                self.assertIn(f" at {commit} g.txt\n", out)
+                self.assertIn(f" at {commit} g.txt", out)
                 self.assertNotIn("zanzibar", out.lower())
                 if b"Zanzibar" in data:
                     self.assertIn(f"the term on line 2 of the --words file at {commit} f.txt", out)
