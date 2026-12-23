@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
 
-Status: pre-1.0. Seven kits are here, and none is measured yet. An eighth, ship-text, is still being moved in.
+Status: pre-1.0. Nine kits are here, and only orient has been compared with working without it. A tenth, ship-text, is still being moved in.
 
 ## What it is
 
@@ -13,9 +13,11 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | Skill | Kind | What it does |
 |---|---|---|
 | [act-by-default](skills/act-by-default/README.md) | guide | Says when an AI agent acts on its own, how it records a choice, and what proof a merge needs |
+| [agent-spend](skills/agent-spend/README.md) | guide | Cuts what an AI coding agent spends in tokens and credits, with a measured or estimated saving for each change |
 | [backlogs](skills/backlogs/README.md) | template | Tracks a repo's work in three Markdown files, with a script that checks them |
 | [comments](skills/comments/README.md) | guide | Writes review comments, replies to contributors and PR descriptions where every claim is proven |
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
+| [orient](skills/orient/README.md) | playbook | Starts an agent session: reads the project, names the next task from its backlog, says what is missing, and refreshes from what changed |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
 | [work-audit](skills/work-audit/README.md) | playbook | Audits finished work for what review missed, and proposes shorter text with the same facts |
@@ -44,7 +46,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 ## Known limits
 
-- No skill has been measured against working without it yet. Treat each as a draft.
+- Only orient has been measured against working without it, and only on small sample projects. Treat each skill as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
 - ship-text, a review loop for public text, is not in the repo yet. Its [release plan](docs/plans/ship-text-v0.1-release.md) is.
 - The work still to do is in [skills-backlog.md](skills-backlog.md).

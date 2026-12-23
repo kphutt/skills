@@ -76,6 +76,9 @@ class Src:
     def __init__(self, path: Path):
         self.path = path
         subprocess.run(["git", "init", "--bare", "--quiet", "-b", "main", str(path)], check=True)
+        # Newer git on Windows refuses to import a name that Windows can't hold, such as one with
+        # a tab. Nothing is checked out from this repo, so such names are safe in it.
+        self.git("config", "core.protectNTFS", "false")
 
     def git(self, *args, env=None) -> str:
         done = subprocess.run(

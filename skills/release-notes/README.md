@@ -12,7 +12,7 @@ Write release notes and CHANGELOG entries as one short line per change, each wit
 ## The shape
 
 1. A lead of at most four sentences: what this release is.
-2. An upgrade note, only when the same run can now give a different result. Say what moves, bound how far, and say what to compare against ("compare 0.1.8 scores with 0.1.8 scores").
+2. An upgrade note, only when the same run can now give a different result or stop working. Say what changes and what the reader does about it. For a result that moves, bound how far, and say what to compare against ("compare 0.1.8 scores with 0.1.8 scores").
 3. The changes, one line each: what changed, then the PR link, then credit for an outside contributor by @handle.
 4. A link that compares this tag with the previous one.
 
@@ -72,6 +72,7 @@ These can be checked by a script before the notes go out: every merged PR since 
 
 - Keep a Changelog 1.1.0, for the grouped headings and their order: https://keepachangelog.com/en/1.1.0/
 - Semantic Versioning: https://semver.org/spec/v2.0.0.html
+- "Demystifying Software Release Note Issues on GitHub" (Wu and others), for upgrade notes that cover breaking changes and say what to do: https://arxiv.org/abs/2203.15592
 - Examples of one line per change with a PR link: uv (https://github.com/astral-sh/uv/blob/main/CHANGELOG.md), and cargo-mutants (https://mutants.rs/changelog.html).
 - A public CHANGELOG in this format: [gdmutant CHANGELOG](https://github.com/kphutt/gdmutant/blob/main/CHANGELOG.md).
 - Maintainer decisions: the short version, without backstory, on every release note and CHANGELOG entry (2026-11-14); outside contributors credited by @handle (2026-11-14); a draft that explained every change and caveat was rejected as too long, and a version cut for length rather than purpose dropped new flags.
