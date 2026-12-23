@@ -233,6 +233,24 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
                       "regex --id-pattern", " ".join(out.getvalue().split()))
 
+    def test_file_content_never_passes_for_the_start_of_a_commit(self) -> None:
+        (self.repo / ".gitattributes").write_text("*.txt diff\n", encoding="utf-8")
+        for data in (b"y\r\0Zanzibar Widgets\n", "x\r\ny\r\n".encode("utf-16")):
+            with self.subTest(data):
+                (self.repo / "f.txt").write_bytes(data)
+                (self.repo / "g.txt").write_text(f"{HOME}someone/{len(data)}\n", encoding="utf-8")
+                git(self.repo, "add", ".")
+                git(self.repo, "commit", "-q", "-m", "text files")
+                commit = subprocess.run(
+                    ["git", "log", "-1", "--format=%h"],
+                    cwd=self.repo, check=True, capture_output=True, text=True,
+                ).stdout.strip()
+                _, out = self.run_script("--words", str(self.words))
+                self.assertIn(f" at {commit} g.txt\n", out)
+                self.assertNotIn("zanzibar", out.lower())
+                if b"Zanzibar" in data:
+                    self.assertIn(f"the term on line 2 of the --words file at {commit} f.txt", out)
+
     def test_a_repository_with_no_commits_is_clean(self) -> None:
         empty = Path(self.tmp.name) / "empty"
         empty.mkdir()

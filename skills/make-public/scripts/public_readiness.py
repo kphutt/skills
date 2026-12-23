@@ -65,12 +65,11 @@ NOT_REQUESTED = 3
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True)
     except FileNotFoundError:
         return 127, ""
-    return p.returncode, p.stdout
+    # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
+    return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def split_lines(text: str) -> list[str]:
