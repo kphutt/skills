@@ -11,10 +11,11 @@ numbers hold and a line that was not picked can't be flagged. Fenced code is nev
 
 Vale skips some text on its own, and reports nothing for it. Where that text is prose a reader
 would see, this file refuses the input: a Vale control comment, a tag such as `<pre>` or `<style>`,
-a comment or tag that never ends. What is left unread is code, and text a page doesn't show as
-prose: whole HTML comments, link titles, `$$` math and footnotes nothing points to. A few rules
-read those too. A commit message's lines that start with one `#`, or with what git's
-`core.commentChar` says, count as git's notes.
+a comment or tag that never ends, `$$` math that never ends. What is left unread is code, and text
+a page doesn't show as prose: whole HTML comments, link titles, `$$` math and footnotes nothing
+points to. A few rules read those too, but not the math. Math between single dollar signs is read
+as prose, because `"$HOME" and "$PATH"` looks the same. A commit message's lines that start with one
+`#`, or with what git's `core.commentChar` says, count as git's notes.
 
 Exit codes:
     0  no finding. Stderr says how many lines were read, so an empty run can't pass for a clean one.
@@ -59,6 +60,13 @@ _STRUCTURE = re.compile(
 # What it gets for its text. Markdown does not read a no-break space as a blank line, so the block
 # the line sits in stays open, and the lines after it parse as they did.
 PLACEHOLDER = chr(0xA0)
+# Vale skips what stands between two dollar signs, so prose such as `"$HOME" and "$PATH"` would be
+# lost. It gets this look-alike instead, and never sees a real one.
+DOLLAR = chr(0xFF04)
+# The end of `$$` math: nothing may follow it but a label such as `{#eq-one}`.
+_MATH_END = re.compile(r"\$\$[ \t]*(?:\{#[\w:.-]+\}[ \t]*)?")
+# Vale takes this for a fence's info string wherever it stands, and drops findings after it.
+_LONG_TICKS = re.compile(r"`{3}[^`]")
 # The line `git commit -v` writes above the diff, after git's comment mark and a space. Git cuts
 # the message at this exact line only.
 _SCISSORS = "-" * 24 + " >8 " + "-" * 24
@@ -103,22 +111,28 @@ class Alert(NamedTuple):
 class Result(NamedTuple):
     alerts: list[Alert]
     read: int  # lines Vale was given
-    skipped: int  # picked lines that are code
+    skipped: int  # picked lines that are code or `$$` math
     fence_left_open: bool
 
 
-def vale_binary() -> str:
-    """Vale from an absolute PATH folder, at a version this style was tested with or later.
+def _on_path(tool: str) -> str | None:
+    """`tool` from an absolute PATH folder.
 
-    `shutil.which` also looks in the current folder on Windows, and that folder can be a
-    checkout of someone else's code.
+    On Windows, `shutil.which` and a bare name also look in the current folder, and that folder can
+    be a checkout of someone else's code.
     """
-    name = "vale.exe" if os.name == "nt" else "vale"
+    name = f"{tool}.exe" if os.name == "nt" else tool
     for folder in os.environ.get("PATH", "").split(os.pathsep):
         path = os.path.join(folder, name)
         if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
-            break
-    else:
+            return path
+    return None
+
+
+def vale_binary() -> str:
+    """Vale from PATH, at a version this style was tested with or later."""
+    path = _on_path("vale")
+    if not path:
         raise CannotCheck("Vale is not on PATH. Install it: https://vale.sh/docs/install")
     said = _run([path, "--version"]).stdout.decode("utf-8", errors="replace").strip()
     found = re.search(r"(\d+)\.(\d+)\.(\d+)$", said)
@@ -155,6 +169,40 @@ def blank_outside(lines: list[str], keep: set[int]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _in_math(line: str, quotes: int, column: int) -> bool:
+    """Can `line` go on with math that opened at `column`, inside `quotes` blockquotes?"""
+    marks = _STRUCTURE.match(line).group().expandtabs(4)
+    return not marks.strip(" >") and marks.count(">") == quotes and len(marks) >= column
+
+
+def display_math(lines: list[str], blocks: list[str]) -> tuple[set[int], dict[int, int]]:
+    """The numbers of the lines that are `$$` math, and of the lines math would take by mistake,
+    each with the line that opens it: a line starts with `$$`, and nothing ends the math or text
+    follows its end. `blocks` says what holds each line, as `Reader.block` does."""
+    math, broken = set(), {}
+    n = 0
+    while n < len(lines):
+        start, marks = n, _STRUCTURE.match(lines[n]).group()
+        rest = lines[n][len(marks) :]
+        n += 1
+        if blocks[start] != "text" or "#" in marks or not rest.startswith("$$"):
+            continue
+        rest, end = rest.lstrip("$"), None
+        place = marks.count(">"), len(marks.expandtabs(4))
+        while not (end := re.search(r"(?<!\\)\$\$", rest)):
+            if n == len(lines) or blocks[n] != "text" or not _in_math(lines[n], *place):
+                break
+            rest = lines[n]
+            n += 1
+        if end and _MATH_END.fullmatch(rest[end.start() :]):
+            math.update(range(start + 1, n + 1))
+            continue
+        while n < len(lines) and blocks[n] == "text":
+            n += 1
+        broken.update(dict.fromkeys(range(start + 1, n + 1), start + 1))
+    return math, broken
+
+
 def _hides(text: str, raw_html: bool) -> re.Match | None:
     """The first tag or comment in `text`, one block, that would keep Vale from reading it."""
     for part in (_IN_HTML if raw_html else _IN_TEXT).finditer(text):
@@ -171,10 +219,10 @@ def _hides(text: str, raw_html: bool) -> re.Match | None:
 def refuse_hidden(lines: list[str], blocks: list[str], name: str) -> None:
     """CannotCheck when something in `lines`, as Vale gets them, would make it skip prose.
 
-    `blocks` is what `Reader` says holds each line. A block is looked at whole, since a tag or code
-    span can wrap. Plain text is also looked at line by line, so a stray backtick in one list item
-    can't pair with one in the next and pass a tag off as code. The price is that a code span which
-    wraps next to a tag's name is refused too.
+    `blocks` says what holds each line, as `Reader.block` does. A block is looked at whole, since a
+    tag or code span can wrap. Plain text is also looked at line by line, so a stray backtick in one
+    list item can't pair with one in the next and pass a tag off as code. The price is that a code
+    span which wraps next to a tag's name is refused too.
     """
 
     def refuse(n: int, found: str) -> None:
@@ -197,8 +245,7 @@ def refuse_hidden(lines: list[str], blocks: list[str], name: str) -> None:
         if block == "text":
             pieces += [(n, lines[n]) for n in numbers]
         for first, text in pieces:
-            # Vale passes on what follows `$$` as it stands, so a `<` there can open a tag.
-            if found := _hides(text, block == "html" or "$$" in text):
+            if found := _hides(text, block == "html"):
                 refuse(first + text.count("\n", 0, found.start()) + 1, found.group())
 
 
@@ -244,11 +291,11 @@ def run_vale(lines: list[str], keep: set[int]) -> list[Alert]:
             "--output=JSON",
             "--no-wrap",
         ],
-        input=blank_outside(lines, keep).encode("utf-8"),
+        input=blank_outside(lines, keep).replace("$", DOLLAR).encode("utf-8"),
         env=env,
         timeout=VALE_TIMEOUT,
     )
-    stdout = proc.stdout.decode("utf-8", errors="replace")
+    stdout = proc.stdout.decode("utf-8", errors="replace").replace(DOLLAR, "$")
     if proc.returncode not in (0, 1):
         said = proc.stderr.decode("utf-8", errors="replace").strip() or stdout.strip()
         raise CannotCheck(f"Vale exited {proc.returncode}: {said[:400]}")
@@ -271,12 +318,25 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
     for n, line in enumerate(lines, 1):
         if "\r" in line:
             raise CannotCheck(f"{name}:{n}: a carriage return inside a line, which ends it in Vale")
-        if reader.feed(line)[0] == "prose":
+        kind = reader.feed(line)[0]
+        if kind == "prose":
             prose.add(n)
         if reader.too_deep:
             raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
-        blocks.append(reader.block)
-    keep = picked & prose
+        blocks.append(reader.block if kind == "prose" else "fence")
+    math, broken = display_math(lines, blocks)
+    if found := picked & broken.keys():
+        raise CannotCheck(
+            f"{name}:{broken[min(found)]}: `$$` opens math here, and nothing ends it or text "
+            "follows its end. Put the `$$` in inline code, or end the math on a line of its own"
+        )
+    keep = (picked & prose) - math
+    for n in sorted(keep):
+        if _LONG_TICKS.search(lines[n - 1]):
+            raise CannotCheck(
+                f"{name}:{n}: Vale drops findings after three backticks inside a line. "
+                "Use one or two"
+            )
     sent = blank_outside(lines, keep).split("\n")[:-1]
     # Vale skips code, so a picked line of text must not turn into code once the rest is emptied.
     again = Reader()
@@ -314,14 +374,22 @@ def _checked(proc: subprocess.CompletedProcess, path: str, command: str) -> str:
     return _decode(proc.stdout, path)
 
 
+def _git_binary(path: str) -> str:
+    if found := _on_path("git"):
+        return found
+    raise CannotCheck(f"{path}: git is not on PATH")
+
+
 def _git(path: str, *args: str) -> str:
     # Without the option, git reads a path as a pattern: `[id].md` also means `i.md`.
-    return _checked(_run(["git", "--literal-pathspecs", *args]), path, args[0])
+    return _checked(_run([_git_binary(path), "--literal-pathspecs", *args]), path, args[0])
 
 
 def comment_mark(path: str) -> str:
     """What git starts its own lines in a commit message with: `#`, unless a setting changes it."""
-    proc = _run(["git", "config", "-z", "--get-regexp", r"^core\.comment(char|string)$"])
+    proc = _run(
+        [_git_binary(path), "config", "-z", "--get-regexp", r"^core\.comment(char|string)$"]
+    )
     if proc.returncode == 1:
         return "#"  # not set
     said = _checked(proc, path, "config")
@@ -403,7 +471,7 @@ def main(argv: list[str] | None = None) -> int:
         for alert in result.alerts:
             print(f"{name}:{alert.line}: {alert.check} {alert.message}")
         print(
-            f"{name}: read {result.read} line(s), skipped {result.skipped} as code",
+            f"{name}: read {result.read} line(s), skipped {result.skipped} as code or math",
             file=sys.stderr,
         )
         if result.fence_left_open:

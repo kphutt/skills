@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -438,8 +439,6 @@ SWALLOWS = [
     "<div>a <b title='x></div>",
     "<div",
     "<div>\n`<pre>`\n</div>",
-    "$$<!",
-    "$$ `<pre>`",
     "Words <b title='<pre>' words",
 ]
 HARMLESS = [
@@ -508,6 +507,114 @@ def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, sai
     assert str(caught.value) == (
         f"{said} can hide text from the rules. Take it out, or show it in a fenced code block"
     )
+
+
+# Vale skips what it takes for math, and shows nothing for it.
+MATH = [
+    "$$ x! $$",
+    "$$x!$$  ",
+    "$$\nx! = 1\n$$",
+    "$$ x!\ny! $$",
+    "$$\nx!\n$$ {#eq-one}",
+    r"$$ a \$$ b! $$",
+    "- $$\n  x!\n  $$",
+    "> $$\n> x!\n> $$",
+    "Words\n$$ x! $$",
+]
+# (text, the line of it that opens the math)
+NOT_MATH = [
+    ("$$ holds the process ID; imo!", 1),
+    ("The shell variable\n$$ holds the ID; imo!", 2),
+    ("$$x$$ is the cost. The fastest runner!", 1),
+    ("$$x$$ {is imo!}", 1),
+    ("$$\nx\n$$ is imo!", 1),
+    ("$$ x $$\n$$ imo!", 2),
+    ("$$\nx\n\nimo! $$", 1),
+    ("$$$$\nimo!", 1),
+    (r"$$ x \$$", 1),
+    ("- $$\n- imo! $$", 1),
+    ("> $$\nimo! $$", 1),
+    ("$$\nimo!\n> $$", 1),
+    ("$$\n# imo! $$", 1),
+    ("- a\n\n  $$\nimo! $$", 3),
+]
+
+
+@pytest.mark.parametrize("text", MATH)
+def test_math_that_ends_is_not_sent_and_the_lines_around_it_are(monkeypatch, text):
+    calls = fake_vale(monkeypatch)
+    result = lint.lint_text(f"One.\n\n{text}\n\nTwo.\n")
+    sent = calls[-1][1]["input"].decode()
+    assert "One." in sent and "Two." in sent and "!" not in sent
+    math = text.count("\n") + 1 - text.startswith("Words")
+    assert (result.skipped, sent.count("\n")) == (math, text.count("\n") + 5)
+
+
+@pytest.mark.parametrize(("text", "line"), NOT_MATH)
+def test_math_with_no_end_or_text_after_it_is_refused(monkeypatch, text, line):
+    calls = fake_vale(monkeypatch)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text(f"One.\n\n{text}\n\nTwo.\n", name="a.md")
+    assert str(caught.value) == (
+        f"a.md:{line + 2}: `$$` opens math here, and nothing ends it or text follows its end. "
+        "Put the `$$` in inline code, or end the math on a line of its own"
+    )
+    assert not calls
+
+
+@pytest.mark.parametrize("text", ["```\n$$ x\n```", "Words $$ x", "# $$ x", "    $$ x", "`$$` x"])
+def test_two_dollar_signs_that_open_no_math_are_let_through(monkeypatch, text):
+    fake_vale(monkeypatch)
+    assert lint.lint_text(f"One.\n\n{text}\n\nTwo.\n").alerts == []
+
+
+def test_only_math_that_takes_a_picked_line_is_refused(monkeypatch):
+    fake_vale(monkeypatch)
+    text = "One.\n\n$$ a\nb\nc\n\nTwo.\n"
+    assert lint.lint_text(text, {1, 2, 6, 7}).alerts == []
+    for n in (3, 4, 5):
+        with pytest.raises(lint.CannotCheck, match=r":3: `\$\$` opens"):
+            lint.lint_text(text, {n})
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [("$$ is it; imo!\n", 2), ("$$x$$ is it; imo!\n", 2), ("$$\nx!\n$$\n", 0)],
+)
+def test_math_on_an_added_line(repo, text, code):
+    (repo / "a.md").write_text("One.\n\n" + text, encoding="utf-8", newline="\n")
+    git(repo, "add", "a.md")
+    assert run("--staged", "a.md", cwd=repo)[0] == code
+    assert run("a.md", cwd=repo)[0] == code
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text",
+    ['Set "$HOME" first. It works! Then "$PATH".', "$5 is fine. It works! It costs 5$ now."],
+)
+def test_text_between_two_dollar_signs_is_read(text):
+    assert checks(lint.lint_text(text + "\n")) == [(1, "Exclamation")]
+
+
+def test_vale_is_never_given_a_dollar_sign_and_findings_show_it(monkeypatch):
+    out = {"a": [{"Line": 1, "Check": "ShipText.X", "Message": "\uff04A"}]}
+    calls = fake_vale(monkeypatch, out=json.dumps(out, ensure_ascii=False))
+    assert [a.message for a in lint.lint_text("$A and $B\n").alerts] == ["$A"]
+    assert calls[-1][1]["input"].decode() == "\uff04A and \uff04B\n"
+
+
+@pytest.mark.parametrize("text", ["A ```x``` b", "````x```` b"])
+def test_three_backticks_inside_a_line_are_refused(monkeypatch, text):
+    fake_vale(monkeypatch)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text(f"One.\n{text}\n", name="a.md")
+    assert str(caught.value) == (
+        "a.md:2: Vale drops findings after three backticks inside a line. Use one or two"
+    )
+    assert lint.lint_text(f"One.\n{text}\n", {1}).alerts == []
+    assert lint.lint_text("```py\nx\n```\nA ``x`` b\n").alerts == []
 
 
 def test_a_refusal_is_exit_2_and_names_the_file(monkeypatch, capsys):
@@ -660,6 +767,29 @@ def test_a_vale_in_the_current_folder_is_never_run(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", os.pathsep.join(["", "."]))
     with pytest.raises(lint.CannotCheck, match="not on PATH"):
         lint.vale_binary()
+
+
+def test_a_git_in_the_current_folder_is_never_run(tmp_path, monkeypatch):
+    planted = tmp_path / ("git.exe" if os.name == "nt" else "git")
+    planted.write_text("x")
+    planted.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(["", "."]))
+    for ask in (lint.staged, lint.comment_mark):
+        with pytest.raises(lint.CannotCheck) as caught:
+            ask("a.md")
+        assert str(caught.value) == "a.md: git is not on PATH"
+
+
+def test_git_is_run_by_its_whole_path(repo, monkeypatch):
+    (repo / "a.md").write_text("One.\n", encoding="utf-8", newline="\n")
+    git(repo, "add", "a.md")
+    monkeypatch.chdir(repo)
+    ran, real = [], lint._run
+    monkeypatch.setattr(lint, "_run", lambda cmd, **kw: ran.append(cmd[0]) or real(cmd, **kw))
+    assert lint.staged("a.md") == ("One.\n", {1})
+    lint.comment_mark("a.md")
+    assert len(ran) == 3 and all(os.path.isabs(path) for path in ran)
 
 
 @pytest.mark.parametrize("said", ["vale version 3.25.9", "vale version dev", ""])
@@ -865,7 +995,7 @@ def test_stdin_is_named_in_what_the_command_says(monkeypatch, capsys):
     fake_vale(monkeypatch)
     feed_stdin(monkeypatch, b"A line.\n")
     assert lint.main(["--stdin"]) == 0
-    assert capsys.readouterr().err == "<stdin>: read 1 line(s), skipped 0 as code\n"
+    assert capsys.readouterr().err == "<stdin>: read 1 line(s), skipped 0 as code or math\n"
     feed_stdin(monkeypatch, b"\xff")
     assert lint.main(["--stdin"]) == 2
     err = capsys.readouterr().err
@@ -877,7 +1007,7 @@ def test_an_unclosed_fence_is_said_in_full(monkeypatch, capsys):
     feed_stdin(monkeypatch, b"```\nno!\n")
     assert lint.main(["--stdin"]) == 2
     assert capsys.readouterr().err == (
-        "<stdin>: read 0 line(s), skipped 2 as code\n"
+        "<stdin>: read 0 line(s), skipped 2 as code or math\n"
         "CANNOT CHECK: <stdin> opens a code fence that never closes, so nothing after it "
         "was read\n"
     )
@@ -887,17 +1017,21 @@ def test_each_mode_hands_vale_its_own_lines(repo, monkeypatch, capsys):
     (repo / "a.md").write_text("One.\n# two\n", encoding="utf-8", newline="\n")
     git(repo, "add", "a.md")
     monkeypatch.chdir(repo)
-    whole = "a.md: read 2 line(s), skipped 0 as code\n"
-    message = "a.md: read 1 line(s), skipped 0 as code\n"
+    whole = "a.md: read 2 line(s), skipped 0 as code or math\n"
+    message = "a.md: read 1 line(s), skipped 0 as code or math\n"
     want = {(): whole, ("--staged",): whole, ("--commit-msg",): message}
     real, path = lint._run, os.environ["PATH"]
     for mode, said in want.items():
         fake_vale(monkeypatch)
         monkeypatch.setenv("PATH", os.pathsep.join([str(repo), path]))  # git is still needed
         fake = lint._run
-        monkeypatch.setattr(
-            lint, "_run", lambda cmd, f=fake, **kw: (real if cmd[0] == "git" else f)(cmd, **kw)
-        )
+
+        def either(cmd, fake=fake, **kwargs):
+            if Path(cmd[0]).stem == "git":
+                return real([shutil.which("git", path=path), *cmd[1:]], **kwargs)
+            return fake(cmd, **kwargs)
+
+        monkeypatch.setattr(lint, "_run", either)
         assert lint.main([*mode, "a.md"]) == 0
         assert capsys.readouterr().err == said
 
