@@ -629,6 +629,16 @@ def test_the_note_on_a_trailer_with_no_id_is_about_the_last_line(tmp_path):
     assert findings(out)[1:] == ["note: the Closes: line of PR #40 names no row ID: 'the row'"]
 
 
+def test_an_open_row_whose_id_has_an_anchor_is_found(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    text = path.read_text(encoding="utf-8")
+    assert text.count("| ON-1 |") == 1
+    path.write_text(text.replace("| ON-1 |", '| <a id="on-1"></a>ON-1 |'), encoding="utf-8")
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"]), out
+
+
 @pytest.mark.parametrize("ids", ["ON-1", "ON-2, ON-1", "ON-1 ON-2", "ON-1\n"])
 def test_a_trailer_joined_to_the_last_paragraph_is_read(tmp_path, ids):
     repo = repo_with_open_row(tmp_path, f"x (#40)\n\nText. Closes: {ids}")

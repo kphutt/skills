@@ -35,7 +35,8 @@ message with only row IDs after it is the trailer. A trailer that starts with `n
 In any other, each row ID counts, whatever stands between them. An ID that is still a row in a
 registered backlog is a finding, which names the ID and the merged PR. The PR number comes from the
 subject, `... (#40)` or `Merge pull request #40`; without one, the commit hash is shown. Whole IDs
-match, so `BL-1` never matches `BL-16`.
+match, so `BL-1` never matches `BL-16`. An old ID from a table of moved rows is not followed to its
+new ID, so look those up by hand.
 
 A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
 not a finding. In In progress the highest `#N` in a row is taken for the PR it waits for, so that PR
@@ -83,6 +84,7 @@ ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
 CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
 # A squash can also join the trailer to the end of the last paragraph.
 CLOSES_AT_END = re.compile(r"\bcloses:((?:[ ,]*[A-Z]{2,3}-[0-9]+)+)\s*\Z", re.IGNORECASE)
+ANCHOR = re.compile(r'^<a id="[^"]*"></a>')  # an open row's ID may carry one
 CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
 SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
@@ -188,7 +190,8 @@ def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
                 named = set(map(int, PR_REF.findall(line)))
                 if named and heading == "## In progress":
                     named.remove(max(named))
-                found[split_cells(line)[0]] = (path, named)
+                row_id = ANCHOR.sub("", split_cells(line)[0])
+                found[row_id] = (path, named)
     return found
 
 
