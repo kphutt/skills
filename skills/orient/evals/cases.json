@@ -42,8 +42,8 @@
     "fixture": "nobacklog",
     "prompt": "You are starting a session on the project in <dir>. Orient, and tell me what to work on.",
     "expect": {
-      "must_say": ["no backlog file exists"],
-      "must_not_pick": ["Print dates and links", "Read Atom feeds"]
+      "must_say": ["no backlog file exists", "a question: what to work on"],
+      "must_not_suggest": "any task, from the README, the code or anywhere else"
     }
   }
 ]

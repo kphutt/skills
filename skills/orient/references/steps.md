@@ -32,7 +32,7 @@ The order rule, in words: the top In progress row, else the top Ready to build r
 - A row in an On hold section is never yours, even if it says it is ready.
 - Several backlogs in one repo: use the one for the folder you are working in. Say which you chose.
 - A split backlog (a file in the repo and a hosted tracker): read both. An Urgent item in the tracker comes before the top row in the file. If you cannot reach the tracker, say so.
-- No backlog file: say "No backlog file exists" and ask. A README roadmap is not a backlog; mention it, and let the user choose.
+- No backlog file: say "No backlog file exists" and ask. A README roadmap is not a backlog; mention it, and let the user choose. Do not suggest a task yourself, from the README, the code or anywhere else.
 
 ## The marker
 

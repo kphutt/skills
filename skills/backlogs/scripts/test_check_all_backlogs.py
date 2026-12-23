@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from test_check_backlog import RULE, checker_digest, rules_block
 
 SCRIPT = Path(__file__).with_name("check_all_backlogs.py")
@@ -480,3 +481,314 @@ def test_root_defaults_to_current_folder(tmp_path):
         cwd=tmp_path,
     )
     assert r.returncode == 0, r.stdout
+
+
+# --merged: a commit on the main branch whose Closes: line names a row that is still open
+
+
+def open_row(prefix: str, n: int) -> str:
+    cells = "Item | agent | Does a thing. | Edit [a.py](scripts/a.py) | The check exits 0"
+    return f"| {prefix}-{n} | {cells} |\n"
+
+
+def git(repo: Path, *args: str, text: str | None = None) -> str:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    r = subprocess.run(
+        ["git", *who, *args],
+        check=True,
+        capture_output=True,
+        cwd=repo,
+        env=env,
+        input=text,
+        encoding="utf-8",
+    )
+    return r.stdout.strip()
+
+
+def commit(repo: Path, message: str, *parents: str) -> str:
+    """Add a commit with this message to the checked-out branch, and return its hash."""
+    tree = git(repo, "hash-object", "-t", "tree", "-w", "--stdin", text="")
+    flags = [x for parent in parents for x in ("-p", parent)]
+    new = git(repo, "commit-tree", tree, *flags, "-F", "-", text=message)
+    git(repo, "update-ref", "HEAD", new)
+    return new
+
+
+def repo_with_open_row(tmp_path: Path, *messages: str, n: int = 1) -> Path:
+    """The clean repo, with row ON-<n> in Ready to build, and one commit for each message."""
+    clean_repo(tmp_path)
+    path = tmp_path / "skills" / "one" / "one-backlog.md"
+    text = path.read_text(encoding="utf-8")
+    head = "## Ready to build\n\n" + HEAD
+    text = text.replace(head, head + open_row("ON", n), 1)
+    text = text.replace("Next ID: ON-1", f"Next ID: ON-{n + 1}", 1)
+    path.write_text(text, encoding="utf-8")
+    git(tmp_path, "init", "-q")
+    last: list[str] = []
+    for message in messages:
+        last = [commit(tmp_path, message, *last)]
+    return tmp_path
+
+
+OPEN = "closes ON-1, which is still open in skills/one/one-backlog.md"
+
+
+def test_a_commit_that_closes_an_open_row_fails(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start", "feat: do it (#40)\n\nText.\n\nCloses: ON-1\n")
+    code, out = run("r", repo, "--merged")
+    assert code == 1, out
+    assert findings(out) == ["commits read: 2, with a Closes: line: 1", f"PR #40 {OPEN}"]
+
+
+def test_newer_commits_that_close_nothing_do_not_end_the_search(tmp_path):
+    newer = ["chore: tidy", "chore(backlog): sync (#41)\n\nCloses: none, backlog sync"]
+    for i, order in enumerate((newer, newer[::-1])):
+        root = tmp_path / str(i)
+        root.mkdir()
+        repo = repo_with_open_row(root, "feat: do it (#40)\n\nCloses: ON-1", *order)
+        code, out = run("r", repo, "--merged")
+        assert code == 1, out
+        assert findings(out) == ["commits read: 3, with a Closes: line: 2", f"PR #40 {OPEN}"]
+
+
+def test_a_row_that_left_its_backlog_passes(tmp_path):
+    repo = repo_with_open_row(tmp_path, "feat: do it (#40)\n\nCloses: ON-2", n=1)
+    code, out = run("r", repo, "--merged")
+    assert code == 0, out
+    assert findings(out) == ["commits read: 1, with a Closes: line: 1"]
+
+
+@pytest.mark.parametrize(
+    ("subject", "name"),
+    [
+        ("feat: do it (#40)", "PR #40"),
+        ("Merge pull request #40 from a/b", "PR #40"),
+        ('Revert "x (#39)" (#40)', "PR #40"),
+        ("fix #40 by hand", None),
+    ],
+)
+def test_the_pull_request_comes_from_the_subject(tmp_path, subject, name):
+    repo = repo_with_open_row(tmp_path, f"{subject}\n\nCloses: ON-1")
+    _, out = run("r", repo, "--merged")
+    name = name or "commit " + git(repo, "rev-parse", "--short", "HEAD")
+    assert findings(out)[1:] == [f"{name} {OPEN}"]
+
+
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        "Closes: ON-1.",
+        "Closes: ON-1 and ON-2",
+        "Closes: ON-2 ON-1",
+        "Closes: ON-2; ON-1",
+        "Closes: `ON-1`",
+        "Closes: ON-1 (part)",
+        "Closes:ON-1",
+        "closes: ON-1, ON-1",
+        "Closes: none\nCloses: ON-1",
+        "Closes: RR-5, ZZ-1, ON-1",
+    ],
+)
+def test_every_row_id_in_the_last_trailer_counts_once(tmp_path, trailer):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{trailer}")
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Closes: none, follow-up to the review, ON-1, and docs",
+        "Closes: None. ON-1 was not this",
+        "Closes: ON-16, XON-1, a-ON-1, ON-1-b",
+        "It mentions Closes: ON-1 in a line",
+        "Closes ON-1",
+    ],
+)
+def test_text_that_closes_nothing_here(tmp_path, text):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
+@pytest.mark.parametrize("last", ["Closes: ON-2", "Closes: none, replaced"])
+def test_an_id_on_an_earlier_closes_line_is_printed_but_does_not_fail(tmp_path, last):
+    text = f"Closes: none, not ON-3\nCloses: ON-1, ON-2\nA line.\n{last}"
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert code == 0, out
+    dropped = ["ON-1"] if last.endswith("ON-2") else ["ON-1", "ON-2"]
+    assert findings(out)[1:] == [f"note: an earlier Closes: line of PR #40 was not read: {dropped}"]
+
+
+def test_the_note_on_a_trailer_with_no_id_is_about_the_last_line(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: none, a first try\nCloses: the row")
+    code, out = run("r", repo, "--merged")
+    assert code == 0, out
+    assert findings(out)[1:] == ["note: the Closes: line of PR #40 names no row ID: 'the row'"]
+
+
+def test_an_open_row_whose_id_has_an_anchor_is_found(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    text = path.read_text(encoding="utf-8")
+    assert text.count("| ON-1 |") == 1
+    path.write_text(text.replace("| ON-1 |", '| <a id="on-1"></a>ON-1 |'), encoding="utf-8")
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"]), out
+
+
+@pytest.mark.parametrize(
+    ("line", "slips"),
+    [
+        ("ON-2, on-1", ["on-1"]),
+        ("ON-2, ON1 and On-3", ["ON1", "On-3"]),
+        ("ON-2, #40, v2, utf-8-1, XUTF-8, a ON-3", []),
+        ("none, on-1 is not done", []),
+    ],
+)
+def test_text_like_an_id_beside_a_good_one_is_noted(tmp_path, line, slips):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\nCloses: {line}")
+    code, out = run("r", repo, "--merged")
+    said = f"note: the Closes: line of PR #40 has text like a row ID: {slips}"
+    assert code == 0, out
+    assert [x for x in out.splitlines() if x.startswith("note:")] == ([said] if slips else [])
+
+
+@pytest.mark.parametrize("ids", ["ON-1", "ON-2, ON-1", "ON-1 ON-2", "ON-1\n"])
+def test_a_trailer_joined_to_the_last_paragraph_is_read(tmp_path, ids):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\nText. Closes: {ids}")
+    _, out = run("r", repo, "--merged")
+    assert findings(out) == ["commits read: 1, with a Closes: line: 1", f"PR #40 {OPEN}"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Text. Closes: ON-1 and more",
+        "Text. Closes: ON-1\n\nMore text.",
+        "Text. Closes: none, not ON-1",
+        "Text. Discloses: ON-1",
+        "Closes: ON-2\n\nText. Closes: ON-1",
+    ],
+)
+def test_a_closes_inside_a_paragraph_is_not_a_trailer(tmp_path, text):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
+def test_an_id_two_closes_lines_name_is_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1\nCloses: ON-1")
+    _, out = run("r", repo, "--merged")
+    assert findings(out)[1:] == [f"PR #40 {OPEN}"]
+
+
+def test_a_trailer_goes_on_in_the_indented_lines_under_it(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-2,\n  ON-3,\n\tON-1")
+    _, out = run("r", repo, "--merged")
+    assert findings(out)[1:] == [f"PR #40 {OPEN}"]
+
+
+def test_a_trailer_stops_at_a_line_that_is_not_indented(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-2\nON-1 is next\n \n ON-1")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
+def test_a_trailer_with_no_id_is_printed_but_does_not_fail(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: the row", "y (#41)\n\nCloses:")
+    code, out = run("r", repo, "--merged")
+    assert code == 0
+    assert findings(out) == [
+        "commits read: 2, with a Closes: line: 2",
+        "note: the Closes: line of PR #41 names no row ID: ''",
+        "note: the Closes: line of PR #40 names no row ID: 'the row'",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("section", "text", "flagged"),
+    [
+        ("Ready to build", "[#40](https://example.com/40) did half.", False),
+        ("Ready to build", "Half.\u2028#40 did half.", False),
+        ("Ready to build", "Half.\f#40 did half.", False),
+        ("Ready to build", "#400, #4 and #40a did half.", True),
+        ("Ready to build", "Copied from other/tool#40.", True),
+        ("Ready to build", "See https://example.com/a/#40 and b.md#40.", True),
+        ("In progress", "[#40](https://example.com/40)", True),
+        ("In progress", "#40 did half, [#57](https://example.com/57) does the rest.", False),
+        ("In progress", "#9 did half, [#40](https://example.com/40) does the rest.", True),
+        ("In progress", "No link.", True),
+    ],
+)
+def test_a_row_kept_open_on_purpose_names_the_pull_request(tmp_path, section, text, flagged):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    old = path.read_text(encoding="utf-8").replace("Does a thing.", text)
+    path.write_text(old.replace("## Ready to build", f"## {section}"), encoding="utf-8")
+    _, out = run("r", repo, "--merged")
+    assert (f"PR #40 {OPEN}" in out) == flagged
+
+
+def test_only_the_first_parent_of_a_merge_is_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start")
+    start = git(repo, "rev-parse", "HEAD")
+    side = commit(repo, "an imported commit\n\nCloses: ON-1", start)
+    commit(repo, "Merge pull request #40 from a/b", start, side)
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)) == (0, ["commits read: 2, with a Closes: line: 0"])
+
+
+def test_a_shallow_clone_is_a_finding(tmp_path):
+    source = repo_with_open_row(tmp_path / "source", "x (#40)\n\nCloses: ON-1", "y")
+    repo = repo_with_open_row(tmp_path / "repo")
+    git(repo, "fetch", "-q", "--depth=1", source.as_uri(), "HEAD:refs/heads/new")
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/new")
+    code, out = run("r", repo, "--merged")
+    assert code == 1
+    assert findings(out) == ["--merged: this clone is shallow, so older commits are missing"]
+
+
+def test_git_that_fails_or_is_missing_is_a_finding(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")  # no commit yet
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)) == (1, ["--merged: `git log` failed with exit 128"])
+    code, out = run("r", repo, "--merged", env={"GIT_DIR": str(tmp_path / "gone")})
+    assert (code, findings(out)) == (1, ["--merged: `git rev-parse` failed with exit 128"])
+    (tmp_path / "empty").mkdir()
+    code, out = run("r", repo, "--merged", env={"PATH": str(tmp_path / "empty")})
+    assert (code, findings(out)) == (1, ["--merged: `git` could not run"])
+
+
+def test_the_option_can_stand_before_the_root(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
+    code, out = run("r", "--merged", repo)
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"])
+
+
+def test_the_option_twice_or_with_another_one_prints_the_usage(tmp_path):
+    repo = repo_with_open_row(tmp_path)
+    for extra in (["--merged", "--merged"], ["--merged", "-x"], ["--merged=1"]):
+        code, out = run("r", repo, *extra)
+        assert (code, out.startswith("usage:")) == (2, True), out
+
+
+def test_without_the_option_git_is_not_needed(tmp_path):
+    (tmp_path / "empty").mkdir()
+    repo = repo_with_open_row(tmp_path / "repo", "x (#40)\n\nCloses: ON-1")
+    code, out = run("r", repo, env={"PATH": str(tmp_path / "empty")})
+    assert (code, findings(out)) == (0, [])
+
+
+def test_text_that_is_not_utf8_is_still_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    path.write_bytes(path.read_bytes().replace(b"Does a thing.", b"Caf\xe9."))
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    raw = f"tree {tree}\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\n\n"
+    (tmp_path / "raw").write_bytes(raw.encode() + b"Caf\xe9 (#40)\n\nCloses: ON-1\n")
+    git(repo, "update-ref", "HEAD", git(repo, "hash-object", "-t", "commit", "-w", "raw"))
+    _, out = run("r", repo, "--merged")
+    assert f"PR #40 {OPEN}" in out

@@ -6,7 +6,7 @@ license: MIT
 
 A repo going public exposes its whole history, and the scans read only part of it (the README's first section says what). Never call the repo ready on a clean scan alone: say that a person must look at the rest. Never change visibility. Report findings and stop.
 
-1. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
+1. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Add `--allow-email ADDRESS` only for an address the maintainer chose to publish. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
 2. Run `gitleaks git --log-opts="--all" .`. The script does not do this scan.
 3. Also need: README, LICENSE, PR and issue text review, and a history decision. A personal email in commits can only be fixed by a rewrite before the switch.
 4. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.

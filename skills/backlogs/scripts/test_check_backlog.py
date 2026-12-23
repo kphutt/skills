@@ -3527,12 +3527,76 @@ def test_on_hold_maintainer_row_needs_no_ask(tmp_path):
         "Get the maintainer's yes for a run of about 2 hours, then run it",
         "Merge it once the maintainer's machine setup sets the variable",
         "Ask the Maintainer to confirm the name, then rename it",
-        "Rename it once the MAINTAINERS file names a second reviewer",
+        "Publishing it still needs the maintainer's own yes",
+        "Publishing it needs a maintainer's explicit OK",
+        "Post it only on the maintainer's go, since it is public",
+        "Run it for the maintainer's review",
+        "Post it after the maintainer's answer",
+        "Add no cost without the maintainer's yes",
+        "Publishing it stays the maintainer's decision",
+        "The cost is the maintainer's choice",
+        "Missing: the maintainer's pick",
+        "Needs definition: the maintainer's answer",
+        "Waiting on: the maintainer's sign-off",
+        "Left: the maintainer's acceptance",
+        "A paid run waits for a budget line and the maintainer's go",
+        "Get an OK from the maintainer, then run it",
+        "It needs an explicit yes from the maintainer",
+        "Waiting on: a yes from the maintainer",
+        "Missing: a decision from the maintainer",
+        "Needs definition: an answer from the maintainer",
+        "What is left: approval from the maintainer",
+        "What is left: the maintainer to pick a name",
+        "It waits for the maintainer to approve the wording",
+        "Fix `run.py`;`x`ask the maintainer",
+        "Waiting on: the maintainer to read the setting",
+        "Merge it once the maintainer has said yes",
+        "Hold the draft until the maintainer reads it",
+        "Show it before the maintainer's go",
+        "Add no cost unless the maintainer agrees",
+        "Run both, and the maintainer picks the next step",
+        "The maintainer supplies the file",
+        "Say when the rule applies, then ask the maintainer",
+        "Waiting on: the maintainer",
+        "Build it. Waiting on: the maintainer",
+        "Waiting on the maintainer",
+        "Waiting for the maintainer",
+        "Blocked on the maintainer",
+        "Merge it when the maintainer approves",
     ],
 )
 def test_agent_row_that_waits_on_the_maintainer_is_a_note(tmp_path, step):
     code, out = run(tmp_path, backlog(ready=ask_row(step, who="agent")))
     assert code == 0 and check_notes(out) == [restated("XY-2")], out
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        # The three rows this repo's own backlogs had flagged by mistake.
+        "The row carries a pointer, which the maintainer's own setup turns into the path",
+        "Say Blocked, with the branch named, for a branch waiting on the maintainer",
+        "Missing: the count of `maintainer` rows from which the section is required",
+        "Rename it once the MAINTAINERS file names a second reviewer",
+        "Set Who to maintainer and list the row in Needs the maintainer",
+        "Quote `get the maintainer's yes` in the rule",
+        "Run it under the maintainer's yes of 2026-11-01",
+        "Run it on the maintainer's yes of 2026-11-01",
+        "It does not need the maintainer's yes",
+        "It no longer needs the maintainer's yes",
+        "It needs no yes from the maintainer",
+        "Settle the look from the maintainer's review of the sketch",
+        "The maintainer approved it, so build it",
+        "Alert the maintainer when it fails",
+        "Compare the agent's pick and the maintainer's pick",
+        "Wait for the run. Compare the agent's pick and the maintainer's pick",
+        "Parked under a Deferred line: reopens when the maintainer picks it up",
+        "Read the key on the maintainer's machine",
+        "Waiting on the maintainer's machine to restart",
+    ],
+)
+def test_agent_row_that_only_mentions_the_maintainer_is_clean(tmp_path, step):
+    assert run(tmp_path, backlog(ready=ask_row(step, who="agent"))) == (0, "clean\n")
 
 
 def test_agent_row_that_names_the_maintainer_rows_id_is_clean(tmp_path):

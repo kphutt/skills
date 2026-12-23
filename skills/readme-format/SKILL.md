@@ -10,4 +10,4 @@ Start from [assets/README.template.md](assets/README.template.md). Order:
 
 Rules: say what it does, never how it compares (no "first", "only", "best", no rival products). Every claim is true of the code today. Links inside the repo are relative. Every link works. No private paths, personal data or tracker IDs.
 
-Details: [README.md](README.md).
+Details: [README.md](README.md). Before you bend a rule, read [why it is there and when to change it](README.md#why-each-rule-and-when-to-change-it).

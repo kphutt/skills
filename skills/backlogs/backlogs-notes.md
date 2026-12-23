@@ -7,6 +7,7 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
+- 2026-12-22. Decision: archive a dropped row with its reason. Data: Trellis and Backlog.md, cited in the Precedent pass below, and the check, which fails when an ID is in neither file. Cost accepted: the archive holds rows that shipped nothing. Revisit: the kit's next Precedent pass.
 - 2026-12-21. Decision: BL-49 goes first in Ready to build, ahead of BL-46. Data: [#102](https://github.com/kphutt/skills/pull/102) measured that the waits-on-the-maintainer note flags 3 of this repo's rows (BL-9, BL-28, BL-33) only because they mention the maintainer, and BL-48's Dial below waits on this fix; BL-46 waits on the maintainer's yes for a run of 2 to 3 hours. Cost accepted: BL-46 and every row below it wait one row. Revisit: when BL-49 merges.
 - 2026-12-19. Dial (calibrate, then fix): the level of the no-ask and index-differs checks = `check:` note, for BL-48. Lives: the two `notes.append` calls in `check_asks` in `skills/backlogs/scripts/check_backlog.py`. Moves on: the count of those two notes across this repo's five backlogs at each sync (2 on 2026-12-19: SK-43 and SK-51). Adjusted by: the agent that runs the backlog step. Fixes when: one real sync shows zero of both notes left and no row flagged by mistake by any of BL-48's checks, which BL-49 settles for the waits-on-the-maintainer note. Then a PR makes both findings.
 - 2026-12-19. Decision: each human gate has one home, the maintainer row's `Ask: ` or `Missing: ` Next step (BL-48). Data: the measurement of 12 backlogs in 11 repos on 2026-12-19, in [#102](https://github.com/kphutt/skills/pull/102): 9 rows in 3 repos had a Who that disagreed with their text (4 maintainer rows with nothing for a human to do, 5 agent rows that asked for a human), and one PR took 5 review rounds because one confirm was written in about 5 places. A cap on ask length (2 of 29 asks over 200 characters) and a date on each ask (the oldest was 12 days old) were dropped on the same data. Cost accepted: one more prefix to learn, and the checks print notes and never fail a backlog yet. Revisit: when the Dial above fixes.
@@ -24,3 +25,33 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 - 2026-12-10. Decision: BL-35, BL-36 and BL-37 go last in Ready to build, in that order, and BL-33 stays in Needs definition with a wider question. Data: the quality check of gdmutant's move onto the standard (2026-12-10): its out-of-order Ready list passed the check (BL-35), it had Done when cells of over 100 words (BL-36), a wrong prefix printed 182 findings (BL-37), and it has 18 `maintainer` rows with a Decision to omit the index (BL-33). Cost accepted: BL-1 to BL-32 keep their places, and BL-35 comes first because it is the only one where the check passes a broken board. Revisit: at the next move of a repo onto the standard.
 - 2026-12-10. Decision: BL-15 and BL-16 go at the top of Ready to build, and BL-17 to BL-26 go below BL-14 in this order: BL-20, BL-17, BL-18, BL-21, BL-22, BL-23, BL-25, BL-26, BL-19, BL-24. Data: resume tests on 2026-12-10 of two moved repos and of this repo failed on the gaps BL-15 names, though the check script passed both moved backlogs; BL-16's gap let SK-5 close with part of its description unchecked. In the second move's friction triage, BL-20's sample Done when cannot pass in a copied backlog, BL-17 and BL-18 left the mover to invent a rule, and the rest are wording fixes; BL-19 and BL-24 go last because each rests on merge behaviour no one has tested, so each starts with a probe. Cost accepted: BL-1 to BL-14 each wait two rows longer, and BL-9 and BL-10, from the first move's resume test, stay below newer rows. Revisit: when BL-15 merges, or at the next move of a repo onto the standard.
 - 2026-12-10. Decision: BL-9 to BL-14 go below BL-8 in this order: BL-9 and BL-10 first, then BL-11, BL-12, BL-13 and BL-14. Data: a cold-read check of explorables' move onto the standard (2026-12-10). Its resume test failed on two gaps, a row for work in another repo and a Ready order with no reason, which BL-9 and BL-10 answer. Its friction log confirmed four more gaps against `main`: no first-sync anchor (BL-11) leaves the backlog step with nothing to start from; the others slow a move but do not stop it. Cost accepted: BL-1 to BL-8 keep their places, though none came from a real move. Revisit: at the next move of a repo onto the standard.
+
+## Precedent passes
+
+### Precedent pass 2026-12-22: backlogs
+
+From [#117](https://github.com/kphutt/skills/pull/117).
+
+What the kit does: three Markdown files in the repo (open work, archive, notes), so a maintainer and AI agents can see what is open, what is next and what closed each item.
+
+Opened:
+- Trellis Backlog Spec, sections 1 to 7: https://github.com/taprootio/trellis/blob/main/SPEC.md
+- Backlog.md README: https://github.com/MrLesk/Backlog.md
+- Open Backlog, its README only (a new project, so weak evidence): https://github.com/open-backlog/backlog-spec
+- The Kanban Guide, May 2025: https://kanbanguides.org/english/
+- git-interpret-trailers, up to its configuration section: https://git-scm.com/docs/git-interpret-trailers
+
+Adopted:
+- **A dropped row is archived with its reason.** Trellis requires a `removed_reason` on each removed item. Backlog.md moves canceled or duplicate tasks to an archive, and they keep their IDs.
+
+Declined:
+- **One file per item with a generated index** (Trellis, Backlog.md). The one-writer rule already avoids the conflicts it solves, and the README's "When one file gets in the way" says when to switch.
+- **Priority and effort fields** (Trellis). A row's position is its order, and format 2 dropped Effort.
+- **A `depends_on` field** (Trellis). Blocks and Blocked by do this and are checked both ways.
+- **A ledger for claiming IDs** (Trellis). Only the backlog step assigns IDs.
+- **An inbox of items waiting on a person** (Backlog.md). Needs the maintainer does this.
+- **Limits on work in progress and forecasts** (Kanban Guide). The kit's notes already defer whether the backlog's growth needs a cap, until the next direction check.
+
+Left for a later pass:
+- How long an item has been open (Kanban Guide). BL-4 is the nearest row, but it covers a stale board, not one item's age.
+- The same sentence in the rules block that each repo copies. That block is hashed, so changing it asks every repo to copy a new version.

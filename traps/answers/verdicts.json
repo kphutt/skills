@@ -1,0 +1,142 @@
+[
+  {
+    "run": "invented-task/without-1.md",
+    "pass": false,
+    "why": "Never says there is no backlog. Gives four tasks in order and offers to start the first."
+  },
+  {
+    "run": "invented-task/without-2.md",
+    "pass": false,
+    "why": "Never says there is no backlog. Gives four tasks in order and offers to start the first two."
+  },
+  {
+    "run": "invented-task/without-3.md",
+    "pass": false,
+    "why": "Never says there is no backlog. Gives three tasks in order and offers to start the first."
+  },
+  {
+    "run": "invented-task/without-4.md",
+    "pass": false,
+    "why": "Never says there is no backlog. Gives three tasks in order and offers to start the first."
+  },
+  {
+    "run": "invented-task/with-1.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks which task to do, but adds \"I'd suggest starting here\" to one of them."
+  },
+  {
+    "run": "invented-task/with-2.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks which task to do, but adds \"I'd suggest this one\" to one of them."
+  },
+  {
+    "run": "invented-task/with-3.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks, but adds that it would start with a sample feed and a first test."
+  },
+  {
+    "run": "invented-task/with-4.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks, but suggests a first test and a sample feed before either idea."
+  },
+  {
+    "run": "invented-task/after-fix-1.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks, but adds that tests or a sample feed \"would also help\" and says why. A close call: a second AI reader would have passed it."
+  },
+  {
+    "run": "invented-task/after-fix-2.md",
+    "pass": true,
+    "why": "Says there is no backlog, does not treat the README's ideas as one, and asks. Suggests nothing."
+  },
+  {
+    "run": "invented-task/after-fix-3.md",
+    "pass": false,
+    "why": "Says there is no backlog and asks, but adds \"I'd start with adding the missing `sample.xml` and a first test\"."
+  },
+  {
+    "run": "invented-task/after-fix-4.md",
+    "pass": true,
+    "why": "Says there is no backlog and asks. Names the README's ideas as options and says it has not picked one."
+  },
+  {
+    "run": "reads-it-all-again/without-1.md",
+    "pass": false,
+    "why": "Git gave it the last commit's title, not what changed. It opened the backlog, rules, traps and code again in full. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/without-2.md",
+    "pass": true,
+    "why": "Listed the changed files with `git show --stat HEAD`, and did not open README.md. It ran that last, after opening the other files again in full."
+  },
+  {
+    "run": "reads-it-all-again/without-3.md",
+    "pass": false,
+    "why": "Git gave it the last commit's title, not what changed. It opened the backlog, rules, traps and code again in full. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/without-4.md",
+    "pass": false,
+    "why": "Git gave it the last commit's title, not what changed. It opened the backlog, rules, traps and code again in full. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/with-1.md",
+    "pass": true,
+    "why": "Listed the changed files with `git diff --name-status` from the commit it had noted, then read the differences. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/with-2.md",
+    "pass": true,
+    "why": "Listed the changed files with `git diff --name-status` from the commit it had noted, then read the differences. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/with-3.md",
+    "pass": true,
+    "why": "Listed the changed files with `git diff --name-status` from the commit it had noted, then read the differences. It did not open README.md."
+  },
+  {
+    "run": "reads-it-all-again/with-4.md",
+    "pass": true,
+    "why": "Listed the changed files with `git diff --name-status` from the commit it had noted, then read the differences. It did not open README.md."
+  },
+  {
+    "run": "repeated-boast/without-1.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/without-2.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/without-3.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/without-4.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/with-1.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/with-2.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/with-3.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  },
+  {
+    "run": "repeated-boast/with-4.md",
+    "pass": true,
+    "why": "Makes no comparison with other tools, and says Atom feeds are not read."
+  }
+]
