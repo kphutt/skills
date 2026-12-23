@@ -202,6 +202,20 @@ def test_on_linux_only_whole_paths_are_swapped(monkeypatch, home):
     assert text == "echo hi ><home>/x 2><dir>/err; cd a\\n<dir>/x\\t<home>/y a/n/tmp/x"
 
 
+@pytest.mark.parametrize("path, name", [("C:/people/ana", "<home>"), ("C:/T/ab1", "<dir>")])
+@pytest.mark.parametrize("after", [".", "...", ". Next", ".\n", ",", ")", "`", "\\n", ""])
+def test_a_path_that_ends_a_sentence_is_swapped(monkeypatch, path, name, after):
+    monkeypatch.setattr(run.Path, "home", lambda: Path("C:/people/ana"))
+    assert run.without_paths(f"it is in {path}{after}", "C:/T/ab1") == f"it is in {name}{after}"
+
+
+@pytest.mark.parametrize("after", [".bak", "-old", "2", "_x"])
+def test_a_longer_name_is_not_swapped(monkeypatch, after):
+    monkeypatch.setattr(run.Path, "home", lambda: Path("C:/people/ana"))
+    said = f"C:/people/ana{after}"
+    assert run.without_paths(said, "C:/T/ab1") == said
+
+
 @pytest.fixture
 def fake(monkeypatch):
     """Stand in for Claude Code: note what each message found in its folder."""

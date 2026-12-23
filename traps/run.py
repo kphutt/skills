@@ -205,7 +205,8 @@ def without_paths(text, folder):
             drive = re.match(r"[A-Za-z]:", str(path))
             before = r"(?:(?<![\w.-])|(?<=\\[nrt]))(?<!<dir>)(?<!<temp>)"
             start = r"/?" if drive else before + r"[\\/]+"
-            whole = start + r"[\\/:]+".join(parts) + r"(?![\w.-])"
+            # A full stop after the path ends a sentence, unless a name goes on after it.
+            whole = start + r"[\\/:]+".join(parts) + r"(?![\w-]|\.\w)"
             text = re.sub(whole, name, text, flags=re.IGNORECASE)
     return text
 
