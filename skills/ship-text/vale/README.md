@@ -2,7 +2,7 @@
 
 These rules check the countable part of [the playbook](../references/playbook.md). Each rule file under `styles/ShipText/` names the playbook rule it checks and holds its own test cases.
 
-`scripts/lint.py` runs them, and it's the way to use them. It blanks fenced code first, so your quoted output is never flagged. Vale run directly on these files does read fenced code in some rules.
+`scripts/lint.py` runs them, and it's the way to use them. It blanks fenced code first, so your quoted output is never flagged. It exits 2 when a `<pre>` tag, a comment that turns rules off or the like would make Vale skip prose. Vale run directly on these files does read fenced code in some rules.
 
 ## Change a rule
 

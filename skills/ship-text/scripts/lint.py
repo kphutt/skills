@@ -9,11 +9,17 @@ The rules are in `vale/`, and `references/playbook.md` explains them. This file 
 lines Vale reads. Vale gets the whole text with every other line emptied of its words, so line
 numbers hold and a line that was not picked can't be flagged. Fenced code is never picked.
 
+Vale skips some text on its own, and reports nothing for it. Where that text is prose a reader
+would see, this file refuses the input: a Vale control comment, a tag such as `<pre>` or `<style>`,
+a comment or tag that never ends. What is left unread is code, and text a page doesn't show as
+prose: whole HTML comments, link titles, `$$` math and footnotes nothing points to. A few rules
+read those too. A commit message's lines that start with one `#` count as git's notes.
+
 Exit codes:
     0  no finding. Stderr says how many lines were read, so an empty run can't pass for a clean one.
     1  findings, printed as `path:line: rule message`.
-    2  could not check: no input, an unreadable file, git or Vale failed, or a code fence that
-       never closes. Findings in the part that was read win over an unclosed fence.
+    2  could not check: no input, an unreadable file, git or Vale failed, text Vale would skip,
+       or a code fence that never closes. Findings win over an unclosed fence.
 
 Needs Vale 3.26.0 or later on PATH (https://vale.sh/docs/install). There is no way to skip it.
 Standard library only.
@@ -23,6 +29,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import html
+import itertools
 import json
 import os
 import re
@@ -43,11 +51,36 @@ _STRUCTURE = re.compile(r"^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]
 # What it gets for its text. Markdown does not read a no-break space as a blank line, so the block
 # the line sits in stays open, and the lines after it parse as they did.
 PLACEHOLDER = chr(0xA0)
-# The line `git commit -v` writes above the diff.
-_SCISSORS = re.compile(r"^#\s*-+\s*>8\s*-+")
+# The line `git commit -v` writes above the diff. Git cuts the message at this exact line only.
+_SCISSORS = "# " + "-" * 24 + " >8 " + "-" * 24
 # Git's own notes start with one `#`. A line with two or more is a heading the author typed.
 _GIT_COMMENT = re.compile(r"^#(?!#)")
+# Each one overrides a git setting or attribute that would drop or shift the added lines.
+_DIFF_FLAGS = (
+    "-U0",
+    "--inter-hunk-context=0",
+    "--text",
+    "--no-relative",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+)
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+# A comment, in any form Vale takes for one, that starts with `vale`: it can switch rules off.
+_CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
+# The parts of Markdown text that decide whether a tag is a tag, first match first: an escaped
+# character, a code span, a comment, a tag. A raw HTML block has only the last two, and there a tag
+# with no end still counts as one. A comment with no end is matched by its opening mark.
+_TAG = r"<!--(?:.*?-->)?|<(?=[A-Za-z/!?])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"
+_IN_HTML = re.compile(_TAG + "?", re.DOTALL)
+_IN_TEXT = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|" + _TAG, re.DOTALL)
+# The tags and classes whose text Vale 3.26.0 skips, beyond `<code>` and its like. The closing
+# tag is let through, since the opening one is refused.
+_SKIPPED = re.compile(
+    r"<(?:pre|script|style|noscript|iframe|data)(?![\w-])"
+    r"|<.*\sclass\s*=[^=]*(?<![\w-])(?:code|pre|problematic)(?![\w-])",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 class CannotCheck(Exception):
@@ -63,7 +96,7 @@ class Alert(NamedTuple):
 class Result(NamedTuple):
     alerts: list[Alert]
     read: int  # lines Vale was given
-    skipped: int  # picked lines dropped as fenced code
+    skipped: int  # picked lines that are code
     fence_left_open: bool
 
 
@@ -117,6 +150,53 @@ def blank_outside(lines: list[str], keep: set[int]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _hides(text: str, raw_html: bool) -> re.Match | None:
+    """The first tag or comment in `text`, one block, that would keep Vale from reading it."""
+    for part in (_IN_HTML if raw_html else _IN_TEXT).finditer(text):
+        found = part.group()
+        if not found.startswith("<") or found.endswith("-->"):
+            continue
+        if found.startswith("<!--") or (raw_html and not found.endswith(">")):
+            return part  # it never ends, so everything after it is lost
+        if _SKIPPED.match(html.unescape(found)):
+            return part
+    return None
+
+
+def refuse_hidden(lines: list[str], blocks: list[str], name: str) -> None:
+    """CannotCheck when something in `lines`, as Vale gets them, would make it skip prose.
+
+    `blocks` is what `Reader` says holds each line. A block is looked at whole, since a tag or code
+    span can wrap. Plain text is also looked at line by line, so a stray backtick in one list item
+    can't pair with one in the next and pass a tag off as code. The price is that a code span which
+    wraps next to a tag's name is refused too.
+    """
+
+    def refuse(n: int, found: str) -> None:
+        shown = " ".join(found.split())[:40]
+        raise CannotCheck(
+            f"{name}:{n}: `{shown}` can hide text from the rules. Take it out, or show it in a "
+            "fenced code block"
+        )
+
+    # Vale reads character references in a comment, so they are resolved first.
+    plain = "\n".join(html.unescape(line).replace("\n", " ") for line in lines)
+    if control := _CONTROL.search(plain):
+        n = plain.count("\n", 0, control.start()) + 1
+        refuse(n, plain[control.start() :].split(">")[0] + ">")
+    for block, group in itertools.groupby(range(len(blocks)), key=blocks.__getitem__):
+        if block not in ("html", "text"):
+            continue
+        numbers = list(group)
+        pieces = [(numbers[0], "\n".join(lines[n] for n in numbers))]
+        if block == "text":
+            pieces += [(n, lines[n]) for n in numbers]
+        for first, text in pieces:
+            # Vale passes on what follows `$$` as it stands, so a `<` there can open a tag.
+            if found := _hides(text, block == "html" or "$$" in text):
+                refuse(first + text.count("\n", 0, found.start()) + 1, found.group())
+
+
 def parse(stdout: str) -> list[Alert]:
     """Vale's JSON for one text. Any other shape is CannotCheck."""
     try:
@@ -162,21 +242,35 @@ def run_vale(lines: list[str], keep: set[int]) -> list[Alert]:
     return alerts
 
 
-def lint_text(text: str, picked: set[int] | None = None) -> Result:
+def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -> Result:
     """Check `text`, or only its lines numbered in `picked`. Fences are read over all of it, since
-    a line outside `picked` can open one."""
+    a line outside `picked` can open one. `name` is what a refusal calls the text."""
     lines = split_lines(text)
+    if lines and lines[0].rstrip(" \t") in ("---", "+++"):
+        lines[0] = "***"  # still a rule across the page, and Vale skips no front matter
     if picked is None:
         picked = set(range(1, len(lines) + 1))
     reader = Reader()
-    prose = {n for n, line in enumerate(lines, 1) if reader.feed(line)[0] == "prose"}
+    prose, blocks = set(), []
+    for n, line in enumerate(lines, 1):
+        if "\r" in line:
+            raise CannotCheck(f"{name}:{n}: a carriage return inside a line, which ends it in Vale")
+        if reader.feed(line)[0] == "prose":
+            prose.add(n)
+        if reader.too_deep:
+            raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
+        blocks.append(reader.block)
     keep = picked & prose
-    return Result(run_vale(lines, keep), len(keep), len(picked) - len(keep), reader.open)
+    refuse_hidden(blank_outside(lines, keep).split("\n")[:-1], blocks, name)
+    # Vale still gets indented code, for the rules that read code. The rest of them skip it.
+    read = sum(blocks[n - 1] != "indented" for n in keep)
+    return Result(run_vale(lines, keep), read, len(picked) - read, reader.open)
 
 
 def _decode(data: bytes, name: str) -> str:
     try:
-        return data.decode("utf-8")
+        # A byte order mark left in would hide a fence on the first line.
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise CannotCheck(f"{name} is not UTF-8: {exc}") from exc
 
@@ -188,15 +282,15 @@ def read_file(path: str) -> str:
         raise CannotCheck(f"can't read {path}: {exc}") from exc
 
 
-def commit_message_lines(text: str) -> set[int]:
-    """The author's own lines, trailers included, without git's notes or the diff under them."""
-    picked = set()
-    for n, line in enumerate(split_lines(text), 1):
-        if _SCISSORS.match(line):
-            break
-        if not _GIT_COMMENT.match(line):
-            picked.add(n)
-    return picked
+def commit_message(text: str) -> tuple[str, set[int]]:
+    """The message without the diff `git commit -v` puts under it, and the numbers of the author's
+    own lines, trailers included, without git's notes. The diff goes first, so a code fence in it
+    is not taken for one in the message."""
+    lines = split_lines(text)
+    if _SCISSORS in lines:
+        lines = lines[: lines.index(_SCISSORS)]
+    picked = {n for n, line in enumerate(lines, 1) if not _GIT_COMMENT.match(line)}
+    return "\n".join([*lines, ""]), picked
 
 
 def _git(path: str, *args: str) -> str:
@@ -211,9 +305,7 @@ def staged(path: str) -> tuple[str, set[int]]:
     """The staged content of `path`, and the numbers of the lines the commit adds to it."""
     here = Path(os.path.relpath(path)).as_posix()
     whole = _git(path, "cat-file", "blob", f":./{here}")
-    diff = _git(
-        path, "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--", here
-    )
+    diff = _git(path, "diff", "--cached", *_DIFF_FLAGS, "--", here)
     added, in_hunk = set(), False
     for line in diff.split("\n"):
         if hunk := _HUNK.match(line):
@@ -221,6 +313,8 @@ def staged(path: str) -> tuple[str, set[int]]:
         elif in_hunk and line.startswith("+"):
             added.add(n)
             n += 1
+        elif in_hunk and not line.startswith(("-", "\\")):
+            n += 1  # a line of context, which GIT_DIFF_OPTS can ask for over -U0
     return whole, added
 
 
@@ -233,7 +327,7 @@ def inputs(args: argparse.Namespace):
             yield (path, *staged(path))
         else:
             text = read_file(path)
-            yield path, text, commit_message_lines(text) if args.commit_msg else None
+            yield (path, *(commit_message(text) if args.commit_msg else (text, None)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -251,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.stdin == bool(args.paths):
             raise CannotCheck("give either file paths or --stdin")
-        results = [(name, lint_text(text, picked)) for name, text, picked in inputs(args)]
+        results = [(name, lint_text(text, picked, name)) for name, text, picked in inputs(args)]
     except CannotCheck as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
         return 2
@@ -259,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         for alert in result.alerts:
             print(f"{name}:{alert.line}: {alert.check} {alert.message}")
         print(
-            f"{name}: read {result.read} line(s), skipped {result.skipped} as fenced code",
+            f"{name}: read {result.read} line(s), skipped {result.skipped} as code",
             file=sys.stderr,
         )
         if result.fence_left_open:

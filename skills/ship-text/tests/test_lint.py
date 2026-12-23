@@ -13,6 +13,7 @@ import pytest
 
 SCRIPT = Path(lint.__file__)
 DASH = chr(0x2014)
+CUT = "# ------------------------ >8 ------------------------"
 
 # One line that each rule must flag, sent through the wrapper.
 FIRES = {
@@ -107,8 +108,18 @@ def test_fenced_code_is_not_read_and_the_text_after_it_is():
 
 
 def test_a_commit_message_leaves_out_gits_notes_and_the_diff():
-    text = "Title\n\n## Mine\n# git's note\nBody\n# ------ >8 ------\ndiff\n"
-    assert lint.commit_message_lines(text) == {1, 2, 3, 5}
+    message = "Title\n\n## Mine\n# git's note\n# --- >8 ---\nBody\n"
+    assert lint.commit_message(f"{message}{CUT}\ndiff\n{CUT}\n") == (message, {1, 2, 3, 6})
+    assert lint.commit_message(message) == (message, {1, 2, 3, 6})
+
+
+@pytest.mark.needs_vale
+def test_a_fence_in_the_diff_under_a_commit_message_is_not_the_messages(tmp_path):
+    path = tmp_path / "msg"
+    path.write_text(f"Fix it\n\n{CUT}\ndiff\n ```\n+no!\n", encoding="utf-8")
+    assert run("--commit-msg", str(path))[0] == 0
+    path.write_text(f"Fix it!\n\n```\n{CUT}\n ```\n", encoding="utf-8")
+    assert run("--commit-msg", str(path))[0] == 1
 
 
 def test_staged_mode_picks_only_the_added_lines(repo):
@@ -129,6 +140,48 @@ def test_staged_mode_picks_only_the_added_lines(repo):
         os.chdir(here)
 
 
+def staged_after(repo, monkeypatch, *config):
+    """Which lines of a.md count as added, from docs/, after two edits a few lines apart."""
+    (repo / "docs").mkdir()
+    lines = [f"line {n}" for n in range(1, 10)]
+    (repo / "a.md").write_text("\n".join([*lines, ""]), encoding="utf-8", newline="\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "x")
+    lines[2], lines[5] = "new 3", "new 6"
+    (repo / "a.md").write_text("\n".join([*lines, "new 10", ""]), encoding="utf-8", newline="\n")
+    git(repo, "add", ".")
+    for setting in config:
+        git(repo, "config", *setting)
+    monkeypatch.chdir(repo / "docs")
+    return lint.staged("../a.md")[1]
+
+
+@pytest.mark.parametrize(
+    "config",
+    [("diff.interHunkContext", "5"), ("diff.context", "5"), ("diff.relative", "true")],
+    ids=lambda c: c[0],
+)
+def test_no_git_setting_moves_or_drops_a_staged_line(repo, monkeypatch, config):
+    assert staged_after(repo, monkeypatch, config) == {3, 6, 10}
+
+
+def test_a_file_marked_as_not_diffable_is_still_read(repo, monkeypatch):
+    (repo / ".gitattributes").write_text("*.md -diff\n", encoding="utf-8")
+    assert staged_after(repo, monkeypatch) == {3, 6, 10}
+
+
+@pytest.mark.parametrize("blank", ["false", "true"])
+def test_context_lines_asked_for_in_the_environment_are_counted(repo, monkeypatch, blank):
+    monkeypatch.setenv("GIT_DIFF_OPTS", "-u3")
+    assert staged_after(repo, monkeypatch, ("diff.suppressBlankEmpty", blank)) == {3, 6, 10}
+
+
+def test_every_kind_of_diff_line_is_counted_right(monkeypatch):
+    diff = "+++ b/a.md\n@@ -1,4 +1,4 @@\n one\n\n-old\n+new\n\\ No newline at end of file\n+last\n"
+    monkeypatch.setattr(lint, "_git", lambda *args: diff)
+    assert lint.staged("a.md") == (diff, {3, 4})
+
+
 @pytest.mark.needs_vale
 def test_staged_mode_from_a_subfolder(repo):
     (repo / "docs").mkdir()
@@ -140,6 +193,193 @@ def test_staged_mode_from_a_subfolder(repo):
     code, out, _ = run("--staged", "a.md", cwd=repo / "docs")
     assert code == 1
     assert out.splitlines() == ["a.md:3: ShipText.Exclamation PROSE-38: no exclamation marks."]
+
+
+# Text that Vale would skip.
+
+CONTROLS = [
+    "<!-- vale off -->",
+    "<!--vale off-->",
+    "<!--\tvale off\t-->",
+    "<!--\nvale off\n-->",
+    "<!--\n\nvale off\n\n-->",
+    "<!-- vale off --!>",
+    "<!-- vale on -->",
+    "<!-- vale ShipText.Exclamation = NO -->",
+    "<!-- vale ShipText = NO -->",
+    "<!-- vale style = Other -->",
+    "<!-- vale styles = Other -->",
+    '<!-- vale ShipText.Slang["imo"] = NO -->',
+    "<!--&#118;ale off-->",
+    "<!--&#10;vale off-->",
+    "Words, then <!-- vale off -->",
+    "> <!-- vale off -->",
+    "> <!--\n> vale off\n> -->",
+    "- <!-- vale off -->",
+    "- <!--\n  vale off\n  -->",
+    "# Title <!-- vale off -->",
+    "| a |\n|---|\n| <!-- vale off --> |",
+    "<div>\n<!-- vale off -->\n</div>",
+    "<div>\n`<!-- vale off -->`\n</div>",
+    "<div>\n</ vale off>\n</div>",
+    "<div>\n<!vale off>\n</div>",
+    "<div>\n<! vale off>\n</div>",
+    r"\`<!-- vale off -->\`",
+]
+SWALLOWS = [
+    "<pre>",
+    "<PRE lang='x'>",
+    "<script>",
+    "<style>",
+    "<noscript>",
+    "<iframe>",
+    "<data>",
+    "Words <pre> words",
+    "Words <b title='a`'><pre> and `code`",
+    r"Words \`<pre>\`",
+    "`a` <pre> `b`",
+    "`a\nb` <pre> `c`",
+    "`a\n- b <pre> `c",
+    '<div class="code">',
+    '<div id="x" CLASS="wide pre">',
+    "<div class=&#99;ode>",
+    "<span\nclass='problematic'>",
+    "<!--",
+    "<!-- a > b",
+    "<div><!--",
+    "Words <!-- words",
+    '<div title="x>',
+    "<div>a <b title='x></div>",
+    "<div",
+    "<div>\n`<pre>`\n</div>",
+    "$$<!",
+    "$$ `<pre>`",
+    "Words <b title='<pre>' words",
+]
+HARMLESS = [
+    "```html\n<!-- vale off -->\n<pre>\n<!--\n```",
+    "- ~~~\n  <!-- vale off -->\n  ~~~",
+    "Use `<pre>` or `<!--` here.",
+    "Use ``a ` <pre>`` here.",
+    "Use ``a` <pre> `b`` here.",
+    "A `code\nspan` that wraps.",
+    r"Use `\` and `<pre>` here.",
+    "<!-- valet parking -->",
+    "<!-- A note with <pre> in it -->",
+    "<!-- a -->\n\n<!--\nb\n\nc <pre>\n-->",
+    "Words.\n\n    <pre>",
+    "$$ a < b $$",
+    "1 < 2, a <- b and x <y",
+    '<p align="center">\n<img src="a.png"\n alt="A > B">\n</p>',
+    '<div class="code-wide encoded">A</div>',
+    "<data-table>A</data-table>",
+    "A <kbd>key</kbd> and <https://example.com/pre>.",
+    "</pre>",
+]
+
+
+@pytest.mark.parametrize("text", CONTROLS + SWALLOWS)
+def test_text_vale_would_skip_is_refused_with_its_line(monkeypatch, text):
+    calls = fake_vale(monkeypatch)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text(f"One.\n\n{text}\n\nTwo!\n", name="a.md")
+    first = 3
+    last = first + text.count("\n")
+    where = re.match(r"a\.md:(\d+): `<[^\n]*` can hide text from the rules\. ", str(caught.value))
+    assert where and first <= int(where.group(1)) <= last
+    assert not calls
+
+
+@pytest.mark.parametrize("text", HARMLESS)
+def test_text_that_hides_nothing_is_let_through(monkeypatch, text):
+    fake_vale(monkeypatch)
+    assert lint.lint_text(f"One.\n\n{text}\n\nTwo.\n").alerts == []
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("text", HARMLESS)
+def test_vale_reads_on_after_text_that_hides_nothing(text):
+    result = lint.lint_text(f"One.\n\n{text}\n\nTwo!\n")
+    assert (text.count("\n") + 5, "Exclamation") in checks(result)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("One.\n\nTwo\nthree <!--\n  vale off --> four.\n", "a.md:4: `<!-- vale off -->`"),
+        ("One.\nTwo <!-- three\nfour\n", "a.md:2: `<!--`"),
+        ("One.\n\n<div>\n<b\ntitle='x>\n</div>\n", "a.md:4: `<b title=`"),
+        ("One.\n\nTwo\n<pre>\n", "a.md:4: `<pre>`"),
+        ("One\n<span\nclass='code'>\n", "a.md:2: `<span class='code'>`"),
+        (f"<pre title='{'x' * 60}'>\n", f"a.md:1: `<pre title='{'x' * 28}`"),
+        ("&#10;\n<!-- vale off -->\n", "a.md:2: `<!-- vale off -->`"),
+    ],
+)
+def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, said):
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text(text, name="a.md")
+    assert str(caught.value) == (
+        f"{said} can hide text from the rules. Take it out, or show it in a fenced code block"
+    )
+
+
+def test_a_refusal_is_exit_2_and_names_the_file(monkeypatch, capsys):
+    fake_vale(monkeypatch)
+    feed_stdin(monkeypatch, b"<!-- vale off -->\nBad!\n")
+    assert lint.main(["--stdin"]) == 2
+    assert capsys.readouterr().err.startswith("CANNOT CHECK: <stdin>:1: `<!-- vale off -->` can ")
+
+
+def test_a_control_comment_outside_the_picked_lines_is_not_refused(monkeypatch):
+    calls = fake_vale(monkeypatch)
+    assert lint.lint_text("<!-- vale off -->\n\nTwo.\n", {3}).read == 1
+    assert b"vale" not in calls[-1][1]["input"]
+
+
+def test_a_comment_whose_end_is_not_picked_is_refused(monkeypatch):
+    fake_vale(monkeypatch)
+    with pytest.raises(lint.CannotCheck, match="<text>:1: `<!--` can hide"):
+        lint.lint_text("<!-- a\n-->\n\nTwo.\n", {1, 4})
+
+
+@pytest.mark.parametrize("mark", ["---", "+++", "--- "])
+def test_front_matter_is_given_to_vale_as_text(monkeypatch, mark):
+    calls = fake_vale(monkeypatch)
+    lint.lint_text(f"{mark}\nname: x\n{mark}\nBody.\n---\n")
+    sent = calls[-1][1]["input"].decode()
+    assert sent == f"***\nname: x\n{mark}\nBody.\n---\n"
+
+
+@pytest.mark.needs_vale
+def test_front_matter_is_read():
+    text = "---\nname: x\ndescription: It works!\n---\n\nAnd this!\n"
+    assert checks(lint.lint_text(text)) == [(3, "Exclamation"), (6, "Exclamation")]
+
+
+def test_a_carriage_return_inside_a_line_is_refused(monkeypatch):
+    fake_vale(monkeypatch)
+    assert lint.lint_text("One.\r\nTwo.\r\n").read == 2
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("One.\nTwo.\r```\n", name="a.md")
+    assert str(caught.value) == "a.md:2: a carriage return inside a line, which ends it in Vale"
+
+
+def test_nesting_past_what_the_fence_reader_follows_is_refused(monkeypatch):
+    fake_vale(monkeypatch)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text("One.\n" + "- " * 100 + "x\n", name="a.md")
+    assert str(caught.value) == "a.md:2: too many quotes and lists inside each other to read"
+
+
+def test_a_byte_order_mark_does_not_hide_a_fence_on_the_first_line():
+    assert lint._decode(b"\xef\xbb\xbf```\n", "a.md") == "```\n"
+
+
+def test_indented_code_goes_to_vale_and_is_counted_as_code(monkeypatch):
+    calls = fake_vale(monkeypatch)
+    result = lint.lint_text("One.\n\n    code\n\n```\nx\n```\n")
+    assert (result.read, result.skipped) == (3, 4)
+    assert b"    code\n" in calls[-1][1]["input"]
 
 
 # The command.
@@ -430,7 +670,7 @@ def test_stdin_is_named_in_what_the_command_says(monkeypatch, capsys):
     fake_vale(monkeypatch)
     feed_stdin(monkeypatch, b"A line.\n")
     assert lint.main(["--stdin"]) == 0
-    assert capsys.readouterr().err == "<stdin>: read 1 line(s), skipped 0 as fenced code\n"
+    assert capsys.readouterr().err == "<stdin>: read 1 line(s), skipped 0 as code\n"
     feed_stdin(monkeypatch, b"\xff")
     assert lint.main(["--stdin"]) == 2
     err = capsys.readouterr().err
@@ -442,7 +682,7 @@ def test_an_unclosed_fence_is_said_in_full(monkeypatch, capsys):
     feed_stdin(monkeypatch, b"```\nno!\n")
     assert lint.main(["--stdin"]) == 2
     assert capsys.readouterr().err == (
-        "<stdin>: read 0 line(s), skipped 2 as fenced code\n"
+        "<stdin>: read 0 line(s), skipped 2 as code\n"
         "CANNOT CHECK: <stdin> opens a code fence that never closes, so nothing after it "
         "was read\n"
     )
