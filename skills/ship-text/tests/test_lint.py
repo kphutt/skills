@@ -530,7 +530,7 @@ def test_vale_reads_on_after_text_that_hides_nothing(text):
         ("One.\n\n<div>\n<b\ntitle='x>\n</div>\n", "a.md:4: `<b title=`"),
         ("One.\n\nTwo\n<pre>\n", "a.md:4: `<pre>`"),
         ("One\n<span\nclass='code'>\n", "a.md:2: `<span class='code'>`"),
-        ("One `two\n<pre> three`\n", "a.md:2: `<pre>`"),
+        ("One `two\nthree <pre> four`\n", "a.md:2: `<pre>`"),
         (f"<pre title='{'x' * 60}'>\n", f"a.md:1: `<pre title='{'x' * 28}`"),
         ("&#10;\n<!-- vale off -->\n", "a.md:2: `<!-- vale off -->`"),
         ("\n<!-- vale off -->\n", "a.md:2: `<!-- vale off -->`"),
