@@ -218,7 +218,9 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
                 raw = path[1:-1].encode("utf-8", "surrogateescape")
                 path = codecs.escape_decode(raw)[0].decode("utf-8", "surrogateescape")
             path = path.removeprefix("b/")
-            label = "a file (name withheld)" if pats.private(path) else readings(path)[0]
+            # A name can hold a newline, which would print as a line of its own.
+            name = re.sub(r"[\x00-\x1f\x7f]", lambda m: f"\\x{ord(m[0]):02x}", readings(path)[0])
+            label = "a file (name withheld)" if pats.private(path, name) else name
             skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif in_hunk and not skip and line.startswith("+"):
             # Only added lines: removed ones were added by an earlier commit.
@@ -346,4 +348,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # a Windows pipe can't hold every letter
     sys.exit(main())

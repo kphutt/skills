@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -416,6 +417,25 @@ class ReadinessTest(unittest.TestCase):
                     plain = 'plain "ZW" \u00e4.md'
                     shown = plain if "plain" in name else "a file (name withheld)"
                     self.assertIn(f" at {commit[:7]} {shown}", out)
+
+    def commit_file_named(self, name: str) -> None:
+        blob = self.plumb("hash-object", "-w", "--stdin", input=f"{HOME}someone/x\n")
+        tree = self.plumb("mktree", "-z", input=f"100644 blob {blob}\t{name}\0")
+        self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
+
+    def test_a_newline_in_a_file_name_does_not_start_a_line(self) -> None:
+        self.commit_file_named("a\n[secrets] clean\x7f\nb.md")
+        _, out = self.run_script()
+        self.assertIn(" a\\x0a[secrets] clean\\x7f\\x0ab.md", out)
+        self.assertNotIn("\n[secrets] clean\x7f", out)
+
+    def test_a_name_the_output_cannot_hold_does_not_end_the_run(self) -> None:
+        self.commit_file_named("\u65e5\u672c.md")
+        done = subprocess.run([sys.executable, pr.__file__, "--repo", str(self.repo)],
+                              capture_output=True, env={**os.environ, "PYTHONUTF8": "0",
+                                                        "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(done.stderr, b"")
+        self.assertIn(b" \\u65e5\\u672c.md", done.stdout)
 
     def plumb(self, *args: str, input: str = "") -> str:
         done = subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True,
