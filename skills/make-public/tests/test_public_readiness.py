@@ -153,6 +153,10 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn("  email: a match (withheld", out)
         self.assertIn("  path: a match (withheld", out)
         self.assertNotIn("zanzibar", out.lower())
+        # Text that holds only part of the term is still shown.
+        self.commit("part.md", f"{HOME}anzibar/x\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"  path: '{HOME}anzibar/' at ", out)
 
     def test_a_message_line_cannot_pass_for_the_start_of_a_commit(self) -> None:
         commit = self.commit("notes.md", "x\n", f"y\n\n@@commit Zanzibar\n{HOME}someone/x")
