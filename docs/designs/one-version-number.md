@@ -18,7 +18,7 @@ Each must match the source, or state no version:
 
 A test reads the source and each other place for every folder under `skills/`. When any place differs, it fails and names the file and both values. A skill with no `metadata.version` passes while no other place states a version. Once any place does, a missing source fails, so a version cannot appear first in a changelog.
 
-The check is [scripts/skill_version/skill_version.py](../../scripts/skill_version/skill_version.py), and its tests run it on this repo in the push checks. A part that is there but can't be read also fails: frontmatter that is not valid YAML or repeats a key, a `version` at the top level of the frontmatter, a `metadata` that is not a set of keys, a `metadata.version` that is not a semantic version string, a newest changelog heading with no version, a fenced code block that never closes, or a file whose name differs only in case.
+The check is [scripts/skill_version/skill_version.py](../../scripts/skill_version/skill_version.py), and its tests run it on this repo in CI. A part that is there but can't be read also fails: frontmatter that is not valid YAML or repeats a key, a `version` at the top level of the frontmatter, a `metadata` that is not a set of keys, a `metadata.version` that is not a semantic version string, a newest changelog heading with no version, a fenced code block that never closes, or a file whose name differs only in case.
 
 ## Out of scope
 
