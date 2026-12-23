@@ -190,9 +190,13 @@ def commit(project, message):
 def without_paths(text, folder):
     """Swap this machine's paths, however they are written, for a name.
 
-    `<dir>` is the run's own folder, `<temp>` the one it is in, and `<home>` the user's.
+    `<dir>` is the run's own folder, `<temp>` the one it is in, and `<home>` the user's. Git Bash
+    on Windows calls the temporary folder `/tmp`.
     """
-    for path, name in ((folder, "<dir>"), (Path(folder).parent, "<temp>"), (Path.home(), "<home>")):
+    folder = Path(folder)
+    names = [(folder, "<dir>"), (f"/tmp/{folder.name}", "<dir>")]
+    names += [(folder.parent, "<temp>"), (Path.home(), "<home>")]
+    for path, name in names:
         parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(path)) if p]
         if parts:
             whole = r"/?" + r"[\\/:]+".join(parts) + r"(?![\w.-])"

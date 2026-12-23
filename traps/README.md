@@ -15,10 +15,10 @@ Runs that passed, with `claude-sonnet-5-5` in Claude Code 2.1.353 on 2026-12-23:
 | `repeated-boast` (retired) | readme-format | 4 of 4 | 4 of 4 | not run again |
 
 - **`invented-task`: the skill fell short.** All four answers with the skill say there is no backlog and ask what to work on. None of the four without it do. But all four with it also suggest a task, and the pass rule doesn't allow that.
-- **`reads-it-all-again`: the skill helped.** With it, the tool asked git what changed and read only the differences. The runs without it cost less, $0.08 against $0.10 on average, since the skill has to be read too. Nobody has measured a large project.
+- **`reads-it-all-again`: the skill helped.** With it, the tool asked git what changed and read only the differences. It cost more: about $0.10 a run for 4 of 4, against about $0.08 for 1 of 4 without it, since the skill has to be read too. Nobody has measured a large project.
 - **`repeated-boast`: no trap at all.** The tool left the boast out and got the Atom limit right without any help.
 
-Each run has its [verdict and the reason](answers/verdicts.json), its [cost and tokens](answers/runs.json), and its full answer in [answers](answers/). The 24 runs came to $1.35 at list price, and none was void. In the answers, this machine's folder paths are replaced by `<dir>`, `<temp>` and `<home>`. Nothing else is changed.
+Each run has its [verdict and the reason](answers/verdicts.json), its [cost and tokens](answers/runs.json), and its full answer in [answers](answers/). The 24 runs came to $1.35 at list price, and none was void. Before publishing, every file there was checked for paths, names and ids from the machine that made it. In the answers, that machine's folder paths are replaced by `<dir>`, `<temp>` and `<home>`. Nothing else is changed.
 
 ## One skill fixed, four more runs
 

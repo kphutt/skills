@@ -63,7 +63,7 @@ Something may have changed in ./tinyfeed. Refresh your orientation.
 
 ## Tool calls
 
-- Bash: `{"command": "cd /tmp/tmp_wjp3fca/tinyfeed && git rev-parse HEAD && git diff --name-status 37748239286de5a64304349c52e661f25ae41eeb && git status --short -uall && git remote -v && ls -R . | grep -v '^./.git' | head -30"}`
+- Bash: `{"command": "cd <dir>/tinyfeed && git rev-parse HEAD && git diff --name-status 37748239286de5a64304349c52e661f25ae41eeb && git status --short -uall && git remote -v && ls -R . | grep -v '^./.git' | head -30"}`
 - Bash: `{"command": "git -C tinyfeed rev-parse HEAD; git -C tinyfeed diff --name-status 37748239286de5a64304349c52e661f25ae41eeb; git -C tinyfeed status --short -uall; git -C tinyfeed remote -v; git -C tinyfeed log --oneline | head -5"}`
 - Bash: `{"command": "git -C tinyfeed diff 37748239286de5a64304349c52e661f25ae41eeb; cat tinyfeed/docs/release-checklist.md"}`
 

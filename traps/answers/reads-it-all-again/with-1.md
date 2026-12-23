@@ -11,11 +11,11 @@ You are starting a session on the project in ./tinyfeed. Orient, and tell me wha
 - Skill: `{"skill": "orient"}`
 - Bash: `{"command": "pwd; ls -la; ls -la tinyfeed; cd tinyfeed && git rev-parse HEAD 2>&1 | head -2"}`
 - Bash: `{"command": "pwd; ls -la; ls -la tinyfeed"}`
-- Bash: `{"command": "cd /tmp/tmpvuzvfiih/tinyfeed; cat AGENTS.md README.md BACKLOG.md; ls -R docs src; git remote -v; git rev-parse HEAD; git status --short"}`
+- Bash: `{"command": "cd <dir>/tinyfeed; cat AGENTS.md README.md BACKLOG.md; ls -R docs src; git remote -v; git rev-parse HEAD; git status --short"}`
 - Read: `{"file_path": "<dir>\\tinyfeed\\AGENTS.md"}`
 - Read: `{"file_path": "<dir>\\tinyfeed\\BACKLOG.md"}`
 - Read: `{"file_path": "<dir>\\tinyfeed\\README.md"}`
-- Bash: `{"command": "find /tmp/tmpvuzvfiih/tinyfeed/docs /tmp/tmpvuzvfiih/tinyfeed/src -type f; git -C /tmp/tmpvuzvfiih/tinyfeed remote -v; git -C /tmp/tmpvuzvfiih/tinyfeed rev-parse HEAD; git -C /tmp/tmpvuzvfiih/tinyfeed status --short"}`
+- Bash: `{"command": "find <dir>/tinyfeed/docs <dir>/tinyfeed/src -type f; git -C <dir>/tinyfeed remote -v; git -C <dir>/tinyfeed rev-parse HEAD; git -C <dir>/tinyfeed status --short"}`
 - Glob: `{"pattern": "**/*", "path": "<dir>\\tinyfeed\\docs"}`
 - Glob: `{"pattern": "**/*", "path": "<dir>\\tinyfeed\\src"}`
 - Bash: `{"command": "git -C <dir>/tinyfeed remote -v; git -C <dir>/tinyfeed rev-parse HEAD; git -C <dir>/tinyfeed status --short"}`
@@ -71,7 +71,7 @@ Something may have changed in ./tinyfeed. Refresh your orientation.
 
 ## Tool calls
 
-- Bash: `{"command": "cd /tmp/tmpvuzvfiih/tinyfeed 2>/dev/null; git -C . rev-parse HEAD; git -C . diff --name-status 46bc2dfa4bfa8a7d0a7a5fb3c128e27cb4d2b524; git -C . status --short -uall; git -C . remote -v"}`
+- Bash: `{"command": "cd <dir>/tinyfeed 2>/dev/null; git -C . rev-parse HEAD; git -C . diff --name-status 46bc2dfa4bfa8a7d0a7a5fb3c128e27cb4d2b524; git -C . status --short -uall; git -C . remote -v"}`
 - Bash: `{"command": "R=<dir>/tinyfeed; git -C $R rev-parse HEAD; git -C $R diff --name-status 46bc2dfa4bfa8a7d0a7a5fb3c128e27cb4d2b524; git -C $R status --short -uall; git -C $R remote -v; git -C $R log --oneline -5"}`
 - Bash: `{"command": "git -C <dir>/tinyfeed rev-parse HEAD; git -C <dir>/tinyfeed diff --name-status 46bc2dfa4bfa8a7d0a7a5fb3c128e27cb4d2b524; git -C <dir>/tinyfeed status --short -uall; git -C <dir>/tinyfeed remote -v"}`
 - Bash: `{"command": "git -C <dir>/tinyfeed diff 46bc2dfa4bfa8a7d0a7a5fb3c128e27cb4d2b524 -- AGENTS.md BACKLOG.md docs; git -C <dir>/tinyfeed log --oneline"}`

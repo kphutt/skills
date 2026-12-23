@@ -43,12 +43,14 @@ The last line of the second answer is a fault: with no backlog, the skill should
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 
-Two of the cases were run again on 2026-12-23, with the pass rule written first and every answer kept. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
+On 2026-12-22 an earlier trial made four runs of each case with the skill and four without, with Claude Sonnet. It counted 4 of 4 with the skill on every case, as the table below shows. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded.
 
-- **No backlog:** 0 of 4 passed with the skill and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it are planned.
-- **Refresh:** 4 of 4 passed with the skill and 1 of 4 without.
+On 2026-12-23 two of the cases were run again, with a stricter pass rule written first and every answer kept. They did not repeat all of it. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
 
-Trust those over the table below, an earlier trial on 2026-12-22 with Claude Sonnet. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded. It made four runs of each case with the skill and four without:
+- **No backlog: not repeated.** The earlier trial counted 4 of 4 with the skill and 0 of 4 without. The new runs passed 0 of 4 with it and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it are planned.
+- **Refresh: repeated, by a smaller margin.** The new runs passed 1 of 4 without the skill, at about $0.08 a run, and 4 of 4 with it, at about $0.10 a run. The earlier trial counted 0 of 4 and 4 of 4.
+
+Where the two differ, trust the new runs. The earlier trial:
 
 | Case | Without the skill | With the skill |
 |---|---|---|

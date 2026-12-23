@@ -183,9 +183,9 @@ def test_the_temporary_folder_never_reaches_a_kept_answer(written):
 def test_the_users_other_folders_never_reach_a_kept_answer(monkeypatch):
     monkeypatch.setattr(run.Path, "home", lambda: Path("C:/people/ana"))
     said = "C:/people/ana/Temp/s.xml C:\\people\\ana\\x /c/PEOPLE/ANA C:/people/anabel"
-    said += " C:/people/ana/Temp/ab1"
+    said += " C:/people/ana/Temp/ab1 /tmp/ab1/tinyfeed /tmp/ab12"
     text = run.without_paths(said, "C:/people/ana/Temp/ab1")
-    assert text == "<temp>/s.xml <home>\\x <home> C:/people/anabel <dir>"
+    assert text == "<temp>/s.xml <home>\\x <home> C:/people/anabel <dir> <dir>/tinyfeed /tmp/ab12"
 
 
 @pytest.fixture
@@ -267,6 +267,14 @@ def test_the_fixed_skill_is_installed_for_the_runs_after_its_fix(fake, tmp_path)
     assert ".claude/skills/orient/SKILL.md" in fake[-1]["files"]
     page = run.as_page(trap, trap["again"], 2, turns, tmp_path)
     assert page.startswith("# invented-task, with the skill after its fix, run 2\n")
+
+
+@pytest.mark.parametrize(
+    ("side", "title"), [("without", "without the skill"), ("with", "with the skill")]
+)
+def test_a_kept_page_says_which_side_it_is(side, title):
+    page = run.as_page({"id": "t"}, side, 1, [turn()], Path("/x"))
+    assert page.startswith(f"# t, {title}, run 1\n")
 
 
 def test_a_failed_git_command_stops_the_run(tmp_path):
