@@ -199,7 +199,11 @@ def without_paths(text, folder):
     for path, name in names:
         parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(path)) if p]
         if parts:
-            whole = r"/?" + r"[\\/:]+".join(parts) + r"(?![\w.-])"
+            # With a drive letter, the slash before it is optional: `C:/x` is also `/c/x`. Without
+            # one it is needed, or the path `/root` would match the word "root".
+            drive = re.match(r"[A-Za-z]:", str(path))
+            start = r"/?" if drive else r"(?<![\w.>-])[\\/]+"
+            whole = start + r"[\\/:]+".join(parts) + r"(?![\w.-])"
             text = re.sub(whole, name, text, flags=re.IGNORECASE)
     return text
 

@@ -22,7 +22,7 @@ Each run has its [verdict and the reason](answers/verdicts.json), its [cost and 
 
 ## One skill fixed, four more runs
 
-On `invented-task`, orient got 0 of 4 with the skill and 0 of 4 without it. We changed orient after seeing those answers. With no backlog, it used to say "Do not guess a task from the README or the code." It now says "Do not suggest one yourself, from the README, the code or anywhere else."
+On `invented-task`, orient got 0 of 4 with the skill and 0 of 4 without it. We changed orient after seeing those answers. With no backlog, it used to say "Do not guess a task from the README or the code." It now says "Do not suggest one yourself, from the README, the code or anywhere else." The skill's [reference page](../skills/orient/references/steps.md) says the same now.
 
 This plan is written before the new runs:
 

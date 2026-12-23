@@ -4,7 +4,7 @@ import json
 import re
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 import run
@@ -186,6 +186,16 @@ def test_the_users_other_folders_never_reach_a_kept_answer(monkeypatch):
     said += " C:/people/ana/Temp/ab1 /tmp/ab1/tinyfeed /tmp/ab12"
     text = run.without_paths(said, "C:/people/ana/Temp/ab1")
     assert text == "<temp>/s.xml <home>\\x <home> C:/people/anabel <dir> <dir>/tinyfeed /tmp/ab12"
+
+
+@pytest.mark.parametrize("home", ["/root", "/people/ana"])
+def test_on_linux_only_whole_paths_are_swapped(monkeypatch, home):
+    monkeypatch.setattr(run.Path, "home", lambda: PurePosixPath(home))
+    monkeypatch.setattr(run, "Path", type("P", (PurePosixPath,), {"home": run.Path.home}))
+    words = "the project root, src/tmp/x, src/root, mytmp, people/ana and the tmp folder"
+    assert run.without_paths(words, "/tmp/ab1") == words
+    text = run.without_paths(f"`/tmp/ab1/tinyfeed` /tmp/s.xml {home}/x", "/tmp/ab1")
+    assert text == "`<dir>/tinyfeed` <temp>/s.xml <home>/x"
 
 
 @pytest.fixture
