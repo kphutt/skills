@@ -274,6 +274,7 @@ def test_the_report_shows_declined_findings_and_late_changes(run, capsys):
     run.finish()
     capsys.readouterr()
     assert run.report("A new text!") == 2  # nothing is decided yet
+    assert "round 1: finding A-1 needs an action" in capsys.readouterr().err
     run.decide(
         {
             "A-1": {"action": "declined", "reason": "wrong"},
