@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,14 @@ spec.loader.exec_module(pr)
 
 NOREPLY = "1+someone@users.noreply.github.com"
 HOME = "/home/"  # made-up paths are put together, or the commit gate would refuse this file
+
+
+# Written-out codes that end in a letter or a digit, each straight before a private term.
+CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
+         r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
+# Not a whole code, or the term is only part of a longer word after it.
+NOT_CODES = ["n", "_", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", r"\n_", "%20x"]
 
 
 def git(repo: Path, *args: str) -> None:
@@ -99,6 +108,35 @@ class ReadinessTest(unittest.TestCase):
                                     "--github", "owner/repo", github_clean=True)
         self.assertEqual(code, 1, out)
         self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
+
+    def test_a_term_after_a_written_out_code_is_a_finding(self) -> None:
+        text = "".join(f'print("hi{code}Zanzibar Widgets")\n' for code in CODES)
+        self.commit("notes.md", text)
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
+        [(_, find, _)] = pr.load_words(self.words, self.repo)
+        for line in text.splitlines():
+            with self.subTest(line):
+                self.assertTrue(find.search(line))
+
+    def test_an_ordinary_word_beside_a_code_is_clean(self) -> None:
+        [(_, find, _)] = pr.load_words(self.words, self.repo)
+        for text in [f"{c}Zanzibar Widgets" for c in NOT_CODES] + [
+            f"{c}Zanzibar Widgetsmith" for c in CODES
+        ]:
+            with self.subTest(text):
+                self.assertFalse(find.search(f'print("hi{text}")'))
+
+    def test_a_windows_path_after_a_written_out_code_is_a_finding(self) -> None:
+        find = re.compile(pr.DEFAULT_PATHS[0])
+        for drive in "Cc":
+            path = drive + ":" + chr(92).join(["", "Users", "someone", "notes"])
+            for code in CODES:
+                with self.subTest(code + drive):
+                    self.assertTrue(find.search(f'print("hi{code}{path}")'))
+            for code in NOT_CODES:
+                with self.subTest(code + drive):
+                    self.assertFalse(find.search(f'print("hi{code}{path}")'))
 
     def test_one_missing_input_keeps_exit_2(self) -> None:
         code, out = self.run_script("--words", str(self.words),

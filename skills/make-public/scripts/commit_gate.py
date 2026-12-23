@@ -57,10 +57,17 @@ from pathlib import Path
 ENV = "PUBLIC_READINESS_WORDS"
 UNSET_NOTICE = f"private terms not checked: {ENV} unset"
 NOREPLY = re.compile(r"(?:\d+\+)?[^@+\s]+@users\.noreply\.github\.com|noreply@github\.com", re.I)
+# What may come right before a plain term or a Windows drive letter: no letter, digit or
+# underscore, unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
+# public_readiness.py has the same lines.
+START = (
+    r"(?i:(?<!\w)|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
+)
 # A POSIX home path ends at a separator, a quote, a bracket, a space or the end.
 END = r"(?=[/\s\"'`)>\]]|$)"
 PATHS = [
-    r"(?i)\b[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders, any case
+    rf"(?i)(?=[A-Z]:){START}[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows homes, any case
     r"/Users/[A-Za-z0-9._-]+" + END,  # macOS home folders
     r"/home/(?!runner" + END + r")[A-Za-z0-9._-]+" + END,  # Linux homes, CI runner excluded
 ]
@@ -100,6 +107,13 @@ def git(*args: str) -> tuple[int, str]:
     return code, out.decode("utf-8", "replace")
 
 
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds the plain term in any case, but not inside a longer word."""
+    text = re.escape(term)
+    # The term is looked for first: trying each start before it takes several times as long.
+    return re.compile(rf"(?={text}(?!\w)){START}{text}", re.I)
+
+
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
     """Return the private term patterns, or None when the variable is unset."""
     if ENV not in os.environ:
@@ -135,7 +149,7 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
         elif "#" in term:
             raise GateError(f"{bad} has a # after the term. Put comments on their own line")
         else:
-            pat = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.I)
+            pat = term_pattern(term)
         pats.append(("term", pat))
     if not pats:
         raise GateError(f"the file {ENV} names holds no terms")
