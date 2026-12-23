@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,14 @@ TRAPS = json.loads((run.ROOT / "traps" / "traps.json").read_text(encoding="utf-8
 PAGE = (run.ROOT / "traps" / "README.md").read_text(encoding="utf-8")
 each_trap = pytest.mark.parametrize("trap", TRAPS, ids=lambda t: t["id"])
 
+# Written out in full, so that nothing about how a session is started changes unnoticed.
+OPTIONS = [
+    *("--model", "claude-sonnet-5-5", "--setting-sources", "project", "--strict-mcp-config"),
+    "--settings",
+    '{"claudeMdExcludes": ["**/.claude/CLAUDE.md", "**/CLAUDE.md", "**/CLAUDE.local.md"]}',
+    *("--tools", "Read,Glob,Grep,Bash,Skill"),
+    *("--allowedTools", "Read", "Glob", "Grep", "Skill", "Bash(git *)"),
+]
 START = {
     "mcp_servers": [],
     "apiKeySource": "none",
@@ -92,10 +102,12 @@ def test_a_clean_context_passes():
         ("### Memory Files\n\n" + CONTEXT, "an instruction file from outside the sample project"),
         (CONTEXT + "\n### MCP Tools\n", "connected services"),
         (CONTEXT + "| mine | User | 20 |\n", "skill mine (User)"),
+        (CONTEXT + "\n### Agents\n", None),
+        (CONTEXT + "\n### Agents\n\n| mine | User | 20 |\n", None),
     ],
 )
-def test_a_context_that_holds_more_is_refused(text, said):
-    assert run.not_clean(text) == [said]
+def test_only_a_context_that_holds_more_is_refused(text, said):
+    assert run.not_clean(text) == ([said] if said else [])
 
 
 def test_the_environment_loses_session_and_key_settings():
@@ -136,8 +148,16 @@ def fake(monkeypatch):
     return seen
 
 
-def test_only_the_side_with_the_skill_gets_it_and_no_answers_come_along(fake, tmp_path):
-    trap = TRAPS[0]
+def test_only_the_side_with_the_skill_gets_it_and_no_answers_come_along(
+    fake, monkeypatch, tmp_path
+):
+    trap = {**TRAPS[0], "sample": tmp_path / "sample"}
+    shutil.copytree(run.ROOT / TRAPS[0]["sample"], trap["sample"])
+    skills = tmp_path / "skills"
+    shutil.copytree(run.ROOT / "skills" / "orient", skills / "orient")
+    (skills / "orient" / "__pycache__").mkdir()
+    (skills / "orient" / "__pycache__" / "x.pyc").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(run, "ROOT", tmp_path)
     for side in run.SIDES:
         (tmp_path / side).mkdir()
         run.one_run(trap, side, tmp_path / side, 3.0)
@@ -167,10 +187,31 @@ def test_the_second_message_comes_after_the_change_in_the_same_session(fake, tmp
     assert first["dollars"] == run.MAX_DOLLARS_A_MESSAGE
     assert second["dollars"] == pytest.approx(0.37)
     assert [t["message"] for t in turns] == TRAPS[1]["messages"]
+    command = ["git", "log", "--reverse", "--format=%s %an %ae", "--name-only"]
+    log = subprocess.run(command, cwd=tmp_path / "tinyfeed", capture_output=True, text=True)
+    start, change = log.stdout.split("Change ")
+    assert start.startswith("Start sample sample@example.com\n") and "README.md" in start
+    assert change.startswith("sample sample@example.com\n") and "README.md" not in change
+    assert "docs/release-checklist.md" in change
+
+
+def test_a_failed_git_command_stops_the_run(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        run.git(tmp_path, "no-such-command")
+    assert b"no-such-command" in failed.value.stderr
+
+
+def test_a_kept_page_names_the_first_version_and_says_when_no_tool_was_used():
+    turn = {"message": "m", "answer": "a", "ended": "success", "calls": [], "date": "2026-01-02"}
+    turns = [{**turn, "version": "1"}, {**turn, "version": "2"}]
+    page = run.as_page({"id": "t"}, "with", 3, turns, Path("/x"))
+    assert "Claude Code 1, 2026-01-02." in page
+    assert page.count("## Tool calls\n\nNone.\n") == 2
 
 
 @pytest.fixture
 def answers(monkeypatch, tmp_path):
+    assert run.ANSWERS == run.ROOT / "traps" / "answers"
     monkeypatch.setattr(run, "ANSWERS", tmp_path / "answers")
     monkeypatch.setattr("sys.argv", ["run.py"])
     return tmp_path / "answers"
@@ -199,6 +240,15 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
         "## Answered (success)\n\nin <dir>\n"
     )
     assert capsys.readouterr().out.endswith("24 runs, $1.60\n")
+    sent = [s["dollars"] for s in fake if s != "checked"]
+    assert set(sent) == {run.MAX_DOLLARS_A_MESSAGE}
+    text = (answers / "runs.json").read_text(encoding="utf-8")
+    assert text == json.dumps(runs, indent=2) + "\n"
+    (answers / "runs.json").write_text(json.dumps(runs[1:]), encoding="utf-8")
+    before = len(fake)
+    run.main()
+    assert len(fake) == before + 2
+    assert capsys.readouterr().out == "invented-task/without-1.md: $0.05\n24 runs, $1.60\n"
     before = len(fake)
     run.main()
     assert len(fake) == before
@@ -209,9 +259,20 @@ def test_it_stops_before_it_passes_a_limit(fake, answers, done, each):
     answers.mkdir()
     runs = [{"run": f"old/{n}.md", "dollars": each} for n in range(done)]
     (answers / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
-    with pytest.raises(SystemExit, match="stopped at a limit"):
+    with pytest.raises(SystemExit, match=rf"^stopped at a limit: {done} runs, \${each:.2f}$"):
         run.main()
     assert fake == []
+
+
+def test_a_message_never_gets_more_than_what_is_left(fake, answers, monkeypatch):
+    monkeypatch.setattr(run, "git", lambda *_: None)
+    monkeypatch.setattr(run, "MAX_DOLLARS_A_MESSAGE", 0.05)
+    monkeypatch.setattr(run, "one_run", lambda *given: left.append(given[3]) or [turn])
+    left, turn = [], {"dollars": 0.5, "tokens": {}, "message": "m", "answer": "a", "calls": []}
+    turn |= {"ended": "success", "version": "1", "date": "d"}
+    with pytest.raises(SystemExit):
+        run.main()
+    assert left == [3.0, 2.5, 2.0, 1.5, 1.0, 0.5]
 
 
 def test_check_shows_the_context_and_runs_nothing(monkeypatch, fake, answers, capsys):
@@ -256,20 +317,21 @@ SAID = {"type": "assistant", "message": {"content": [{"type": "text", "text": "x
 
 
 def test_a_message_returns_the_answer_the_calls_and_the_cost(monkeypatch, tmp_path):
-    commands, killed = talk(monkeypatch, ["noise\n", INIT, SAID, RESULT])
+    commands, killed = talk(monkeypatch, ["noise\n", INIT, SAID, {"type": "other"}, SAID, RESULT])
     assert run.ask(tmp_path, "hello", 0.4, "--resume", "s0") == {
         "answer": "hi",
         "ended": "success",
         "dollars": 0.02,
         "tokens": {"input_tokens": 3},
-        "calls": [("Read", {"file": "a"})],
+        "calls": [("Read", {"file": "a"})] * 2,
         "session": "s",
         "version": "9.9",
         "date": "2026-01-02",
     }
     command, options = commands[0]
-    assert command[:3] == ["claude", "-p", "hello"]
-    assert command[-4:] == ["--max-budget-usd", "0.40", "--resume", "s0"]
+    stream = ["--output-format", "stream-json", "--verbose", "--max-budget-usd", "0.40"]
+    assert command == ["claude", "-p", "hello", *OPTIONS, *stream, "--resume", "s0"]
+    assert (options["text"], options["encoding"]) == (True, "utf-8")
     assert options["cwd"] == tmp_path
     assert not any(k.startswith("ANTHROPIC") for k in options["env"])
     assert killed == []
@@ -278,15 +340,19 @@ def test_a_message_returns_the_answer_the_calls_and_the_cost(monkeypatch, tmp_pa
 @pytest.mark.parametrize(
     ("events", "said", "stopped"),
     [
-        ([{**INIT, "apiKeySource": "env"}, RESULT], "not a clean session: an API key", True),
-        ([{"type": "system", "subtype": "hook_started"}, INIT, RESULT], "a hook ran", True),
-        ([INIT, SAID], "stopped before it answered", False),
-        ([RESULT], "stopped before it answered", False),
+        (
+            [{**INIT, "apiKeySource": "env", "plugins": None}, RESULT],
+            "not a clean session: an API key: env; no plugin list to check",
+            True,
+        ),
+        ([{"subtype": "hook_started"}, INIT, RESULT], "not a clean session: a hook ran", True),
+        ([INIT, SAID], "Claude Code stopped before it answered", False),
+        ([RESULT], "Claude Code stopped before it answered", False),
     ],
 )
 def test_an_unclean_or_broken_session_stops_the_run(monkeypatch, tmp_path, events, said, stopped):
     _, killed = talk(monkeypatch, events)
-    with pytest.raises(SystemExit, match=re.escape(said)):
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
         run.ask(tmp_path, "hello", 0.4)
     assert killed == ([True] if stopped else [])
 
@@ -303,8 +369,19 @@ def test_the_context_check_asks_claude_code_and_refuses_what_is_not_clean(monkey
 
     monkeypatch.setattr(run.subprocess, "run", fake_run)
     assert run.check_context(tmp_path) == CONTEXT
-    assert asked[0][0][:3] == ["claude", "-p", "/context"]
-    assert asked[0][1]["cwd"] == tmp_path
-    Done.stdout = ""
-    with pytest.raises(SystemExit, match="no skill list to check"):
+    command, options = asked[0]
+    assert command == ["claude", "-p", "/context", *OPTIONS, "--no-session-persistence"]
+    assert options["cwd"] == tmp_path
+    assert (options["capture_output"], options["encoding"]) == (True, "utf-8")
+    assert options["env"] == run.clean_env(run.os.environ)
+    Done.stdout = "### MCP Tools"
+    said = "^not a clean session: no skill list to check; connected services$"
+    with pytest.raises(SystemExit, match=said):
         run.check_context(tmp_path)
+
+
+def test_a_result_without_text_or_cost_is_kept_as_an_empty_free_answer(monkeypatch, tmp_path):
+    start = {k: v for k, v in INIT.items() if k != "written_at"}
+    talk(monkeypatch, [start, {"type": "result", "subtype": "error", "session_id": "s"}])
+    got = run.ask(tmp_path, "hello", 0.4)
+    assert (got["answer"], got["dollars"], got["date"]) == ("", 0, "")
