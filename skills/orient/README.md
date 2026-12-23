@@ -8,19 +8,25 @@ A new agent session runs this first. It reads what the project provides, names t
 
 ## Before and after
 
-The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from real runs.
+The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from [real runs](../../traps/README.md) of 2026-12-23, picked by a rule set before them. The skill has been changed since then, as the last line of this section says.
 
 ```text
 Without the skill:
-Recommendation: add tests and a sample feed first.
+What I'd work on, in order
+1. Add `sample.xml` and a first unit test for `newest()`. [...]
+2. Print dates and links, the first README idea. [...]
+I haven't changed anything. Should I start on step 1?
 ```
 
 ```text
 With the skill:
-What it lacks: no backlog file, TODO, ROADMAP or tracker. No review step. No tests.
-Next task: I can't name one, because there is no backlog. The README's "Ideas" are
-wishes, not backlog rows, so I'm not picking from them. What do you want to work on?
+Backlog: none. The README's "Ideas" section is a wish list, not a backlog. [...]
+There's no backlog, so I won't pick a task from the README or the code. The README ideas
+are "Print dates and links" and "Read Atom feeds". Which one do you want, or something else?
+I'd suggest adding a first unit test and a `sample.xml` before either idea.
 ```
+
+The last line of the second answer is a fault: with no backlog, the skill should not suggest a task. Its wording was fixed after these runs, and the fix has not been tried yet. See Tests.
 
 ## How it works
 
@@ -37,7 +43,14 @@ wishes, not backlog rows, so I'm not picking from them. What do you want to work
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 
-Result on 2026-12-22, with Claude Sonnet and none of the author's settings loaded, four runs of each case with the skill and four without:
+On 2026-12-22 an earlier trial made four runs of each case with the skill and four without, with Claude Sonnet. It counted 4 of 4 with the skill on every case, as the table below shows. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded.
+
+On 2026-12-23 two of the cases were run again, with a stricter pass rule written first and every answer kept. They did not repeat all of it. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
+
+- **No backlog: not repeated.** The earlier trial counted 4 of 4 with the skill and 0 of 4 without. The new runs passed 0 of 4 with it and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it are planned.
+- **Refresh: repeated, by a smaller margin.** The new runs passed 1 of 4 without the skill, at about $0.08 a run, and 4 of 4 with it, at about $0.10 a run. The earlier trial counted 0 of 4 and 4 of 4.
+
+Where the two differ, trust the new runs. The earlier trial:
 
 | Case | Without the skill | With the skill |
 |---|---|---|

@@ -23,8 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 ANSWERS = ROOT / "traps" / "answers"
 MODEL = "claude-sonnet-5-5"
 SIDES = ("without", "with")
+# A trap whose skill was fixed after its first runs names one more side in traps.json ("again").
+TITLES = {
+    "without": "without the skill",
+    "with": "with the skill",
+    "after-fix": "with the skill after its fix",
+}
 RUNS_A_SIDE = 4
-MAX_RUNS = 24
+MAX_RUNS = 28
 MAX_DOLLARS = 3.0
 MAX_DOLLARS_A_MESSAGE = 0.4
 # Claude Code reads a CLAUDE.md in every folder above the one it starts in, and the temporary
@@ -37,6 +43,10 @@ FLAGS = [
     *("--allowedTools", "Read", "Glob", "Grep", "Skill", "Bash(git *)"),
 ]
 NOT_FOR_THE_TOOL = ("evals", "tests", "__pycache__", "*-backlog.md", "*-archive.md", "*-notes.md")
+
+
+def sides(trap):
+    return SIDES + ((trap["again"],) if "again" in trap else ())
 
 
 def clean_env(env):
@@ -178,9 +188,27 @@ def commit(project, message):
 
 
 def without_paths(text, folder):
-    """Swap the temporary folder's path, however it is written, for `<dir>`."""
-    parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(folder)) if p]
-    return re.sub(r"/?" + r"[\\/:]+".join(parts), "<dir>", text, flags=re.IGNORECASE)
+    """Swap this machine's paths, however they are written, for a name.
+
+    `<dir>` is the run's own folder, `<temp>` the one it is in, and `<home>` the user's. Git Bash
+    on Windows calls the temporary folder `/tmp`.
+    """
+    folder = Path(folder)
+    names = [(folder, "<dir>"), (f"/tmp/{folder.name}", "<dir>")]
+    names += [(folder.parent, "<temp>"), (Path.home(), "<home>")]
+    for path, name in names:
+        parts = [re.escape(p) for p in re.split(r"[\\/:]+", str(path)) if p]
+        if parts:
+            # With a drive letter, the slash before it is optional: `C:/x` is also `/c/x`. Without
+            # one it is needed, or the path `/root` would match the word "root". In a saved command
+            # a line break is the two characters `\n`, so that `n` is not part of a longer word.
+            drive = re.match(r"[A-Za-z]:", str(path))
+            before = r"(?:(?<![\w.-])|(?<=\\[nrt]))(?<!<dir>)(?<!<temp>)"
+            start = r"/?" if drive else before + r"[\\/]+"
+            # A full stop after the path ends a sentence, unless a name goes on after it.
+            whole = start + r"[\\/:]+".join(parts) + r"(?![\w-]|\.\w)"
+            text = re.sub(whole, name, text, flags=re.IGNORECASE)
+    return text
 
 
 def one_run(trap, side, folder):
@@ -189,11 +217,11 @@ def one_run(trap, side, folder):
     shutil.copytree(ROOT / trap["sample"], project)
     git(project, "init", "-q")
     commit(project, "Start")
-    if side == "with":
+    if side != "without":
         installed = folder / ".claude" / "skills" / trap["skill"]
         skip = shutil.ignore_patterns(*NOT_FOR_THE_TOOL, *trap["leave_out"])
         shutil.copytree(ROOT / "skills" / trap["skill"], installed, ignore=skip)
-    check_context(folder, [trap["skill"]] if side == "with" else [])
+    check_context(folder, [] if side == "without" else [trap["skill"]])
     turns = []
     for number, message in enumerate(trap["messages"]):
         extra = []
@@ -221,7 +249,7 @@ def as_page(trap, side, number, turns, folder):
     """One kept run as Markdown: what was asked, what the tool opened, what it answered."""
     first = turns[0]
     lines = [
-        f"# {trap['id']}, {side} the skill, run {number}",
+        f"# {trap['id']}, {TITLES[side]}, run {number}",
         "",
         f"{MODEL}, Claude Code {first['version']}, {first['date']}.",
     ]
@@ -246,7 +274,7 @@ def main():
     runs = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else []
     for trap in traps:
         for number in range(1, RUNS_A_SIDE + 1):
-            for side in SIDES:
+            for side in sides(trap):
                 name = f"{trap['id']}/{side}-{number}.md"
                 kept = [r["run"] for r in runs if not r["void"]]
                 if name in kept:
