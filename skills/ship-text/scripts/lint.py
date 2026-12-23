@@ -13,8 +13,9 @@ rule has to tell them apart.
 
 Vale skips some text on its own, and reports nothing for it. Where that text is prose a reader
 would see, this file refuses the input: a Vale control comment, a tag such as `<pre>` or `<style>`,
-a comment or tag that never ends, `$$` math that never ends. What is left unread is code, and text
-a page doesn't show as prose: whole HTML comments, link titles, `$$` math and footnotes nothing
+a comment or tag that never ends, `$$` math that never ends. A few layouts still hide prose with
+no warning: see "Known limits" in `vale/README.md`. The rest of what is left unread is code, and
+text a page doesn't show as prose: whole HTML comments, link titles, `$$` math and footnotes nothing
 points to. A few rules read those too, but not the math. Math between single dollar signs is read
 as prose, because `"$HOME" and "$PATH"` looks the same. A commit message's lines that start with one
 `#`, or with what git's `core.commentChar` says, count as git's notes.
