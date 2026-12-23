@@ -920,6 +920,39 @@ def test_every_notes_file_is_read_against_every_archive(tmp_path):
     assert (code, findings(out)) == (1, ["decision lines read: 2", want])
 
 
+def test_rows_of_every_backlog_are_known(tmp_path):
+    repo = repo_with_notes(tmp_path, decision("when RR-1 or RR-2 merges."))
+    head = "## Ready to build\n\n" + HEAD
+    board = backlog("RR", "RR-3").replace(head, head + open_row("RR", 2), 1)
+    (repo / "r-backlog.md").write_text(board, encoding="utf-8")
+    row = '| <a id="rr-1"></a>RR-1 | 2026-11-02 | Item | It works. | x |\n'
+    (repo / "r-archive.md").write_text(ARCHIVE + row, encoding="utf-8")
+    _, out = run("r", repo, "--due")
+    want = f"{NOTES} line 4: Revisit has come due: RR-1 is in the archive"
+    assert findings(out) == ["decision lines read: 1", want]
+
+
+def test_a_closed_trigger_does_not_hide_the_next_one(tmp_path):
+    text = decision("closed, it worked. Revisit: when ON-1 merges.")
+    want = f"{NOTES} line 4: Revisit has come due: ON-1 is in the archive"
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+def test_a_bad_byte_does_not_stop_the_read(tmp_path):
+    repo = repo_with_notes(tmp_path, "")
+    text = decision("when ON-1 merges.").encode() + b"\xff\n"
+    (repo / NOTES).write_bytes(text)
+    _, out = run("r", repo, "--due")
+    want = f"{NOTES} line 1: Revisit has come due: ON-1 is in the archive"
+    assert findings(out) == ["decision lines read: 1", want]
+
+
+def test_the_date_can_stand_before_the_root(tmp_path):
+    repo = repo_with_notes(tmp_path, decision("on 2026-12-22."))
+    code, out = run("r", "--today", "2026-12-21", repo, "--due")
+    assert (code, findings(out)) == (0, ["decision lines read: 1"])
+
+
 def test_today_is_the_real_date_without_the_option(tmp_path):
     repo = repo_with_notes(tmp_path, decision("on 2026-01-01.") + decision("on 9999-01-01."))
     code, out = run("r", repo, "--due")
