@@ -29,20 +29,22 @@ folder, on each registered backlog's folder with that row's project and prefix. 
 
 With `--merged`, the script also flags a done row that is still open. It reads the commits of the
 branch checked out in `[root]` from git, following only the first parent of a merge. In each one,
-the last line that starts with `Closes:`, in any letter case, is its trailer. A trailer that starts
-with `none` closes nothing. In any other, each row ID counts, whatever stands between them. An ID
-that is still a row in a registered backlog is a finding, which names the ID and the merged PR. The
-PR number comes from the subject, `... (#40)` or `Merge pull request #40`; without one, the commit
-hash is shown. Whole IDs match, so `BL-1` never matches `BL-16`.
+the last line that starts with `Closes:`, in any letter case, is its trailer, along with any
+indented lines right under it. A trailer that starts with `none` closes nothing. In any other, each
+row ID counts, whatever stands between them. An ID that is still a row in a registered backlog is a
+finding, which names the ID and the merged PR. The PR number comes from the subject, `... (#40)` or
+`Merge pull request #40`; without one, the commit hash is shown. Whole IDs match, so `BL-1` never
+matches `BL-16`.
 
 A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
 not a finding. In In progress the highest `#N` in a row is taken for the PR it waits for, so that PR
 still counts. The script can't tell a PR from an issue, so a higher issue number in such a row hides
 a merged PR it names.
 
-The script prints how many commits it read and how many had a trailer. It also prints each trailer
-that names neither an ID nor `none`. That one is not a finding, because a commit on the main branch
-can't be corrected, so the check could never pass again. If git can't run or fails, or the clone is
+The script prints how many commits it read and how many had a trailer. It also prints a note for
+each trailer that names neither an ID nor `none`, and for each ID that only an earlier `Closes:`
+line names. A note is not a finding, because a commit on the main branch can't be corrected, so the
+check could never pass again. If git can't run or fails, or the clone is
 shallow, that is a finding. Between a merge and the next sync a merged row is rightly still open, so
 run this in the backlog step, on a fresh main branch, not in CI.
 
@@ -76,7 +78,9 @@ SKIP_DIRS = {".git"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
 USAGE = "usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]"
 ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
-CLOSES = re.compile(r"^closes:(.*)$", re.MULTILINE | re.IGNORECASE)
+# Like git, takes a following line that starts with a space or a tab as part of the same trailer.
+CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
+CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
 SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
 
@@ -228,12 +232,15 @@ def closed_but_open(
         if not found:
             continue
         trailers += 1
-        trailer = found[-1].strip()
-        if re.match(r"none\b", trailer, re.IGNORECASE):
-            continue
-        ids = dict.fromkeys(ROW_ID.findall(trailer))
-        if not ids:
-            unread.append(f"note: the Closes: line of {by} names no row ID: {trailer!r}")
+        *earlier, ids = [
+            [] if CLOSES_NONE.match(line) else list(dict.fromkeys(ROW_ID.findall(line)))
+            for line in found
+        ]
+        dropped = [i for line in earlier for i in line if i not in ids]
+        if dropped:
+            unread.append(f"note: an earlier Closes: line of {by} was not read: {dropped}")
+        if not ids and not CLOSES_NONE.match(found[-1]):
+            unread.append(f"note: the Closes: line of {by} names no row ID: {found[-1].strip()!r}")
         for row_id in ids:
             path, named = rows.get(row_id, ("", {number}))
             if number not in named:

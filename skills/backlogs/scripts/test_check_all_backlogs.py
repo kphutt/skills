@@ -601,7 +601,6 @@ def test_every_row_id_in_the_last_trailer_counts_once(tmp_path, trailer):
     [
         "Closes: none, follow-up to the review, ON-1, and docs",
         "Closes: None. ON-1 was not this",
-        "Closes: ON-1\nCloses: none, replaced",
         "Closes: ON-16, XON-1, a-ON-1, ON-1-b",
         "It mentions Closes: ON-1 in a line",
         "Closes ON-1",
@@ -609,6 +608,34 @@ def test_every_row_id_in_the_last_trailer_counts_once(tmp_path, trailer):
 )
 def test_text_that_closes_nothing_here(tmp_path, text):
     repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
+@pytest.mark.parametrize("last", ["Closes: ON-2", "Closes: none, replaced"])
+def test_an_id_on_an_earlier_closes_line_is_printed_but_does_not_fail(tmp_path, last):
+    text = f"Closes: none, not ON-3\nCloses: ON-1, ON-2\nA line.\n{last}"
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert code == 0, out
+    dropped = ["ON-1"] if last.endswith("ON-2") else ["ON-1", "ON-2"]
+    assert findings(out)[1:] == [f"note: an earlier Closes: line of PR #40 was not read: {dropped}"]
+
+
+def test_an_id_two_closes_lines_name_is_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1\nCloses: ON-1")
+    _, out = run("r", repo, "--merged")
+    assert findings(out)[1:] == [f"PR #40 {OPEN}"]
+
+
+def test_a_trailer_goes_on_in_the_indented_lines_under_it(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-2,\n  ON-3,\n\tON-1")
+    _, out = run("r", repo, "--merged")
+    assert findings(out)[1:] == [f"PR #40 {OPEN}"]
+
+
+def test_a_trailer_stops_at_a_line_that_is_not_indented(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-2\nON-1 is next\n \n ON-1")
     code, out = run("r", repo, "--merged")
     assert (code, len(findings(out))) == (0, 1), out
 
