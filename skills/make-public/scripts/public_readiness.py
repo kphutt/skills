@@ -111,7 +111,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
-            hide = find
+            hide = re.compile(term[3:], re.I)  # some output is in lower case
         elif "#" in term:
             stop(f"{bad} has a # after the term. Put comments on their own line")
         else:
@@ -168,7 +168,7 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
 def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, dict]:
     # One pass over every commit's message and patch, on every ref.
     code, out = run(
-        ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=@@commit %h%n%B"],
+        ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=%x00%h%n%B"],
         repo,
     )
     if code != 0:
@@ -177,8 +177,8 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
         return 0, {}  # no commits yet; otherwise the first line starts a commit
     found: dict = {}
     for line in split_lines(out):
-        if line.startswith("@@commit "):
-            commit, path, label = line.removeprefix("@@commit "), "message", "message"
+        if line.startswith("\0"):  # git allows no NUL in a message
+            commit, path, label = line[1:], "message", "message"
             continue
         if line.startswith("+++ b/"):
             path = line[6:]

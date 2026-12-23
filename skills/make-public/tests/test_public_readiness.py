@@ -145,6 +145,27 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(f"  email: {withheld} at ", out)
         self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
 
+    def test_a_regex_term_is_hidden_in_any_case(self) -> None:
+        self.words.write_text("re:zanzibar\n", encoding="utf-8")
+        git(self.repo, "config", "user.email", "someone@ZANZIBAR.example")
+        self.commit("notes.md", f"{HOME}ZANZIBAR/x\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("  email: a match (withheld", out)
+        self.assertIn("  path: a match (withheld", out)
+        self.assertNotIn("zanzibar", out.lower())
+
+    def test_a_message_line_cannot_pass_for_the_start_of_a_commit(self) -> None:
+        commit = self.commit("notes.md", "x\n", f"y\n\n@@commit Zanzibar\n{HOME}someone/x")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"' at {commit} message\n", out)
+        self.assertNotIn("Zanzibar", out)
+
+    def test_a_term_on_such_a_message_line_is_found(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        commit = self.commit("notes.md", "x\n", "y\n\n@@commit Zanzibar")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"the term on line 1 of the --words file at {commit} message\n", out)
+
     def test_a_finding_with_no_term_beside_it_is_shown(self) -> None:
         git(self.repo, "config", "user.email", "someone@example.com")
         commit = self.commit("notes.md", f"see {HOME}someone/x\n")
