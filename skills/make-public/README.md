@@ -230,7 +230,7 @@ Review comments, replies and PR text that a contributor can act on.
 
 - Needs: none.
 - Adds: A link to [comments](../comments/README.md) from CONTRIBUTING if the repo has one, or from the README if not.
-- Check: The next review comment follows the norms (one way to check: the `ship-text` skill).
+- Check: The next review comment follows the norms (one way to check: a prose linter, then a model that did not write the draft).
 - When to use it: Anyone but the maintainer reviews or replies in the repo.
 
 ### First reply within 48 hours
