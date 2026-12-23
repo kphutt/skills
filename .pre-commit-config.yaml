@@ -1,11 +1,10 @@
 # This repo's checks. Set up once per clone, with pre-commit 3.2 or later:
 #   pre-commit install
-# That installs the pre-commit, pre-merge-commit, commit-msg and pre-push hooks
-# listed below.
+# That installs the pre-commit, pre-merge-commit and commit-msg hooks listed below.
 #
-# Run the file checks by hand with:
+# Run the file checks, then the test suites, by hand with:
 #   pre-commit run --all-files
-#   pre-commit run --all-files --hook-stage pre-push
+#   pre-commit run --all-files --hook-stage manual
 # A CI job runs the same entries, except the commit gate: it checks the staged
 # change and the commit being made, so it has nothing to check in CI, and a
 # pushed range needs its own mode first.
@@ -14,15 +13,18 @@
 # rebase, cherry-pick, git am), and annotated tags, whose message and tagger
 # are never checked.
 #
-# Commits stay fast. The test suites (about 75 seconds together) run at
-# pre-push, and only when their kit or this file changed.
+# Commits and pushes stay fast. The test suites and the skill checklist take
+# minutes, so they are in the manual stage: no git command starts them. CI runs
+# them on every pull request, on Linux and on Windows, and the required check
+# passes only when both do. A check that takes seconds belongs in the
+# pre-commit stage instead.
 #
 # The commit gate checks for private local paths and personal addresses on
 # every machine. To check the maintainer's private terms as well, point
 # PUBLIC_READINESS_WORDS at that file, kept outside the repo. While the variable
 # is unset the gate says "private terms not checked" and runs everything else.
 minimum_pre_commit_version: "3.2.0"
-default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg, pre-push]
+default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
 default_stages: [pre-commit]
 repos:
   - repo: https://github.com/gitleaks/gitleaks
@@ -81,7 +83,7 @@ repos:
         language: python
         pass_filenames: false
         files: ^(skills/make-public/|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
       - id: backlogs-tests
         name: backlogs tests
         # test_check_backlog.py is not run here: test_kit_layout.py copies it and the script into
@@ -101,7 +103,7 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(skills/backlogs/|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
       - id: mutation-tests
         name: mutation command tests
         entry: python -m pytest -q scripts/mutation
@@ -119,7 +121,7 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(scripts/mutation/|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
       - id: risk-tier-tests
         name: risk tier tests
         entry: python -m pytest -q scripts/risk_tier
@@ -137,7 +139,7 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(scripts/risk_tier/|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
       - id: skill-version-tests
         name: one version per skill
         entry: python -m pytest -q scripts/skill_version
@@ -164,7 +166,7 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(skills/|scripts/skill_version/|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
       - id: skill-checklist
         name: the checklist each opted-in skill must pass
         entry: python scripts/skill_version/check_skill.py skills
@@ -185,6 +187,6 @@ repos:
           - typing-extensions==4.16.0
         pass_filenames: false
         files: ^(skills/|scripts/skill_version/|LICENSE$|\.pre-commit-config\.yaml$)
-        stages: [pre-push]
+        stages: [manual]
         # Shows the names of the folders that have not opted in when the check passes too.
         verbose: true

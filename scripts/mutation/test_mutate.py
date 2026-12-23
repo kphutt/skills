@@ -782,7 +782,9 @@ def test_run_passes_when_a_test_killed_every_mutant(h, capsys, monkeypatch):
     assert seen["own"].name == "own"
     assert seen["own"].parent.name.startswith("mutate-")
     assert seen["empty"] == ""
-    assert Path(seen["tree"].as_posix()).as_posix() in seen["worktrees"].replace("\\", "/")
+    # git prints the full path, where Windows may have given the temp folder's short name
+    tree = Path(os.path.realpath(seen["tree"])).as_posix()
+    assert tree in seen["worktrees"].replace("\\", "/")
     ns = seen["ns"]
     own = seen["own"]
     assert ns["config_file"] == (own / "empty.toml").as_posix()
