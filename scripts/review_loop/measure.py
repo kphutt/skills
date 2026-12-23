@@ -79,9 +79,10 @@ def load_cache(path: Path) -> dict:
 def fetch(repo: str, since: str, last: int | None, fresh: bool = False) -> list[dict]:
     """The PRs to measure, with their reviews, comments and inline comments.
 
-    They are the PRs of every change that started in the window, or of the newest `last` of those
-    that finished. No other PR is read, and one that has not changed since it was kept is not
-    read again.
+    Without `last`, they are the PRs of every change that started in the window. With it, they are
+    those of the newest `last` changes that finished, and of any newer one that merged with no
+    review, so the report can count it. Finding them may also read newer changes that did not
+    finish. A PR that has not changed since it was kept is not read again.
     """
     path = CACHE / (repo.replace("/", "__") + ".json")
     kept = {} if fresh else load_cache(path)
