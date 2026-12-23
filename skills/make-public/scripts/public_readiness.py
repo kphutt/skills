@@ -128,12 +128,16 @@ class Patterns:
         self.shown += [("id", re.compile(p)) for p in args.id_pattern]
         self.words = load_words(Path(args.words), repo) if args.words else []
 
-    def private(self, text: str) -> bool:
-        return any(hide.search(text) for _, _, hide in self.words)
+    def private(self, *texts: str) -> bool:
+        # Both patterns: ignoring case makes a negated part of a regex match less.
+        return any(
+            find.search(text) or hide.search(text) for _, find, hide in self.words for text in texts
+        )
 
 
 def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
-    for line in split_lines(text):
+    # GitHub text can hold "\r\n", and a "$" in a pattern does not match before the "\r".
+    for line in split_lines(text.replace("\r\n", "\n")):
         for number, find, _ in pats.words:
             if find.search(line):
                 found.setdefault(("word", number), []).append((where, ""))
@@ -141,11 +145,12 @@ def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
             m = pat.search(line)
             if not m:
                 continue
-            if pats.private(line):
+            # Check what is printed too: a term with "^" or "$" can match only the cut text.
+            match, snippet = m.group(0).lower(), line.strip()[:SNIPPET]
+            if pats.private(line, match, snippet):
                 found.setdefault((kind, WITHHELD), []).append((where, ""))
             else:
-                key = (kind, m.group(0).lower())
-                found.setdefault(key, []).append((where, line.strip()[:SNIPPET]))
+                found.setdefault((kind, match), []).append((where, snippet))
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
@@ -180,7 +185,7 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
             commit, path, label = line[1:], "message", "message"
             continue
         if line.startswith("+++ b/"):
-            path = line[6:]
+            path = line[6:].removesuffix("\t")  # git ends a name that holds a space with a tab
             label = "a file (name withheld)" if pats.private(path) else path
             continue
         if line.startswith(("---", "+++", "diff --git", "index ", "@@ ")):
