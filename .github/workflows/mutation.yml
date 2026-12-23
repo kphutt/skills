@@ -1,0 +1,73 @@
+name: mutation
+
+# Runs the repo's mutation command, scripts/mutation/mutate.py, on GitHub's runner, so a run
+# doesn't wait for a contributor's machine. Start it by hand on a branch whose changes are all
+# pushed:
+#
+#     gh workflow run mutation.yml --ref <branch> -f file=scripts/risk_tier/tiers.py
+#
+# It mutates only the lines the branch changed since it left main. The run fails when a mutant
+# survives, when nothing was mutated, and when the tests fail with no mutant, because mutate.py
+# exits 1 on each. It is not a required check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Changed Python file to mutate, from the repo's root"
+        required: true
+        type: string
+      tests:
+        description: "Its test folder or file, when that isn't the file's own folder"
+        required: false
+        type: string
+
+# Read only. The job runs the branch's code, so it gets no secret and no write access.
+permissions:
+  contents: read
+
+concurrency:
+  # A repeat for the same file on the same branch cancels the older run.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.file }}
+  cancel-in-progress: true
+
+jobs:
+  mutate:
+    runs-on: ubuntu-24.04
+    # Longer than mutate.py's own limit of 60 minutes, so mutate.py stops first and prints its
+    # counts so far.
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, because mutate.py compares the branch with origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install uv (pinned, with hashes)
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/ci-requirements.txt
+
+      # The skill-version-tests hook pins every outside package the repo's Python tests import,
+      # and pytest. Reading its list here keeps one copy of those pins.
+      - name: Install the tests' packages from the pre-commit config
+        run: |
+          python - > "$RUNNER_TEMP/packages.txt" <<'PY'
+          import yaml
+          with open(".pre-commit-config.yaml", encoding="utf-8") as file:
+              repos = yaml.safe_load(file)["repos"]
+          hooks = {hook["id"]: hook for repo in repos for hook in repo["hooks"]}
+          print("\n".join(hooks["skill-version-tests"]["additional_dependencies"]))
+          PY
+          uv venv --python 3.13 "$RUNNER_TEMP/tests"
+          uv pip install --python "$RUNNER_TEMP/tests/bin/python" --only-binary :all: -r "$RUNNER_TEMP/packages.txt"
+
+      - name: Mutate the changed lines
+        env:
+          FILE: ${{ inputs.file }}
+          TESTS: ${{ inputs.tests }}
+        run: python scripts/mutation/mutate.py --python "$RUNNER_TEMP/tests/bin/python" --tests "$TESTS" -- "$FILE"

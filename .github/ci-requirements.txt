@@ -1,5 +1,5 @@
 # The pre-commit install for .github/workflows/ci.yml, and uv, which the mutation
-# command's tests run. Every package is pinned with
+# command and its tests run. .github/workflows/mutation.yml installs it too. Every package is pinned with
 # its hashes and wheels only. The config asks for pre-commit 3.2.0 or later.
 # Regenerate with uv, taking only releases at least seven days old:
 #   uv pip compile <file holding pre-commit==X.Y.Z and uv> --generate-hashes --only-binary :all:
