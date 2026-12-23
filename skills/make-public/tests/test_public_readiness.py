@@ -698,6 +698,52 @@ class ReadinessTest(unittest.TestCase):
             _, out = self.run_script("--words", str(self.words))
         self.assertIn(f"[{COMMITS}] NOT CHECKED: the check could not run\n", out)
 
+    def put(self, content: bytes | str | None) -> None:
+        """Stage f as these bytes, as a submodule at this commit ID, or as no file."""
+        git(self.repo, "rm", "-q", "--cached", "--ignore-unmatch", "f")
+        if (self.repo / "f").is_dir():  # git makes an empty folder for a submodule
+            (self.repo / "f").rmdir()
+        if isinstance(content, str):
+            git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{content},f")
+        elif content is not None:
+            (self.repo / "f").write_bytes(content)
+            git(self.repo, "add", "f")
+
+    def test_a_deleted_file_or_a_submodule_does_not_stop_the_scan(self) -> None:
+        sub, sub2, sub3 = ("1" * 40, "2" * 40, "3" * 40)
+        term = b"\0Zanzibar Widgets\n"
+        for start, side, main, result in (
+            (b"\0a", b"\0b", b"\0c", None),
+            ("\ufeffa".encode("utf-16-le"), "\ufeffb".encode("utf-16-le"),
+             "\ufeffc".encode("utf-16-le"), None),
+            (b"\0a", b"\0b", b"\0c", sub),
+            (b"\0a", b"b\n", b"c\n", sub),
+            (b"\0a", sub, b"\0c", term),
+            (b"\0a", b"\0b", sub, term),
+            (sub, sub2, sub3, term),
+            (sub, term, sub3, sub2),
+            (None, None, None, term),
+        ):
+            with self.subTest(start=start, side=side, main=main, result=result):
+                self.put(start)
+                git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+                git(self.repo, "checkout", "-q", "-b", "side")
+                self.put(side)
+                git(self.repo, "commit", "-q", "--allow-empty", "-m", "side")
+                added = self.short("HEAD")
+                git(self.repo, "checkout", "-q", "-f", "-")
+                self.put(main)
+                git(self.repo, "commit", "-q", "--allow-empty", "-m", "main")
+                git(self.repo, "merge", "-q", "--no-commit", "--no-ff", "-s", "ours", "side")
+                self.put(result)
+                git(self.repo, "commit", "-q", "-m", "merge")
+                want = self.short("HEAD") if result == term else added if side == term else None
+                _, out = self.run_script("--words", str(self.words))
+                git(self.repo, "reset", "-q", "HEAD~3")
+                (self.repo / "f").unlink(missing_ok=True)
+                git(self.repo, "branch", "-D", "side")
+                self.assertIn(f" at {want} f\n" if want else f"[{COMMITS}] clean\n", out)
+
     def test_a_term_in_utf_16_is_not_shown_beside_a_path(self) -> None:
         self.words.write_text("\u0141ukasz\n", encoding="utf-8")
         self.save("x", f=f"\ufeff{HOME}someone/x \u0141ukasz\n".encode("utf-16-le"))

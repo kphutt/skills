@@ -207,7 +207,9 @@ class Added:
         self.held: dict[str, list[tuple[str, str]]] = {}
 
     def line(self, line: str, path: str, blob: str, where: str) -> None:
-        self.versions.setdefault(path, {}).setdefault(blob, {})[where] = None
+        # A submodule's ID names a commit, not a file.
+        if blob.strip("0") and line != f"Subproject commit {blob}":
+            self.versions.setdefault(path, {}).setdefault(blob, {})[where] = None
         # A control character, or the mark that starts a UTF-16 file.
         if re.search("[\x00-\x08\x0e-\x1f]|^(\udcff\udcfe|\udcfe\udcff)", line):
             self.odd.add(path)
@@ -389,8 +391,13 @@ def scan_patch(
                 skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif line.startswith("index ") and not in_hunk:
             blobs = re.split(r",|\.\.", line.split(" ")[1])
+        elif line.startswith("mode ") and not in_hunk:
+            # A submodule's ID names a commit, so it counts as no file.
+            modes = re.split(r",|\.\.", line.split(" ")[1])
+            blobs = ["0" if m == "160000" else b for m, b in zip(modes, blobs, strict=True)]
         elif line == "Binary files differ" and not in_hunk and not skip:
-            unread.append((path, f"{commit} {label}", blobs))
+            if blobs[-1].strip("0"):  # if not, the merge leaves no file here
+                unread.append((path, f"{commit} {label}", blobs))
         elif line.startswith("@@"):
             in_hunk, mark = True, len(line) - len(line.lstrip("@")) - 1
         elif line.startswith("+++ ") and not in_hunk:
