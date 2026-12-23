@@ -1,18 +1,36 @@
 # PROSE-22.
-extends: existence
-message: "PROSE-22: '%s' is banned. Use a full stop, comma, colon or parentheses."
+# A script, because Vale searches the source for the text of a match, and drops the alert when it
+# can't place it. That happens to a bare mark in a block that starts with inline code. So all the
+# marks of a block are also listed in one alert with no text, which Vale never drops.
+# `scripts/lint.py` takes out of that list what was placed.
+extends: script
+message: "PROSE-22"
 level: error
-nonword: true
-tokens:
-  - ';'
-  - '—'
-  - '–'
-  - '(?<=\s)--(?=\s)'
+script: |
+  text := import("text")
+  matches := []
+  list := ""
+  found := text.re_find(`[\s\p{Z}]--[\s\p{Z}]|;|—|–`, scope, -1)
+  if is_undefined(found) { found = [] }
+  for m in found {
+    mark := text.re_find(`--|;|—|–`, m[0].text, 1)[0][0]
+    begin := m[0].begin + mark.begin
+    end := m[0].begin + mark.end
+    near := text.re_find(`\S*\s*$`, scope[:begin], 1)[0][0].text + mark.text
+    near += text.re_find(`^\s*\S*`, scope[end:], 1)[0][0].text
+    near = text.replace(text.join(text.fields(near), " "), "%", "%%", -1)
+    said := "PROSE-22: '" + mark.text + "' is banned. Use a full stop, comma, colon or parentheses. Found in '" + near + "'."
+    matches = append(matches, {begin: begin, end: end, message: said})
+    list += "\x1e" + said
+  }
+  if list != "" {
+    matches = append(matches, {begin: 0, end: 0, message: list})
+  }
 tests:
   - name: semicolon fires
     format: md
     input: "One clause; another."
-    want: "1:11:ShipText.Punctuation:PROSE-22: ';' is banned. Use a full stop, comma, colon or parentheses."
+    contains: "1:11:ShipText.Punctuation:PROSE-22: ';' is banned. Use a full stop, comma, colon or parentheses. Found in 'clause; another.'."
   - name: em dash fires
     format: md
     input: "A fact — and a second."
@@ -25,6 +43,10 @@ tests:
     format: md
     input: "It runs -- then stops."
     contains: "ShipText.Punctuation"
+  - name: a mark Vale can't place still fires
+    format: md
+    input: "- `-v` prints more. Use it\n  once; it grows.\n- `**/*.md` matches."
+    contains: "Found in 'once; it'"
   - name: code, a flag and a URL stay quiet
     format: md
     input: "Run `a; b` with --dry-run, see https://example.com/a;b for more."

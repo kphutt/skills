@@ -36,6 +36,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -45,6 +46,8 @@ from fences import Reader  # noqa: E402
 CONFIG = Path(__file__).resolve().parent.parent / "vale" / ".vale.ini"
 MIN_VALE = (3, 26, 0)
 VALE_TIMEOUT = 60  # seconds
+# What the two mark rules put before each finding of a list. See `parse`.
+LISTED = "\x1e"
 
 # What an unpicked line keeps: its indentation, quote markers, and one list or heading marker.
 _STRUCTURE = re.compile(r"^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|#{1,6}[ \t]+)?")
@@ -210,7 +213,18 @@ def parse(stdout: str) -> list[Alert]:
         ]
     except (ValueError, KeyError, TypeError) as exc:
         raise CannotCheck(f"Vale's output can't be read ({exc}): {stdout[:200]!r}") from exc
-    return sorted(alerts)
+    # `Punctuation` and `Exclamation` also list their findings, in an alert Vale can't drop. What
+    # is listed and was not placed is reported at the list's line.
+    placed = [a for a in alerts if not a.message.startswith(LISTED)]
+    left = Counter((a.check, a.message) for a in placed)
+    for a in alerts:
+        if a.message.startswith(LISTED):
+            for message in a.message.split(LISTED)[1:]:
+                if left[a.check, message]:
+                    left[a.check, message] -= 1
+                else:
+                    placed.append(Alert(a.line, a.check, message))
+    return sorted(placed)
 
 
 def run_vale(lines: list[str], keep: set[int]) -> list[Alert]:

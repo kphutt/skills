@@ -14,6 +14,7 @@ import pytest
 SCRIPT = Path(lint.__file__)
 DASH = chr(0x2014)
 CUT = "# ------------------------ >8 ------------------------"
+EXCLAIMED = "ShipText.Exclamation PROSE-38: no exclamation marks. Found in '{}'."
 
 # One line that each rule must flag, sent through the wrapper.
 FIRES = {
@@ -93,6 +94,48 @@ def test_a_home_folder_is_a_private_path_with_or_without_more_after_it(text, fou
     alerts = lint.lint_text(text.format(found or "/home/" + "intro") + "\n").alerts
     assert [a.check for a in alerts] == ["ShipText.Leaks"] * bool(found)
     assert not found or f"'{found}" in alerts[0].message
+
+
+# The first word of these blocks is inline code, which Vale turns into `**`. It then looks for a
+# mark after the next `**` in the file, and drops the alert.
+UNPLACED = [
+    "- `-v` prints more. Use it\n  once{} it grows.\n- `**/*.md` matches every page.\n",
+    "- `-v` prints\n  `more`{} it grows.\n- `**/*.md` matches every page.\n",
+    "> `x` is one. Use it\n> once{} it *every* time.\n",
+]
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("text", UNPLACED)
+@pytest.mark.parametrize("mark", [";", "!", DASH, f" {DASH}", chr(0x2013), " --"])
+def test_a_mark_in_a_block_that_starts_with_inline_code_is_found(text, mark):
+    rule = "Exclamation" if mark == "!" else "Punctuation"
+    assert checks(lint.lint_text(text.format(mark))) == [(2, rule)]
+
+
+@pytest.mark.needs_vale
+def test_every_mark_is_reported_once():
+    text = "One; two.\n\n- `a` b\n  c; d; e\n- `**` f; 5%; g\n\n| `h`; i |\n|---|\n| j; k |\n"
+    alerts = lint.lint_text(text).alerts
+    near = ["One; two.", "c; d;", "d; e", "f; 5%;", "5%; g", "*; i", "j; k"]
+    assert sorted(a.message.split("Found in ")[1] for a in alerts) == sorted(
+        f"'{words}'." for words in near
+    )
+
+
+def test_a_listed_finding_is_left_out_as_often_as_it_was_placed():
+    def alert(line, message, check="ShipText.X"):
+        return {"Line": line, "Check": check, "Message": message}
+
+    listed = "".join(f"\x1e{m}" for m in ("a", "b", "a", "c"))
+    found = [alert(3, listed), alert(5, "a"), alert(4, "c", "ShipText.Y"), alert(9, "b")]
+    assert lint.parse(json.dumps({"stdin.md": found})) == [
+        (3, "ShipText.X", "a"),
+        (3, "ShipText.X", "c"),
+        (4, "ShipText.Y", "c"),
+        (5, "ShipText.X", "a"),
+        (9, "ShipText.X", "b"),
+    ]
 
 
 # Which lines are read.
@@ -209,7 +252,7 @@ def test_staged_mode_from_a_subfolder(repo):
     git(repo, "add", ".")
     code, out, _ = run("--staged", "a.md", cwd=repo / "docs")
     assert code == 1
-    assert out.splitlines() == ["a.md:3: ShipText.Exclamation PROSE-38: no exclamation marks."]
+    assert out.splitlines() == [f"a.md:3: {EXCLAIMED.format('New!')}"]
 
 
 # Text that Vale would skip.
@@ -424,7 +467,7 @@ def test_findings_name_the_file_and_line(tmp_path):
     path.write_text("Fine.\n\nBad!\n", encoding="utf-8")
     code, out, _ = run(str(path))
     assert code == 1
-    assert out.strip() == f"{path}:3: ShipText.Exclamation PROSE-38: no exclamation marks."
+    assert out.strip() == f"{path}:3: {EXCLAIMED.format('Bad!')}"
 
 
 @pytest.mark.needs_vale

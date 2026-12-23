@@ -1,16 +1,40 @@
 # PROSE-38. Adapted from the Exclamation rule in Vale's Google style (MIT). The notice is in
 # vale/LICENSE-Google. The mark in a GitHub alert, such as [!NOTE], is markup and is left alone.
-extends: existence
-message: "PROSE-38: no exclamation marks."
+# A script, because Vale searches the source for the text of a match, and drops the alert when it
+# can't place it. That happens to a bare mark in a block that starts with inline code. So all the
+# marks of a block are also listed in one alert with no text, which Vale never drops.
+# `scripts/lint.py` takes out of that list what was placed.
+extends: script
+message: "PROSE-38"
 level: error
-nonword: true
-tokens:
-  - '(?i)(?<!\[)!|!(?!(?:note|tip|important|warning|caution)\])'
+script: |
+  text := import("text")
+  matches := []
+  list := ""
+  found := text.re_find(`(?i)\[!(?:note|tip|important|warning|caution)\]|!`, scope, -1)
+  if is_undefined(found) { found = [] }
+  for m in found {
+    if m[0].text != "!" { continue }
+    mark := m[0]
+    near := text.re_find(`\S*\s*$`, scope[:mark.begin], 1)[0][0].text + mark.text
+    near += text.re_find(`^\s*\S*`, scope[mark.end:], 1)[0][0].text
+    near = text.replace(text.join(text.fields(near), " "), "%", "%%", -1)
+    said := "PROSE-38: no exclamation marks. Found in '" + near + "'."
+    matches = append(matches, {begin: mark.begin, end: mark.end, message: said})
+    list += "\x1e" + said
+  }
+  if list != "" {
+    matches = append(matches, {begin: 0, end: 0, message: list})
+  }
 tests:
   - name: fires
     format: md
     input: "It works!"
-    want: "1:9:ShipText.Exclamation:PROSE-38: no exclamation marks."
+    contains: "1:9:ShipText.Exclamation:PROSE-38: no exclamation marks. Found in 'works!'."
+  - name: a mark Vale can't place still fires
+    format: md
+    input: "- `-v` prints more. Use it\n  once! It grows.\n- `**/*.md` matches."
+    contains: "Found in 'once! It'"
   - name: code stays quiet
     format: md
     input: "Use `a != b` here."
