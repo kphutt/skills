@@ -461,6 +461,15 @@ def test_the_resume_test_is_the_bar_and_the_script_a_floor():
     assert "Whether each term is defined is checked by a person." in script
 
 
+def test_the_audit_says_the_script_checks_ready_order():
+    item = between(guide_text(), "\n19. Ready to build rows follow", "\n20. ")
+    assert "Script." in item
+    assert "Manual" not in item
+    readme = (SCRIPT.parent.parent / "README.md").read_text(encoding="utf-8")
+    rule = next(x for x in readme.splitlines() if x.startswith("15. Features"))
+    assert "a Ready to build row out of the table's order" in rule
+
+
 def test_setup_says_to_replace_the_kit_path_in_the_first_row():
     step = between(guide_text(), "\n2. **Copy the three templates**", "\n3. ")
     before_row = step[: step.index("| <PREFIX>-1 |")]
