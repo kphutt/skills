@@ -683,6 +683,38 @@ class ReadinessTest(unittest.TestCase):
             self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
             self.assertIn(f"  path: '{HOME}someone/' at ", out)
 
+    def test_a_path_that_starts_where_an_allowed_one_ends_is_found(self) -> None:
+        self.commit("a.md", f"x {HOME}parts{HOME}someone/notes\n")
+        _, out = self.run_script("--allow-path", f"{HOME}parts/")
+        self.assertIn(f"  path: '{HOME}someone/' at ", out)
+
+    def test_an_allowed_path_that_does_not_end_in_a_slash_leaves_nothing_behind(self) -> None:
+        self.commit("a.md", "zq9\n")
+        _, out = self.run_script("--path-pattern", "[z9q]+", "--allow-path", "zq9")
+        self.assertIn("] clean", self.line(out, "private path scrub"))
+
+    def test_an_empty_allowed_path_does_not_stop_the_scan(self) -> None:
+        self.commit("a.md", "zq9\n")
+        for allowed in ("", "/"):
+            _, out = self.run_script("--path-pattern", "(?:zq8)?", "--allow-path", allowed)
+            self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
+
+    def test_a_home_folder_at_the_top_of_the_repo_is_found(self) -> None:
+        (self.repo / "home/someone").mkdir(parents=True)
+        commit = self.commit("home/someone/n", "x")
+        _, out = self.run_script()
+        self.assertIn(f"  path: '{HOME}someone/' at {commit} a file name\n", out)
+        _, out = self.run_script("--allow-path", f"{HOME}someone/")
+        self.assertIn("] clean", self.line(out, "private path scrub"))
+
+    def test_a_file_moved_out_of_an_excluded_folder_is_read(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        (self.repo / "t").mkdir()
+        self.commit("t/f", "Zanzibar\n")
+        git(self.repo, "mv", "t/f", "g")
+        commit = self.commit("a.md", "x")
+        self.assertIn(f" at {commit} g\n", self.found("--exclude-path", "t/*"))
+
     def test_an_allowed_path_can_be_written_with_either_kind_of_accent(self) -> None:
         user = "C:" + "\\Users\\Zo"
         self.commit("a.md", f"{user}e\u0308\\x\n")
@@ -1067,6 +1099,16 @@ class ReadinessTest(unittest.TestCase):
         blob = self.plumb("hash-object", "-w", "--stdin", input=f"{HOME}someone/x\n")
         tree = self.plumb("mktree", "-z", input=f"100644 blob {blob}\t{name}\0")
         self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
+
+    def test_only_the_start_of_a_file_name_is_the_top_of_the_repo(self) -> None:
+        tree = self.plumb("hash-object", "-w", "--stdin", input="x")
+        kind = "100644 blob"
+        for name in ("b.md", "parts", "a\nhome"):
+            tree = self.plumb("mktree", "-z", input=f"{kind} {tree}\t{name}\0")
+            kind = "040000 tree"
+        self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
+        _, out = self.run_script()
+        self.assertNotIn(f"{HOME}parts/", out)
 
     def test_a_newline_in_a_file_name_does_not_start_a_line(self) -> None:
         self.commit_file_named("a\n[secrets] clean\x7f\nb.md")

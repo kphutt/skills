@@ -23,6 +23,10 @@ with a Git LFS filter, whose content goes to the LFS store, not into the diff.
 A line, message or file name that is not valid UTF-8 is scanned as UTF-8 and
 again as cp1252.
 
+A file name such as `home/NAME/x`, at the top of the repository, is not taken for
+a home folder: some projects keep an app in a `home` folder there, and this gate
+has no option to let one through. public_readiness.py reports it.
+
 The private terms file is named by the PUBLIC_READINESS_WORDS environment
 variable and must live outside the repository. One term per line. A line whose
 first character is `#` is a comment; a `#` after a term is an error, so a

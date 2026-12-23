@@ -167,13 +167,18 @@ class Patterns:
     def __init__(self, args: argparse.Namespace, repo: Path) -> None:
         self.shown = [("path", re.compile(p)) for p in DEFAULT_PATHS + args.path_pattern]
         self.shown += [("id", re.compile(p)) for p in args.id_pattern]
-        self.allowed = {plain_path(p) for p in args.allow_path}
+        # Not an empty one, which would allow an empty match, found again and again.
+        self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
 
     def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> re.Match[str] | None:
         """The first match in `texts` that is not a path the user allowed."""
-        for m in (m for text in texts for m in pat.finditer(text)):
-            if kind != "path" or plain_path(m[0]) not in self.allowed:
+        for text in texts:
+            m = pat.search(text)
+            while m and kind == "path" and plain_path(m[0]) in self.allowed:
+                # The slash that ends one path can start the next.
+                m = pat.search(text, m.end() - m[0].endswith(("/", "\\")))
+            if m:
                 return m
         return None
 
@@ -193,14 +198,20 @@ class Patterns:
         return f"a {kind} (name withheld)" if self.private(name, shown) else shown
 
 
-def scan_text(text: str, where: str, pats: Patterns, found: dict, hide: bool = False) -> None:
+def scan_text(
+    text: str, where: str, pats: Patterns, found: dict, hide: bool = False, name: bool = False
+) -> None:
+    """Search each line of `text`. `name` says it is a file name, which git prints with no slash in
+    front, so a home folder at the top of the repo is looked for with one."""
     for line in split_lines(text):
         texts = readings(line)
+        paths = texts + [f"/{x}" for x in texts if name]
+        name = False  # a line break in a name does not lead back to the top of the repo
         for number, find, _ in pats.words:
             if any(find.search(x) for x in texts):
                 found.setdefault(("word", number, False), []).append((where, ""))
         for kind, pat in pats.shown:
-            m = pats.find(kind, pat, texts)
+            m = pats.find(kind, pat, paths if kind == "path" else texts)
             if not m:
                 continue
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
@@ -336,7 +347,7 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
 
 
 # -c shows a merge's lines that differ from every parent; plain `git log` shows none.
-DIFF = ["-c", "--no-relative", "--ignore-submodules=none"]
+DIFF = ["-c", "--no-renames", "--no-relative", "--ignore-submodules=none"]
 PATCH = ["-p", "-U0", "--text", "--no-ext-diff", "--no-textconv", "--submodule=short"]
 PATCH += ["--full-index", "--src-prefix=a/", "--dst-prefix=b/"]
 
@@ -373,7 +384,8 @@ def check_history(
         if name.startswith("/"):
             commit = name[1:]
         else:
-            scan_text(name, f"{commit} a file name", pats, found)
+            # Git puts a line break before the first name of each commit.
+            scan_text(name.removeprefix("\n"), f"{commit} a file name", pats, found, name=True)
 
     added = Added(pats, found)
     for path, where, blobs in scan_patch(patch, pats, exclude, added):
