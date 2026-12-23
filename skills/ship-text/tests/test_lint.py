@@ -241,6 +241,7 @@ def test_a_trailer_above_another_ends_a_sentence():
     message = "Fix: it\n\nA-b: x \nC: y!\nd: z\n\nNote: w\nand more\n"
     want = message.replace("x ", "x.")
     assert lint.commit_message(message) == (want, set(range(1, 9)))
+    assert lint.commit_message("T\n\na: b\nc: d") == ("T\n\na: b.\nc: d\n", {1, 2, 3, 4})
 
 
 @pytest.mark.needs_vale
