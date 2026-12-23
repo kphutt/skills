@@ -197,7 +197,7 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
 
 
 # Fixed here, because a user's own git settings can change what a diff looks like.
-LOG = ["git", "-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "--all"]
+LOG = ["git", "-c", "log.showRoot=true", "log", "--all"]
 LOG += ["--no-color", "--no-show-signature"]
 # -c shows a merge's lines that differ from every parent; plain `git log` shows none.
 DIFF = ["-c", "--no-relative"]
