@@ -51,8 +51,8 @@ def note(line, level="P3", review_id=2, **more):
     return base | {"body": f"**{level}** text"} | more
 
 
-def rate(prs, last=None):
-    return measure.one_pr_rate(measure.changes(prs, SINCE), last)
+def rate(prs):
+    return measure.one_pr_rate(measure.changes(prs, SINCE))
 
 
 CAPPED = [review(1), review(2), review(3)]
@@ -85,15 +85,6 @@ def test_a_branch_name_used_again_after_a_merge_is_a_new_change():
     assert [c["prs"] for c in measure.changes(prs, SINCE)["merged"]] == [[1], [2, 3], [4]]
 
 
-def test_a_pr_still_open_does_not_make_its_change_the_newest():
-    prs = [
-        pull(1, "x", "open", day=3),
-        pull(2, "x", "merged", [review(1)], day=3),
-        pull(3, "y", "merged", [review(1)], day=5),
-    ]
-    assert rate(prs, 1) == (1, 1)
-
-
 def test_the_cap_that_counts_is_the_newest_reviews():
     raised = [review(1), review(2), review(3, cap=4)]
     assert rate([pull(1, "x", "closed", raised)]) == (0, 0)
@@ -123,26 +114,6 @@ def test_the_window_starts_with_the_first_pr_of_a_change():
     ]
     assert [c["branch"] for c in measure.changes(prs, SINCE)["merged"]] == ["new"]
     assert rate([pull(1, "x", "merged", [review(1)]) | {"created": SINCE}]) == (1, 1)
-
-
-def test_the_newest_n_are_picked_by_when_they_finished():
-    prs = [
-        pull(1, "late", "merged", [review(1)], day=9),
-        pull(2, "miss", "closed", CAPPED, day=8),
-        pull(3, "early", "merged", [review(1)], day=3),
-    ]
-    assert rate(prs, 2) == (1, 2)
-    assert rate(prs, 1) == (1, 1)
-    assert rate(prs) == (2, 3)
-
-
-def test_a_change_finishes_when_its_last_pr_does():
-    prs = [
-        pull(1, "x", "closed", CAPPED, day=3),
-        pull(2, "x", "merged", [review(1)], day=9),
-        pull(3, "y", "merged", [review(1)], day=5),
-    ]
-    assert rate(prs, 1) == (0, 1)
 
 
 # Reading the review blocks
@@ -184,6 +155,22 @@ def test_every_unreadable_block_counts():
         measure.changes(prs, SINCE)
 
 
+@pytest.mark.parametrize(
+    ("state", "reviews", "ending"),
+    [
+        ("closed", [review(1), review(2), broken("```review-verdict\n{}\n```")], "unreadable"),
+        ("closed", [*CAPPED, broken("```review-verdict\n{}\n```")], "missed"),
+        ("merged", [broken("```review-verdict\n{}\n```")], "unreadable"),
+        ("merged", [review(1), broken("```review-verdict\n{}\n```")], "merged"),
+        ("open", [broken("```review-verdict\n{}\n```")], "open"),
+    ],
+)
+def test_a_change_whose_deciding_review_cannot_be_read_is_listed_as_that(state, reviews, ending):
+    good = [pull(n, f"b{n}", "merged", [review(1)]) for n in range(1, 12)]
+    result = measure.changes([*good, pull(12, "last", state, reviews)], SINCE)
+    assert [k for k in measure.ENDINGS if any(c["branch"] == "last" for c in result[k])] == [ending]
+
+
 def test_a_window_with_no_review_stops_the_run():
     with pytest.raises(measure.Unreadable, match="^no review-verdict block found in the window$"):
         measure.changes([pull(1, "x", "merged", [broken(None), broken("fine")])], SINCE)
@@ -198,11 +185,11 @@ def test_full_reviews_are_read_in_time_order_from_reviews_and_comments():
     pr = pull(
         1, "x", "open", [review(3, "c", cap=4), recheck, review(1, "a")], (), 2, [empty, comment]
     )
-    keys = ("review_id", "round", "cap", "head", "p1", "p2", "p3")
+    keys = ("review_id", "round", "cap", "head", "p1", "p2", "p3", "listed")
     rows = [
-        (1, 1, 3, sha("a"), 0, 0, 0),
-        (None, 2, 3, sha("b"), 1, 2, 4),
-        (3, 3, 4, sha("c"), 0, 0, 0),
+        (1, 1, 3, sha("a"), 0, 0, 0, []),
+        (None, 2, 3, sha("b"), 1, 2, 4, []),
+        (3, 3, 4, sha("c"), 0, 0, 0, []),
     ]
     assert measure.full_reviews(pr) == ([dict(zip(keys, row, strict=True)) for row in rows], 0)
 
@@ -330,6 +317,48 @@ def test_findings_without_a_line_are_left_out_and_reported():
     notes = [note(None), note(None), note(5), note(6), note(5)]
     got = measure.fix_made([late_pr(notes, (0, 0, 6))], SINCE, changed({5}))
     assert (got["fix"], got["old"], got["unplaced"], got["not_inline"]) == (2, 1, 2, 1)
+
+
+@pytest.mark.parametrize(
+    ("place", "got"),
+    [
+        ({"side": "LEFT"}, (0, 0, 1)),
+        ({"side": "RIGHT"}, (1, 0, 0)),
+        ({"original_line": 6, "original_start_line": 5, "start_side": "LEFT"}, (0, 1, 0)),
+        ({"original_line": 6, "original_start_line": 5, "start_side": "RIGHT"}, (1, 0, 0)),
+    ],
+)
+def test_a_line_number_from_the_old_file_is_not_looked_up_in_the_new_one(place, got):
+    notes = [note(5) | place, note(9), note(9)]
+    late = measure.fix_made([late_pr(notes, (0, 0, 3))], SINCE, changed({5}))
+    assert (late["fix"], late["old"] - 2, late["unplaced"]) == got
+
+
+def test_a_p3_listed_only_in_the_verdict_is_placed_by_its_file_and_line():
+    places = ["a.md:5", "b:c.md:6", "PR-body:5", "a.md", "a.md:x", None]
+    entries = [{"kind": "prose", "loc": place} for place in places]
+    asked = []
+
+    def differ(old, new, path):
+        asked.append((old, new, path))
+        return {5}
+
+    def late(cap_p3):
+        block = json.loads(verdict(2, "b", (0, 0, 7))) | {"cap_p3": cap_p3}
+        body = f"```review-verdict\n{json.dumps(block)}\n```"
+        last = review(2) | {"body": body}
+        notes = [note(5), note(5), note(5)]
+        prs = [pull(1, "x", "merged", [review(1, "a"), last], notes)]
+        found = measure.fix_made(prs, SINCE, differ)
+        return found["fix"], found["old"], found["not_inline"], found["serious_fix"]
+
+    with pytest.raises(measure.Unreadable, match="only 3 of 7 "):
+        late([])
+    assert late([*entries, "a.md:5"]) == (4, 1, 2, 0)
+    assert {(sha("a"), sha("b"), "a.md"), (sha("a"), sha("b"), "b:c.md")} < set(asked)
+    for odd in (None, 5, {"loc": "a.md:5"}):
+        with pytest.raises(measure.Unreadable, match="only 3 of 7 "):
+            late(odd)
 
 
 def test_more_inline_findings_than_the_review_counted_leaves_none_over():
@@ -510,41 +539,164 @@ def test_lines_are_unknown_when_git_lists_the_files_and_then_fails(monkeypatch):
 # Reading GitHub
 
 
-def test_fetch_reads_every_page_of_every_pull_request(monkeypatch):
-    raw = {
-        "head": {"ref": "x", "label": "o:x"},
-        "created_at": "c",
-        "closed_at": "d",
-        "merged_at": None,
-        "state": "closed",
-    }
-    answers = {
-        "repos/o/r/pulls?state=all&per_page=100": [
-            [raw | {"number": 1}],
-            [raw | {"number": 2, "merged_at": "m"}],
-        ]
-    }
+@pytest.fixture(autouse=True)
+def cache(tmp_path, monkeypatch):
+    """No test reads or writes the cache in the home folder."""
+    monkeypatch.setattr(measure, "CACHE", tmp_path / "cache" / "review-loop")
+    return tmp_path / "cache" / "review-loop"
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """A fake GitHub. `prs` is what it holds, `calls` every path it was asked for."""
+    fake = SimpleNamespace(prs=[], calls=[])
 
     def run(command, **options):
         assert command[:4] == ["gh", "api", "--paginate", "--slurp"]
         assert options == {"capture_output": True, "encoding": "utf-8"}
-        pages = answers.get(command[4], [[command[4]], []])
+        path = command[4]
+        fake.calls.append(path)
+        if path == "repos/o/r/pulls?state=all&per_page=100":
+            items = [
+                {
+                    "number": p["number"],
+                    "head": {"ref": "not this", "label": p["branch"]},
+                    "created_at": p["created"],
+                    "updated_at": p.get("updated", "then"),
+                    "closed_at": p["closed"],
+                    "merged_at": p["merged"],
+                    "state": "open" if p["state"] == "open" else "closed",
+                }
+                for p in fake.prs
+            ]
+        else:
+            kinds = {"pulls/{}/reviews": "reviews", "issues/{}/comments": "comments"}
+            kinds["pulls/{}/comments"] = "inline"
+            (items,) = (
+                p[kind]
+                for p in fake.prs
+                for form, kind in kinds.items()
+                if path == f"repos/o/r/{form.format(p['number'])}?per_page=100"
+            )
+        pages = [[item] for item in items] + [[]]  # one item a page
         return SimpleNamespace(returncode=0, stdout=json.dumps(pages), stderr="")
 
     monkeypatch.setattr(measure.subprocess, "run", run)
-    first, second = measure.fetch("o/r")
-    assert first == {
-        "number": 1,
-        "branch": "o:x",
-        "created": "c",
-        "closed": "d",
-        "merged": None,
-        "state": "closed",
-        "reviews": ["repos/o/r/pulls/1/reviews?per_page=100"],
-        "comments": ["repos/o/r/issues/1/comments?per_page=100"],
-        "inline": ["repos/o/r/pulls/1/comments?per_page=100"],
-    }
-    assert (second["number"], second["merged"], second["state"]) == (2, "m", "merged")
+    return fake
+
+
+def read(github, last=None, **options):
+    """The numbers of the PRs that one run measures, and how many calls it made."""
+    github.calls.clear()
+    prs = measure.fetch("o/r", SINCE, last, **options)
+    return sorted(pr["number"] for pr in prs), len(github.calls)
+
+
+def test_fetch_reads_every_page_of_every_pull_request(github):
+    said = {"created_at": "2030-01-02T00:00:00Z", "body": "a"}
+    github.prs = [
+        pull(1, "o:x", "closed", CAPPED, [note(1), note(2)], comments=[said, said]),
+        pull(2, "o:x", "merged", [review(1)]),
+    ]
+    assert measure.fetch("o/r", SINCE, None) == [pr | {"updated": "then"} for pr in github.prs]
+
+
+def test_only_the_newest_n_finished_changes_are_read(github):
+    github.prs = [pull(n, f"b{n}", "merged", [review(1)], day=n) for n in range(2, 31)]
+    assert read(github, 3) == ([28, 29, 30], 1 + 3 * 3)
+
+
+def test_a_change_outside_the_window_is_not_read(github):
+    github.prs = [
+        pull(1, "old", "closed", CAPPED, day=1),
+        pull(2, "old", "merged", [review(1)]),
+        pull(3, "new", "open"),
+    ]
+    assert read(github) == ([3], 1 + 3)
+    github.prs[2]["created"] = SINCE
+    assert read(github)[0] == [3]
+
+
+def test_a_change_that_does_not_count_makes_room_for_an_older_one(github):
+    github.prs = [
+        pull(1, "good", "merged", [review(1)], day=3),
+        pull(2, "older", "merged", [review(1)], day=2),
+        pull(3, "miss", "closed", CAPPED, day=4),
+        pull(4, "early", "closed", [review(1)], day=5),
+        pull(5, "no-review", "merged", day=6),
+        pull(6, "working", "open", day=7),
+    ]
+    # Two rounds of reading: 5 and 4 do not count, so 3 and 1 are read next.
+    assert read(github, 2) == ([1, 3], 1 + 4 * 3)
+
+
+def test_a_finished_change_with_an_unreadable_review_is_kept_and_shown(github, capsys):
+    good = [pull(n, f"b{n}", "merged", [review(1)], day=n) for n in range(2, 20)]
+    bad = broken("```review-verdict\n{}\n```")
+    github.prs = [*good, pull(20, "bad", "closed", [review(1), bad], day=20)]
+    assert measure.main(["--repo", "o/r", "--since", SINCE, "--last", "12"]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0] == "one-PR rate: 11 of 11 (100%)"
+    assert "  not in the rate, because a review could not be read: 1" in printed
+
+
+def test_the_newest_changes_go_by_when_their_last_pr_closed(github):
+    github.prs = [
+        pull(1, "x", "closed", CAPPED, day=3),
+        pull(2, "x", "merged", [review(1)], day=9),
+        pull(3, "y", "merged", [review(1)], day=5),
+        pull(4, "z", "open", day=4),
+    ]
+    assert read(github, 1)[0] == [1, 2]
+    assert read(github, 9)[0] == [1, 2, 3]
+
+
+def test_a_second_run_reads_only_what_changed(github):
+    github.prs = [pull(n, f"b{n}", "merged", [review(1)]) for n in (1, 2, 3)]
+    assert read(github) == ([1, 2, 3], 1 + 3 * 3)
+    assert read(github) == ([1, 2, 3], 1)
+    github.prs[1] |= {"updated": "now", "reviews": [review(1), review(2)]}
+    assert read(github) == ([1, 2, 3], 1 + 3)
+    assert github.calls[0] == "repos/o/r/pulls?state=all&per_page=100"
+    again = measure.fetch("o/r", SINCE, None)
+    assert [len(pr["reviews"]) for pr in again] == [1, 2, 1]
+    assert read(github, fresh=True) == ([1, 2, 3], 1 + 3 * 3)
+    assert read(github) == ([1, 2, 3], 1)
+
+
+@pytest.mark.parametrize("text", ["{", "[]", b"\xff"])
+def test_a_cache_that_cannot_be_read_is_replaced(github, cache, text):
+    github.prs = [pull(1, "x", "merged", [review(1)])]
+    cache.mkdir(parents=True)
+    file = cache / "o__r.json"
+    file.write_bytes(text if isinstance(text, bytes) else text.encode())
+    assert read(github) == ([1], 1 + 3)
+    assert read(github) == ([1], 1)
+    assert [f.name for f in cache.iterdir()] == ["o__r.json"]
+
+
+def test_a_run_that_stops_half_way_keeps_what_it_read(github, monkeypatch):
+    github.prs = [pull(1, "x", "merged", [review(1)]), pull(2, "y", "merged", [review(1)])]
+    whole = measure.gh
+
+    def limited(path):
+        if "/2/" in path:
+            raise measure.Unreadable("rate limit")
+        return whole(path)
+
+    monkeypatch.setattr(measure, "gh", limited)
+    with pytest.raises(measure.Unreadable):
+        measure.fetch("o/r", SINCE, None)
+    monkeypatch.setattr(measure, "gh", whole)
+    assert read(github) == ([1, 2], 1 + 3)
+
+
+@pytest.mark.parametrize("name", ["o", "o/r/s", "../r", "-o/r?x", "o/r\n", "o\\p/r"])
+def test_a_repo_that_is_not_owner_and_name_is_refused(name, capsys):
+    with pytest.raises(SystemExit) as stop:
+        measure.main([f"--repo={name}", "--since", SINCE])
+    assert stop.value.code == 2
+    assert "invalid repo_name value" in capsys.readouterr().err
 
 
 def test_a_failed_call_stops_the_run(monkeypatch, capsys):
@@ -573,7 +725,8 @@ def sample():
 
 
 def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
-    monkeypatch.setattr(measure, "fetch", lambda repo: sample() if repo == "o/r" else None)
+    fetched = []
+    monkeypatch.setattr(measure, "fetch", lambda *args: fetched.append(args) or sample())
     asked = []
 
     def lines(git_dir, old, new, path):
@@ -581,23 +734,32 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
         return {5}
 
     monkeypatch.setattr(measure, "changed_lines", lines)
-    options = ["--repo", "o/r", "--since", SINCE, "--last", "2", "--git-dir", "clone"]
+    options = ["--repo", "o/r", "--since", SINCE, "--git-dir", "clone"]
     assert measure.main(options) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "one-PR rate, newest 2 finished changes: 1 of 2 (50%)",
-        "one-PR rate, all changes since 2030-01-02: 1 of 3 (33%)",
-        "everything below covers all changes since 2030-01-02",
+        "one-PR rate: 1 of 3 (33%)",
+        "this and everything below covers all changes since 2030-01-02",
         "  merged 2, of which 1 needed a second PR; closed at the cap and never merged 1",
         "  not counted: 1 open, 1 closed for another reason, 1 merged with no review",
+        "  not in the rate, because a review could not be read: 0",
         "  review rounds of merged changes: 6 (3.0 each); of those that needed a second PR: 4",
         "  review blocks read 10, unreadable 0; round caps seen: 3, 4"
         " (the cap changed: do not compare the rate with an older one)",
         "fix-made share: 1 of 3 (33%)",
         "  P1 and P2 only: 1 of 2 (50%)",
         "  from 5 reviews at round 2 or later; left out, with no line to place:"
-        " 0 inline, 1 not read as inline",
+        " 0 inline, 1 given only in a summary",
     ]
     assert set(asked) == {("clone", sha("a"), sha("b"), "f.md")}
+    assert measure.main([*options, "--last", "2", "--fresh"]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[1] == (
+        "this and everything below covers the newest 2 finished changes since 2030-01-02"
+    )
+    assert printed[3] == (
+        "  not counted: open changes, and those closed for another reason or not reviewed"
+    )
+    assert fetched == [("o/r", SINCE, None, False), ("o/r", SINCE, 2, True)]
 
 
 def test_a_share_is_given_in_whole_percent():
@@ -609,13 +771,14 @@ def test_a_share_is_given_in_whole_percent():
 
 
 def test_without_a_clone_only_the_rate_is_measured(monkeypatch, capsys):
-    monkeypatch.setattr(measure, "fetch", lambda repo: [pull(1, "x", "open", [review(1)])])
+    monkeypatch.setattr(measure, "fetch", lambda *args: [pull(1, "x", "open", [review(1)])])
     assert measure.main(["--repo", "o/r", "--since", SINCE]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "one-PR rate, all changes since 2030-01-02: 0 of 0",
-        "everything below covers all changes since 2030-01-02",
+        "one-PR rate: 0 of 0",
+        "this and everything below covers all changes since 2030-01-02",
         "  merged 0, of which 0 needed a second PR; closed at the cap and never merged 0",
         "  not counted: 1 open, 0 closed for another reason, 0 merged with no review",
+        "  not in the rate, because a review could not be read: 0",
         "  review rounds of merged changes: 0; of those that needed a second PR: 0",
         "  review blocks read 1, unreadable 0; round caps seen: 3",
         "fix-made share: not measured, no --git-dir given",
@@ -634,7 +797,7 @@ def test_the_repo_and_the_window_must_be_named(options):
     [["--since", "01/02/2030"], ["--since", "2030-1-2"], ["--last", "0"], ["--last", "-1"]],
 )
 def test_a_date_or_a_count_that_would_mislead_is_refused(option, monkeypatch, capsys):
-    monkeypatch.setattr(measure, "fetch", lambda repo: sample())
+    monkeypatch.setattr(measure, "fetch", lambda *args: sample())
     with pytest.raises(SystemExit) as stop:
         measure.main(["--repo", "o/r", "--since", SINCE, *option])
     assert stop.value.code == 2
@@ -642,12 +805,6 @@ def test_a_date_or_a_count_that_would_mislead_is_refused(option, monkeypatch, ca
         f"invalid {'day' if option[0] == '--since' else 'positive'} value"
         in capsys.readouterr().err
     )
-
-
-def test_the_newest_one_change_can_be_asked_for(monkeypatch, capsys):
-    monkeypatch.setattr(measure, "fetch", lambda repo: sample())
-    assert measure.main(["--repo", "o/r", "--since", SINCE, "--last", "1"]) == 0
-    assert "newest 1 finished changes: 0 of 1" in capsys.readouterr().out
 
 
 def test_run_as_a_script_its_help_is_the_text_at_the_top():

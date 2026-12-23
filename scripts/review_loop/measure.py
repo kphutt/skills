@@ -9,15 +9,17 @@ changed since the round before. A high share says the fixes bring in the next fi
 
 Both read the `review-verdict` JSON block that the reviewer ends each review with. Anyone can post
 on a public repo, so only blocks from its owner, members and collaborators count. The script only
-reads: `gh api` GET calls, and `git diff` in a clone you name.
+reads: `gh api` GET calls, and `git diff` in a clone you name. Each PR it reads costs three calls,
+so it keeps the answers in `~/.cache/review-loop` and asks again only about a PR that has changed.
 
     git clone --bare https://github.com/OWNER/NAME.git CLONE
     git -C CLONE fetch origin "+refs/pull/*/head:refs/pull/*/head"
     python scripts/review_loop/measure.py --repo OWNER/NAME --since 2026-12-07 --git-dir CLONE
 
 `--repo` is the repo on GitHub, as OWNER/NAME. `--since` is a UTC date: only changes whose first
-PR was opened on or after it count. `--last N` also gives the one-PR rate of the newest N finished
-changes. Without `--git-dir`, a clone that holds the PR heads, the fix-made share is not measured.
+PR was opened on or after it count. `--last N` reads and measures only the newest N of them that
+finished. `--fresh` reads every PR again. Without `--git-dir`, a clone that holds the PR heads,
+the fix-made share is not measured.
 
 Exit codes: 0 measured, 2 the data could not be read well enough to trust the numbers.
 """
@@ -34,12 +36,17 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import partial
+from pathlib import Path
 
 VERDICT = re.compile(r"```review-verdict\s*\n(.*?)\n```", re.S)
 FINDING = re.compile(r"(?:>.*\n|\s)*(?:\*\*)?(P[123])\b")  # a quoted header may come first
+PLACE = re.compile(r"(?!PR-body:)(.+):([0-9]+)")  # "PR-body:7" is a line of the description
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.M)
 SHA = re.compile(r"[0-9a-f]{40}")
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}  # a stranger's block must not move the numbers
+CACHE = Path.home() / ".cache" / "review-loop"
+ENDINGS = ("merged", "missed", "unreadable", "skipped", "open", "unreviewed")
+FINISHED = ENDINGS[:3]  # the ones that fill `--last N`
 MAX_UNPARSED = 0.10  # more unreadable reviews than this share: print nothing
 MAX_UNPLACED = 0.50  # more late findings without a line than this: print nothing
 
@@ -60,26 +67,77 @@ def gh(path: str) -> list:
     return [item for page in json.loads(run.stdout) for item in page]
 
 
-def fetch(repo: str) -> list[dict]:
-    """Every PR of the repo with its reviews, comments and inline comments."""
-    pulls = gh(f"repos/{repo}/pulls?state=all&per_page=100")
+def load_cache(path: Path) -> dict:
+    """What an earlier run kept, or nothing if it can't be read."""
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return kept if isinstance(kept, dict) else {}
 
-    def one(pull: dict) -> dict:
-        n = pull["number"]
-        return {
-            "number": n,
+
+def fetch(repo: str, since: str, last: int | None, fresh: bool = False) -> list[dict]:
+    """The PRs to measure, with their reviews, comments and inline comments.
+
+    They are the PRs of every change that started in the window, or of the newest `last` of those
+    that finished. No other PR is read, and one that has not changed since it was kept is not
+    read again.
+    """
+    path = CACHE / (repo.replace("/", "__") + ".json")
+    kept = {} if fresh else load_cache(path)
+
+    def fill(pr: dict) -> None:
+        n, old = str(pr["number"]), kept.get(str(pr["number"]))
+        if not old or old["updated"] != pr["updated"]:
+            kept[n] = {
+                "updated": pr["updated"],
+                "reviews": gh(f"repos/{repo}/pulls/{n}/reviews?per_page=100"),
+                "comments": gh(f"repos/{repo}/issues/{n}/comments?per_page=100"),
+                "inline": gh(f"repos/{repo}/pulls/{n}/comments?per_page=100"),
+            }
+        pr.update(kept[n])
+
+    prs = [
+        {
+            "number": pull["number"],
             "branch": pull["head"]["label"],  # owner:branch, so two forks' `patch-1` differ
             "created": pull["created_at"],
+            "updated": pull["updated_at"],
             "closed": pull["closed_at"],
             "merged": pull["merged_at"],
             "state": "merged" if pull["merged_at"] else pull["state"],
-            "reviews": gh(f"repos/{repo}/pulls/{n}/reviews?per_page=100"),
-            "comments": gh(f"repos/{repo}/issues/{n}/comments?per_page=100"),
-            "inline": gh(f"repos/{repo}/pulls/{n}/comments?per_page=100"),
         }
+        for pull in gh(f"repos/{repo}/pulls?state=all&per_page=100")
+    ]
+    groups = [group for _, group in one_change_each(prs) if group[0]["created"] >= since]
+    if last:
+        groups = [g for g in groups if g[-1]["state"] != "open"]
+        groups.sort(key=finished_at, reverse=True)
+    wanted: list[list[dict]] = []
+    try:
+        with ThreadPoolExecutor(6) as pool:
+            while groups and (not last or len(wanted) < last):
+                size = last - len(wanted) if last else len(groups)
+                batch, groups = groups[:size], groups[size:]
+                list(pool.map(fill, [pr for group in batch for pr in group]))
+                wanted += [g for g in batch if not last or how_it_ended(g) in FINISHED]
+    finally:  # a run that stops half way keeps what it has read
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(kept), encoding="utf-8")
+        part.replace(path)  # so a run that is stopped here never leaves half a file
+    return [pr for group in wanted for pr in group]
 
-    with ThreadPoolExecutor(6) as pool:
-        return list(pool.map(one, pulls))
+
+def listed(verdict: dict) -> list[tuple[str, int]]:
+    """The file and line of each P3 that a last-round review lists but does not post."""
+    entries = verdict.get("cap_p3")
+    places = [
+        PLACE.fullmatch(str(entry.get("loc")))
+        for entry in (entries if isinstance(entries, list) else [])
+        if isinstance(entry, dict)
+    ]
+    return [(place[1], int(place[2])) for place in places if place]
 
 
 def full_reviews(pr: dict) -> tuple[list[dict], int]:
@@ -107,6 +165,7 @@ def full_reviews(pr: dict) -> tuple[list[dict], int]:
                 "p1": int(counts["p1"]),
                 "p2": int(counts["p2"]),
                 "p3": int(counts["p3"]),
+                "listed": listed(verdict),
             }
         except (AttributeError, KeyError, TypeError, ValueError):
             bad += 1
@@ -126,61 +185,60 @@ def one_change_each(prs: list[dict]) -> list[tuple[str, list[dict]]]:
     return [(branch, group) for branch, groups in by_branch.items() for group in groups]
 
 
+def finished_at(group: list[dict]) -> str:
+    return max(pr["closed"] or "" for pr in group)
+
+
+def how_it_ended(group: list[dict]) -> str:
+    """How one change ended. The rate counts only a "merged" or a "missed" one."""
+    read = [full_reviews(pr) for pr in group]
+    states = {pr["state"] for pr in group}
+    if "merged" in states:
+        if any(full for full, _ in read):
+            return "merged"
+        return "unreadable" if any(bad for _, bad in read) else "unreviewed"
+    if "open" in states:
+        return "open"
+    last, bad = read[-1]
+    if last and max(r["round"] for r in last) >= last[-1]["cap"]:
+        return "missed"  # closed at the cap and never came back
+    # Closed for another reason, unless the review that would show the cap can't be read.
+    return "unreadable" if bad else "skipped"
+
+
 def changes(prs: list[dict], since: str) -> dict:
     """Every change that started in the window, sorted by how it ended."""
-    merged, missed, skipped, open_now, unreviewed = [], [], [], [], []
+    result: dict = {k: [] for k in ENDINGS}
     unparsed = reviews = 0
     caps: set[int] = set()
     for branch, group in one_change_each(prs):
         if group[0]["created"] < since:
             continue
-        rounds, last = 0, []
+        rounds = 0
         for pr in group:
-            last, bad = full_reviews(pr)
+            full, bad = full_reviews(pr)
             unparsed += bad
-            reviews += len(last) + bad
-            rounds += max((r["round"] for r in last), default=0)
-            caps.update(r["cap"] for r in last)
-        states = {pr["state"] for pr in group}
+            reviews += len(full) + bad
+            rounds += max((r["round"] for r in full), default=0)
+            caps.update(r["cap"] for r in full)
         row = {
             "branch": branch,
             "prs": [pr["number"] for pr in group],
             "rounds": rounds,
-            "done": max(pr["closed"] or "" for pr in group),
+            "done": finished_at(group),
         }
-        at_cap = bool(last) and max(r["round"] for r in last) >= last[-1]["cap"]
-        if "merged" in states:
-            (merged if rounds else unreviewed).append(row)
-        elif "open" in states:
-            open_now.append(row)
-        elif at_cap:
-            missed.append(row)  # closed at the cap and never came back
-        else:
-            skipped.append(row)  # closed for another reason: not counted
+        result[how_it_ended(group)].append(row)
     if reviews and unparsed / reviews > MAX_UNPARSED:
         raise Unreadable(f"{unparsed} of {reviews} review blocks would not parse")
     if not reviews:
         raise Unreadable("no review-verdict block found in the window")
-    return {
-        "merged": merged,
-        "missed": missed,
-        "skipped": skipped,
-        "open": open_now,
-        "unreviewed": unreviewed,
-        "unparsed": unparsed,
-        "reviews": reviews,
-        "caps": sorted(caps),
-    }
+    return result | {"unparsed": unparsed, "reviews": reviews, "caps": sorted(caps)}
 
 
-def one_pr_rate(result: dict, last: int | None) -> tuple[int, int]:
+def one_pr_rate(result: dict) -> tuple[int, int]:
     """How many finished changes merged from their first PR, and how many finished."""
-    done = sorted(result["merged"] + result["missed"], key=lambda c: c["done"])
-    if last:
-        done = done[-last:]
-    missed = {id(c) for c in result["missed"]}
-    good = sum(1 for c in done if len(c["prs"]) == 1 and id(c) not in missed)
-    return good, len(done)
+    good = sum(1 for c in result["merged"] if len(c["prs"]) == 1)
+    return good, len(result["merged"]) + len(result["missed"])
 
 
 def git_diff(git_dir: str, *options: str) -> str | None:
@@ -234,6 +292,7 @@ def fix_made(prs: list[dict], since: str, differ) -> dict:
                 continue
             out["late_rounds"] += 1
             counted += review["p1"] + review["p2"] + review["p3"]
+            findings = [("P3", path, line, line) for path, line in review["listed"]]
             for note in pr["inline"]:
                 if (
                     note.get("in_reply_to_id")
@@ -245,13 +304,19 @@ def fix_made(prs: list[dict], since: str, differ) -> dict:
                     continue
                 end = note.get("original_line") or note.get("line")
                 start = note.get("original_start_line") or note.get("start_line") or end
-                touched = differ(earlier[-1]["head"], review["head"], note["path"]) if end else None
+                if note.get("side") == "LEFT":
+                    end = None  # on a deleted line, which is numbered in the old file
+                elif note.get("start_side") == "LEFT":
+                    start = end
+                findings.append((level.group(1), note["path"], start, end))
+            for level, path, start, end in findings:
+                touched = differ(earlier[-1]["head"], review["head"], path) if end else None
                 if touched is None:
                     out["unplaced"] += 1
                     continue
                 kind = "fix" if any(n in touched for n in range(start, end + 1)) else "old"
                 out[kind] += 1
-                if level.group(1) != "P3":
+                if level != "P3":
                     out["serious_" + kind] += 1
     placed = out["fix"] + out["old"]
     out["not_inline"] = max(counted - placed - out["unplaced"], 0)
@@ -271,17 +336,17 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
     second = [c for c in merged if len(c["prs"]) > 1]
     rounds = sum(c["rounds"] for c in merged)
     mixed = " (the cap changed: do not compare the rate with an older one)"
-    lines = []
-    if last:
-        rate = share(*one_pr_rate(result, last))
-        lines.append(f"one-PR rate, newest {last} finished changes: {rate}")
-    lines += [
-        f"one-PR rate, all changes since {since}: {share(*one_pr_rate(result, None))}",
-        f"everything below covers all changes since {since}",
+    scope = f"the newest {last} finished changes" if last else "all changes"
+    lines = [
+        f"one-PR rate: {share(*one_pr_rate(result))}",
+        f"this and everything below covers {scope} since {since}",
         f"  merged {len(merged)}, of which {len(second)} needed a second PR;"
         f" closed at the cap and never merged {len(result['missed'])}",
         f"  not counted: {len(result['open'])} open, {len(result['skipped'])} closed for another"
-        f" reason, {len(result['unreviewed'])} merged with no review",
+        f" reason, {len(result['unreviewed'])} merged with no review"
+        if not last
+        else "  not counted: open changes, and those closed for another reason or not reviewed",
+        f"  not in the rate, because a review could not be read: {len(result['unreadable'])}",
         f"  review rounds of merged changes: {rounds}"
         + (f" ({rounds / len(merged):.1f} each)" if merged else "")
         + f"; of those that needed a second PR: {sum(c['rounds'] for c in second)}",
@@ -297,7 +362,7 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
         f"fix-made share: {share(late['fix'], late['fix'] + late['old'])}",
         f"  P1 and P2 only: {share(late['serious_fix'], serious)}",
         f"  from {late['late_rounds']} reviews at round 2 or later; left out, with no line to"
-        f" place: {late['unplaced']} inline, {late['not_inline']} not read as inline",
+        f" place: {late['unplaced']} inline, {late['not_inline']} given only in a summary",
     ]
     return "\n".join(lines)
 
@@ -305,6 +370,13 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
 def day(text: str) -> str:
     """`text`, if it is a date as YYYY-MM-DD: the only form that sorts like GitHub's times."""
     if datetime.strptime(text, "%Y-%m-%d").strftime("%Y-%m-%d") != text:
+        raise ValueError(text)
+    return text
+
+
+def repo_name(text: str) -> str:
+    """`text`, if it is OWNER/NAME: it becomes part of an address and of a file name."""
+    if not re.fullmatch(r"[\w-][\w.-]*/[\w.-]+", text, re.ASCII):
         raise ValueError(text)
     return text
 
@@ -319,14 +391,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--repo", required=True)
+    parser.add_argument("--repo", required=True, type=repo_name)
     parser.add_argument("--since", required=True, type=day)
     parser.add_argument("--last", type=positive)
+    parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--git-dir")
     args = parser.parse_args(argv)
     differ = partial(changed_lines, args.git_dir) if args.git_dir else None
     try:
-        print(report(fetch(args.repo), args.since, differ, args.last))
+        prs = fetch(args.repo, args.since, args.last, args.fresh)
+        print(report(prs, args.since, differ, args.last))
     except Unreadable as problem:
         print(f"cannot measure: {problem}", file=sys.stderr)
         return 2
