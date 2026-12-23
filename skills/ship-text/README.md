@@ -15,25 +15,35 @@ This folder is a kit: a skill your AI tool can follow, the scripts it runs, and 
 
 ## Before and after
 
-One run on 2026-12-22, on a text about this kit's own lint, with an earlier wording of the reader's first question. The lint flagged two things in this draft, and the reader raised four:
+Two lines from [the make-public kit](../make-public/README.md) here, which tell a maintainer what each scan reads before a repo goes public. This is the text as it first stood in [a pull request](https://github.com/kphutt/skills/pull/131):
 
 ```text
-This adds a more robust lint wrapper; it reads every line of your draft, and exits 1 when
-Vale is missing. Run it before you post.
+- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
+- `scripts/public_readiness.py` reads those lines too, plus commit messages and author and
+  committer addresses. With `--github`, it also reads the titles, bodies, comments and review
+  summaries of pull requests and issues.
 ```
 
-After one round:
+After two rounds of ship-text on 2026-12-22, on the passage they come from:
 
 ```text
-This adds a script that runs the ShipText lint on a draft. It reads every line except fenced
-code, and exits 2 when Vale is missing. Before you post a draft, run:
-
-    python scripts/lint.py draft.md
+- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
+- `scripts/public_readiness.py` searches the lines each commit adds, and the commit messages,
+  for private paths. With `--words` it also searches for terms from your private list, and with
+  `--id-pattern` for tracker IDs. It flags author and committer addresses that are not GitHub
+  noreply addresses. With `--github` it searches the titles, bodies, comments and review
+  summaries of pull requests and issues, but not inline review comments. It does not look for
+  secrets.
 ```
 
-The reader could open the code, and it found two false claims in the draft. The draft said the lint reads every line, but it skips fenced code. The draft said a missing Vale exits 1, but it exits 2.
+We picked this text because a separate review of that pull request had already found two false claims in it. The two readers were not told, so we can say what they caught and what they missed:
 
-A second round then checked the revised text. The lint found nothing, and a new reader raised five more points, mostly asking for more detail. The run stopped there, so the text above leaves those five open.
+- Caught: the script [doesn't read inline review comments](https://github.com/kphutt/skills/pull/131#discussion_r5026410316), which also go public. A maintainer who trusted the first version would not have known to read them.
+- Missed: neither scan [reads the lines a merge commit adds](https://github.com/kphutt/skills/pull/131#discussion_r5026410294), and `gitleaks` skips some files too. So "the lines each commit adds" is still wrong after both rounds.
+
+The make-public kit's own page has since been corrected on both points.
+
+The readers raised ten points in all, and all ten were applied. The lint found nothing in either round. In the final text it flags the second bullet as too long, and we kept that. We stopped after two rounds, so no reader has seen the last changes.
 
 ## What you need
 
@@ -78,9 +88,9 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 
 ## Known limits
 
-- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, the plain request raised 9 points and this kit's reader raised 6, with 2 in common. The reader's first question has been reworded since. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
+- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, the plain request raised 9 points and this kit's reader raised 6, with 2 in common. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
 - We can't say how many problems it catches, or how often it raises a false one.
-- A fresh reader can keep finding small points, as round 2 above did. That is why the rounds stop at three and you decide each point.
+- A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
 - The lint finds common private home paths, but not inside fenced code. It does not look for names, email addresses, secrets or tracker IDs. Check all of those yourself.
