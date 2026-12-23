@@ -139,10 +139,9 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertNotIn("zanzibar", out.lower())
         self.assertNotRegex(out, r"QX\d")
-        self.assertIn(
-            f"  word: the term on line 2 of the --words file at {second} message (+3 more)\n"
-            "      also at ",
-            out,
+        # Commits from the same second come in no fixed order, so the first one can be any.
+        self.assertRegex(
+            out, r"  word: the term on line 2 of the --words file at \w+ message \(\+5 more\)\n      also at "
         )
         self.assertIn("  word: the term on line 3 of the --words file at ", out)
         self.assertIn("  word: the term on line 2 of the --words file at pr #7 (+1 more)\n", out)
@@ -333,7 +332,7 @@ class ReadinessTest(unittest.TestCase):
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         git(self.repo, "tag", "-a", "zanzibar", "-m", f"see {HOME}someone/x")
         out = self.found()
-        self.assertIn(" at a branch or tag name\n", out)
+        self.assertIn(" at the name of ref 2 that `git for-each-ref` lists\n", out)
         self.assertIn(" at a tag (name withheld) message\n", out)
 
     def test_a_tagger_address_is_found(self) -> None:
@@ -351,10 +350,15 @@ class ReadinessTest(unittest.TestCase):
     def test_a_git_command_that_fails_is_never_clean(self) -> None:
         real = pr.run
         words = ("--words", str(self.words))
-        for field, check in (("taggeremail", "personal email scrub"), ("taggername", COMMITS),
-                             ("%x01%h", COMMITS), ("commit %h", COMMITS), ("%cn", COMMITS)):
+        git(self.repo, "tag", "-a", "in", "-m", "x")
+        git(self.repo, "tag", "-a", "out", "-m", "x", "in")
+        git(self.repo, "tag", "-d", "in")
+        for field, check in (("taggeremail", "personal email scrub"), ("taggeremail", COMMITS),
+                             ("/%h", COMMITS), ("commit %h", COMMITS), ("%cn", COMMITS),
+                             ("tag-object", "personal email scrub"), ("tag-object", COMMITS)):
             def run(cmd: list[str], cwd: Path | None = None, field: str = field):
-                return (1, "") if field in cmd[-1] else real(cmd, cwd)
+                inner = field == "tag-object" and "cat-file" in cmd
+                return (1, "") if inner or field in cmd[-1] else real(cmd, cwd)
 
             with self.subTest(field), mock.patch.object(pr, "run", side_effect=run):
                 code, out = self.run_script(*words)
@@ -392,6 +396,122 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(f" at {merge} notes.md\n", out)
         # The line the side branch added belongs to its own commit only.
         self.assertIn(f"  path: '{HOME}someone/' at {side} notes.md\n", out)
+
+    def merge(self, name: str, *versions: bytes) -> str:
+        """A merge of two commits that change `name`: the start, each side, and the result."""
+        git(self.repo, "config", "core.autocrlf", "false")
+        path = self.repo / name
+        start, side, main, result = versions
+        for data, before in ((start, ()), (side, ("checkout", "-q", "-b", "side")),
+                             (main, ("checkout", "-q", "-"))):
+            if before:
+                git(self.repo, *before)
+            path.write_bytes(data)
+            git(self.repo, "add", "-A")
+            git(self.repo, "commit", "-q", "-m", "x")
+        subprocess.run(["git", "merge", "side"], cwd=self.repo, capture_output=True)
+        path.write_bytes(result)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "x")
+        return self.short("HEAD")
+
+    def short(self, name: str) -> str:
+        return subprocess.run(["git", "rev-parse", "--short", name], cwd=self.repo, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_a_term_typed_while_merging_is_found_in_a_file_git_calls_binary(self) -> None:
+        (self.repo / ".gitattributes").write_text("*.bin -diff\n", encoding="utf-8")
+        for name, code in (("a.bin", "utf-8"), ("b.md", "utf-16"), ("c.md", "utf-16-be")):
+            with self.subTest(name):
+                texts = ("a\n", "a\nside\n", "a\nmain\n", "a\nZanzibar Widgets\n")
+                merge = self.merge(name, *(t.encode(code) for t in texts))
+                self.assertIn(f"{merge} {name}", self.found())
+                git(self.repo, "branch", "-D", "side")
+
+    def test_a_merge_is_not_blamed_for_a_line_from_one_side(self) -> None:
+        for name, side, main, result in (
+            ("a.md", b"Zanzibar Widgets\n", b"main\n", b"Zanzibar Widgets\nmain\n"),
+            ("b.md", b"Zanzibar Widgets\n", b"main\n", b"Zanzibar Widgets\n"),
+            ("c.md", b"\0Zanzibar Widgets\n", b"\0main\n", b"\0Zanzibar Widgets\n\0main\n"),
+        ):
+            with self.subTest(name):
+                merge = self.merge(name, b"start\n", side, main, result)
+                out = self.found()
+                self.assertIn(f"{self.short('side')} {name}", out)
+                self.assertNotIn(f"{merge} {name}", out)
+                git(self.repo, "branch", "-D", "side")
+
+    def test_a_term_in_utf_16_is_found_whatever_its_letters(self) -> None:
+        term = "\u0141ukasz \u017bak"
+        self.words.write_text(f"{term}\n", encoding="utf-8")
+        for code in ("utf-16-le", "utf-16-be"):
+            for before in ("\ufeff", "\ufeffx\n", "\ufeffx\ny\n"):
+                with self.subTest(code=code, before=before):
+                    self.save("x", f=f"{before}{term}\nend\n".encode(code))
+                    self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
+                    git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+        # No zero byte here, so only the mark at the start says what it is.
+        term = "\u0416\u0430\u043a"
+        self.words.write_text(f"{term}\n", encoding="utf-8")
+        for code in ("utf-16-le", "utf-16-be"):
+            with self.subTest(code):
+                self.save("x", f=f"\ufeff{term}".encode(code))
+                self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
+                git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+
+    def test_a_term_in_an_address_is_found(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        address = "1+zanzibar@users.noreply.github.com"
+        for field in ("author", "committer"):
+            with self.subTest(field):
+                git(self.repo, "-c", f"{field}.email={address}", "commit", "-q", "--allow-empty",
+                    "-m", "x")
+                self.assertIn(f" at {self.short('HEAD')} message\n", self.found())
+                _, out = self.run_script("--words", str(self.words), "--allow-email", address)
+                self.assertIn(f"[{COMMITS}] clean\n", out)
+                git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+        git(self.repo, "-c", f"user.email={address}", "tag", "-a", "v1", "-m", "x")
+        self.assertIn(" at v1 message\n", self.found())
+        _, out = self.run_script("--words", str(self.words), "--allow-email", address)
+        self.assertIn(f"[{COMMITS}] clean\n", out)
+
+    def test_a_tag_holds_a_name_of_its_own(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        git(self.repo, "tag", "-a", "zanzibar", "-m", "x")
+        git(self.repo, "update-ref", "refs/tags/v1", "refs/tags/zanzibar")
+        git(self.repo, "tag", "-d", "zanzibar")
+        self.assertIn(" at v1 message\n", self.found())
+
+    def test_a_term_beside_an_underscore_in_a_name_is_found(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        commit = self.commit("zanzibar_report.txt", "")
+        self.assertIn(f" at {commit} a file name\n", self.found())
+        git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+        git(self.repo, "branch", "my_zanzibar")
+        self.assertIn(" at the name of ref ", self.found())
+
+    def test_each_ref_with_a_term_in_its_name_is_counted(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        for name in ("aaa", "zanzibar-0", "zanzibar-1"):
+            git(self.repo, "tag", name)
+        self.assertIn(
+            " at the name of ref 3 that `git for-each-ref` lists (+1 more)\n"
+            "      also at the name of ref 4 that `git for-each-ref` lists\n", self.found())
+
+    def test_a_control_character_in_a_tag_message_does_not_stop_the_scan(self) -> None:
+        git(self.repo, "tag", "-a", "v1", "-m", "a\x01b Zanzibar Widgets")
+        self.assertIn(" at v1 message\n", self.found())
+
+    def test_a_tag_that_another_tag_points_to_is_read(self) -> None:
+        mail = "user.email=ana@example.com"
+        git(self.repo, "-c", mail, "tag", "-a", "in", "-m", "one\n\nZanzibar Widgets")
+        git(self.repo, "tag", "-a", "mid", "-m", "x", "in")
+        git(self.repo, "tag", "-a", "out", "-m", "x", "mid")
+        git(self.repo, "tag", "-d", "in", "mid")
+        out = self.found()
+        self.assertIn(" at out message\n", out)
+        self.assertIn("  email: 'ana@example.com' at out\n", out)
+        self.assertIn(", and 3 tag messages with ", out)
 
     def test_every_commit_with_a_finding_is_named(self) -> None:
         # The first line is in the diff twice for one commit, which counts as one place.
@@ -441,6 +561,47 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "config", "color.ui", "always")
         git(self.repo, "config", "diff.external", "true")
         self.assertIn(f" at {commit} notes.md\n", self.found())
+
+    def test_a_submodule_path_is_read_whatever_the_settings(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, check=True,
+                              capture_output=True, text=True).stdout.strip()
+        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{head},Zanzibar")
+        git(self.repo, "commit", "-q", "-m", "x")
+        git(self.repo, "config", "diff.ignoreSubmodules", "all")
+        self.assertIn(f" at {self.short('HEAD')} a file name", self.found())
+
+    def test_a_message_is_read_whatever_encoding_the_user_asks_for(self) -> None:
+        self.words.write_text("\u0141ukasz\n", encoding="utf-8")
+        self.save("\u0141ukasz")
+        git(self.repo, "config", "i18n.logOutputEncoding", "ISO-8859-2")
+        self.assertIn(f" at {self.short('HEAD')} message\n", self.found())
+
+    def test_a_merged_file_that_git_calls_binary_can_be_excluded(self) -> None:
+        texts = (b"\0a\n", b"\0a\nside\n", b"\0a\nmain\n", b"\0Zanzibar Widgets\n")
+        self.merge("odd \u00e9.md", *texts)
+        _, out = self.run_script("--words", str(self.words), "--exclude-path", "odd \u00e9.md")
+        self.assertIn(f"[{COMMITS}] clean\n", out)
+
+    def test_a_merged_file_that_can_not_be_read_is_never_clean(self) -> None:
+        self.merge("a.md", b"\0a\n", b"\0side\n", b"\0main\n", b"\0b\n")
+        real = pr.run
+        with mock.patch.object(pr, "run", side_effect=lambda c, cwd=None: (
+                (1, "") if "blob" in c else real(c, cwd))):
+            _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"[{COMMITS}] NOT CHECKED: the check could not run\n", out)
+
+    def test_a_term_in_utf_16_is_not_shown_beside_a_path(self) -> None:
+        self.words.write_text("\u0141ukasz\n", encoding="utf-8")
+        self.save("x", f=f"\ufeff{HOME}someone/x \u0141ukasz\n".encode("utf-16-le"))
+        out = self.found()
+        self.assertIn(f"path: {pr.WITHHELD} at ", out)
+        self.assertNotIn("ukasz", out)
+
+    def test_a_replaced_commit_is_read_as_it_was(self) -> None:
+        commit = self.commit("a.md", "x", "Zanzibar Widgets")
+        git(self.repo, "replace", "HEAD", "HEAD~1")
+        self.assertIn(f" at {commit} message\n", self.found())
 
     def test_a_finding_in_a_signed_commit_names_that_commit(self) -> None:
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "Zanzibar Widgets")
