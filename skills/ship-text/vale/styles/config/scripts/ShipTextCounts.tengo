@@ -157,7 +157,7 @@ for b in blocks {
       st := s[0]
       n := len(find(WORD, st.text))
       if n == 0 { continue }
-      lead := find(`[^\s#~]`, st.text)[0][0].begin
+      lead := find(`[^\s\x{A0}#~]`, st.text)[0][0].begin
       begin := p.begin + st.begin + lead
       end := p.begin + st.end
       if n > SENT_CAP {

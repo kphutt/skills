@@ -1,13 +1,13 @@
-"""Run the ship-text Vale style over a draft, a commit message or the lines a commit adds.
+"""Run the ship-text Vale style over a draft or a commit message.
 
-    python scripts/lint.py draft.md                   a file, whole
+    python scripts/lint.py draft.md
     python scripts/lint.py --stdin < draft.md
-    python scripts/lint.py --staged CHANGELOG.md      only the lines the commit adds
     python scripts/lint.py --commit-msg .git/COMMIT_EDITMSG
 
 The rules are in `vale/`, and `references/playbook.md` explains them. This file only picks the
 lines Vale reads. Vale gets the whole text with every other line emptied of its words, so line
-numbers hold and a line that was not picked can't be flagged. Code blocks are never picked.
+numbers hold. A finding about a whole list item is reported at the item's first line. Code blocks
+are never picked, and neither are git's notes in a commit message.
 A mark that only looks like the start of a comment, code or a heading is sent as a look-alike, so no
 rule has to tell them apart.
 
@@ -75,17 +75,6 @@ _LONG_TICKS = re.compile(r"`{3}[^`]")
 # The line `git commit -v` writes above the diff, after git's comment mark and a space. Git cuts
 # the message at this exact line only.
 _SCISSORS = "-" * 24 + " >8 " + "-" * 24
-# Each one overrides a git setting or attribute that would drop or shift the added lines.
-_DIFF_FLAGS = (
-    "-U0",
-    "--inter-hunk-context=0",
-    "--text",
-    "--no-relative",
-    "--no-color",
-    "--no-ext-diff",
-    "--no-textconv",
-)
-_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 # A comment, in any form Vale takes for one, that starts with `vale`: it can switch rules off.
 _CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
 # The parts of Markdown text that decide whether a tag is a tag, first match first: an escaped
@@ -383,7 +372,7 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
         code = again.feed(line)[0] != "prose" or again.block == "indented"
         if code and n in keep:
             raise CannotCheck(
-                f"{name}:{n}: reads as code without the lines around it. Check the whole file"
+                f"{name}:{n}: reads as code without the lines around it. Indent it less"
             )
     refuse_hidden(sent, groups, name)
     alerts = run_vale(mark_look_alikes(sent, groups), keep)
@@ -416,11 +405,6 @@ def _git_binary(path: str) -> str:
     if found := _on_path("git"):
         return found
     raise CannotCheck(f"{path}: git is not on PATH")
-
-
-def _git(path: str, *args: str) -> str:
-    # Without the option, git reads a path as a pattern: `[id].md` also means `i.md`.
-    return _checked(_run([_git_binary(path), "--literal-pathspecs", *args]), path, args[0])
 
 
 def comment_mark(path: str) -> str:
@@ -456,37 +440,14 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
     return "\n".join([*lines, ""]), picked
 
 
-def staged(path: str) -> tuple[str, set[int]]:
-    """The staged content of `path`, and the numbers of the lines the commit adds to it."""
-    try:
-        here = Path(os.path.relpath(path)).as_posix()
-    except ValueError as error:  # another drive on Windows, or no path at all
-        raise CannotCheck(f"{path}: {error}") from None
-    whole = _git(path, "cat-file", "blob", f":./{here}")
-    diff = _git(path, "diff", "--cached", *_DIFF_FLAGS, "--", here)
-    added, in_hunk = set(), False
-    for line in diff.split("\n"):
-        if hunk := _HUNK.match(line):
-            n, in_hunk = int(hunk.group(1)), True
-        elif in_hunk and line.startswith("+"):
-            added.add(n)
-            n += 1
-        elif in_hunk and not line.startswith(("-", "\\")):
-            n += 1  # a line of context, which GIT_DIFF_OPTS can ask for over -U0
-    return whole, added
-
-
 def inputs(args: argparse.Namespace):
     """Each input as (name, its whole text, the line numbers to check or None for all)."""
     if args.stdin:
         yield "<stdin>", _decode(sys.stdin.buffer.read(), "<stdin>"), None
     for path in args.paths:
-        if args.staged:
-            yield (path, *staged(path))
-        else:
-            text = read_file(path)
-            message = args.commit_msg and commit_message(text, comment_mark(path))
-            yield (path, *(message or (text, None)))
+        text = read_file(path)
+        message = args.commit_msg and commit_message(text, comment_mark(path))
+        yield (path, *(message or (text, None)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -497,7 +458,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check text against the ship-text Vale style.")
     parser.add_argument("paths", nargs="*", help="files to check")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--staged", action="store_true", help="only the lines the commit adds")
     mode.add_argument("--commit-msg", action="store_true", help="each path is a commit message")
     mode.add_argument("--stdin", action="store_true", help="read the text from stdin")
     args = parser.parse_args(argv)

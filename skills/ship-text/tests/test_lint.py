@@ -182,7 +182,7 @@ def test_an_unpicked_line_keeps_all_its_markers():
         "- > 10. a\n  >\n  >     So!\n",
     ],
 )
-def test_an_added_line_in_a_nested_list_is_read_as_text(text):
+def test_a_line_picked_from_a_nested_list_is_read_as_text(text):
     last = text.count("\n")
     result = lint.lint_text(text, {last})
     assert (checks(result), result.read) == ([(last, "Exclamation")], 1)
@@ -191,19 +191,19 @@ def test_an_added_line_in_a_nested_list_is_read_as_text(text):
 @pytest.mark.parametrize(
     "text", ["<div>\n-     So!\n", "<div>\n```\nSo!\n", "<div>\n- a\n-     So!\n</div>\n"]
 )
-def test_an_added_line_that_reads_as_code_on_its_own_is_refused(monkeypatch, text):
+def test_a_picked_line_that_reads_as_code_on_its_own_is_refused(monkeypatch, text):
     calls = fake_vale(monkeypatch)
     n = next(n for n, line in enumerate(text.split("\n"), 1) if "So" in line or "`" in line)
     with pytest.raises(lint.CannotCheck) as caught:
         lint.lint_text(text, {n, n + 1}, "a.md")
     assert str(caught.value) == (
-        f"a.md:{n}: reads as code without the lines around it. Check the whole file"
+        f"a.md:{n}: reads as code without the lines around it. Indent it less"
     )
     assert not calls
     assert lint.lint_text(text, None).alerts == []
 
 
-def test_an_added_line_of_code_is_not_refused(monkeypatch):
+def test_a_picked_line_of_code_is_not_refused(monkeypatch):
     fake_vale(monkeypatch)
     assert lint.lint_text("One.\n\n    code\n", {3}).read == 0
     assert lint.lint_text("<div>\n-     So!\n\nTwo.\n", {4}).read == 1
@@ -270,12 +270,12 @@ def test_a_comment_mark_that_is_not_known_is_exit_2(monkeypatch, capsys, tmp_pat
 
 def test_git_settings_that_cannot_be_read_are_exit_2(monkeypatch):
     def failed(cmd, **_kwargs):
-        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: bad config")
+        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: bad \xff")
 
     monkeypatch.setattr(lint, "_run", failed)
     with pytest.raises(lint.CannotCheck) as caught:
         lint.comment_mark("msg")
-    assert str(caught.value) == "msg: git config failed: fatal: bad config"
+    assert str(caught.value) == "msg: git config failed: fatal: bad \ufffd"
 
 
 @pytest.mark.needs_vale
@@ -299,39 +299,6 @@ def test_a_fence_in_the_diff_under_a_commit_message_is_not_the_messages(tmp_path
     assert run("--commit-msg", str(path))[0] == 1
 
 
-def test_staged_mode_picks_only_the_added_lines(repo):
-    path = repo / "a.md"
-    path.write_bytes(b"one\ntwo\nthree\nfour\n")
-    git(repo, "add", "a.md")
-    git(repo, "commit", "-qm", "x")
-    path.write_bytes(b"one\n++ new\nthree\nfour\nfive\n")
-    git(repo, "add", "a.md")
-    path.write_bytes(b"not staged\n")
-    here = Path.cwd()
-    try:
-        os.chdir(repo)
-        assert lint.staged("a.md") == ("one\n++ new\nthree\nfour\nfive\n", {2, 5})
-        with pytest.raises(lint.CannotCheck, match="git cat-file failed"):
-            lint.staged("missing.md")
-    finally:
-        os.chdir(here)
-
-
-def test_a_staged_path_on_another_drive_could_not_be_checked(monkeypatch, capsys):
-    def relpath(path):
-        raise ValueError("path is on mount 'Z:', start on mount 'C:'")
-
-    monkeypatch.setattr(lint.os.path, "relpath", relpath)
-    assert lint.main(["--staged", "Z:/x.md"]) == 2
-    said = "CANNOT CHECK: Z:/x.md: path is on mount 'Z:', start on mount 'C:'\n"
-    assert capsys.readouterr().err == said
-
-
-def test_an_empty_staged_path_could_not_be_checked(capsys):
-    assert lint.main(["--staged", ""]) == 2
-    assert capsys.readouterr().err == "CANNOT CHECK: : no path specified\n"
-
-
 @pytest.mark.needs_vale
 @pytest.mark.parametrize(
     ("subject", "marks"),
@@ -349,73 +316,6 @@ def test_a_commit_subject_may_hold_the_marks_that_tools_read(tmp_path, subject, 
     code, out, _ = run("--commit-msg", str(path))
     assert (code, out.count("PROSE-38")) == (len(marks), len(marks))
     assert all(EXCLAIMED.format(mark) in out for mark in marks)
-
-
-@pytest.mark.parametrize(("name", "other"), [("[id].md", "i.md"), (":x.md", "x.md")])
-def test_a_staged_path_is_a_name_and_not_a_pattern(repo, monkeypatch, name, other):
-    # Put into the index by hand, since Windows allows no file called `:x.md`.
-    monkeypatch.chdir(repo)
-    git(repo, "config", "core.protectNTFS", "false")
-    for path, text in ((name, "one\n"), (other, "one\ntwo\nthree\n")):
-        (repo / "text").write_bytes(text.encode())
-        blob = lint._git("text", "hash-object", "-w", "text").strip()
-        git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
-    assert lint.staged(name) == ("one\n", {1})
-
-
-def staged_after(repo, monkeypatch, *config):
-    """Which lines of a.md count as added, from docs/, after two edits a few lines apart."""
-    (repo / "docs").mkdir()
-    lines = [f"line {n}" for n in range(1, 10)]
-    (repo / "a.md").write_text("\n".join([*lines, ""]), encoding="utf-8", newline="\n")
-    git(repo, "add", ".")
-    git(repo, "commit", "-qm", "x")
-    lines[2], lines[5] = "new 3", "new 6"
-    (repo / "a.md").write_text("\n".join([*lines, "new 10", ""]), encoding="utf-8", newline="\n")
-    git(repo, "add", ".")
-    for setting in config:
-        git(repo, "config", *setting)
-    monkeypatch.chdir(repo / "docs")
-    return lint.staged("../a.md")[1]
-
-
-@pytest.mark.parametrize(
-    "config",
-    [("diff.interHunkContext", "5"), ("diff.context", "5"), ("diff.relative", "true")],
-    ids=lambda c: c[0],
-)
-def test_no_git_setting_moves_or_drops_a_staged_line(repo, monkeypatch, config):
-    assert staged_after(repo, monkeypatch, config) == {3, 6, 10}
-
-
-def test_a_file_marked_as_not_diffable_is_still_read(repo, monkeypatch):
-    (repo / ".gitattributes").write_text("*.md -diff\n", encoding="utf-8")
-    assert staged_after(repo, monkeypatch) == {3, 6, 10}
-
-
-@pytest.mark.parametrize("blank", ["false", "true"])
-def test_context_lines_asked_for_in_the_environment_are_counted(repo, monkeypatch, blank):
-    monkeypatch.setenv("GIT_DIFF_OPTS", "-u3")
-    assert staged_after(repo, monkeypatch, ("diff.suppressBlankEmpty", blank)) == {3, 6, 10}
-
-
-def test_every_kind_of_diff_line_is_counted_right(monkeypatch):
-    diff = "+++ b/a.md\n@@ -1,4 +1,4 @@\n one\n\n-old\n+new\n\\ No newline at end of file\n+last\n"
-    monkeypatch.setattr(lint, "_git", lambda *args: diff)
-    assert lint.staged("a.md") == (diff, {3, 4})
-
-
-@pytest.mark.needs_vale
-def test_staged_mode_from_a_subfolder(repo):
-    (repo / "docs").mkdir()
-    (repo / "docs" / "a.md").write_bytes(b"Old!\n")
-    git(repo, "add", ".")
-    git(repo, "commit", "-qm", "x")
-    (repo / "docs" / "a.md").write_bytes(b"Old!\n\nNew!\n")
-    git(repo, "add", ".")
-    code, out, _ = run("--staged", "a.md", cwd=repo / "docs")
-    assert code == 1
-    assert out.splitlines() == [f"a.md:3: {EXCLAIMED.format('New!')}"]
 
 
 # Text that Vale would skip.
@@ -715,11 +615,16 @@ def test_only_math_that_takes_a_picked_line_is_refused(monkeypatch):
     ("text", "code"),
     [("$$ is it; imo!\n", 2), ("$$x$$ is it; imo!\n", 2), ("$$\nx!\n$$\n", 0)],
 )
-def test_math_on_an_added_line(repo, text, code):
-    (repo / "a.md").write_text("One.\n\n" + text, encoding="utf-8", newline="\n")
-    git(repo, "add", "a.md")
-    assert run("--staged", "a.md", cwd=repo)[0] == code
-    assert run("a.md", cwd=repo)[0] == code
+def test_text_after_math_is_not_passed_over(tmp_path, text, code):
+    (tmp_path / "a.md").write_text("One.\n\n" + text, encoding="utf-8", newline="\n")
+    assert run("a.md", cwd=tmp_path)[0] == code
+
+
+@pytest.mark.needs_vale
+def test_a_long_sentence_under_a_line_left_out_is_reported_on_its_own_line():
+    long = "The importer " + "reads one more file and " * 6 + "stops.\n"
+    result = lint.lint_text("- $$ x $$\n  " + long)
+    assert checks(result) == [(2, "Counts")]
 
 
 @pytest.mark.needs_vale
@@ -931,21 +836,17 @@ def test_a_git_in_the_current_folder_is_never_run(tmp_path, monkeypatch):
     planted.chmod(0o755)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PATH", os.pathsep.join(["", "."]))
-    for ask in (lint.staged, lint.comment_mark):
-        with pytest.raises(lint.CannotCheck) as caught:
-            ask("a.md")
-        assert str(caught.value) == "a.md: git is not on PATH"
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.comment_mark("a.md")
+    assert str(caught.value) == "a.md: git is not on PATH"
 
 
 def test_git_is_run_by_its_whole_path(repo, monkeypatch):
-    (repo / "a.md").write_text("One.\n", encoding="utf-8", newline="\n")
-    git(repo, "add", "a.md")
     monkeypatch.chdir(repo)
     ran, real = [], lint._run
     monkeypatch.setattr(lint, "_run", lambda cmd, **kw: ran.append(cmd[0]) or real(cmd, **kw))
-    assert lint.staged("a.md") == ("One.\n", {1})
     lint.comment_mark("a.md")
-    assert len(ran) == 3 and all(os.path.isabs(path) for path in ran)
+    assert len(ran) == 1 and all(os.path.isabs(path) for path in ran)
 
 
 @pytest.mark.parametrize("said", ["vale version 3.25.9", "vale version dev", ""])
@@ -1115,16 +1016,6 @@ def test_a_command_that_cannot_start_says_which(monkeypatch):
     assert str(caught.value) == "could not run tool: nope"
 
 
-def test_a_failed_git_says_which_file_and_command_and_what_git_said(monkeypatch):
-    def failed(cmd, **_kwargs):
-        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: bad \xff")
-
-    monkeypatch.setattr(lint, "_run", failed)
-    with pytest.raises(lint.CannotCheck) as caught:
-        lint._git("a.md", "cat-file", "blob")
-    assert str(caught.value) == "a.md: git cat-file failed: fatal: bad \ufffd"
-
-
 def test_text_that_is_not_utf8_says_which_file_and_why(tmp_path):
     with pytest.raises(lint.CannotCheck) as caught:
         lint._decode(b"\xff", "a.md")
@@ -1176,7 +1067,7 @@ def test_each_mode_hands_vale_its_own_lines(repo, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     whole = "a.md: read 2 line(s), skipped 0 as code or math\n"
     message = "a.md: read 1 line(s), skipped 0 as code or math\n"
-    want = {(): whole, ("--staged",): whole, ("--commit-msg",): message}
+    want = {(): whole, ("--commit-msg",): message}
     real, path = lint._run, os.environ["PATH"]
     for mode, said in want.items():
         fake_vale(monkeypatch)
@@ -1218,7 +1109,6 @@ def test_the_help_says_what_each_option_does(capsys):
     assert re.search(r"\]\s+Check text against the ship-text Vale style\.\s+positional", text)
     for said in (
         "paths files to check",
-        "--staged only the lines the commit adds",
         "--commit-msg each path is a commit message",
         "--stdin read the text from stdin",
     ):
