@@ -153,6 +153,47 @@ def test_an_unpicked_line_keeps_only_its_structure():
     assert lint.blank_outside(lines, {6}) == f"- {p}\n  > 1. {p}\n## {p}\n\n{p}\nkept!\n"
 
 
+def test_an_unpicked_line_keeps_all_its_markers():
+    p = lint.PLACEHOLDER
+    for line in ("- 10. ", "> - > 2) ", "\t* + #\t", "- ", ">>", "###### ", "123456789. "):
+        assert lint.blank_outside([line + "word!"], set()) == f"{line}{p}\n"
+    for line in ("-", "10.", "- 1)", "> ", ">", "#", "- ## ", " \t"):
+        assert lint.blank_outside([line], set()) == f"{line}\n"
+    for line in ("-word", "10.word", "1234567890. x", "#word", "####### x", "a - b", "**x**"):
+        assert lint.blank_outside([line], set()) == f"{p}\n"
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text", ["- 10. a\n\n      It works!\n", "10.\n    It works!\n", "- > 1. a\n  >\n  >    So!\n"]
+)
+def test_an_added_line_in_a_nested_list_is_read_as_text(text):
+    last = text.count("\n")
+    result = lint.lint_text(text, {last})
+    assert (checks(result), result.read) == ([(last, "Exclamation")], 1)
+
+
+@pytest.mark.parametrize(
+    "text", ["<div>\n-     So!\n", "<div>\n```\nSo!\n", "<div>\n- a\n-     So!\n</div>\n"]
+)
+def test_an_added_line_that_reads_as_code_on_its_own_is_refused(monkeypatch, text):
+    calls = fake_vale(monkeypatch)
+    n = next(n for n, line in enumerate(text.split("\n"), 1) if "So" in line or "`" in line)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.lint_text(text, {n, n + 1}, "a.md")
+    assert str(caught.value) == (
+        f"a.md:{n}: reads as code without the lines around it. Check the whole file"
+    )
+    assert not calls
+    assert lint.lint_text(text, None).alerts == []
+
+
+def test_an_added_line_of_code_is_not_refused(monkeypatch):
+    fake_vale(monkeypatch)
+    assert lint.lint_text("One.\n\n    code\n", {3}).read == 0
+    assert lint.lint_text("<div>\n-     So!\n\nTwo.\n", {4}).read == 1
+
+
 @pytest.mark.needs_vale
 def test_only_picked_lines_are_flagged_and_keep_their_numbers():
     result = lint.lint_text("- One!\n\n  Two!\n\nThree!\n", {3})

@@ -51,8 +51,11 @@ VALE_TIMEOUT = 60  # seconds
 # What the two mark rules put before each finding of a list. See `parse`.
 LISTED = "\x1e"
 
-# What an unpicked line keeps: its indentation, quote markers, and one list or heading marker.
-_STRUCTURE = re.compile(r"^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|#{1,6}[ \t]+)?")
+# What an unpicked line keeps: its indentation, quote and list markers in any order, and a heading
+# marker. A marker with nothing after it ends the line.
+_STRUCTURE = re.compile(
+    r"(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$)))*[ \t]*(?:#{1,6}(?=[ \t]|$))?[ \t]*"
+)
 # What it gets for its text. Markdown does not read a no-break space as a blank line, so the block
 # the line sits in stays open, and the lines after it parse as they did.
 PLACEHOLDER = chr(0xA0)
@@ -147,10 +150,8 @@ def blank_outside(lines: list[str], keep: set[int]) -> str:
     """
     out = []
     for n, line in enumerate(lines, 1):
-        if n in keep or not line.strip():
-            out.append(line)
-        else:
-            out.append(_STRUCTURE.match(line).group(0) + PLACEHOLDER)
+        kept = _STRUCTURE.match(line).group()
+        out.append(line if n in keep or kept == line else kept + PLACEHOLDER)
     return "\n".join(out) + "\n"
 
 
@@ -276,7 +277,16 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
             raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
         blocks.append(reader.block)
     keep = picked & prose
-    refuse_hidden(blank_outside(lines, keep).split("\n")[:-1], blocks, name)
+    sent = blank_outside(lines, keep).split("\n")[:-1]
+    # Vale skips code, so a picked line of text must not turn into code once the rest is emptied.
+    again = Reader()
+    for n, line in enumerate(sent, 1):
+        code = again.feed(line)[0] != "prose" or again.block == "indented"
+        if code and n in keep and blocks[n - 1] != "indented":
+            raise CannotCheck(
+                f"{name}:{n}: reads as code without the lines around it. Check the whole file"
+            )
+    refuse_hidden(sent, blocks, name)
     # Vale still gets indented code, for the rules that read code. The rest of them skip it.
     read = sum(blocks[n - 1] != "indented" for n in keep)
     return Result(run_vale(lines, keep), read, len(picked) - read, reader.open)
