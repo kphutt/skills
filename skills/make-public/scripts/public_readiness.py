@@ -57,8 +57,15 @@ from pathlib import Path
 from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
+# What may come right before a plain term or a Windows drive letter: no letter or digit,
+# unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
+# commit_gate.py has the same lines.
+START = (
+    r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
+)
 DEFAULT_PATHS = [
-    r"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
+    rf"(?=[A-Za-z]:){START}[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
     r"/Users/[A-Za-z0-9._-]+/",  # macOS home folders
     r"/home/(?!runner/)[A-Za-z0-9._-]+/",  # Linux home folders, CI runner excluded
 ]
@@ -73,12 +80,6 @@ COMPONENTS = [
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
 NOT_REQUESTED = 3
-# What may come right before a plain term: no letter or digit, unless it ends a
-# written-out code such as "\n", "\x20", "\u0020" or "%20". commit_gate.py has the same lines.
-TERM_START = (
-    r"(?:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
-    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
-)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -133,7 +134,7 @@ def term_pattern(term: str) -> re.Pattern[str]:
     """Finds the plain term in any case, but not inside a longer word."""
     text = re.escape(term)
     # The term is looked for first: trying each start before it takes several times as long.
-    return re.compile(rf"(?={text}(?![^\W_])){TERM_START}{text}", re.I)
+    return re.compile(rf"(?={text}(?![^\W_])){START}{text}", re.I)
 
 
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:

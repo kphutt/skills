@@ -128,6 +128,17 @@ class ReadinessTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertFalse(find.search(f'print("hi{text}")'))
 
+    def test_a_windows_path_after_a_written_out_code_is_a_finding(self) -> None:
+        find = re.compile(pr.DEFAULT_PATHS[0])
+        for drive in "Cc":
+            path = drive + ":" + chr(92).join(["", "Users", "someone", "notes"])
+            for code in CODES:
+                with self.subTest(code + drive):
+                    self.assertTrue(find.search(f'print("hi{code}{path}")'))
+            for code in NOT_CODES:
+                with self.subTest(code + drive):
+                    self.assertFalse(find.search(f'print("hi{code}{path}")'))
+
     def test_one_missing_input_keeps_exit_2(self) -> None:
         code, out = self.run_script("--words", str(self.words),
                                     "--github", "owner/repo", github_clean=True)
