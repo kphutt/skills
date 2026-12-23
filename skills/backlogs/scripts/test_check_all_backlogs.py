@@ -622,6 +622,13 @@ def test_an_id_on_an_earlier_closes_line_is_printed_but_does_not_fail(tmp_path, 
     assert findings(out)[1:] == [f"note: an earlier Closes: line of PR #40 was not read: {dropped}"]
 
 
+def test_the_note_on_a_trailer_with_no_id_is_about_the_last_line(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: none, a first try\nCloses: the row")
+    code, out = run("r", repo, "--merged")
+    assert code == 0, out
+    assert findings(out)[1:] == ["note: the Closes: line of PR #40 names no row ID: 'the row'"]
+
+
 def test_an_id_two_closes_lines_name_is_read(tmp_path):
     repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1\nCloses: ON-1")
     _, out = run("r", repo, "--merged")
