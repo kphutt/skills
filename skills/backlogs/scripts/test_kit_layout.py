@@ -298,7 +298,16 @@ def test_the_audit_checks_that_the_top_rows_still_serve_the_purpose():
     text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
     audit = text[text.index("## Audit an existing backlog") : text.index("Known limits")]
     items = [line for line in audit.splitlines() if re.match(r"[0-9]+\. ", line)]
-    parts = ("purpose", "last 25 merges", "top five Ready to build rows")
+    parts = (
+        "purpose",
+        "last 25 merges",
+        "top five Ready to build rows",
+        "throw-away work",
+        "churn",
+        "polish placed ahead of a blocker",
+        "no longer fits",
+        "Cite a PR, a commit or a row",
+    )
     assert any(all(part in item for part in parts) for item in items)
 
 
@@ -310,8 +319,11 @@ def test_the_next_rows_are_checked_after_each_finished_item():
     skill = (kit / "SKILL.md").read_text(encoding="utf-8")
     line = next(x for x in skill.splitlines() if x.startswith("- After each finished item"))
     for where in (section, line):
-        for part in ("still needed", "still the most useful", "in the right order", "next sync PR"):
+        for part in ("still needed", "still the most useful", "in the right order", "`Next rows:`"):
             assert part in where, part
+    # The sync has to read the comment, or what the check found is lost.
+    backlog_step = text[text.index("**Write the backlog step down**") :]
+    assert "Apply each `Next rows:` comment" in backlog_step
 
 
 def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
