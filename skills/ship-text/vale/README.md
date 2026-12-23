@@ -22,4 +22,5 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - They match words and marks, never meaning. `BareAdjectives` and `Claims` know a short list of phrases each.
 - `Leaks` finds common private home paths, and `scripts/lint.py` never shows it fenced code. It doesn't look for names, email addresses, secrets or tracker IDs. Its file says how to add your tracker's key.
 - Vale can drop a finding when the whole target of a link also appears in the flagged phrase, such as `[cleaner](clean)`. `Punctuation` and `Exclamation` don't have this limit.
+- Two rare layouts are read as code, and nothing warns you. One is text indented four spaces after an empty nested list item. The other is text after a `</div>` that directly follows indented code.
 - Tested with Vale 3.26.0. The wrapper refuses an older one.
