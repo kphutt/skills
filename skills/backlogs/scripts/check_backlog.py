@@ -138,7 +138,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "2b65a495fa0f0fd8425a6c7f323a613aa081206177339d02fffcbf1a4196e789"
+CHECKER_SHA256 = "e8e849aa8e5745707e3dae76baafead6880bb96af7b079a442f9d3502e9d3723"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -839,10 +839,10 @@ def other_prefix(texts: list[str], prefix: str) -> str | None:
     for text in texts:
         heading = None
         for line in strip_comments(text).split("\n"):
-            if (h := read_heading(line)) and h[0] < 3:
-                heading = h
+            if (h := read_heading(line)) and h[0] == 2:  # as main reads sections
+                heading = h[1]
             # A feature's name can look like an ID, as "UTF-8" does.
-            if heading != (2, FEATURES) and (m := row_id.match(line)):
+            if heading != FEATURES and (m := row_id.match(line)):
                 found.add(m.group(1))
     return found.pop() if len(found) == 1 and prefix not in found else None
 

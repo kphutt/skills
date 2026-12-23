@@ -274,6 +274,7 @@ def test_a_wrong_prefix_is_one_finding(tmp_path):
         "   ## Features",
         "##\tFeatures",
         "## Features\n\n### All",
+        "## Features\n\n# Note",
     ],
 )
 def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path, name, heading):
