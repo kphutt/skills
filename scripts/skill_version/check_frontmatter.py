@@ -93,4 +93,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # A finding quotes the file, so it can hold a character the console's encoding lacks.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())

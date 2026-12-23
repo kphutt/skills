@@ -3,7 +3,9 @@
 Run: python -m pytest scripts/skill_version
 """
 
+import os
 import runpy
+import subprocess
 import sys
 
 import check_frontmatter
@@ -211,3 +213,23 @@ def test_help_says_what_it_does(monkeypatch, capsys):
     out = " ".join(capsys.readouterr().out.split())
     assert " Check every SKILL.md's frontmatter. " in out
     assert " the folder that holds the skill folders " in out
+
+
+@pytest.mark.parametrize(
+    ("front", "says"),
+    [
+        ("name: kit\ndescription: Turns notes \u2192 a page: use when asked.\n", "\u2192"),
+        ('name: "\\ud800"\ndescription: x\n', "\\ud800"),
+    ],
+)
+def test_a_finding_the_console_cannot_encode_still_prints(skills, front, says):
+    skills("name: other\ndescription: x\n", "alpha")
+    run = subprocess.run(
+        [sys.executable, check_frontmatter.__file__, str(skills(front))],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    lines = run.stdout.decode("utf-8")
+    assert (run.returncode, run.stderr) == (1, b"")
+    assert "alpha: " in lines
+    assert says in lines.split("\nkit: ", 1)[1]
