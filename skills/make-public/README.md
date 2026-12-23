@@ -86,7 +86,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub

@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -267,7 +268,8 @@ class ReadinessTest(unittest.TestCase):
                             ("Tango x", True), ("tango x", False)):
             with self.subTest(text):
                 hits: dict = {}
-                args = mock.Mock(words=str(self.words), path_pattern=[], id_pattern=[])
+                args = mock.Mock(words=str(self.words), path_pattern=[], id_pattern=[],
+                                 allow_path=[])
                 pr.scan_text(text, "here", pr.Patterns(args, self.repo), hits)
                 self.assertEqual(bool(hits), found)
 
@@ -353,12 +355,11 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "tag", "-a", "in", "-m", "x")
         git(self.repo, "tag", "-a", "out", "-m", "x", "in")
         git(self.repo, "tag", "-d", "in")
-        for field, check in (("taggeremail", "personal email scrub"), ("taggeremail", COMMITS),
+        for field, check in (("refname", "personal email scrub"), ("refname", COMMITS),
                              ("/%h", COMMITS), ("commit %h", COMMITS), ("%cn", COMMITS),
-                             ("tag-object", "personal email scrub"), ("tag-object", COMMITS)):
+                             ("tag", "personal email scrub"), ("tag", COMMITS), ("-t", COMMITS)):
             def run(cmd: list[str], cwd: Path | None = None, field: str = field):
-                inner = field == "tag-object" and "cat-file" in cmd
-                return (1, "") if inner or field in cmd[-1] else real(cmd, cwd)
+                return (1, "") if field in cmd or field in cmd[-1] else real(cmd, cwd)
 
             with self.subTest(field), mock.patch.object(pr, "run", side_effect=run):
                 code, out = self.run_script(*words)
@@ -588,6 +589,106 @@ class ReadinessTest(unittest.TestCase):
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         self.save("x", f=b"a Zan\0zibar b\n")
         self.assertIn(" f.md\n", self.found())
+
+    def test_a_term_between_two_nuls_is_found(self) -> None:
+        # A built program keeps its names this way.
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        self.save("x", f=b"\x7fELF\0name\0Zanzibar\0next\0\n")
+        self.assertIn(" f.md\n", self.found())
+
+    def tag_object(self, target: str, kind: str, name: str, address: str = NOREPLY) -> str:
+        return (f"object {target}\ntype {kind}\ntag {name}\n"
+                f"tagger Some One <{address}> 1700000000 +0000\n\n")
+
+    def test_a_tag_message_is_read_past_a_nul(self) -> None:
+        head = self.plumb("rev-parse", "HEAD")
+        tag = self.tag_object(head, "commit", "v9") + "x\0Zanzibar Widgets\n"
+        made = self.plumb("hash-object", "-t", "tag", "--literally", "-w", "--stdin", input=tag)
+        self.plumb("update-ref", "refs/tags/v9", made)
+        self.assertIn(" at v9 message\n", self.found())
+
+    def test_a_broken_tag_stops_the_run_with_2(self) -> None:
+        def store(kind: str, body: str) -> str:
+            return self.plumb("hash-object", "-t", kind, "--literally", "-w", "--stdin", input=body)
+
+        head = self.plumb("rev-parse", "HEAD")
+        raw = self.plumb("cat-file", "commit", "HEAD")
+        for gone in ("object", "tag"):
+            tag = re.sub(f"^{gone} .*\n", "", self.tag_object(head, "commit", "v9"), flags=re.M)
+            outer = store("tag", self.tag_object(store("tag", tag + "x\n"), "tag", "outer") + "x\n")
+            kept = "mergetag " + (tag + "x").replace("\n", "\n ")
+            merge = store("commit", raw.replace("\n\n", f"\n{kept}\n\n", 1) + "\n")
+            for ref, made in (("refs/tags/outer", outer), ("refs/heads/b", merge)):
+                with self.subTest(gone=gone, ref=ref):
+                    self.plumb("update-ref", ref, made)
+                    with self.assertRaises(SystemExit) as stopped:
+                        self.run_script()
+                    self.assertEqual(stopped.exception.code, 2)
+                self.plumb("update-ref", "-d", ref)
+
+    def test_a_signed_tag_kept_in_a_merge_is_read(self) -> None:
+        head = self.plumb("rev-parse", "HEAD")
+        tag = self.tag_object(head, "commit", "v9", "xan@example.com") + "for Zanzibar Widgets\n"
+        raw = self.plumb("cat-file", "commit", "HEAD")
+        kept = "mergetag " + tag.rstrip("\n").replace("\n", "\n ")
+        made = self.plumb("hash-object", "-t", "commit", "-w", "--stdin",
+                          input=raw.replace("\n\n", f"\n{kept}\n\n", 1) + "\n")
+        self.plumb("update-ref", "HEAD", made)
+        git(self.repo, "config", "log.decorate", "full")
+        place = f" at the tag kept in commit {made}\n"
+        out = self.found()
+        self.assertIn(place, out)
+        self.assertIn("  email: 'xan@example.com'" + place, out)
+        self.assertIn(", and 1 tag messages with ", out)
+        self.assertIn("] clean", self.line(self.run_script("--allow-email", "xan@example.com")[1],
+                                           "personal email scrub"))
+
+    def test_a_ref_that_does_not_lead_to_a_commit_is_never_clean(self) -> None:
+        blob = self.plumb("hash-object", "-w", "--stdin", input="Zanzibar Widgets\n")
+        tree = self.plumb("rev-parse", "HEAD^{tree}")
+        self.plumb("update-ref", "refs/tags/light", blob)
+        inner = self.plumb("mktag", input=self.tag_object(tree, "tree", "inner") + "x\n")
+        outer = self.plumb("mktag", input=self.tag_object(inner, "tag", "outer") + "x\n")
+        self.plumb("update-ref", "refs/tags/outer", outer)
+        git(self.repo, "tag", "-a", "fine", "-m", "x")
+        args = ("--words", str(self.words), "--id-pattern", "QQ-1", "--github", "o/r")
+        code, out = self.run_script(*args, github_clean=True)
+        self.assertEqual(code, 2, out)
+        self.assertEqual([x for x in out.splitlines() if x.startswith("[ref")], [
+            "[ref to a blob] NOT CHECKED: look at what light points to yourself",
+            "[ref to a tree] NOT CHECKED: look at what outer points to yourself",
+        ])
+        self.words.write_text("light\n", encoding="utf-8")
+        self.assertIn(" what a ref (name withheld) points ", self.run_script(*args[:2])[1])
+
+    def test_a_grafts_file_does_not_hide_a_commit(self) -> None:
+        self.commit("a.md", "x", "Zanzibar Widgets")
+        self.commit("a.md", "y")
+        info = self.repo / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "grafts").write_text(self.plumb("rev-parse", "HEAD") + "\n", encoding="utf-8")
+        self.found()
+
+    def test_an_allowed_path_is_not_a_finding(self) -> None:
+        (self.repo / f"src{HOME}parts").mkdir(parents=True)
+        self.commit(f"src{HOME}parts/i.ts", "x")
+        windows = "C:" + "\\Users\\Parts"
+        self.commit("a.md", f"{HOME}parts/x {windows} {HOME}someone/x\n")
+        _, out = self.run_script()
+        self.assertIn("] 2 finding(s)", self.line(out, "private path scrub"))
+        # The other path on that line is still found once this one is allowed.
+        for allowed in (f"{HOME}parts/", "home/Parts"):  # one shell rewrites a leading slash
+            _, out = self.run_script("--allow-path", allowed, "--allow-path",
+                                     windows.replace("\\", "\\\\").lower())
+            self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
+            self.assertIn(f"  path: '{HOME}someone/' at ", out)
+
+    def test_an_allowed_path_can_be_written_with_either_kind_of_accent(self) -> None:
+        user = "C:" + "\\Users\\Zo"
+        self.commit("a.md", f"{user}e\u0308\\x\n")
+        for accent in ("e\u0308", "\u00eb"):
+            _, out = self.run_script("--allow-path", user + accent)
+            self.assertIn("] clean", self.line(out, "private path scrub"))
 
     def test_a_term_beside_an_underscore_in_a_name_is_found(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
