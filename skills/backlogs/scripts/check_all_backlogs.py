@@ -63,7 +63,7 @@ finding. So is a decision that goes on in a line with no indent.
 The text from `Revisit:` or `Reopens:` to the next of the fields shown, or to the end, is the
 trigger. It has come due when a date in it, such as 2026-12-27, is today or earlier, or when a row
 ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say,
-but not one in a link's address.
+but not one in a link's address. A field name in `code` is only text.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
 alone, such as "at the next sync" or "in May", is not judged. After acting on a line, give it a new
 trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is not
@@ -72,7 +72,8 @@ read again.
 These are findings too, because each could hide a trigger that has come due:
 
 - `Revisit:` or `Reopens:` anywhere outside a decision this reads, such as one written another way
-- a decision with no such field, or a trigger with a year that is not in a real YYYY-MM-DD date
+- a decision with no such field or only a placeholder in it, such as `<when>`
+- a trigger with a year that is not in a real YYYY-MM-DD date
 - an ID with a registered prefix that is mistyped, or is neither an open row nor in the archive
 
 A line in another shape that has neither field is not noticed. The script prints how many lines it
