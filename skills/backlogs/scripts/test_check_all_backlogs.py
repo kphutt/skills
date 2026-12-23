@@ -1045,6 +1045,11 @@ def test_a_code_fence_that_is_never_closed_fails(tmp_path, fence):
     assert due(tmp_path, text) == (1, ["decision lines read: 0", want])
 
 
+def test_a_code_fence_closed_on_the_last_line_is_closed(tmp_path):
+    text = decision("later.") + "\n```\nsample\n```"  # no newline after it
+    assert due(tmp_path, text) == (0, ["decision lines read: 1"])
+
+
 def test_a_code_fence_never_closed_in_an_archive_fails(tmp_path):
     repo = repo_with_notes(tmp_path, decision("later."))
     archive = repo / "skills" / "one" / "one-archive.md"
