@@ -1346,7 +1346,7 @@ def test_target_python_refuses_an_interpreter_without_pytest(tmp_path, monkeypat
         ([str(python), "-I", "-c", "import pytest"], {"env": env, "capture_output": True})
     ]
     assert capsys.readouterr().out == (
-        f"{python} cannot import pytest; install pytest in that environment\n"
+        f"{python} cannot import pytest; install it there, without pip's --user\n"
     )
 
 

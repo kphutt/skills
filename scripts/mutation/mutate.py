@@ -31,7 +31,8 @@ https://poodle.readthedocs.io/en/main/
 
 By default the tests run in that virtualenv too, so they can import only the standard
 library, pytest and the repo's own files. A repo whose tests need their own packages names
-its own interpreter with --python, which must be able to import pytest. In a uv workspace:
+its own interpreter with --python, which must be able to import pytest. Packages installed
+with pip's --user do not count, because the tests run without them. In a uv workspace:
 
     uv sync --all-packages
     python scripts/mutation/mutate.py app/src/pkg/m.py --tests app/tests --python .venv/bin/python
@@ -334,7 +335,7 @@ def target_python(python: str, env: dict[str, str]) -> Path | None:
         return None
     check = [str(path), "-I", "-c", "import pytest"]
     if subprocess.run(check, env=env, capture_output=True).returncode:
-        print(f"{python} cannot import pytest; install pytest in that environment")
+        print(f"{python} cannot import pytest; install it there, without pip's --user")
         return None
     return path
 
