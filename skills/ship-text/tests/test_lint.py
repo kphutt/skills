@@ -330,6 +330,7 @@ def test_vale_reads_on_after_text_that_hides_nothing(text):
         ("One\n<span\nclass='code'>\n", "a.md:2: `<span class='code'>`"),
         (f"<pre title='{'x' * 60}'>\n", f"a.md:1: `<pre title='{'x' * 28}`"),
         ("&#10;\n<!-- vale off -->\n", "a.md:2: `<!-- vale off -->`"),
+        ("\n<!-- vale off -->\n", "a.md:2: `<!-- vale off -->`"),
     ],
 )
 def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, said):
@@ -367,6 +368,13 @@ def test_front_matter_is_given_to_vale_as_text(monkeypatch, mark):
     assert sent == f"***\nname: x\n{mark}\nBody.\n---\n"
 
 
+def test_only_a_first_line_that_is_all_marks_is_changed(monkeypatch):
+    calls = fake_vale(monkeypatch)
+    for text in ("---X\nOne.\n", "One.\n\n---\n"):
+        lint.lint_text(text)
+        assert calls[-1][1]["input"].decode() == text
+
+
 @pytest.mark.needs_vale
 def test_front_matter_is_read():
     text = "---\nname: x\ndescription: It works!\n---\n\nAnd this!\n"
@@ -397,6 +405,7 @@ def test_indented_code_goes_to_vale_and_is_counted_as_code(monkeypatch):
     result = lint.lint_text("One.\n\n    code\n\n```\nx\n```\n")
     assert (result.read, result.skipped) == (3, 4)
     assert b"    code\n" in calls[-1][1]["input"]
+    assert lint.lint_text("    code\nOne.\n", {1}).read == 0
 
 
 # The command.
@@ -703,6 +712,25 @@ def test_an_unclosed_fence_is_said_in_full(monkeypatch, capsys):
         "CANNOT CHECK: <stdin> opens a code fence that never closes, so nothing after it "
         "was read\n"
     )
+
+
+def test_each_mode_hands_vale_its_own_lines(repo, monkeypatch, capsys):
+    (repo / "a.md").write_text("One.\n# two\n", encoding="utf-8", newline="\n")
+    git(repo, "add", "a.md")
+    monkeypatch.chdir(repo)
+    whole = "a.md: read 2 line(s), skipped 0 as code\n"
+    message = "a.md: read 1 line(s), skipped 0 as code\n"
+    want = {(): whole, ("--staged",): whole, ("--commit-msg",): message}
+    real, path = lint._run, os.environ["PATH"]
+    for mode, said in want.items():
+        fake_vale(monkeypatch)
+        monkeypatch.setenv("PATH", os.pathsep.join([str(repo), path]))  # git is still needed
+        fake = lint._run
+        monkeypatch.setattr(
+            lint, "_run", lambda cmd, f=fake, **kw: (real if cmd[0] == "git" else f)(cmd, **kw)
+        )
+        assert lint.main([*mode, "a.md"]) == 0
+        assert capsys.readouterr().err == said
 
 
 def test_no_input_says_what_to_give(capsys):

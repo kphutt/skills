@@ -221,6 +221,7 @@ def blocks(text):
 
 
 def test_block_says_what_holds_a_prose_line():
+    assert fences.Reader().block == "text"
     assert blocks("a\n    b\n\n    c\n\nd") == [
         "text",
         "text",
