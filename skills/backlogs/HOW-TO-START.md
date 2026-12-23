@@ -351,7 +351,7 @@ Known limits of the script. Any first line of `---` opens a frontmatter block, s
 When an item's PR merges, take a few minutes to check the next few rows: is each still needed, still the most useful, and in the right order? With a Features table, reorder rows only within a feature, since the maintainer sets the order of the features. If Ready to build has run short, name a row in Needs definition to work out next.
 
 - **Why:** finished work can make a later row pointless or more urgent, and the audit runs only when a backlog is inherited or has drifted.
-- **Where the result goes:** a comment on the merged PR that starts `Next rows:` and gives each change with its reason. If nothing changes, post nothing. The next sync PR makes the changes, since only a sync edits the rows. If step 6 of the backlog step in your `AGENTS.md` doesn't say to apply these comments, copy its first two sentences there first.
+- **Where the result goes:** a comment on the merged PR that starts `Next rows:` and gives each change with its reason. If nothing changes, post nothing. The next sync PR makes the changes, since only a sync edits the rows. If step 6 of the backlog step in your `AGENTS.md` doesn't say to apply these comments, copy the first two sentences of step 6 in this guide there first.
 - **When to skip it:** the board has no other open row, or the item was too small to change what comes next.
 
 ## Format versions
