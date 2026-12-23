@@ -3543,6 +3543,7 @@ def test_on_hold_maintainer_row_needs_no_ask(tmp_path):
         "Get an OK from the maintainer, then run it",
         "It needs an explicit yes from the maintainer",
         "It waits for the maintainer to approve the wording",
+        "Fix `run.py`;`x`ask the maintainer",
         "Waiting on: the maintainer to read the setting",
         "Merge it once the maintainer has said yes",
         "Hold the draft until the maintainer reads it",
