@@ -141,7 +141,8 @@ def parse_answer(text: str) -> list[dict]:
 def _read(path: Path) -> str:
     try:
         # A byte order mark left in would hide a list or a fence on the first line from the lint.
-        return path.read_bytes().decode("utf-8-sig")
+        # Windows line endings go too, so the same text saved by another editor is not a change.
+        return path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
     except (OSError, UnicodeDecodeError) as exc:
         raise BadInput(f"can't read {path}: {exc}") from exc
 

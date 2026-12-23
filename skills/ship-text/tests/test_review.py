@@ -290,6 +290,16 @@ def test_the_report_shows_declined_findings_and_late_changes(run, capsys):
     assert "| z |" not in out
 
 
+def test_other_line_endings_are_not_a_late_change(run, capsys):
+    run.prepare("One.\r\nTwo.\r\n")
+    run.answer([])
+    run.finish()
+    capsys.readouterr()
+    (run.dir / "final.md").write_bytes(b"One.\nTwo.\n")
+    assert run.report(None) == 0
+    assert "Nobody reviewed" not in capsys.readouterr().out
+
+
 def test_the_report_counts_from_the_last_round_a_reader_answered(run, capsys):
     run.prepare("One.")
     run.answer([])
