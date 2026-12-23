@@ -18,7 +18,7 @@ Each Done when is a command or a criterion anyone can run. Where an AI tool can 
 | `<ID>` | Remove employer names | agent | Put them on the same terms file. Describe the work, not where it was done. | Add the names to the terms file, then run the check | `public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` |
 | `<ID>` | Remove private local paths | agent | Home-folder paths in files, messages and every ref. | Run the check | `public_readiness.py` reports `[private path scrub] clean` |
 | `<ID>` | Remove private tracker IDs | agent | Write the fact out instead of citing a private ticket. | Run the check with the tracker's ID pattern | `public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean` |
-| `<ID>` | Make pull requests, issues and releases public-safe | agent | The switch publishes their titles, bodies and comments, so edit or delete what fails. Read release notes and any wiki pages yourself. | Run the check | `public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read |
+| `<ID>` | Make pull requests, issues and releases public-safe | agent | The switch publishes their titles, bodies and comments, so edit or delete what fails. Read inline review comments, release notes and any wiki pages yourself. | Run the check | `public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the inline review comments, release notes and wiki have been read |
 | `<ID>` | Decide on history | maintainer | Keep it, rewrite it, or republish as a new repository with fresh history. | Write the decision record | A decision record states the choice and why |
 
 ## Other components

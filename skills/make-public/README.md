@@ -103,8 +103,8 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: none.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read inline review comments, release notes and any wiki pages yourself.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the inline review comments, release notes and wiki have been read.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
