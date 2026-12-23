@@ -10,8 +10,8 @@ Changing a repository to public publishes its whole history, not just today's fi
 
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
-- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
-- `scripts/public_readiness.py` reads those lines too, plus commit messages and author and committer addresses. With `--github`, it also reads the titles, bodies, comments and review summaries of pull requests and issues.
+- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files.
+- `scripts/public_readiness.py` reads the lines that ordinary commits (not merge commits) add to text files, plus commit messages and author and committer addresses. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -46,7 +46,7 @@ A license chosen on purpose, so others may legally reuse the work.
 
 ### Full-history secret scan
 
-A search for secrets in the lines that commits add to files, on every ref in your clone.
+A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, on every ref in your clone.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
