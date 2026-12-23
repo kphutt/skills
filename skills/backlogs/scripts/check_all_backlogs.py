@@ -1,6 +1,7 @@
 """Check every backlog in a repo that keeps more than one. Exit 0 clean, 1 on a finding, 2 on error.
 
-Usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]
+Usage: check_all_backlogs.py <project> [root] [--merged] [--due] [--today DATE]
+           [-- CHECK_BACKLOG_OPTIONS...]
 
 `<project>` is the root project: its notes file, `<project>-notes.md` in `[root]`, holds the
 prefix registry, a `## Prefix registry` section with one table:
@@ -51,6 +52,35 @@ again. If git can't run or fails, or the clone is shallow, that is a finding. Be
 the next sync a merged row is rightly still open, so run this in the backlog step, on a fresh main
 branch, not in CI.
 
+With `--due`, the script also flags a decision whose time to look again has come. It reads two kinds
+of line in each registered project's notes file, as a `- ` bullet or not, with any indented lines
+under them. HTML comments and code fences are left out, and a code fence that is never closed is a
+finding. So is a decision that goes on in a line with no indent.
+
+    2026-11-01. Decision: <what>. Data: <source>. Cost accepted: <cost>. Revisit: <when>.
+    2026-11-01. Deferred: <what>. Reopens: <trigger or date>. Collect: <data>.
+
+The text from `Revisit:` or `Reopens:` to the next of the fields shown, or to the end, is the
+trigger. It has come due when a date in it, such as 2026-12-27, is today or earlier, or when a row
+ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say,
+but not one in a link's address. A field name in `code` is only text.
+Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
+alone, such as "at the next sync" or "in May", is not judged. After acting on a line, give it a new
+trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is not
+read again.
+
+These are findings too, because each could hide a trigger that has come due:
+
+- `Revisit:` or `Reopens:` anywhere outside a decision this reads, such as one written another way
+- a decision with no such field or only a placeholder in it, such as `<when>`
+- a trigger with a year that is not in a real YYYY-MM-DD date
+- an ID with a registered prefix that is mistyped, is part of a longer word, or is neither an open
+  row nor in the archive
+
+A line in another shape that has neither field is not noticed. The script prints how many lines it
+read. A `Dial` line is not read. A date passes, and a sync archives a row, with no change to the
+notes, so run this in the backlog step too, not in CI.
+
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
 worst of the registry check and every run: 2 if any run exits 2 (or exits with any code other
@@ -66,6 +96,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # the same form check_backlog.py accepts
@@ -79,8 +110,12 @@ DELIMITER_CELL = re.compile(r":?-+:?")
 SUFFIX = "-backlog.md"
 SKIP_DIRS = {".git"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
-USAGE = "usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]"
-ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
+USAGE = (
+    "usage: check_all_backlogs.py <project> [root] [--merged] [--due] [--today DATE] "
+    "[-- CHECK_BACKLOG_OPTIONS...]"
+)
+# An underscore may stand beside an ID or a date: `_ON-1_` is ON-1 in italics.
+ROW_ID = re.compile(r"(?<![A-Za-z0-9-])[A-Z]{2,3}-[0-9]+(?![A-Za-z0-9-])")
 # Like git, takes a following line that starts with a space or a tab as part of the same trailer.
 CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
 # A squash can also join the trailer to the end of the last paragraph.
@@ -90,6 +125,38 @@ ANCHOR = re.compile(r'^<a id="[^"]*"></a>')  # an open row's ID may carry one
 CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
 SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
+
+# A decision line in a notes file, with the indented lines under it, after a blank line too.
+CHOICE = re.compile(
+    r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. (Decision|Deferred):"
+    r"(.*(?:\n(?:[ \t]*\n)*[ \t]+\S.*)*)",
+    re.MULTILINE,
+)
+# A line right under a decision that Markdown joins to it: no blank line, indent or new block.
+GOES_ON = re.compile(
+    r"\n(?!\s|\Z|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|[-*_=]+[ \t]*$)", re.MULTILINE
+)
+# A trigger ends at the next field, such as ` Collect:`, or at the end of the decision.
+TRIGGER = re.compile(
+    r"\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost\s+accepted|Revisit|Reopens|Collect):|\Z)",
+    re.DOTALL,
+)
+# Either field's name as someone may write it.
+FIELD_NAME = re.compile(r"(?<![A-Za-z0-9])(?:revisit|reopens?)[*_ ]*:", re.IGNORECASE)
+TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
+PLACEHOLDER = re.compile(r"<[^<>:]*>")  # `<when>`, copied from the template and never filled in
+TRIGGER_CLOSED = re.compile(r"[\s*_`]*closed[*_`]*(?:[,.:;]|\s*\Z)", re.IGNORECASE)
+DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9-])")
+YEAR = re.compile(r"(?<![0-9])20[0-9]{2}(?![0-9])")
+ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
+# A word that holds a row ID, however it is joined or mistyped: a prefix, then a digit. With a space
+# between them the prefix must be in capitals, or "on 5 May" would be one. So must one right after a
+# small letter or a digit, as in `afterON-1`. `{0}` is every prefix.
+NEAR_ROW_ID = (
+    r"(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]*(?:-|[a-z0-9](?={0})))?"
+    r"(?:(?:{0})[\W_]{{0,3}}|(?i:{0})(?:-+|[^\w\s]|_)?)"
+    r"[0-9][A-Za-z0-9-]*"
+)
 
 
 def split_cells(line: str) -> list[str]:
@@ -261,6 +328,107 @@ def closed_but_open(
         print(line)
 
 
+def line_of(text: str, at: int) -> int:
+    return text.count("\n", 0, at) + 1
+
+
+def calendar_date(text: str) -> date | None:
+    """The day a `YYYY-MM-DD` names, or None if there is no such day."""
+    try:
+        return date.fromisoformat(text) if DATE.fullmatch(text) else None
+    except ValueError:
+        return None
+
+
+def fired_triggers(
+    root: Path, registry: list[tuple[str, str, str]], today: date, problems: list[str]
+) -> None:
+    """Flag each decision whose Revisit or Reopens trigger has come due, and print the count."""
+    from check_backlog import (
+        fence_roles,
+        mask_code_spans,
+        outside_fences,
+        strip_comments,
+    )  # main() has checked it is there
+
+    def written(path: Path) -> str:
+        """The file's text with samples blanked. The run of check_backlog.py reports a lost file."""
+        if not path.is_file():
+            return ""
+        text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+        lines = text.split("\n")
+        if fence_roles([*lines, "end"])[-1] != "out":  # a line added at the end is still inside
+            line = len(lines) - fence_roles(lines)[::-1].index("open")
+            problems.append(
+                f"{path.relative_to(root).as_posix()} line {line}: "
+                "this code fence is never closed, so nothing below it is read"
+            )
+        return outside_fences(text)
+
+    def row_ids(path: Path) -> set[str]:
+        rows = [line for line in written(path).split("\n") if line.startswith("|")]
+        return {ANCHOR.sub("", split_cells(line)[0]) for line in rows}
+
+    boards = [(root / path, name) for name, _, path in registry]
+    prefixes = {prefix for _, prefix, _ in registry}
+    near_row_id = re.compile(NEAR_ROW_ID.format("|".join(map(re.escape, sorted(prefixes)))))
+    opened, archived = set(), set()
+    for board, name in boards:
+        opened |= row_ids(board)
+        archived |= row_ids(board.with_name(f"{name}-archive.md"))
+    count = 0
+    for board, name in boards:
+        notes = board.with_name(f"{name}-notes.md")
+        text = written(notes)
+        rel = notes.relative_to(root).as_posix()
+        masked = mask_code_spans(text)  # a field name in `code` is not one, at the same offsets
+        read = set()  # where each field name that is read stands
+        for m in CHOICE.finditer(text):
+            at = f"{rel} line {line_of(text, m.start())}"
+            count += 1
+            if GOES_ON.match(text, m.end()):
+                problems.append(
+                    f"{rel} line {line_of(text, m.end()) + 1}: "
+                    "goes on without an indent, so its last lines are not read: indent them"
+                )
+            field = TRIGGER_FIELD[m.group(2)]
+            found = list(TRIGGER.finditer(masked, m.start(3), m.end()))
+            read |= {t.start() for t in found}
+            triggers = [(t.group(1), text[t.start(2) : t.end(2)]) for t in found]
+            if not any(
+                f == field and re.search(r"\w", PLACEHOLDER.sub("", t)) for f, t in triggers
+            ):
+                problems.append(f"{at}: the {m.group(2)} of {m.group(1)} has no {field}: text")
+            for field, trigger in triggers:
+                if TRIGGER_CLOSED.match(trigger):
+                    continue
+                trigger = ADDRESS.sub("] ", trigger)
+                for named in dict.fromkeys(DATE.findall(trigger)):
+                    day = calendar_date(named)
+                    if day is None:
+                        problems.append(f"{at}: {field} names {named}, which is not a day")
+                    elif day <= today:
+                        problems.append(f"{at}: {field} has come due: {named} is here")
+                trigger = DATE.sub(" ", trigger)
+                for year in dict.fromkeys(YEAR.findall(trigger)):
+                    problems.append(f"{at}: {field} names {year}, but not in a YYYY-MM-DD date")
+                for row_id in dict.fromkeys(ROW_ID.findall(trigger)):
+                    if row_id in archived:
+                        problems.append(f"{at}: {field} has come due: {row_id} is in the archive")
+                    elif row_id not in opened and row_id.split("-")[0] in prefixes:
+                        problems.append(f"{at}: {field} names {row_id}, which is not a row")
+                for near in dict.fromkeys(near_row_id.findall(trigger)):
+                    if not ROW_ID.fullmatch(near):
+                        problems.append(f"{at}: {field} names {near}, not written like a row ID")
+        stray = [m for m in FIELD_NAME.finditer(masked) if m.start() not in read]
+        for line in dict.fromkeys(line_of(text, m.start()) for m in stray):
+            problems.append(
+                f"{rel} line {line}: this trigger is not read, because its line does not start "
+                "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
+            )
+    print(f"decision lines read: {count}")
+
+
 def parse_args(argv: list[str]):
     args, forwarded = argv[1:], []
     if "--" in args:
@@ -271,9 +439,20 @@ def parse_args(argv: list[str]):
     merged = "--merged" in args
     if merged:
         args.remove("--merged")  # given twice, the second one is refused below
+    due = "--due" in args
+    if due:
+        args.remove("--due")
+    today = datetime.now(timezone.utc).date()  # noqa: UP017, `datetime.UTC` needs Python 3.11
+    if "--today" in args:
+        at = args.index("--today")
+        given = calendar_date(args[at + 1]) if at + 1 < len(args) else None
+        if given is None or not due:
+            return None
+        today = given
+        del args[at : at + 2]
     if not 1 <= len(args) <= 2 or any(a.startswith("-") for a in args):
         return None
-    return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged
+    return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged, (today if due else None)
 
 
 def main(argv: list[str]) -> int:
@@ -286,7 +465,7 @@ def main(argv: list[str]) -> int:
     if parsed is None:
         print(USAGE)
         return 2
-    project, root_arg, forwarded, merged = parsed
+    project, root_arg, forwarded, merged, today = parsed
     if not PROJECT.fullmatch(project):
         print(f"project must be ASCII letters, digits, '.', '_' and '-', got {project!r}")
         return 2
@@ -372,6 +551,8 @@ def main(argv: list[str]) -> int:
         if commits:
             rows = open_rows(root, [path for _, _, path in registry if (root / path).is_file()])
             closed_but_open(commits, rows, problems)
+    if today is not None:
+        fired_triggers(root, registry, today, problems)
 
     worst = 1 if problems else 0
     for p in problems:

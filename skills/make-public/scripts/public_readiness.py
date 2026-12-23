@@ -73,6 +73,12 @@ COMPONENTS = [
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
 NOT_REQUESTED = 3
+# What may come right before a plain term: no letter or digit, unless it ends a
+# written-out code such as "\n", "\x20", "\u0020" or "%20". commit_gate.py has the same lines.
+TERM_START = (
+    r"(?:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
+)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -123,6 +129,13 @@ def stop(message: str) -> NoReturn:
     raise SystemExit(2)
 
 
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds the plain term in any case, but not inside a longer word."""
+    text = re.escape(term)
+    # The term is looked for first: trying each start before it takes several times as long.
+    return re.compile(rf"(?={text}(?![^\W_])){TERM_START}{text}", re.I)
+
+
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:
     """Each term's line number, the pattern that finds it and the one that hides it.
 
@@ -155,7 +168,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         elif "#" in term:
             stop(f"{bad} has a # after the term. Put comments on their own line")
         else:
-            find = re.compile(r"(?<![^\W_])" + re.escape(term) + r"(?![^\W_])", re.I)
+            find = term_pattern(term)
             hide = re.compile(re.escape(term), re.I)
         words.append((number, find, hide))
     return words

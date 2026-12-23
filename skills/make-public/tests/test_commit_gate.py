@@ -13,6 +13,14 @@ GATE = Path(__file__).resolve().parent.parent / "scripts" / "commit_gate.py"
 NOREPLY = "1+someone@users.noreply.github.com"
 
 
+# Written-out codes that end in a letter or a digit, each straight before a private term.
+CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
+         r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
+# Not a whole code, or the term is only part of a longer word after it.
+NOT_CODES = ["n", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x"]
+
+
 class CommitGateTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -172,6 +180,20 @@ class CommitGateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("term at notes.md:1", err)
         self.assertNotIn("Zanzibar", err)
+
+    def test_a_term_after_a_written_out_code_is_refused(self) -> None:
+        for code in CODES:
+            with self.subTest(code):
+                self.stage(f'print("hi{code}Zanzibar Widgets")\n')
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_an_ordinary_word_beside_a_code_passes(self) -> None:
+        for text in [f"{c}Zanzibar Widgets" for c in NOT_CODES] + [
+            f"{c}Zanzibar Widgetsmith" for c in CODES
+        ]:
+            with self.subTest(text):
+                self.stage(f'print("hi{text}")\n')
+                self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_regex_term_is_refused(self) -> None:
         self.stage("Fixes QQX-12.\n")
