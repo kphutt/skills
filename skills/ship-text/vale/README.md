@@ -49,4 +49,6 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - `Exclamation` allows the mark a commit subject uses for a breaking change, such as `feat!: `. It allows that at the start of any paragraph, after any lowercase word.
 - `scripts/lint.py` skips math in `$$` blocks. It reads math between single dollar signs as prose, because two shell variables on one line look the same to Vale.
 - Three rare layouts are read as code, and nothing warns you. One is text indented four spaces after an empty nested list item. Another is text right after a closing tag, such as `</div>` or `</details>`, that comes after indented code. The third is text right after indented code in a list item, when the code starts the item or sits right under a heading that does. In the last two, a blank line before the text gets it read.
+- Text on the same line after an HTML comment is also skipped, with no warning, when the block before it is indented code. Put the comment on a line of its own, or use a fenced code block.
+- These lists hold the cases found so far, and there can be more. A clean run is not proof that every line was read. Plain paragraphs, fenced code blocks and inline links are the safest.
 - Tested with Vale 3.26.0. The wrapper refuses an older one.
