@@ -54,7 +54,8 @@ branch, not in CI.
 
 With `--due`, the script also flags a decision whose time to look again has come. It reads two kinds
 of line in each registered project's notes file, as a `- ` bullet or not, with any indented lines
-under them. HTML comments and code fences are left out.
+under them. HTML comments and code fences are left out, and a code fence that is never closed is a
+finding. So is a decision that goes on in a line with no indent.
 
     2026-11-01. Decision: <what>. Data: <source>. Cost accepted: <cost>. Revisit: <when>.
     2026-11-01. Deferred: <what>. Reopens: <trigger or date>. Collect: <data>.
@@ -63,10 +64,10 @@ The text from `Revisit:` or `Reopens:` to the next of the fields shown, or to th
 trigger. It has come due when a date in it, such as 2026-12-27, is today or earlier, or when a row
 ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
-alone, such as "at the next sync", is not judged. A line that looks like one of these but is written
-another way fails, and so does a mistyped date or row ID in a trigger. After acting on a line, give
-it a new trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is
-not read again.
+alone, such as "at the next sync", is not judged. A line whose first word is `Decision` or
+`Deferred` with a colon, but that is written another way, fails, and so does a mistyped date or row
+ID in a trigger. After acting on a line, give it a new trigger, or start the text with `closed`, as
+in `Revisit: closed, kept as it is`, and it is not read again.
 
 A line with no such field is a finding, and so is a date that is not in the calendar, or an ID with
 a registered prefix that is neither an open row nor in the archive, since neither can come due. The
@@ -123,11 +124,14 @@ CHOICE = re.compile(
     r"(.*(?:\n(?:[ \t]*\n)*[ \t]+\S.*)*)",
     re.MULTILINE,
 )
-# The start of a line that looks like one, whatever its bullet, bold, date or capitals.
+# The start of a line that looks like one: its first word is Decision or Deferred, with a colon.
+# A table row and a line that starts in `code` are not.
 NEAR_CHOICE = re.compile(
-    r"^[ \t]*(?:[-*+][ \t]+)?\**(?:[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b[ .:*]*)?"
-    r"(?:Decision|Deferred)\**:",
-    re.MULTILINE | re.IGNORECASE,
+    r"^(?:(?![|`\n])[\W\d_])*(?:Decision|Deferred)[*_ \t]*:", re.MULTILINE | re.IGNORECASE
+)
+# A line right under a decision that Markdown joins to it: no blank line, indent or new block.
+GOES_ON = re.compile(
+    r"\n(?!\s|\Z|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|[-*_=]+[ \t]*$)", re.MULTILINE
 )
 # A trigger ends at the next field, such as ` Collect:`, or at the end of the decision.
 TRIGGER = re.compile(
@@ -322,13 +326,25 @@ def fired_triggers(
     root: Path, registry: list[tuple[str, str, str]], today: date, problems: list[str]
 ) -> None:
     """Flag each decision whose Revisit or Reopens trigger has come due, and print the count."""
-    from check_backlog import outside_fences, strip_comments  # main() has checked it is there
+    from check_backlog import (
+        fence_roles,
+        outside_fences,
+        strip_comments,
+    )  # main() has checked it is there
 
     def written(path: Path) -> str:
         """The file's text with samples blanked. The run of check_backlog.py reports a lost file."""
         if not path.is_file():
             return ""
-        return outside_fences(strip_comments(path.read_text(encoding="utf-8", errors="replace")))
+        text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+        lines = text.split("\n")
+        if fence_roles([*lines, "end"])[-1] != "out":  # a line added at the end is still inside
+            line = len(lines) - fence_roles(lines)[::-1].index("open")
+            problems.append(
+                f"{path.relative_to(root).as_posix()} line {line}: "
+                "this code fence is never closed, so nothing below it is read"
+            )
+        return outside_fences(text)
 
     def row_ids(path: Path) -> set[str]:
         rows = [line for line in written(path).split("\n") if line.startswith("|")]
@@ -357,6 +373,12 @@ def fired_triggers(
                 )
                 continue
             count += 1
+            if m.end() + 1 not in starts and GOES_ON.match(text, m.end()):
+                after = text.count("\n", 0, m.end()) + 2
+                problems.append(
+                    f"{notes.relative_to(root).as_posix()} line {after}: "
+                    "goes on without an indent, so its last lines are not read: indent them"
+                )
             body = m.group(3)[: following - m.start(3)]
             field = TRIGGER_FIELD[m.group(2)]
             triggers = [t for label, t in TRIGGER.findall(body) if label == field]

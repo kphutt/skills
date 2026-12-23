@@ -945,6 +945,18 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
         "- 2026-11-01. DEFERRED:",
         "- Decision:",
         "DECISION:",
+        "1. 2026-11-01. Decision:",
+        "2) 2026-11-01. Decision:",
+        "- 2026-11-01, Decision:",
+        "- 2026-11-01 - Decision:",
+        "- 2026-11-01 \u2013 Decision:",
+        "- 2026-11-01 \u2014 Deferred:",
+        "- 2026-11-01. Decision :",
+        "- _2026-11-01. Decision:_",
+        "- 2026-11-01. _Decision_ :",
+        "- [ ] 2026-11-01. Decision:",
+        "> 2026-11-01. Decision:",
+        "## Decision:",
     ],
 )
 def test_a_decision_line_in_another_shape_fails(tmp_path, start):
@@ -972,6 +984,8 @@ def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
         "- 2026-11-01. Dial (adaptive): x = 2. Moves on: ON-1.",
         "- 2026-11-01. Decisions made: none.",
         "| Decision: | ON-1 |",
+        "`Decision:` starts such a line, as with ON-1.",
+        "- 2026-11-01. The Decision: ON-1.",
     ],
 )
 def test_a_line_that_is_no_decision_is_left_alone(tmp_path, line):
@@ -982,6 +996,68 @@ def test_a_decision_can_go_on_after_a_blank_line(tmp_path):
     text = "- 2026-11-01. Decision: do it. Revisit: later, or\n\n  \n  when ON-1 merges.\n\nON-2\n"
     want = f"{NOTES} line 4: Revisit has come due: ON-1 is in the archive"
     assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+GOES_ON = "goes on without an indent, so its last lines are not read: indent them"
+
+
+@pytest.mark.parametrize(
+    "text, line",
+    [
+        ("- 2026-11-01. Decision: do it. Revisit: later, or when\nON-1 merges.\n", 5),
+        ("2026-11-01. Deferred: x. Reopens: later, or when\nON-1 merges.\n", 5),
+        ("- 2026-11-01. Decision: do it.\n  Revisit: later, or\n2. ON-1 merges.\n", 6),
+        ("- 2026-11-01. Decision: do it. Revisit: later, or\n#12 or ON-1 merges.\n", 5),
+    ],
+)
+def test_a_decision_that_goes_on_without_an_indent_fails(tmp_path, text, line):
+    code, lines = due(tmp_path, text)
+    assert (code, lines) == (1, ["decision lines read: 1", f"{NOTES} line {line}: {GOES_ON}"])
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        "\nON-1\n",
+        " \t\nON-1\n",
+        "- ON-1\n",
+        "* ON-1\n",
+        "+ ON-1\n",
+        "1. ON-1\n",
+        "1) ON-1\n",
+        "## ON-1\n",
+        "> ON-1\n",
+        "| ON-1 |\n",
+        "</details>\n",
+        "---\n",
+        "```\nON-1\n```\n",
+        "<!-- ON-1 -->\n",
+    ],
+)
+def test_a_new_block_ends_a_decision(tmp_path, after):
+    assert due(tmp_path, decision("later.") + after) == (0, ["decision lines read: 1"])
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~", "```text"])
+def test_a_code_fence_that_is_never_closed_fails(tmp_path, fence):
+    text = f"```\nsample\n```\n\n{fence}\nsample\n\n" + decision("when ON-1 merges.")
+    want = f"{NOTES} line 8: this code fence is never closed, so nothing below it is read"
+    assert due(tmp_path, text) == (1, ["decision lines read: 0", want])
+
+
+def test_a_code_fence_never_closed_in_an_archive_fails(tmp_path):
+    repo = repo_with_notes(tmp_path, decision("later."))
+    archive = repo / "skills" / "one" / "one-archive.md"
+    text = archive.read_text(encoding="utf-8")
+    archive.write_text(text + "\n```\n", encoding="utf-8")
+    code, out = run("r", repo, "--due")
+    line = text.count("\n") + 2
+    want = (
+        f"skills/one/one-archive.md line {line}: "
+        "this code fence is never closed, so nothing below it is read"
+    )
+    assert code == 1
+    assert findings(out) == ["decision lines read: 1", want]
 
 
 def test_samples_are_not_read_and_line_numbers_are_kept(tmp_path):
@@ -1022,7 +1098,7 @@ def test_a_closed_trigger_does_not_hide_the_next_one(tmp_path):
 
 def test_a_bad_byte_does_not_stop_the_read(tmp_path):
     repo = repo_with_notes(tmp_path, "")
-    text = decision("when ON-1 merges.").encode() + b"\xff\n"
+    text = decision("when ON-1 merges.").encode() + b"\n\xff\n"
     (repo / NOTES).write_bytes(text)
     _, out = run("r", repo, "--due")
     want = f"{NOTES} line 1: Revisit has come due: ON-1 is in the archive"
