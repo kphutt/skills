@@ -294,6 +294,26 @@ def test_how_to_start_has_a_resume_test_naming_the_six_gaps():
         assert gap in test, gap
 
 
+def test_the_audit_checks_that_the_top_rows_still_serve_the_purpose():
+    text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
+    audit = text[text.index("## Audit an existing backlog") : text.index("Known limits")]
+    items = [line for line in audit.splitlines() if re.match(r"[0-9]+\. ", line)]
+    parts = ("purpose", "last 25 merges", "top five Ready to build rows")
+    assert any(all(part in item for part in parts) for item in items)
+
+
+def test_the_next_rows_are_checked_after_each_finished_item():
+    kit = SCRIPT.parent.parent
+    text = (kit / "HOW-TO-START.md").read_text(encoding="utf-8")
+    section = text[text.index("### After each finished item\n") :]
+    section = section[: section.index("\n## ")]
+    skill = (kit / "SKILL.md").read_text(encoding="utf-8")
+    line = next(x for x in skill.splitlines() if x.startswith("- After each finished item"))
+    for where in (section, line):
+        for part in ("still needed", "still the most useful", "in the right order", "next sync PR"):
+            assert part in where, part
+
+
 def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
     text = (SCRIPT.parent.parent / "HOW-TO-START.md").read_text(encoding="utf-8")
     versions = text[text.index("## Format versions") : text.index("## Renaming a prefix")]
