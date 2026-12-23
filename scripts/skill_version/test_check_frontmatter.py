@@ -129,6 +129,18 @@ def test_an_unreadable_part_is_a_finding(skills):
     assert check(skills("name: [\n"))[0].startswith("kit: SKILL.md: the frontmatter is not valid")
 
 
+@pytest.mark.parametrize("space", ["\u2028", "\u0085", "\x0c"])
+def test_an_unusual_line_break_hides_nothing_after_it(skills, space):
+    front = f"name: kit\ndescription: Use it.{space}---\nversion: x\n"
+    assert check(skills(front))
+
+
+def test_a_value_yaml_cannot_convert_is_a_finding_beside_the_others(skills):
+    skills(GOOD.replace("MIT", "2026-13-45"))
+    findings = check(skills("", name="other"))
+    assert [f.split(": ")[0] for f in findings] == ["kit", "other"]
+
+
 def test_a_name_in_another_case_is_a_finding(skills):
     assert "must be named SKILL.md" in check(skills(file="skill.md"))[0]
 
