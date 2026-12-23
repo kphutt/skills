@@ -634,6 +634,7 @@ class ReadinessTest(unittest.TestCase):
         made = self.plumb("hash-object", "-t", "commit", "-w", "--stdin",
                           input=raw.replace("\n\n", f"\n{kept}\n\n", 1) + "\n")
         self.plumb("update-ref", "HEAD", made)
+        self.commit("a.md", "x")  # the newest commit is not the only one looked at
         git(self.repo, "config", "log.decorate", "full")
         place = f" at the tag kept in commit {made}\n"
         out = self.found()
@@ -688,6 +689,16 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--allow-path", f"{HOME}parts/")
         self.assertIn(f"  path: '{HOME}someone/' at ", out)
 
+    def test_a_path_after_an_allowed_one_with_backslashes_is_found(self) -> None:
+        self.commit("a.md", "\\zq1\\zq2\\\n")
+        _, out = self.run_script("--path-pattern", r"\\zq[0-9]\\", "--allow-path", "zq1")
+        self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
+
+    def test_an_allowed_path_does_not_allow_a_shorter_name(self) -> None:
+        self.commit("a.md", f"{HOME}ma/\n")
+        _, out = self.run_script("--allow-path", f"{HOME}maX/")
+        self.assertIn(f"  path: '{HOME}ma/' at ", out)
+
     def test_an_allowed_path_that_does_not_end_in_a_slash_leaves_nothing_behind(self) -> None:
         self.commit("a.md", "zq9\n")
         _, out = self.run_script("--path-pattern", "[z9q]+", "--allow-path", "zq9")
@@ -701,8 +712,9 @@ class ReadinessTest(unittest.TestCase):
 
     def test_a_home_folder_at_the_top_of_the_repo_is_found(self) -> None:
         (self.repo / "home/someone").mkdir(parents=True)
-        commit = self.commit("home/someone/n", "x")
+        commit = self.commit("home/someone/n", "home/other/x\n")  # in a file it is only text
         _, out = self.run_script()
+        self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
         self.assertIn(f"  path: '{HOME}someone/' at {commit} a file name\n", out)
         _, out = self.run_script("--allow-path", f"{HOME}someone/")
         self.assertIn("] clean", self.line(out, "private path scrub"))
