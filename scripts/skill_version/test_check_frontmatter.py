@@ -189,21 +189,21 @@ def test_main_prints_the_findings_and_exits_1(skills, monkeypatch, capsys):
     assert capsys.readouterr().out == "a: SKILL.md is missing\nb: SKILL.md is missing\n"
 
 
-def test_the_script_exits_0_and_names_the_folders_without_a_skill(
-    skills, tmp_path, monkeypatch, capsys
-):
-    for name in ("one", "two", "ship-text"):
+def test_main_exits_0_and_names_the_folders_without_a_skill(skills, monkeypatch, capsys):
+    for name in ("one", "two"):
         skills(None, name)
     monkeypatch.setattr(sys, "argv", ["check_frontmatter.py", str(skills())])
-    monkeypatch.setattr(check_frontmatter, "NOT_YET", ("one", "two", "ship-text"))
+    monkeypatch.setattr(check_frontmatter, "NOT_YET", ("one", "two"))
     assert main() == 0
-    assert capsys.readouterr().out == "all clean; no skill yet in: one, two, ship-text\n"
-    for name in ("one", "two"):
-        (tmp_path / "skills" / name).rmdir()
+    assert capsys.readouterr().out == "all clean; no skill yet in: one, two\n"
+
+
+def test_the_script_says_only_all_clean_when_every_folder_has_a_skill(skills, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["check_frontmatter.py", str(skills())])
     with pytest.raises(SystemExit) as stop:
         runpy.run_path(check_frontmatter.__file__, run_name="__main__")
     assert stop.value.code == 0
-    assert capsys.readouterr().out == "all clean; no skill yet in: ship-text\n"
+    assert capsys.readouterr().out == "all clean\n"
 
 
 def test_help_says_what_it_does(monkeypatch, capsys):

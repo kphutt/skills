@@ -54,4 +54,4 @@ Keep the report to the length the caller asked for. Give its word count, after t
 
 ## Credits
 
-The prose pass borrows the reviewer-persona idea from the reviewers in Elephant Goldfish Model (EGM), an open-source plugin for AI coding tools, and the outside-reviewer round from ship-text, which uses Codex. The wording here is this kit's own.
+The prose pass borrows the reviewer-persona idea from the reviewers in Elephant Goldfish Model (EGM), an open-source plugin for AI coding tools, and the fresh-reader round from [ship-text](../ship-text/README.md). The wording here is this kit's own.

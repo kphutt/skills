@@ -1,0 +1,744 @@
+"""Tests for scripts/review.py. Vale is faked here, since test_lint.py covers it."""
+
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import lint
+import pytest
+import review
+
+FINDING = {"question": "claim", "quote": "a | b", "problem": "Not so.", "suggestion": "c"}
+
+
+@pytest.fixture(autouse=True)
+def fake_lint(monkeypatch):
+    """A `!` is the one thing this lint flags."""
+
+    def lint_text(text):
+        alerts = [
+            lint.Alert(n, "ShipText.Exclamation", "PROSE-38: no exclamation marks.")
+            for n, line in enumerate(text.split("\n"), 1)
+            if "!" in line
+        ]
+        return lint.Result(alerts, 1, 0, text.count("```") % 2 == 1)
+
+    monkeypatch.setattr(lint, "lint_text", lint_text)
+
+
+class Run:
+    def __init__(self, tmp_path):
+        self.tmp, self.dir = tmp_path, tmp_path / "run"
+
+    def prepare(self, text="A draft.", n=1, *extra, reader="a user"):
+        draft = self.tmp / "draft.md"
+        draft.write_text(text, encoding="utf-8", newline="\n")
+        args = ["prepare", "--draft", str(draft), "--reader", reader]
+        return review.main([*args, "--run-dir", str(self.dir), "--round", str(n), *extra])
+
+    def answer(self, text, n=1):
+        text = text if isinstance(text, str) else json.dumps({"findings": text})
+        (self.dir / f"answer-{n}.json").write_text(text, encoding="utf-8")
+
+    def finish(self, n=1, *extra):
+        return review.main(["finish", "--run-dir", str(self.dir), "--round", str(n), *extra])
+
+    def decide(self, made, n=1):
+        (self.dir / f"decisions-{n}.json").write_text(json.dumps(made), encoding="utf-8")
+
+    def report(self, final=None):
+        if final is not None:
+            (self.dir / "final.md").write_text(final, encoding="utf-8")
+        return review.main(["report", "--run-dir", str(self.dir)])
+
+    def record(self, n=1):
+        return json.loads((self.dir / f"round-{n}.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def run(tmp_path):
+    return Run(tmp_path)
+
+
+# The prompt.
+
+
+def test_the_prompt_asks_the_four_questions_and_shows_the_shape():
+    prompt = review.build_prompt("The draft.", "a new user")
+    assert prompt.startswith("Below is a draft of text. Its reader is: a new user\n")
+    for n, question in enumerate(review.QUESTIONS, 1):
+        assert f"\n{n}. {question}: " in prompt
+    assert "an empty list is a valid answer" in prompt
+    shape = next(line for line in prompt.splitlines() if line.startswith("{"))
+    assert set(json.loads(shape)["findings"][0]) == review.FIELDS
+    assert prompt.endswith("Draft:\n<<<\nThe draft.\n>>>\n")
+
+
+def test_the_prompt_gives_no_hint_of_the_answer():
+    prompt = review.build_prompt("x", "y", "z").lower()
+    for hint in ("only flag", "nitpick", "nearly", "be strict", "be kind", "already checked"):
+        assert hint not in prompt
+
+
+def test_context_is_marked_as_no_proof(tmp_path):
+    assert "not proof of any claim" in review.build_prompt("x", "y", "They know Git.")
+    assert "background" not in review.build_prompt("x", "y", "  \n")
+
+
+def test_code_is_named_or_said_to_be_missing(tmp_path):
+    assert tmp_path.as_posix() in review.build_prompt("x", "y", code=tmp_path)
+    assert "You do not have the code." in review.build_prompt("x", "y")
+
+
+def test_braces_in_a_draft_are_kept():
+    assert "{draft} {0}" in review.build_prompt("{draft} {0}", "y")
+
+
+@pytest.mark.parametrize(
+    ("draft", "reader", "why"),
+    [(" \n", "y", "draft is empty"), ("x", " ", "reader is empty"), ("x" * 30000, "y", "limit")],
+)
+def test_bad_prompt_input_is_refused(draft, reader, why):
+    with pytest.raises(review.BadInput, match=why):
+        review.build_prompt(draft, reader)
+
+
+# The answer.
+
+
+def test_an_answer_is_read_with_or_without_a_fence():
+    text = json.dumps({"findings": [FINDING, FINDING]})
+    assert review.parse_answer(text) == [FINDING]
+    assert review.parse_answer(f"```json\n{text}\n```\n") == [FINDING]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "Looks good.",
+        "[]",
+        "{}",
+        '{"findings": {}}',
+        json.dumps({"findings": ["x"]}),
+        json.dumps({"findings": [FINDING | {"question": "tone"}]}),
+        json.dumps({"findings": [FINDING | {"quote": 1}]}),
+        json.dumps({"findings": [FINDING | {"extra": "x"}]}),
+        json.dumps({"findings": [{"question": "claim"}]}),
+    ],
+)
+def test_an_answer_in_another_shape_is_unparsed_and_never_clean(run, bad):
+    assert run.prepare() == 0
+    run.answer(bad)
+    assert run.finish() == 2
+    assert run.record()["reviews"][0]["status"] == "unparsed"
+
+
+# A round.
+
+
+def test_a_clean_round(run, capsys):
+    assert run.prepare() == 0
+    run.answer([])
+    capsys.readouterr()
+    assert run.finish() == 0
+    assert capsys.readouterr().out.splitlines()[0] == "round 1: lint clean, exit 0"
+
+
+def test_a_finding_or_a_lint_hit_is_exit_1(run):
+    run.prepare()
+    run.answer([FINDING])
+    assert run.finish() == 1
+    assert run.record()["reviews"][0]["findings"] == [{"id": "A-1"} | FINDING]
+    run.decide({"A-1": {"action": "applied", "reason": "true"}})
+    assert run.prepare("Bad!", 2) == 0
+    run.answer([], 2)
+    assert run.finish(2) == 1
+    assert run.record(2)["lint"] == ["line 1: ShipText.Exclamation PROSE-38: no exclamation marks."]
+
+
+def test_no_answer_is_exit_2_and_can_be_finished_again(run):
+    run.prepare("Bad!")
+    assert run.finish() == 2
+    assert run.record()["reviews"][0]["status"] == "missing"
+    run.answer(" ")
+    assert run.finish() == 2
+    assert run.record()["reviews"][0]["status"] == "empty"
+    assert run.finish(1, "--no-answer", "timeout") == 2
+    assert run.record()["reviews"][0]["status"] == "timeout"
+    run.answer([])
+    assert run.finish() == 1
+    assert run.finish() == 2  # it has its answer now, so it stays as it is
+    assert run.record()["reviews"][0]["status"] == "ok"
+
+
+def test_a_reply_that_cannot_be_saved_is_unparsed_and_the_round_can_be_finished_again(run, capsys):
+    run.prepare()
+    run.answer([FINDING | {"quote": "\ud83d"}])
+    assert run.finish() == 2
+    assert run.record()["reviews"][0]["status"] == "unparsed"
+    run.answer([])
+    assert run.finish() == 0
+
+
+def test_text_that_cannot_be_saved_leaves_the_file_as_it_was(tmp_path):
+    path = tmp_path / "a"
+    path.write_text("kept")
+    with pytest.raises(UnicodeEncodeError):
+        review._write(path, "\ud83d")
+    assert path.read_text() == "kept"
+
+
+def test_a_crash_is_exit_2_and_named(run, capsys):
+    run.prepare()
+    (run.dir / "prepared-1.json").write_text("{}")
+    run.answer([])
+    capsys.readouterr()
+    assert run.finish() == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: KeyError: 'lint'\n"
+
+
+def test_a_byte_order_mark_is_not_part_of_the_text(run):
+    run.prepare("\ufeffA draft.")
+    assert (run.dir / "draft-1.md").read_bytes() == b"A draft."
+    run.answer('\ufeff{"findings": []}')
+    assert run.finish() == 0
+
+
+def test_a_lint_that_cannot_run_stops_the_round(run, monkeypatch, capsys):
+    def broken(_):
+        raise lint.CannotCheck("no Vale")
+
+    monkeypatch.setattr(lint, "lint_text", broken)
+    assert run.prepare() == 2
+    assert "CANNOT CHECK: no Vale" in capsys.readouterr().err
+    assert not run.dir.exists()
+
+
+def test_an_unclosed_fence_stops_the_round(run):
+    assert run.prepare("```\nx") == 2
+
+
+def test_rounds_run_in_order_once_and_stop_at_three(run, capsys):
+    assert run.prepare(n=0) == 2
+    assert run.prepare(n=4) == 2
+    assert run.prepare(n=2) == 2
+    assert run.finish() == 2
+    assert run.prepare() == 0
+    assert run.prepare() == 2
+    assert "already prepared" in capsys.readouterr().err
+
+
+def test_the_next_round_waits_for_every_decision(run, capsys):
+    run.prepare()
+    run.answer([FINDING])
+    run.finish()
+    needs = (
+        "round 1: finding A-1 needs an action (applied or declined) and a reason "
+        "in decisions-1.json"
+    )
+    ok = {"action": "applied", "reason": "x"}
+    for made, why in [
+        ({}, needs),
+        ({"A-1": {"action": "maybe", "reason": "x"}}, needs),
+        ({"A-1": {"action": "applied", "reason": " "}}, needs),
+        ({"A-1": {"action": "applied"}}, needs),
+        ({"A-1": ok, "A-2": {}}, "decisions-1.json names findings that round never had: A-2"),
+        (
+            {"A-1": ok, "A-3": {}, "A-2": {}},
+            "decisions-1.json names findings that round never had: A-2, A-3",
+        ),
+    ]:
+        run.decide(made)
+        capsys.readouterr()
+        assert run.prepare(n=2) == 2
+        assert capsys.readouterr().err == f"CANNOT CHECK: {why}\n"
+    run.decide({"A-1": ok})
+    assert run.prepare(n=2) == 0
+
+
+def test_code_must_be_a_folder(run):
+    assert run.prepare("x", 1, "--code", str(run.tmp / "nope")) == 2
+
+
+# The report.
+
+
+def test_the_report_shows_declined_findings_and_late_changes(run, capsys):
+    run.prepare()
+    run.answer([FINDING, FINDING | {"quote": "z"}])
+    run.finish()
+    capsys.readouterr()
+    assert run.report("A new text!") == 2  # nothing is decided yet
+    assert "round 1: finding A-1 needs an action" in capsys.readouterr().err
+    run.decide(
+        {
+            "A-1": {"action": "declined", "reason": "wrong"},
+            "A-2": {"action": "applied", "reason": "true"},
+        }
+    )
+    assert run.report() == 0
+    out = capsys.readouterr().out
+    assert "Round 1: reviewer A ok, 2 finding(s), 1 applied. Lint: 0 finding(s)." in out
+    assert "Final text: lint 1 finding(s)." in out
+    assert "changed after round 1. Nobody reviewed that change." in out
+    assert "| 1 | a \\| b | Not so. | wrong |" in out
+    assert "| z |" not in out
+
+
+def test_other_line_endings_are_not_a_late_change(run, capsys):
+    run.prepare("One.\r\nTwo.\r\n")
+    run.answer([])
+    run.finish()
+    capsys.readouterr()
+    (run.dir / "final.md").write_bytes(b"One.\nTwo.\n")
+    assert run.report(None) == 0
+    assert "Nobody reviewed" not in capsys.readouterr().out
+
+
+def test_the_report_counts_from_the_last_round_a_reader_answered(run, capsys):
+    run.prepare("One.")
+    run.answer([])
+    run.finish()
+    run.prepare("Two.", 2)
+    run.finish(2, "--no-answer", "timeout")
+    capsys.readouterr()
+    assert run.report("Two.") == 0
+    said = "The final text changed after round 1. Nobody reviewed that change."
+    assert capsys.readouterr().out.splitlines()[-1] == said
+    assert run.report("One.") == 0
+    assert "Nobody reviewed" not in capsys.readouterr().out
+
+
+def test_the_report_says_when_no_reader_ever_answered(run, capsys):
+    run.prepare()
+    run.finish(1, "--no-answer", "failed")
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    said = "No reader answered in any round, so nobody reviewed this text."
+    assert capsys.readouterr().out.splitlines()[-1] == said
+
+
+def test_an_empty_final_text_is_refused(run, capsys):
+    run.prepare()
+    run.answer([])
+    run.finish()
+    capsys.readouterr()
+    assert run.report(" \n") == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: final.md is empty\n"
+
+
+def test_the_report_of_an_unchanged_clean_text_is_short(run, capsys):
+    run.prepare()
+    run.answer([])
+    run.finish()
+    capsys.readouterr()
+    assert run.report("A draft.\n") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Round 1: reviewer A ok, 0 finding(s), 0 applied. Lint: 0 finding(s).",
+        "Final text: lint 0 finding(s).",
+    ]
+
+
+def test_there_is_no_report_without_a_finished_round_and_a_final_text(run, capsys):
+    run.prepare()
+    assert run.report("x") == 2
+    assert "never finished" in capsys.readouterr().err
+    run.answer([])
+    run.finish()
+    (run.dir / "final.md").unlink()
+    assert run.report() == 2
+
+
+# Exact words, exact files, exact limits.
+
+NO_LINT = "line 1: ShipText.Exclamation PROSE-38: no exclamation marks."
+
+
+def said(capsys):
+    return capsys.readouterr().err
+
+
+def test_the_context_and_code_blocks_are_worded_exactly(tmp_path):
+    both = review.build_prompt("The draft.", "a user", "  They know Git.\n", tmp_path)
+    assert (
+        "Its reader is: a user\n\n"
+        "What the reader already knows (background only, not proof of any claim):\n"
+        "<<<\nThey know Git.\n>>>\n\n"
+        f"The code the draft talks about is in this folder: {tmp_path.as_posix()}\n"
+        "Check claims against it. Read only. Do not change any file.\n\n"
+        "Answer four questions about the draft."
+    ) in both
+    neither = review.build_prompt("The draft.", "a user")
+    assert (
+        "Its reader is: a user\n\n"
+        "You do not have the code. For question 4, name each claim about code that you could "
+        "not check, as a finding whose problem says so.\n\n"
+        "Answer four questions about the draft."
+    ) in neither
+
+
+def test_a_prompt_may_be_exactly_30000_characters_and_no_longer(run):
+    base = len(review.build_prompt("x", "y")) - 1
+    assert len(review.build_prompt("x" * (30000 - base), "y")) == 30000
+    with pytest.raises(review.BadInput) as caught:
+        review.build_prompt("x" * (30001 - base), "y")
+    assert str(caught.value) == (
+        "the prompt is 30001 characters, over the 30000 limit. "
+        "Split the draft at its headings, one run folder for each part"
+    )
+
+
+def test_an_empty_draft_or_reader_says_which():
+    with pytest.raises(review.BadInput) as caught:
+        review.build_prompt(" \n", "y")
+    assert str(caught.value) == "the draft is empty"
+    with pytest.raises(review.BadInput) as caught:
+        review.build_prompt("x", " ")
+    assert str(caught.value) == "the reader is empty"
+
+
+def test_an_answer_in_the_wrong_shape_says_why_and_shows_at_most_300_characters():
+    with pytest.raises(ValueError) as caught:
+        review.parse_answer("{}")
+    assert str(caught.value) == "no findings list"
+    long = FINDING | {"question": "tone", "quote": "q" * 400}
+    with pytest.raises(ValueError) as caught:
+        review.parse_answer(json.dumps({"findings": [long]}))
+    assert len(str(caught.value)) == 300
+    assert str(caught.value).startswith("a finding in the wrong shape: {'question': 'tone'")
+
+
+def test_prepare_writes_three_files_and_says_where_the_prompt_goes(run, capsys):
+    assert run.prepare("Bad!\n", reader="a caf\u00e9 user") == 0
+    where = run.dir.resolve()
+    assert capsys.readouterr().out == (
+        f"{NO_LINT}\n"
+        "round 1: lint 1 finding(s)\n"
+        f"give this prompt to a new helper agent: {where / 'prompt-1.md'}\n"
+        f"save its reply, unchanged, as: {where / 'answer-1.json'}\n"
+    )
+    assert sorted(path.name for path in run.dir.iterdir()) == [
+        "draft-1.md",
+        "prepared-1.json",
+        "prompt-1.md",
+    ]
+    assert (run.dir / "draft-1.md").read_bytes() == b"Bad!\n"
+    prompt = review.build_prompt("Bad!\n", "a caf\u00e9 user")
+    assert (run.dir / "prompt-1.md").read_bytes() == prompt.encode("utf-8")
+    assert (run.dir / "prepared-1.json").read_bytes() == (
+        '{\n  "round": 1,\n  "reader": "a caf\u00e9 user",\n  "lint": [\n'
+        f'    "{NO_LINT}"\n  ]\n}}\n'
+    ).encode()
+
+
+def test_prepare_makes_the_run_folder_and_its_parents_and_says_when_the_lint_is_clean(run, capsys):
+    run.dir = run.tmp / "deep" / "er"
+    assert run.prepare() == 0
+    assert capsys.readouterr().out.splitlines()[0] == "round 1: lint clean"
+    assert (run.dir / "prompt-1.md").is_file()
+
+
+def test_a_context_file_and_a_code_folder_reach_the_prompt(run, capsys):
+    context = run.tmp / "context.md"
+    context.write_text("They know Git.", encoding="utf-8")
+    assert run.prepare("x", 1, "--context", str(context), "--code", str(run.tmp)) == 0
+    prompt = (run.dir / "prompt-1.md").read_text(encoding="utf-8")
+    assert "<<<\nThey know Git.\n>>>" in prompt
+    assert f"in this folder: {run.tmp.resolve().as_posix()}\n" in prompt
+    run.dir = run.tmp / "second"
+    assert run.prepare("x", 1, "--code", str(run.tmp / "nope")) == 2
+    assert said(capsys) == f"CANNOT CHECK: no such folder: {(run.tmp / 'nope').resolve()}\n"
+    run.dir = run.tmp / "other"
+    run.prepare()
+    assert "already knows" not in (run.dir / "prompt-1.md").read_text(encoding="utf-8")
+
+
+def test_an_unclosed_fence_says_so(run, capsys):
+    assert run.prepare("```\nx") == 2
+    assert said(capsys) == "CANNOT CHECK: the draft opens a code fence that never closes\n"
+
+
+def test_a_draft_that_cannot_be_read_is_named(run, capsys):
+    missing = run.tmp / "nope.md"
+    try:
+        missing.read_bytes()
+    except OSError as exc:
+        why = str(exc)
+    args = ["prepare", "--draft", str(missing), "--reader", "a user"]
+    assert review.main([*args, "--run-dir", str(run.dir), "--round", "1"]) == 2
+    assert said(capsys) == f"CANNOT CHECK: can't read {missing}: {why}\n"
+
+
+def test_a_run_file_that_is_not_a_json_object_is_named(run, capsys):
+    run.prepare()
+    path = run.dir.resolve() / "prepared-1.json"
+    try:
+        json.loads("{")
+    except ValueError as exc:
+        why = str(exc)
+    capsys.readouterr()
+    path.write_text("{", encoding="utf-8")
+    assert run.finish() == 2
+    assert said(capsys) == f"CANNOT CHECK: {path} is not JSON: {why}\n"
+    path.write_text("[]", encoding="utf-8")
+    assert run.finish() == 2
+    assert said(capsys) == f"CANNOT CHECK: {path} does not hold a JSON object\n"
+
+
+def test_three_rounds_are_allowed_and_a_fourth_is_refused(run, capsys):
+    for n in (1, 2, 3):
+        assert run.prepare(n=n) == 0
+        run.answer([], n)
+        assert run.finish(n) == 0
+    capsys.readouterr()
+    where = run.dir.resolve()
+    for call, why in [
+        (lambda: run.prepare(n=4), "the round must be 1 to 3. The review stops after that"),
+        (lambda: run.prepare(n=3), f"round 3 was already prepared in {where}"),
+        (lambda: run.finish(3), f"round 3 is already finished in {where}"),
+    ]:
+        assert call() == 2
+        assert said(capsys) == f"CANNOT CHECK: {why}\n"
+
+
+def test_a_decisions_file_for_a_round_with_no_findings_must_name_none(run, capsys):
+    run.prepare()
+    run.answer([])
+    run.finish()
+    run.decide({"A-1": {"action": "applied", "reason": "x"}})
+    capsys.readouterr()
+    assert run.prepare(n=2) == 2
+    assert said(capsys) == (
+        "CANNOT CHECK: decisions-1.json names findings that round never had: A-1\n"
+    )
+
+
+def test_each_kind_of_missing_answer_is_stored_and_summed_up(run, capsys):
+    run.prepare("Bad!")
+    lint_lines = f"round 1: lint findings, exit 2\n  lint {NO_LINT}\n"
+    reader = {"reviewer": "A", "findings": []}
+    steps = [
+        ((), None, "missing", "no answer-1.json"),
+        ((), " ", "empty", "answer-1.json is empty"),
+        ((), "Looks good.", "unparsed", "Expecting value: line 1 column 1 (char 0)"),
+        ((), "{}", "unparsed", "no findings list"),
+        (("--no-answer", "failed"), None, "failed", ""),
+        (("--no-answer", "timeout"), None, "timeout", ""),
+    ]
+    for extra, answer, status, detail in steps:
+        if answer is not None:
+            run.answer(answer)
+        capsys.readouterr()
+        assert run.finish(1, *extra) == 2
+        assert run.record()["reviews"] == [reader | {"status": status, "detail": detail}]
+        text = lint_lines + f"  reviewer A: {status}, 0 finding(s)\n"
+        assert capsys.readouterr().out == text + (f"    {detail}\n" if detail else "")
+
+
+def test_an_answer_with_a_finding_is_stored_and_summed_up(run, capsys):
+    run.prepare("Bad!")
+    run.answer([FINDING])
+    capsys.readouterr()
+    assert run.finish() == 1
+    assert run.record()["reviews"] == [
+        {
+            "reviewer": "A",
+            "status": "ok",
+            "detail": "",
+            "findings": [{"id": "A-1"} | FINDING],
+        }
+    ]
+    assert capsys.readouterr().out == (
+        "round 1: lint findings, exit 1\n"
+        f"  lint {NO_LINT}\n"
+        "  reviewer A: ok, 1 finding(s)\n"
+        '    [A-1] claim: "a | b": Not so.\n'
+        "        suggests: c\n"
+    )
+
+
+def test_the_report_in_full(run, capsys):
+    run.prepare("A draft.\n")
+    run.answer(
+        [FINDING, FINDING | {"quote": "z"}, FINDING | {"quote": "y"}],
+    )
+    run.finish()
+    ok = {"action": "applied", "reason": "true"}
+    run.decide({"A-1": {"action": "declined", "reason": "wrong\n really"}, "A-2": ok, "A-3": ok})
+    run.prepare("Bad!\n", 2)
+    run.answer([FINDING | {"quote": "w", "problem": "Again."}], 2)
+    run.finish(2)
+    run.decide({"A-1": {"action": "declined", "reason": "no | way"}}, 2)
+    capsys.readouterr()
+    assert run.report("```\nx!\n") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Round 1: reviewer A ok, 3 finding(s), 2 applied. Lint: 0 finding(s).",
+        "Round 2: reviewer A ok, 1 finding(s), 0 applied. Lint: 1 finding(s).",
+        "Final text: lint 1 finding(s).",
+        "- line 2: ShipText.Exclamation PROSE-38: no exclamation marks.",
+        "The final text opens a code fence that never closes, so part was not linted.",
+        "The final text changed after round 2. Nobody reviewed that change.",
+        "",
+        "| Round | Quote | Problem | Why it was declined |",
+        "|---|---|---|---|",
+        "| 1 | a \\| b | Not so. | wrong really |",
+        "| 2 | w | Again. | no \\| way |",
+    ]
+
+
+def finished_rounds(run, count):
+    for n in range(1, count + 1):
+        run.prepare(n=n)
+        run.answer([], n)
+        run.finish(n)
+
+
+def test_the_report_reads_the_rounds_of_a_run_and_no_more(run, capsys):
+    finished_rounds(run, 3)
+    shutil.copy(run.dir / "round-3.json", run.dir / "round-4.json")
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"Round {n}: reviewer A ok, 0 finding(s), 0 applied. Lint: 0 finding(s)." for n in (1, 2, 3)
+    ] + ["Final text: lint 0 finding(s)."]
+
+
+def test_the_report_stops_at_the_first_round_that_is_missing(run, capsys):
+    finished_rounds(run, 1)
+    shutil.copy(run.dir / "round-1.json", run.dir / "round-3.json")
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    assert capsys.readouterr().out.splitlines()[0].startswith("Round 1:")
+
+
+def test_a_report_with_no_round_says_so(run, capsys):
+    run.dir.mkdir()
+    (run.dir / "final.md").write_text("x", encoding="utf-8")
+    assert run.report() == 2
+    assert said(capsys) == f"CANNOT CHECK: no finished round in {run.dir.resolve()}\n"
+    run.prepare()
+    capsys.readouterr()
+    assert run.report() == 2
+    assert said(capsys) == "CANNOT CHECK: round 1 was prepared but never finished\n"
+
+
+# The command line.
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["prepare", "--reader", "r", "--run-dir", "d", "--round", "1"],
+        ["prepare", "--draft", "f", "--run-dir", "d", "--round", "1"],
+        ["prepare", "--draft", "f", "--reader", "r", "--round", "1"],
+        ["prepare", "--draft", "f", "--reader", "r", "--run-dir", "d"],
+        ["finish", "--round", "1"],
+        ["finish", "--run-dir", "d"],
+        ["report"],
+    ],
+)
+def test_a_missing_required_option_is_a_usage_error(argv):
+    with pytest.raises(SystemExit) as caught:
+        review.main(argv)
+    assert caught.value.code == 2
+
+
+def test_a_missing_command_is_named(capsys):
+    with pytest.raises(SystemExit):
+        review.main([])
+    assert "the following arguments are required: command" in capsys.readouterr().err
+
+
+def test_the_help_says_what_each_command_and_option_does(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "200")
+
+    def help_of(*command):
+        with pytest.raises(SystemExit) as caught:
+            review.main([*command, "--help"])
+        assert caught.value.code == 0
+        return " ".join(capsys.readouterr().out.split())
+
+    top = help_of()
+    assert re.search(r"\.\.\.\s+One ship-text review round, or the report\.", top)
+    for line in (
+        "prepare lint the draft and write the reader's prompt",
+        "finish check the reader's answer",
+        "report what happened in each round",
+    ):
+        assert line in top
+    for line in (
+        "--reader READER who reads the text, in a phrase",
+        "--context CONTEXT a file saying what the reader already knows",
+        "--code CODE the folder of code the draft talks about",
+    ):
+        assert line in help_of("prepare")
+    assert "--no-answer {timeout,failed} why there is no answer" in help_of("finish")
+
+
+def test_the_command_reads_the_process_arguments_when_given_none(run, monkeypatch, capsys):
+    finished_rounds(run, 1)
+    (run.dir / "final.md").write_text("A draft.", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["review.py", "report", "--run-dir", str(run.dir)])
+    capsys.readouterr()
+    assert review.main() == 0
+    assert capsys.readouterr().out.startswith("Round 1: ")
+
+
+def test_a_finding_with_a_character_the_console_cannot_print_is_still_printed(run, monkeypatch):
+    run.prepare()
+    run.answer([FINDING | {"quote": "caf\u00e9"}])
+    out, err = io.BytesIO(), io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(out, encoding="ascii", newline="\n"))
+    monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(err, encoding="ascii", newline="\n"))
+    assert run.finish() == 1
+    sys.stdout.flush()
+    assert b'[A-1] claim: "caf?": Not so.\n' in out.getvalue()
+
+
+def test_the_script_runs_as_a_command_and_exits_with_its_code(run):
+    run.prepare()
+    script = Path(review.__file__)
+    done = subprocess.run(
+        [sys.executable, str(script), "finish", "--run-dir", str(run.dir), "--round", "1"]
+        + ["--no-answer", "timeout"],
+        capture_output=True,
+        text=True,
+        cwd=run.tmp,
+    )
+    assert done.returncode == 2
+    assert done.stdout == ("round 1: lint clean, exit 2\n  reviewer A: timeout, 0 finding(s)\n")
+
+
+def test_the_script_finds_the_lint_module_beside_it_from_any_folder(tmp_path):
+    for decoy in ("fences.py", "lint.py"):
+        (tmp_path / decoy).write_text("raise ImportError('the wrong module')\n")
+    code = (
+        "import importlib.util\n"
+        f"spec = importlib.util.spec_from_file_location('loaded', {review.__file__!r})\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "print(type(module.main).__name__)\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONSAFEPATH"}
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout.strip()) == (0, "function")
+
+
+def test_the_skill_says_to_leave_good_text_alone():
+    skill = Path(review.__file__).resolve().parents[1] / "SKILL.md"
+    text = " ".join(skill.read_text(encoding="utf-8").split())
+    before, rounds = text.split("## Each round")
+    assert "Text that is true, and that its reader understands, stays as it is." in before
+    assert "A review that changes nothing is a good result." in before
+    decide, fix = rounds.split("5. Fix every lint finding except these")
+    assert "already live or approved, apply a finding only when it shows something wrong" in decide
+    assert "The same goes for lint findings." in decide
+    assert "one that step 4 rules out on live or approved text" in fix
