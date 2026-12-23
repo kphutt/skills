@@ -1,6 +1,6 @@
 """Check every backlog in a repo that keeps more than one. Exit 0 clean, 1 on a finding, 2 on error.
 
-Usage: check_all_backlogs.py <project> [root] [-- CHECK_BACKLOG_OPTIONS...]
+Usage: check_all_backlogs.py <project> [root] [--merged-prs [FILE]] [-- CHECK_BACKLOG_OPTIONS...]
 
 `<project>` is the root project: its notes file, `<project>-notes.md` in `[root]`, holds the
 prefix registry, a `## Prefix registry` section with one table:
@@ -27,6 +27,24 @@ folder, on each registered backlog's folder with that row's project and prefix. 
 `--` is passed to every run unchanged, for example `--private-file PATH`. The
 `CHECK_BACKLOG_PRIVATE_FILE` variable reaches each run through the environment.
 
+With `--merged-prs`, the script also flags a done row that is still open. It reads merged pull
+requests as the JSON that `gh pr list --state merged --limit 1000 --json number,body` prints,
+from FILE, or by running that `gh` command when no FILE is given. A bare `--merged-prs` takes the
+next argument as FILE, so write it after `[root]`. For each PR, the last body line that starts
+with `Closes:` is its trailer: comma-separated IDs, or `none, <reason>`. An ID whose prefix is in
+the registry and that is still a row in its backlog is a finding, which names the ID and the PR
+number only. Whole IDs match, so `BL-1` never matches `BL-16`.
+
+A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
+not a finding. In In progress the newest PR a row names is the one it waits for, so that PR still
+counts.
+
+A missing or unreadable FILE, bad JSON, the wrong shape, no `gh`, a failing `gh`, or a `gh` list
+that fills the limit (so it may be cut short) is a finding, never a silent pass. The script can't
+tell whether a FILE was cut short, so it prints how many PRs it read. `gh` runs in `[root]`.
+Without the option the script makes no `gh` call. Between a merge and the next sync a merged row is
+rightly still open, so run it in the backlog step, not in CI.
+
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
 worst of the registry check and every run: 2 if any run exits 2 (or exits with any code other
@@ -38,6 +56,7 @@ at 100 columns.
 """
 
 import contextlib
+import json
 import os
 import re
 import subprocess
@@ -55,7 +74,25 @@ DELIMITER_CELL = re.compile(r":?-+:?")
 SUFFIX = "-backlog.md"
 SKIP_DIRS = {".git"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
-USAGE = "usage: check_all_backlogs.py <project> [root] [-- CHECK_BACKLOG_OPTIONS...]"
+USAGE = (
+    "usage: check_all_backlogs.py <project> [root] [--merged-prs [FILE]]"
+    " [-- CHECK_BACKLOG_OPTIONS...]"
+)
+ROW_ID = re.compile(r"([A-Z]{2,3})-[0-9]+")
+CLOSES = re.compile(r"^Closes:[ \t]*(.*?)[ \t\r]*$", re.MULTILINE)
+PR_REF = re.compile(r"#([0-9]+)")
+GH_LIMIT = 1000
+GH_COMMAND = [
+    "gh",
+    "pr",
+    "list",
+    "--state",
+    "merged",
+    "--limit",
+    str(GH_LIMIT),
+    "--json",
+    "number,body",
+]
 
 
 def split_cells(line: str) -> list[str]:
@@ -142,6 +179,95 @@ def find_backlogs(root: Path) -> list[str]:
     return sorted(found)
 
 
+def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
+    """Each open row's ID, with its file and the PRs it names as `#N`.
+
+    A row in In progress links the PR that will finish it, so there the newest one is left out.
+    """
+    found: dict[str, tuple[str, set[int]]] = {}
+    for path in paths:
+        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        heading = ""
+        for line in text.splitlines():
+            if line.startswith("## "):
+                heading = line[3:].strip()
+            if line.startswith("|") and ROW_ID.fullmatch(split_cells(line)[0]):
+                named = set(map(int, PR_REF.findall(line)))
+                if named and heading == "In progress":
+                    named.remove(max(named))
+                found[split_cells(line)[0]] = (path, named)
+    return found
+
+
+def load_merged_prs(
+    source: str | None, root: Path, problems: list[str]
+) -> list[tuple[int, str]] | None:
+    """Merged PRs as (number, body), from FILE or `gh`, or None after a finding."""
+    if source is None:
+        try:
+            r = subprocess.run(
+                GH_COMMAND,
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                cwd=root,
+            )
+        except (OSError, subprocess.SubprocessError):
+            problems.append("--merged-prs: no FILE given and `gh` could not run")
+            return None
+        if r.returncode != 0:
+            problems.append(f"--merged-prs: `gh pr list` failed with exit {r.returncode}")
+            return None
+        raw, where = r.stdout, "`gh pr list`"
+    else:
+        try:
+            raw = Path(source).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            problems.append(f"--merged-prs: cannot read {source!r} as UTF-8 text")
+            return None
+        where = repr(source)
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        problems.append(f"--merged-prs: {where} is not JSON")
+        return None
+    if not isinstance(data, list) or not all(
+        isinstance(d, dict) and type(d.get("number")) is int and isinstance(d.get("body"), str)
+        for d in data
+    ):
+        problems.append(
+            f"--merged-prs: {where} is not a JSON list of objects with an integer 'number'"
+            " and a string 'body'"
+        )
+        return None
+    if source is None and len(data) >= GH_LIMIT:
+        problems.append(
+            f"--merged-prs: `gh` returned {len(data)} PRs, so the list may be cut short"
+        )
+        return None
+    return [(d["number"], d["body"]) for d in data]
+
+
+def closed_but_open(
+    prs: list[tuple[int, str]], rows: dict[str, tuple[str, set[int]]], prefixes: set[str]
+) -> list[str]:
+    """The merged PRs whose `Closes:` line names a row that is still open."""
+    out = set()
+    for number, body in prs:
+        for item in (CLOSES.findall(body) or [""])[-1].split(","):
+            row_id = item.strip()
+            match = ROW_ID.fullmatch(row_id)
+            if not match or match.group(1) not in prefixes or row_id not in rows:
+                continue
+            path, named = rows[row_id]
+            if number not in named:
+                out.add(f"PR #{number} closes {row_id}, which is still open in {path}")
+    return sorted(out)
+
+
 def parse_args(argv: list[str]):
     args, forwarded = argv[1:], []
     if "--" in args:
@@ -149,9 +275,20 @@ def parse_args(argv: list[str]):
         args, forwarded = args[:cut], args[cut + 1 :]
     if args in (["-h"], ["--help"]) and not forwarded:
         return "help"
+    merged: str | None | bool = False  # False: option absent, None: use `gh`, str: FILE
+    for i, a in enumerate(args):
+        if a == "--merged-prs":
+            nxt = args[i + 1 : i + 2]
+            merged = nxt[0] if nxt and not nxt[0].startswith("-") else None
+            args = args[:i] + args[i + 1 + len(nxt) :]
+            break
+        if a.startswith("--merged-prs="):
+            merged = a.partition("=")[2]
+            args = args[:i] + args[i + 1 :]
+            break
     if not 1 <= len(args) <= 2 or any(a.startswith("-") for a in args):
         return None
-    return args[0], (args[1] if len(args) > 1 else "."), forwarded
+    return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged
 
 
 def main(argv: list[str]) -> int:
@@ -164,7 +301,7 @@ def main(argv: list[str]) -> int:
     if parsed is None:
         print(USAGE)
         return 2
-    project, root_arg, forwarded = parsed
+    project, root_arg, forwarded, merged = parsed
     if not PROJECT.fullmatch(project):
         print(f"project must be ASCII letters, digits, '.', '_' and '-', got {project!r}")
         return 2
@@ -244,6 +381,14 @@ def main(argv: list[str]) -> int:
     for path in sorted(known):
         if not (root / path).is_file():
             problems.append(f"{path} is registered but does not exist")
+
+    if merged is not False:
+        prs = load_merged_prs(merged, root, problems)
+        if prs is not None:
+            print(f"merged PRs read: {len(prs)}")
+            paths = [r[2] for r in registry if (root / r[2]).is_file()]
+            prefixes = {r[1] for r in registry}
+            problems.extend(closed_but_open(prs, open_rows(root, paths), prefixes))
 
     worst = 1 if problems else 0
     for p in problems:

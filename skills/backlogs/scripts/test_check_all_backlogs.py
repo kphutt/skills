@@ -4,11 +4,14 @@ Each test builds its repo in a temporary folder, so no fixture file in this repo
 by the gate itself.
 """
 
+import importlib.util
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from test_check_backlog import RULE, checker_digest, rules_block
 
 SCRIPT = Path(__file__).with_name("check_all_backlogs.py")
@@ -480,3 +483,209 @@ def test_root_defaults_to_current_folder(tmp_path):
         cwd=tmp_path,
     )
     assert r.returncode == 0, r.stdout
+
+
+# --merged-prs: a merged PR whose Closes: line names a row that is still open
+
+
+def open_row(prefix: str, n: int) -> str:
+    cells = "Item | agent | Does a thing. | Edit [a.py](scripts/a.py) | The check exits 0"
+    return f"| {prefix}-{n} | {cells} |\n"
+
+
+def repo_with_open_row(tmp_path: Path, n: int = 1) -> Path:
+    """The clean repo, with row ON-<n> in Ready to build of the skill `one`."""
+    clean_repo(tmp_path)
+    path = tmp_path / "skills" / "one" / "one-backlog.md"
+    text = path.read_text(encoding="utf-8")
+    head = "## Ready to build\n\n" + HEAD
+    text = text.replace(head, head + open_row("ON", n), 1)
+    text = text.replace("Next ID: ON-1", f"Next ID: ON-{n + 1}", 1)
+    path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def prs_file(tmp_path: Path, *bodies: str) -> Path:
+    data = [{"number": 40 + i, "body": b} for i, b in enumerate(bodies)]
+    path = tmp_path / "merged.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_merged_pr_naming_an_open_row_fails(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(tmp_path, "Did it.\n\nCloses: ON-1\n")
+    code, out = run("r", repo, "--merged-prs", f)
+    assert code == 1, out
+    assert findings(out) == [
+        "merged PRs read: 1",
+        "PR #40 closes ON-1, which is still open in skills/one/one-backlog.md",
+    ]
+
+
+def test_archived_row_passes(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo", 1)
+    f = prs_file(tmp_path, "Closes: ON-2", "")  # ON-2 is not a row here
+    code, out = run("r", repo, f"--merged-prs={f}")
+    assert code == 0, out
+    assert findings(out) == ["merged PRs read: 2"]
+
+
+def test_row_leaving_the_backlog_clears_the_finding(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(tmp_path, "Closes: ON-1")
+    assert run("r", repo, "--merged-prs", f)[0] == 1
+    clean_repo(tmp_path / "again")
+    assert run("r", tmp_path / "again", "--merged-prs", f)[0] == 0
+
+
+def test_whole_ids_only_and_several_backlogs(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo", 16)
+    f = prs_file(tmp_path, "Closes: ON-1", "x\nCloses: RR-5, ON-16, ZZ-16")
+    code, out = run("r", repo, "--merged-prs", f)
+    assert code == 1
+    assert [x for x in findings(out) if x.startswith("PR")] == [
+        "PR #41 closes ON-16, which is still open in skills/one/one-backlog.md"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("section", "text", "flagged"),
+    [
+        ("Ready to build", "[#40](https://example.com/40) did half.", False),
+        ("Ready to build", "#400 and #4 did half.", True),
+        ("In progress", "[#40](https://example.com/40)", True),
+        ("In progress", "#40 did half, [#57](https://example.com/57) does the rest.", False),
+        ("In progress", "#9 did half, [#40](https://example.com/40) does the rest.", True),
+        ("In progress", "No link.", True),
+    ],
+)
+def test_a_row_kept_open_on_purpose_names_the_pull_request(tmp_path, section, text, flagged):
+    repo = repo_with_open_row(tmp_path / "repo")
+    path = repo / "skills" / "one" / "one-backlog.md"
+    old = path.read_text(encoding="utf-8").replace("Does a thing.", text)
+    path.write_text(old.replace("## Ready to build", f"## {section}"), encoding="utf-8")
+    _, out = run("r", repo, "--merged-prs", prs_file(tmp_path, "Closes: ON-1"))
+    assert ("PR #40 closes ON-1" in out) == flagged
+
+
+def test_none_missing_and_earlier_trailers_are_ignored(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(
+        tmp_path,
+        "Closes: none, ON-1 was not this",
+        "no trailer, mentions ON-1 in text",
+        "",
+        "Closes: ON-1\nCloses: none, replaced",
+    )
+    code, out = run("r", repo, "--merged-prs", f)
+    assert code == 0, out
+
+
+def test_bad_files_are_findings(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    bad = {
+        "notjson": "{oops",
+        "dict": '{"number": 1, "body": ""}',
+        "nonumber": '[{"body": ""}]',
+        "strnumber": '[{"number": "1", "body": ""}]',
+        "boolnumber": '[{"number": true, "body": ""}]',
+        "nobody": '[{"number": 1}]',
+        "nullbody": '[{"number": 1, "body": null}]',
+        "notobject": "[1]",
+    }
+    for name, text in bad.items():
+        f = tmp_path / f"{name}.json"
+        f.write_text(text, encoding="utf-8")
+        code, out = run("r", repo, "--merged-prs", f)
+        assert code == 1, name
+        assert "--merged-prs" in findings(out)[0], name
+    code, out = run("r", repo, "--merged-prs", tmp_path / "missing.json")
+    assert code == 1
+    assert "cannot read" in findings(out)[0]
+    f = tmp_path / "binary.json"
+    f.write_bytes(b"\xff\xfe\x00")
+    assert run("r", repo, "--merged-prs", f)[0] == 1
+
+
+def test_no_file_and_no_gh_is_a_finding(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    code, out = run("r", repo, "--merged-prs", env={"PATH": str(empty)})
+    assert code == 1, out
+    assert "`gh` could not run" in findings(out)[0]
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("check_all_backlogs_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def fake_run(real, calls, gh_result, root):
+    def run_(cmd, *a, **kw):
+        calls.append(list(cmd))
+        if cmd[0] == "gh":
+            assert kw["cwd"] == root
+            if isinstance(gh_result, Exception):
+                raise gh_result
+            return subprocess.CompletedProcess(cmd, gh_result[0], gh_result[1], "")
+        return real(cmd, *a, **kw)
+
+    return run_
+
+
+def run_in_process(monkeypatch, capsys, args, gh_result=(0, "[]")):
+    module = load_module()
+    calls: list[list[str]] = []
+    monkeypatch.setattr(
+        module.subprocess, "run", fake_run(subprocess.run, calls, gh_result, args[1])
+    )
+    code = module.main(["x", *map(str, args)])
+    return code, capsys.readouterr().out, calls
+
+
+def test_gh_fallback_reads_merged_prs(tmp_path, monkeypatch, capsys):
+    repo = repo_with_open_row(tmp_path)
+    body = json.dumps([{"number": 7, "body": "Closes: ON-1"}])
+    code, out, calls = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], (0, body))
+    assert code == 1
+    assert "PR #7 closes ON-1" in out
+    gh = [c for c in calls if c[0] == "gh"]
+    assert gh == [
+        ["gh", "pr", "list", "--state", "merged", "--limit", "1000", "--json", "number,body"]
+    ]
+
+
+def test_gh_failure_and_full_list_are_findings(tmp_path, monkeypatch, capsys):
+    repo = repo_with_open_row(tmp_path)
+    for result in ((1, ""), (0, "not json"), FileNotFoundError("gh")):
+        code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], result)
+        assert code == 1
+        assert "--merged-prs" in out
+    full = json.dumps([{"number": n, "body": ""} for n in range(1000)])
+    code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], (0, full))
+    assert code == 1
+    assert "cut short" in out
+
+
+def test_without_the_option_gh_is_never_called(tmp_path, monkeypatch, capsys):
+    repo = repo_with_open_row(tmp_path)
+    code, out, calls = run_in_process(
+        monkeypatch, capsys, ["r", repo], FileNotFoundError("must not run")
+    )
+    assert code == 0, out
+    assert calls
+    assert all(c[0] != "gh" for c in calls)
+
+
+def test_file_given_means_gh_is_not_called(tmp_path, monkeypatch, capsys):
+    repo = repo_with_open_row(tmp_path / "repo")
+    f = prs_file(tmp_path)
+    code, out, calls = run_in_process(
+        monkeypatch, capsys, ["r", repo, "--merged-prs", f], FileNotFoundError("no")
+    )
+    assert code == 0, out
+    assert all(c[0] != "gh" for c in calls)
