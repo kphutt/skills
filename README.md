@@ -48,7 +48,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 - Only orient and readme-format have been [compared with working without them](traps/README.md), and only on small sample projects. orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. Treat each skill as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
-- ship-text, a review loop for public text, can't be used from here. `skills/ship-text/` holds only its backlog and two reference pages, on [explaining terms](skills/ship-text/references/glossaries.md) and [reporting experiments](skills/ship-text/references/reporting-experiments.md).
+- ship-text, a review loop for public text, can't be used from here yet, because it has no `SKILL.md`. `skills/ship-text/` holds its lint, the [playbook](skills/ship-text/references/playbook.md) of rules behind it, its backlog, and reference pages on [explaining terms](skills/ship-text/references/glossaries.md) and [reporting experiments](skills/ship-text/references/reporting-experiments.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
 ## Contributing

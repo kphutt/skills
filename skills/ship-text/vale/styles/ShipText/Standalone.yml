@@ -1,0 +1,24 @@
+# PROSE-28. The reader has no tracker access and no chat log.
+extends: existence
+message: "PROSE-28: '%s' points at context the reader can't see. Say the fact here."
+level: error
+ignorecase: true
+tokens:
+  - see the ticket
+  - see ticket
+  - as (?:we )?discussed
+  - as agreed
+  - per (?:our|the) (?:discussion|conversation|chat)
+tests:
+  - name: see the ticket fires
+    format: md
+    input: "Details: see the ticket."
+    want: "1:10:ShipText.Standalone:PROSE-28: 'see the ticket' points at context the reader can't see. Say the fact here."
+  - name: as discussed fires
+    format: md
+    input: "As discussed, the flag goes."
+    contains: "ShipText.Standalone"
+  - name: a self-contained sentence stays quiet
+    format: md
+    input: "The flag goes because nothing reads it. Fixes #12."
+    absent: "ShipText.Standalone"

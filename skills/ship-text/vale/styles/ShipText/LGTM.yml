@@ -1,0 +1,25 @@
+# PROSE-42, its verdict half. A review verdict is "Looks good" or "Looks great", never the
+# acronym. Code font stays quiet, so a rule can still name the word it bans.
+extends: existence
+message: "PROSE-42: '%s' is not a verdict. Write 'Looks good' and say what the change does."
+level: error
+ignorecase: true
+tokens:
+  - lgtm
+tests:
+  - name: fires
+    format: md
+    input: "LGTM, thanks."
+    want: "1:1:ShipText.LGTM:PROSE-42: 'LGTM' is not a verdict. Write 'Looks good' and say what the change does."
+  - name: lowercase fires
+    format: md
+    input: "Thanks, this lgtm."
+    contains: "ShipText.LGTM"
+  - name: link text fires
+    format: md
+    input: "See [LGTM](https://example.com/review)."
+    contains: "ShipText.LGTM"
+  - name: the plain verdict and code font stay quiet
+    format: md
+    input: "Thanks, Sam. Looks good. Never write `LGTM`."
+    absent: "ShipText.LGTM"
