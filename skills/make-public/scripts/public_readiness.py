@@ -185,6 +185,7 @@ class Patterns:
         # Not an empty one, which would allow an empty match, found again and again.
         self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
+        self.numbers: dict[str, dict[str, int]] = {}
 
     def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> re.Match[str] | None:
         """The first match in `texts` that is not a path the user allowed."""
@@ -207,11 +208,18 @@ class Patterns:
             for r in readings(text)
         )
 
+    def number(self, name: str, kind: str) -> str:
+        """Names a file or a tag by a number, so two private names never print as one place."""
+        seen = self.numbers.setdefault(kind, {})
+        return f"{kind} #{seen.setdefault(name, len(seen) + 1)}"
+
     def label(self, name: str, kind: str) -> str:
         """The name to print for a file or a tag."""
         # A name can hold a newline, which would print as a line of its own.
         shown = printable(readings(name)[0])
-        return f"a {kind} (name withheld)" if self.private(name, shown) else shown
+        if self.private(name, shown):
+            return f"{self.number(name, kind)} (name withheld)"
+        return shown
 
 
 def scan_text(
@@ -401,7 +409,9 @@ def check_history(
             commit = name[1:]
         else:
             # Git puts a line break before the first name of each commit.
-            scan_text(name.removeprefix("\n"), f"{commit} a file name", pats, found, name=True)
+            name = name.removeprefix("\n")
+            place = f"{commit} the name of {pats.number(name, 'file')}"
+            scan_text(name, place, pats, found, name=True)
 
     added = Added(pats, found)
     for path, where, blobs in scan_patch(patch, pats, exclude, added):

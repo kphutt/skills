@@ -58,8 +58,8 @@ A search for secrets in the lines that ordinary commits add to the text files `g
 No personal address in commit metadata.
 
 - Needs: none.
-- Adds: Nothing in the repo. Fixing a finding means a history rewrite, which is only possible before the switch. A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
+- Adds: Nothing in the repo. Fixing a finding in a commit means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub

@@ -188,7 +188,7 @@ class ReadinessTest(unittest.TestCase):
             f"  id: {withheld} at {first} notes.md\n  id: {withheld} at {second} more.md\n", out
         )
         self.assertIn(f"  email: {withheld} at ", out)
-        self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
+        self.assertIn(f" file #1 (name withheld)\n      {HOME}someone/x\n", out)
 
     def test_a_regex_term_is_hidden_in_any_case(self) -> None:
         self.words.write_text("re:zanzibar\n", encoding="utf-8")
@@ -246,7 +246,7 @@ class ReadinessTest(unittest.TestCase):
         self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
         commit = self.commit("old Zanzibar", f"{HOME}someone/x\n")
         _, out = self.run_script("--words", str(self.words))
-        self.assertIn(f" at {commit} a file (name withheld)\n", out)
+        self.assertIn(f" at {commit} file #1 (name withheld)\n", out)
         self.assertNotIn("Zanzibar", out)
         _, out = self.run_script("--exclude-path", "* Zanzibar")
         self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
@@ -284,6 +284,30 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(f"  path: {pr.WITHHELD} at {first} a.md\n", out)
         self.assertIn(f"  path: {pr.WITHHELD} at {second} b.md\n", out)
         self.assertNotIn("zanzibar", out.lower())
+
+    def test_two_places_with_private_names_are_two_places(self) -> None:
+        self.words.write_text("re:zanzibar\n", encoding="utf-8")
+        (self.repo / "xazanzibar.txt").write_text("zanzibar\n", encoding="utf-8")
+        commit = self.commit("xbzanzibar.txt", "zanzibar\n")
+        for tag in ("xazanzibar", "xbzanzibar"):
+            git(self.repo, "tag", "-a", tag, "-m", "zanzibar")
+        out = self.found()
+        self.assertIn(f" at {commit} the name of file #1 (+7 more)\n", out)
+        self.assertIn(
+            f"      also at {commit} the name of file #2, {commit} file #1 (name withheld), "
+            f"{commit} file #2 (name withheld), "
+            "the name of ref 2 that `git for-each-ref` lists, tag #1 (name withheld) message, "
+            "the name of ref 3 that `git for-each-ref` lists, tag #2 (name withheld) message\n",
+            out)
+
+    def test_a_file_keeps_its_number_in_every_commit(self) -> None:
+        self.words.write_text("re:zanzibar\n", encoding="utf-8")
+        first = self.commit("zanzibar.txt", "zanzibar\n")
+        second = self.commit("zanzibar.txt", "zanzibar 2\n")
+        self.assertIn(
+            f" at {second} the name of file #1 (+3 more)\n      also at {first} the name of "
+            f"file #1, {second} file #1 (name withheld), {first} file #1 (name withheld)\n",
+            self.found())
 
     def test_a_control_character_in_a_line_cannot_write_over_the_report(self) -> None:
         self.commit("notes.md", f"{HOME}someone/x\x9b2K\tend\n")
@@ -372,7 +396,7 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "tag", "-a", "zanzibar", "-m", f"see {HOME}someone/x")
         out = self.found()
         self.assertIn(" at the name of ref 2 that `git for-each-ref` lists\n", out)
-        self.assertIn(" at a tag (name withheld) message\n", out)
+        self.assertIn(" at tag #1 (name withheld) message\n", out)
 
     def test_a_tagger_address_is_found(self) -> None:
         git(self.repo, "-c", "user.email=Xan@example.com", "tag", "-a", "v1", "-m", "x")
@@ -384,7 +408,7 @@ class ReadinessTest(unittest.TestCase):
     def test_a_private_tag_name_is_withheld_beside_a_tagger_address(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         git(self.repo, "-c", "user.email=x@example.com", "tag", "-a", "zanzibar", "-m", "x")
-        self.assertIn("  email: 'x@example.com' at a tag (name withheld)\n", self.found())
+        self.assertIn("  email: 'x@example.com' at tag #1 (name withheld)\n", self.found())
 
     def test_a_git_command_that_fails_is_never_clean(self) -> None:
         real = pr.run
@@ -416,7 +440,7 @@ class ReadinessTest(unittest.TestCase):
         # An empty file has no lines in the diff, so only its name can give it away.
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         commit = self.commit("Zanzibar notes.md", "")
-        self.assertIn(f" at {commit} a file name\n", self.found("--exclude-path", "*"))
+        self.assertIn(f" at {commit} the name of file #1\n", self.found("--exclude-path", "*"))
 
     def test_an_author_name_is_searched(self) -> None:
         git(self.repo, "config", "user.name", "Zanzibar Widgets")
@@ -608,7 +632,7 @@ class ReadinessTest(unittest.TestCase):
         (self.repo / "Zanzibar.md").write_bytes(b"\0QX77\n")
         merge = self.commit("side.md", "x")
         _, out = self.run_script("--words", str(self.words))
-        self.assertIn(f"line 2 of the --words file at {merge} a file (name withheld)\n", out)
+        self.assertIn(f"line 2 of the --words file at {merge} file #1 (name withheld)\n", out)
 
     def test_a_path_in_utf_16_is_printed_as_plain_text(self) -> None:
         self.save("x", f=f"x\n{HOME}someone/x\n".encode("utf-16"))
@@ -697,7 +721,7 @@ class ReadinessTest(unittest.TestCase):
             "[ref to a tree] NOT CHECKED: look at what outer points to yourself",
         ])
         self.words.write_text("light\n", encoding="utf-8")
-        self.assertIn(" what a ref (name withheld) points ", self.run_script(*args[:2])[1])
+        self.assertIn(" what ref #1 (name withheld) points ", self.run_script(*args[:2])[1])
 
     def test_a_grafts_file_does_not_hide_a_commit(self) -> None:
         self.commit("a.md", "x", "Zanzibar Widgets")
@@ -762,7 +786,7 @@ class ReadinessTest(unittest.TestCase):
         commit = self.commit("home/someone/n", "home/other/x\n")  # in a file it is only text
         _, out = self.run_script()
         self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
-        self.assertIn(f"  path: '{HOME}someone/' at {commit} a file name\n", out)
+        self.assertIn(f"  path: '{HOME}someone/' at {commit} the name of file #1\n", out)
         _, out = self.run_script("--allow-path", f"{HOME}someone/")
         self.assertIn("] clean", self.line(out, "private path scrub"))
 
@@ -784,7 +808,7 @@ class ReadinessTest(unittest.TestCase):
     def test_a_term_beside_an_underscore_in_a_name_is_found(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         commit = self.commit("zanzibar_report.txt", "")
-        self.assertIn(f" at {commit} a file name\n", self.found())
+        self.assertIn(f" at {commit} the name of file #1\n", self.found())
         git(self.repo, "reset", "-q", "--soft", "HEAD~1")
         git(self.repo, "branch", "my_zanzibar")
         self.assertIn(" at the name of ref ", self.found())
@@ -868,7 +892,7 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{head},Zanzibar")
         git(self.repo, "commit", "-q", "-m", "x")
         git(self.repo, "config", "diff.ignoreSubmodules", "all")
-        self.assertIn(f" at {self.short('HEAD')} a file name", self.found())
+        self.assertIn(f" at {self.short('HEAD')} the name of file #1", self.found())
 
     def test_a_message_is_read_whatever_encoding_the_user_asks_for(self) -> None:
         self.words.write_text("\u0141ukasz\n", encoding="utf-8")
@@ -1134,7 +1158,7 @@ class ReadinessTest(unittest.TestCase):
                 commit = self.plumb("commit-tree", tree, "-m", "a change")
                 self.plumb("update-ref", "refs/heads/quoted", commit)
                 _, out = self.run_script("--words", str(self.words))
-                self.assertIn(f" at {commit[:7]} a file (name withheld)", out)
+                self.assertIn(f" at {commit[:7]} file #1 (name withheld)", out)
                 self.assertNotIn("zanzibar", out.lower())
                 _, out = self.run_script()
                 self.assertIn(f" at {commit[:7]} {term}.md", out)
@@ -1151,7 +1175,7 @@ class ReadinessTest(unittest.TestCase):
                     self.plumb("update-ref", "refs/heads/quoted", commit)
                     _, out = self.run_script("--words", str(self.words))
                     plain = 'plain "ZW" \u00e4.md'
-                    shown = plain if "plain" in name else "a file (name withheld)"
+                    shown = plain if "plain" in name else "file #1 (name withheld)"
                     self.assertIn(f" at {commit[:7]} {shown}", out)
 
     def commit_file_named(self, name: str) -> None:
