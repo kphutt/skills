@@ -136,7 +136,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "472595e51043847ec933cacc6c696acc1341e9ebbc040574a4fb050f55de48c8"
+CHECKER_SHA256 = "6e1cf93700ee28628289c85a203a8a9cf3a4deeff214df2c290ec18837ae2ac3"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -214,12 +214,13 @@ _ACT = (
     r"sign-off|reply|acceptance)\b"
 )
 _NEEDS = r"(?<!not\s)(?<!longer\s)needs?"
+_MARK = r"(?:missing|definition|on|left):"
 WAITS_ON_MAINTAINER = re.compile(
-    rf"\b(?:(?:{_NEEDS}|gets?|on|for|after|without|is|stays)|(?:missing|definition|on|left):)"
+    rf"\b(?:(?:{_NEEDS}|gets?|on|for|after|without|is|stays)|{_MARK})"
     rf"\s+{_WHO}'s\s+(?:own\s+|explicit\s+)?{_ACT}(?!\s+of\s+[0-9])"
     rf"|\bwait(?:s|ing)?\s+(?:on|for)\s[^.;]*\band\s+{_WHO}'s\s+{_ACT}"
-    rf"|\b(?:{_NEEDS}|gets?|on|for)\s+(?:an?\s+)?(?:explicit\s+)?{_ACT}\s+from\s+{_WHO}\b"
-    rf"|\b(?:(?:{_NEEDS}|on|for)|(?:missing|on):)\s+{_WHO}\s+to\s"
+    rf"|\b(?:{_NEEDS}|gets?|on|for|{_MARK})\s+(?:an?\s+)?(?:explicit\s+)?{_ACT}\s+from\s+{_WHO}\b"
+    rf"|\b(?:(?:{_NEEDS}|on|for)|{_MARK})\s+{_WHO}\s+to\s"
     rf"|\b(?:ask|once|until|before|unless)\s+{_WHO}\b"
     # A wait on them with no act named, but only as the step's own wait and not in passing.
     rf"|(?:^(?:waiting|blocked)\s+(?:on|for)|\bwaiting\s+on:)\s+{_WHO}\b(?!')"
