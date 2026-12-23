@@ -323,7 +323,13 @@ def test_the_next_rows_are_checked_after_each_finished_item():
             assert part in where, part
     # The sync has to read the comment, or what the check found is lost.
     backlog_step = text[text.index("**Write the backlog step down**") :]
-    assert "Apply each `Next rows:` comment" in backlog_step
+    step_6 = next(x for x in backlog_step.splitlines() if x.startswith("   6. "))
+    assert "Apply each `Next rows:` comment" in step_6
+    # Picked by when the comment was posted: one can come after the sync that read its PR.
+    assert "after the commit the last sync names, unless an earlier sync already applied" in step_6
+    assert "List the ones applied in the sync PR body" in step_6
+    assert "reorder rows only within a feature" in section
+    assert "copy its first two sentences there first" in section
 
 
 def test_format_versions_explain_why_the_resume_test_check_needs_no_bump():
