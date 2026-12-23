@@ -139,7 +139,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "7862a6a228389329dd3d5e8320643e09197b6f57593b229223542f93b701312b"
+CHECKER_SHA256 = "f0dd7540b6be9f1c72df66f2ad510e06ee70c55a893459657504c489c11df2a7"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -631,7 +631,8 @@ def check_ready_order(
     `ready` is the section's readable row IDs from the top, `place` is what `check_features`
     returned, and `links` what `check_links` returned. A row may sit above one of a higher feature
     in two cases: it blocks a row of that feature or a higher one, or the other row waits on a row
-    that is not above it. Links through other rows count. One finding per row, naming the first
+    that is not above the first one in `ready`, which a row in another section never is. Links
+    through other rows count. One finding per row, naming the first
     row it should come before.
     """
     blocks: dict[str, set[str]] = {}
