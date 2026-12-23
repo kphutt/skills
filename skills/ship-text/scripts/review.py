@@ -120,6 +120,8 @@ def parse_answer(text: str) -> list[dict]:
     if fenced := re.fullmatch(r"\s*```(?:json)?\s*\n(.*)\n\s*```\s*", text, re.DOTALL):
         text = fenced.group(1)
     data = json.loads(text)
+    # Half of an escaped emoji is valid JSON, but it can't be saved as UTF-8.
+    json.dumps(data, ensure_ascii=False).encode("utf-8")
     if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
         raise ValueError("no findings list")
     found = []
@@ -138,7 +140,8 @@ def parse_answer(text: str) -> list[dict]:
 
 def _read(path: Path) -> str:
     try:
-        return path.read_bytes().decode("utf-8")
+        # A byte order mark left in would hide a list or a fence on the first line from the lint.
+        return path.read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         raise BadInput(f"can't read {path}: {exc}") from exc
 
@@ -154,7 +157,8 @@ def _read_json(path: Path) -> dict:
 
 
 def _write(path: Path, text: str) -> None:
-    path.write_text(text, encoding="utf-8", newline="\n")
+    # Encoded first, so text that can't be saved never empties a file that is there.
+    path.write_bytes(text.encode("utf-8"))
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -274,7 +278,7 @@ def _cell(text: str) -> str:
 
 def report(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir).resolve()
-    lines, declined, last = [], [], 0
+    lines, declined, last, answered = [], [], 0, 0
     for n in range(1, MAX_ROUNDS + 1):
         path = run_dir / f"round-{n}.json"
         if not path.exists():
@@ -284,6 +288,8 @@ def report(args: argparse.Namespace) -> int:
         last, record = n, _read_json(path)
         made = decisions(run_dir, record)
         applied = sum(entry["action"] == "applied" for entry in made.values())
+        if all(review["status"] == "ok" for review in record["reviews"]):
+            answered = n
         for review in record["reviews"]:
             lines.append(
                 f"Round {n}: reviewer {review['reviewer']} {review['status']}, "
@@ -299,13 +305,17 @@ def report(args: argparse.Namespace) -> int:
     if not last:
         raise BadInput(f"no finished round in {run_dir}")
     final = _read(run_dir / "final.md")
+    if not final.strip():
+        raise BadInput("final.md is empty")
     result = lint.lint_text(final)
     lines.append(f"Final text: lint {len(result.alerts)} finding(s).")
     lines += [f"- line {a.line}: {a.check} {a.message}" for a in result.alerts]
     if result.fence_left_open:
         lines.append("The final text opens a code fence that never closes, so part was not linted.")
-    if final.strip() != _read(run_dir / f"draft-{last}.md").strip():
-        lines.append(f"The final text changed after round {last}. Nobody reviewed that change.")
+    if not answered:
+        lines.append("No reader answered in any round, so nobody reviewed this text.")
+    elif final.strip() != _read(run_dir / f"draft-{answered}.md").strip():
+        lines.append(f"The final text changed after round {answered}. Nobody reviewed that change.")
     if declined:
         lines += ["", "| Round | Quote | Problem | Why it was declined |", "|---|---|---|---|"]
         lines += declined
@@ -341,6 +351,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.run(args)
     except (BadInput, lint.CannotCheck, OSError) as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:  # A crash must not exit 1, which means the reader found something.
+        print(f"CANNOT CHECK: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
 

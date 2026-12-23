@@ -176,6 +176,39 @@ def test_no_answer_is_exit_2_and_can_be_finished_again(run):
     assert run.record()["reviews"][0]["status"] == "ok"
 
 
+def test_a_reply_that_cannot_be_saved_is_unparsed_and_the_round_can_be_finished_again(run, capsys):
+    run.prepare()
+    run.answer([FINDING | {"quote": "\ud83d"}])
+    assert run.finish() == 2
+    assert run.record()["reviews"][0]["status"] == "unparsed"
+    run.answer([])
+    assert run.finish() == 0
+
+
+def test_text_that_cannot_be_saved_leaves_the_file_as_it_was(tmp_path):
+    path = tmp_path / "a"
+    path.write_text("kept")
+    with pytest.raises(UnicodeEncodeError):
+        review._write(path, "\ud83d")
+    assert path.read_text() == "kept"
+
+
+def test_a_crash_is_exit_2_and_named(run, capsys):
+    run.prepare()
+    (run.dir / "prepared-1.json").write_text("{}")
+    run.answer([])
+    capsys.readouterr()
+    assert run.finish() == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: KeyError: 'lint'\n"
+
+
+def test_a_byte_order_mark_is_not_part_of_the_text(run):
+    run.prepare("\ufeffA draft.")
+    assert (run.dir / "draft-1.md").read_bytes() == b"A draft."
+    run.answer('\ufeff{"findings": []}')
+    assert run.finish() == 0
+
+
 def test_a_lint_that_cannot_run_stops_the_round(run, monkeypatch, capsys):
     def broken(_):
         raise lint.CannotCheck("no Vale")
@@ -254,6 +287,38 @@ def test_the_report_shows_declined_findings_and_late_changes(run, capsys):
     assert "changed after round 1. Nobody reviewed that change." in out
     assert "| 1 | a \\| b | Not so. | wrong |" in out
     assert "| z |" not in out
+
+
+def test_the_report_counts_from_the_last_round_a_reader_answered(run, capsys):
+    run.prepare("One.")
+    run.answer([])
+    run.finish()
+    run.prepare("Two.", 2)
+    run.finish(2, "--no-answer", "timeout")
+    capsys.readouterr()
+    assert run.report("Two.") == 0
+    said = "The final text changed after round 1. Nobody reviewed that change."
+    assert capsys.readouterr().out.splitlines()[-1] == said
+    assert run.report("One.") == 0
+    assert "Nobody reviewed" not in capsys.readouterr().out
+
+
+def test_the_report_says_when_no_reader_ever_answered(run, capsys):
+    run.prepare()
+    run.finish(1, "--no-answer", "failed")
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    said = "No reader answered in any round, so nobody reviewed this text."
+    assert capsys.readouterr().out.splitlines()[-1] == said
+
+
+def test_an_empty_final_text_is_refused(run, capsys):
+    run.prepare()
+    run.answer([])
+    run.finish()
+    capsys.readouterr()
+    assert run.report(" \n") == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: final.md is empty\n"
 
 
 def test_the_report_of_an_unchanged_clean_text_is_short(run, capsys):
