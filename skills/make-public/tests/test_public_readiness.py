@@ -153,6 +153,10 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn("  email: a match (withheld", out)
         self.assertIn("  path: a match (withheld", out)
         self.assertNotIn("zanzibar", out.lower())
+        # On the line, but not in the part that is reported.
+        self.commit("line.md", f"{HOME}someone/x at ZANZIBAR\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertNotIn("zanzibar", out.lower())
         # Text that holds only part of the term is still shown.
         self.commit("part.md", f"{HOME}anzibar/x\n")
         _, out = self.run_script("--words", str(self.words))
@@ -332,6 +336,11 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--words", str(self.words))
         self.assertIn(f"      {HOME}someone/caf\u00e9\n", out)
 
+    def test_a_byte_that_cp1252_does_not_have_does_not_stop_the_scan(self) -> None:
+        self.save("x", f=f"{HOME}someone/".encode() + b"\x81\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"      {HOME}someone/\ufffd\n", out)
+
     def test_a_path_is_found_beside_a_byte_that_is_not_utf_8(self) -> None:
         self.save("x", f="caf\u00e9/secret\n".encode("cp1252"))
         _, out = self.run_script("--path-pattern", "caf\u00e9/[a-z]+")
@@ -369,6 +378,13 @@ class ReadinessTest(unittest.TestCase):
         self.assertRegex(out, "at [0-9a-f]+ caf\u00e9.md\n")
         _, out = self.run_script("--exclude-path", "caf\u00e9.md")
         self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
+
+    def test_a_file_name_is_printed_as_it_is_stored(self) -> None:
+        for name in ("cafe\u0301.md", "Xa.md", "aX"):
+            with self.subTest(name):
+                commit = self.commit(name, f"{HOME}someone/{len(name)}\n")
+                _, out = self.run_script()
+                self.assertIn(f" at {commit} {name}", out)
 
     def test_an_address_is_hidden_when_its_lower_case_form_matches(self) -> None:
         self.words.write_text("re:zanzi(?!BAR)\n", encoding="utf-8")
