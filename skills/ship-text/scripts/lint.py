@@ -445,10 +445,10 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
         line = lines[n - 1]
         if _TRAILER.match(line):
             if last:
-                lines[last - 1] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[last - 1], count=1)
+                lines[last - 1] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[last - 1])
             last = n
         elif last:
-            last = n if line[:1] in " \t" and line.strip() else None
+            last = n if line[:1].isspace() and line.strip() else None
     return "\n".join([*lines, ""]), picked
 
 
