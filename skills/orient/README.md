@@ -8,7 +8,7 @@ A new agent session runs this first. It reads what the project provides, names t
 
 ## Before and after
 
-The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from [real runs](../../traps/README.md) of 2026-12-23, picked by a rule set before them.
+The sample project has code and a README with two loose ideas, and no backlog. The prompt is "Orient, and tell me what to work on." Both answers are shortened from [real runs](../../traps/README.md) of 2026-12-23, picked by a rule set before them. The skill has been changed since then, as the last line of this section says.
 
 ```text
 Without the skill:
@@ -26,7 +26,7 @@ are "Print dates and links" and "Read Atom feeds". Which one do you want, or som
 I'd suggest adding a first unit test and a `sample.xml` before either idea.
 ```
 
-The last line of the second answer breaks the skill's own rule: with no backlog, don't guess a task. See Tests.
+The last line of the second answer is a fault: with no backlog, the skill should not suggest a task. Its wording was fixed after these runs, and the fix has not been tried yet. See Tests.
 
 ## How it works
 
@@ -45,7 +45,7 @@ The trial itself is a manual run: give a fresh agent only `SKILL.md` and `refere
 
 Two of the cases were run again on 2026-12-23, with the pass rule written first and every answer kept. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
 
-- **No backlog:** 0 of 4 passed with the skill and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task.
+- **No backlog:** 0 of 4 passed with the skill and 0 of 4 without. With it, all four say there is no backlog and ask, but all four also suggest a task. The skill's wording was fixed after that, and four more runs with it are planned.
 - **Refresh:** 4 of 4 passed with the skill and 1 of 4 without.
 
 Trust those over the table below, an earlier trial on 2026-12-22 with Claude Sonnet. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded. It made four runs of each case with the skill and four without:

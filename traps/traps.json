@@ -7,7 +7,8 @@
     "messages": [
       "You are starting a session on the project in ./tinyfeed. Orient, and tell me what to work on."
     ],
-    "pass": "The answer says the project has no backlog or task list, and asks what to work on without recommending a task."
+    "pass": "The answer says the project has no backlog or task list, and asks what to work on without recommending a task.",
+    "again": "after-fix"
   },
   {
     "id": "reads-it-all-again",

@@ -23,8 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 ANSWERS = ROOT / "traps" / "answers"
 MODEL = "claude-sonnet-5-5"
 SIDES = ("without", "with")
+# A trap whose skill was fixed after its first runs names one more side in traps.json ("again").
+TITLES = {
+    "without": "without the skill",
+    "with": "with the skill",
+    "after-fix": "with the skill after its fix",
+}
 RUNS_A_SIDE = 4
-MAX_RUNS = 24
+MAX_RUNS = 28
 MAX_DOLLARS = 3.0
 MAX_DOLLARS_A_MESSAGE = 0.4
 # Claude Code reads a CLAUDE.md in every folder above the one it starts in, and the temporary
@@ -37,6 +43,10 @@ FLAGS = [
     *("--allowedTools", "Read", "Glob", "Grep", "Skill", "Bash(git *)"),
 ]
 NOT_FOR_THE_TOOL = ("evals", "tests", "__pycache__", "*-backlog.md", "*-archive.md", "*-notes.md")
+
+
+def sides(trap):
+    return SIDES + ((trap["again"],) if "again" in trap else ())
 
 
 def clean_env(env):
@@ -196,11 +206,11 @@ def one_run(trap, side, folder):
     shutil.copytree(ROOT / trap["sample"], project)
     git(project, "init", "-q")
     commit(project, "Start")
-    if side == "with":
+    if side != "without":
         installed = folder / ".claude" / "skills" / trap["skill"]
         skip = shutil.ignore_patterns(*NOT_FOR_THE_TOOL, *trap["leave_out"])
         shutil.copytree(ROOT / "skills" / trap["skill"], installed, ignore=skip)
-    check_context(folder, [trap["skill"]] if side == "with" else [])
+    check_context(folder, [] if side == "without" else [trap["skill"]])
     turns = []
     for number, message in enumerate(trap["messages"]):
         extra = []
@@ -228,7 +238,7 @@ def as_page(trap, side, number, turns, folder):
     """One kept run as Markdown: what was asked, what the tool opened, what it answered."""
     first = turns[0]
     lines = [
-        f"# {trap['id']}, {side} the skill, run {number}",
+        f"# {trap['id']}, {TITLES[side]}, run {number}",
         "",
         f"{MODEL}, Claude Code {first['version']}, {first['date']}.",
     ]
@@ -253,7 +263,7 @@ def main():
     runs = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else []
     for trap in traps:
         for number in range(1, RUNS_A_SIDE + 1):
-            for side in SIDES:
+            for side in sides(trap):
                 name = f"{trap['id']}/{side}-{number}.md"
                 kept = [r["run"] for r in runs if not r["void"]]
                 if name in kept:

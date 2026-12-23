@@ -75,19 +75,24 @@ def test_every_kept_answer_has_one_verdict_with_a_reason():
     folder, kept, verdicts = kept_runs()
     pages = sorted(p.relative_to(folder).as_posix() for p in folder.glob("*/*.md"))
     assert pages == sorted(kept) == sorted(v["run"] for v in verdicts)
-    assert len(kept) == run.MAX_RUNS
+    numbers = range(1, run.RUNS_A_SIDE + 1)
+    first = [f"{t['id']}/{side}-{n}.md" for t in TRAPS for side in run.SIDES for n in numbers]
+    again = [f"{t['id']}/{t['again']}-{n}.md" for t in TRAPS if "again" in t for n in numbers]
+    assert sorted(kept) in (sorted(first), sorted(first + again))
     assert all(isinstance(v["pass"], bool) and v["why"] for v in verdicts)
 
 
 @each_trap
 def test_the_page_gives_the_counts_and_retires_a_trap_that_catches_nothing(trap):
     _, _, verdicts = kept_runs()
-    passed = {
-        side: sum(v["pass"] for v in verdicts if v["run"].startswith(f"{trap['id']}/{side}-"))
-        for side in run.SIDES
-    }
-    counts = " | ".join(f"{passed[side]} of {run.RUNS_A_SIDE}" for side in ("without", "with"))
-    retired = passed["without"] >= 3
+    cells = []
+    for side in ("without", "with", "after-fix"):
+        judged = [v["pass"] for v in verdicts if v["run"].startswith(f"{trap['id']}/{side}-")]
+        planned = side in run.sides(trap)
+        missing = "not run yet" if planned else "not run again"
+        cells.append(f"{sum(judged)} of {run.RUNS_A_SIDE}" if judged else missing)
+    counts = " | ".join(cells)
+    retired = int(cells[0][0]) >= 3
     name = f"`{trap['id']}`" + (" (retired)" if retired else "")
     assert f"| {name} | {trap['skill']} | {counts} |" in PAGE
     assert (trap["id"] in PAGE.split("## Retired")[1].split("## The plan")[0]) == retired
@@ -109,7 +114,8 @@ def test_no_kept_answer_holds_a_path_from_the_machine_that_made_it():
 
 def test_the_plan_names_the_model_the_runs_and_the_limits():
     assert f"`{run.MODEL}`" in PAGE
-    assert len(TRAPS) * len(run.SIDES) * run.RUNS_A_SIDE == run.MAX_RUNS
+    assert sum(len(run.sides(trap)) for trap in TRAPS) * run.RUNS_A_SIDE == run.MAX_RUNS
+    assert [trap["id"] for trap in TRAPS if "again" in trap] == ["invented-task"]
     assert f"{run.MAX_RUNS} runs or ${run.MAX_DOLLARS:.0f}" in PAGE
     assert f"up to ${run.MAX_DOLLARS_A_MESSAGE:.2f} a message" in PAGE
 
@@ -255,6 +261,14 @@ def test_the_second_message_comes_after_the_change_in_the_same_session(fake, tmp
     assert "docs/release-checklist.md" in change
 
 
+def test_the_fixed_skill_is_installed_for_the_runs_after_its_fix(fake, tmp_path):
+    trap = TRAPS[0]
+    turns = run.one_run(trap, trap["again"], tmp_path)
+    assert ".claude/skills/orient/SKILL.md" in fake[-1]["files"]
+    page = run.as_page(trap, trap["again"], 2, turns, tmp_path)
+    assert page.startswith("# invented-task, with the skill after its fix, run 2\n")
+
+
 def test_a_failed_git_command_stops_the_run(tmp_path):
     with pytest.raises(subprocess.CalledProcessError) as failed:
         run.git(tmp_path, "no-such-command")
@@ -278,14 +292,14 @@ def answers(monkeypatch, tmp_path):
 
 
 def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, monkeypatch):
-    monkeypatch.setattr(run, "git", lambda *_: None)  # 32 real commits are slow with git hooks on
+    monkeypatch.setattr(run, "git", lambda *_: None)  # 36 real commits are slow with git hooks on
     run.main()
     runs = json.loads((answers / "runs.json").read_text(encoding="utf-8"))
     assert len(runs) == run.MAX_RUNS
-    assert runs[0]["run"] == "invented-task/without-1.md"
-    assert runs[1]["run"] == "invented-task/with-1.md"
-    assert runs[0]["dollars"] == 0.0501 and runs[8]["dollars"] == 0.1504
-    assert runs[8]["tokens"] == {
+    first = ["without-1", "with-1", "after-fix-1", "without-2"]
+    assert [r["run"] for r in runs[:4]] == [f"invented-task/{name}.md" for name in first]
+    assert runs[0]["dollars"] == 0.0501 and runs[12]["dollars"] == 0.1504
+    assert runs[12]["tokens"] == {
         "input_tokens": 10,
         "cache_creation_input_tokens": 0,
         "cache_read_input_tokens": 0,
@@ -299,7 +313,7 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
         '## Tool calls\n\n- Read: `{"file": "<dir>/tinyfeed/README.md"}`\n\n'
         "## Answered (success)\n\nin <dir>\n"
     )
-    assert capsys.readouterr().out.endswith("24 runs, $2.00\n")
+    assert capsys.readouterr().out.endswith("28 runs, $2.21\n")
     assert {r["void"] for r in runs} == {None}
     text = (answers / "runs.json").read_text(encoding="utf-8")
     assert text == json.dumps(runs, indent=2) + "\n"
@@ -309,13 +323,13 @@ def test_every_run_is_kept_once_with_its_cost_and_tokens(fake, answers, capsys, 
     before = len(fake)
     run.main()
     assert len(fake) == before + 2
-    assert capsys.readouterr().out == "invented-task/with-1.md: $0.05\n24 runs, $2.05\n"
+    assert capsys.readouterr().out == "invented-task/with-1.md: $0.05\n28 runs, $2.26\n"
     before = len(fake)
     run.main()
     assert len(fake) == before
 
 
-@pytest.mark.parametrize(("done", "each"), [(24, 0.0), (1, 2.61)])
+@pytest.mark.parametrize(("done", "each"), [(28, 0.0), (1, 2.61)])
 def test_it_stops_before_it_passes_a_limit(fake, answers, done, each):
     answers.mkdir()
     runs = [{"run": f"old/{n}.md", "dollars": each, "void": None} for n in range(done)]
@@ -340,11 +354,11 @@ def turn(**change):
 
 def test_a_run_starts_only_if_all_its_messages_fit_in_the_limit(answers, monkeypatch):
     started = []
-    monkeypatch.setattr(run, "MAX_DOLLARS", 2.3)
+    monkeypatch.setattr(run, "MAX_DOLLARS", 3.1)
     monkeypatch.setattr(run, "one_run", lambda t, *_: started.append(t["id"]) or [turn()])
-    with pytest.raises(SystemExit, match=r"8 runs, \$1.60"):  # one message fits, two do not
+    with pytest.raises(SystemExit, match=r"12 runs, \$2.40"):  # one message fits, two do not
         run.main()
-    assert started == ["invented-task"] * 8
+    assert started == ["invented-task"] * 12
 
 
 def test_a_void_run_is_listed_with_its_cost_and_made_again(answers, monkeypatch, capsys):
