@@ -519,6 +519,8 @@ def test_counts_reads_no_comment_or_quote(text):
         ("> <p>\n> `a", "> <p>\n> ｀a"),
         ("<b title='`<!--'>", "<b title='｀＜!--'>"),
         ("# a\n# b\n> c", "# a\n# b\n> c"),
+        ("<p>\n<i\n >a</i\n\t>\n> b", "<p>\n<i\n _>a</i>\n\t\u00a0\n＞ b"),
+        ("a <i\n    >b</i\n    > c", "a <i\n    _>b</i>\n    \u00a0 c"),
     ],
 )
 def test_marks_that_do_nothing_get_a_look_alike(monkeypatch, text, want):
@@ -1167,6 +1169,47 @@ def test_text_after_blank_code_is_read(blank, line):
         return  # a heading ends at its line, and raw HTML has no code spans
     text = line.format(blank.replace("\n", "\n  ")) + " the build is more robust now.\n"
     assert [a.check for a in lint.lint_text(text).alerts] == ["ShipText.BareAdjectives"]
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "tag",
+    [
+        '<img src="a.png"\n>',
+        "<i\n  \t>a</i>",
+        "a</b\n>",
+        "<br/\n>",
+        "<b\nid='a\n>'\n>",
+        "<b id=\n>",
+    ],
+)
+@pytest.mark.parametrize("line", ["<div>\n{}\n{}\n</div>", "- a\n\n  <div>\n  {}\n  {}\n  </div>"])
+def test_text_after_a_tag_whose_end_starts_a_line_is_read(tag, line):
+    tag = tag.replace("\n", "\n  ") if line[0] == "-" else tag
+    text = line.format(tag, "The build is more robust now.") + "\n"
+    assert [a.check for a in lint.lint_text(text).alerts] == ["ShipText.BareAdjectives"]
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("text", ["Run <code>x</code\n    >", "- Run <kbd>x</kbd\n      >"])
+def test_text_after_a_closing_tag_that_wraps_in_a_paragraph_is_read(text):
+    alerts = lint.lint_text(text + " The build is more robust now.\n").alerts
+    assert [a.check for a in alerts] == ["ShipText.BareAdjectives"]
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        ("</b\n    > It has **bold** text.", ["ShipText.Bold"]),
+        ("- </i\n      > It has **bold** text.", ["ShipText.Bold"]),
+        ("</b\n    > Run `it is more robust` here.", []),
+        ("a <b more robust=\n    > x", ["ShipText.BareAdjectives"]),
+        ("- a <b more robust =\n      > x", ["ShipText.BareAdjectives"]),
+    ],
+)
+def test_a_wrapped_tag_does_not_become_another_kind_of_tag(text, want):
+    assert [a.check for a in lint.lint_text(text + "\n").alerts] == want
 
 
 @pytest.mark.needs_vale

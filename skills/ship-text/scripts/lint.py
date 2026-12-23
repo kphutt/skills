@@ -83,6 +83,7 @@ _CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
 _TAG = r"<!--(?:-?>|.*?-->)?|<(?=[A-Za-z/!?])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"
 _IN_HTML = re.compile(_TAG + "?", re.DOTALL)
 _IN_TEXT = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|" + _TAG, re.DOTALL)
+_LINE_END = re.compile(r"(\n[ \t]*)>")
 _NOTHING = re.compile("(?!)")
 # Vale drops the rest of the block after code that ends with nothing in it. These are the places to
 # put something: in a code span of only spaces, which may wrap in a quote, and before the end of a
@@ -227,6 +228,18 @@ def mark_look_alikes(lines: list[str], groups: list[tuple[str, list[int]]]) -> l
     def swap(marks: str, text: str) -> str:
         return re.sub(marks, lambda m: m[0].translate(LOOK_ALIKE), text)
 
+    def keep_end(tag: re.Match) -> str:
+        """The tag with a `>` that starts a line still its end: one that opens gets an attribute
+        there. One that closes can have none, so its `>` moves up to the line before.
+
+        In a paragraph, two are left as they are: after `=` the attribute would make a tag of what
+        is plain text, and a closing tag alone on the first line would start raw HTML."""
+        first = tag[0].startswith("</") and tag.start() == _STRUCTURE.match(tag.string).end()
+        if block != "html" and (first or re.search(r"=\s*>$", tag[0])):
+            return tag[0]
+        put = r">\1" + PLACEHOLDER if tag[0].startswith("</") else r"\1_>"
+        return _LINE_END.sub(put, tag[0])
+
     out = list(lines)
     for block, numbers in groups:
         text = "\n".join(lines[n] for n in numbers)
@@ -241,6 +254,7 @@ def mark_look_alikes(lines: list[str], groups: list[tuple[str, list[int]]]) -> l
                 end = found.end()
         text = "".join(parts) + swap("`|<(?=!--)", text[end:])
         if ">" not in _STRUCTURE.match(text).group():
+            text = re.sub(f"(?s:{_TAG})", keep_end, text)
             text = swap(r"(?<=\n)[ \t]*" + ("[>#|]" if block == "html" else "[>#]"), text)
         for n, line in zip(numbers, text.split("\n"), strict=True):
             out[n] = line
