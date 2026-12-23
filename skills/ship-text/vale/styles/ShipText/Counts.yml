@@ -272,3 +272,27 @@ tests:
     format: md
     input: "- A lone ` mark.\n\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word and ` again."
     contains: "PROSE-29: a sentence of 29 words"
+  - name: a sentence ends after a bare link
+    format: md
+    input: "word word word word word word word word word word word word word word https://example.com/a. word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends after a bare link in brackets
+    format: md
+    input: "word word word word word word word word word word word word word word (https://example.com/a). word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends after a footnote mark
+    format: md
+    input: "word word word word word word word word word word word word word word.[^1] word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends after a numbered source
+    format: md
+    input: "word word word word word word word word word word word word word word.[1] word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends after a closing tag
+    format: md
+    input: "<b>word word word word word word word word word word word word word word.</b> word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a full stop inside a bare link does not end a sentence
+    format: md
+    input: "word word word word word word word word word word word word word word https://example.com/a.b word word word word word word word word word word word word word word."
+    contains: "PROSE-29: a sentence of 28 words"

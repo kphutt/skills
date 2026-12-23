@@ -139,7 +139,9 @@ for b in blocks {
     masked := ""
     last := 0
     for m in markup(raw) {
-      masked += raw[last:m.begin] + text.repeat("#", m.end - m.begin)
+      // A closing tag can sit between a full stop and the next sentence, as a bracket can.
+      fill := text.has_prefix(m.text, "</") ? ")" : "#"
+      masked += raw[last:m.begin] + text.repeat(fill, m.end - m.begin)
       last = m.end
       if m.text[:1] == "`" {
         codes = append(codes, m)
@@ -148,7 +150,10 @@ for b in blocks {
     }
     masked += raw[last:]
     masked = mask(masked, `\]\([^)\s]*\)`, "#")
-    masked = mask(masked, `https?://\S+`, "#")
+    // The marks right after a bare link are the sentence's, not the link's.
+    masked = mask(masked, `https?://\S*[^\s.,;:!?"'”’)\]*_]`, "#")
+    // So can a footnote mark, `[^1]`, or a numbered source, `[1]`.
+    masked = mask(masked, `\[(?:\^[^\]\s]+|\d+)\]`, ")")
     masked = mask(masked, ITEM, "#")
     for m in find(ABBR, masked) { masked = masked[:m[1].begin] + "," + masked[m[1].end:] }
     words += len(find(WORD, masked))

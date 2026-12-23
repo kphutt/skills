@@ -22,9 +22,9 @@ as prose, because `"$HOME" and "$PATH"` looks the same. A commit message's lines
 Exit codes:
     0  no finding. Stderr says how many lines were read, so an empty run can't pass for a clean one.
     1  findings, printed as `path:line: rule message`.
-    2  could not check: no input, an unreadable file, git or Vale failed, text Vale would skip,
-       `core.commentChar` set to `auto`, or a code fence that never closes. Findings win over an
-       unclosed fence.
+    2  could not check: no input or only blank lines, an unreadable file, git or Vale failed, text
+       Vale would skip, `core.commentChar` set to `auto`, or a code fence that never closes.
+       Findings win over an unclosed fence.
 
 Needs Vale 3.26.0 or later on PATH (https://vale.sh/docs/install). There is no way to skip it.
 Standard library only.
@@ -75,6 +75,8 @@ _LONG_TICKS = re.compile(r"`{3}[^`]")
 # The line `git commit -v` writes above the diff, after git's comment mark and a space. Git cuts
 # the message at this exact line only.
 _SCISSORS = "-" * 24 + " >8 " + "-" * 24
+# The start of a line such as `Signed-off-by: Ada <ada@example.com>` in a commit message.
+_TRAILER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*:[ \t]")
 # A comment, in any form Vale takes for one, that starts with `vale`: it can switch rules off.
 _CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
 # The parts of Markdown text that decide whether a tag is a tag, first match first: an escaped
@@ -428,7 +430,8 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
     """The message without the diff `git commit -v` puts under it, and the numbers of the author's
     own lines, trailers included, without git's notes. Those start with one `mark`. A line with two
     or more is taken for the author's, since `##` is a heading. The diff goes first, so a code
-    fence in it is not taken for one in the message."""
+    fence in it is not taken for one in the message. A trailer right above another gets a full stop
+    if it ends in none, so that a block of them isn't counted as one sentence."""
     lines = split_lines(text)
     if f"{mark} {_SCISSORS}" in lines:
         lines = lines[: lines.index(f"{mark} {_SCISSORS}")]
@@ -437,6 +440,9 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
         for n, line in enumerate(lines, 1)
         if not line.startswith(mark) or line.startswith(mark * 2)
     }
+    for n in range(len(lines) - 1):
+        if _TRAILER.match(lines[n]) and _TRAILER.match(lines[n + 1]):
+            lines[n] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[n], count=1)
     return "\n".join([*lines, ""]), picked
 
 
@@ -464,7 +470,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.stdin == bool(args.paths):
             raise CannotCheck("give either file paths or --stdin")
-        results = [(name, lint_text(text, picked, name)) for name, text, picked in inputs(args)]
+        results = []
+        for name, text, picked in inputs(args):
+            lines = split_lines(text)
+            if not any(lines[n - 1].strip() for n in picked or range(1, len(lines) + 1)):
+                raise CannotCheck(f"{name} has no text to check")
+            results.append((name, lint_text(text, picked, name)))
     except CannotCheck as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
         return 2

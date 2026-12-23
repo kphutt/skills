@@ -92,6 +92,7 @@ def test_every_rule_has_a_line_above():
         ("It lives in `{}`.", "/cygdrive/D/Users/" + "alice"),
         ("It lives in `{}`.", "/mnt/c/users/" + "alice"),
         ("It lives in `{}`.", "/home/" + "Alice"),
+        ('Set `"{}\\x"` in it.', "C:" + r"\\Users" + "\\"),
         ("See https://example.com{}.", None),
         ("See docs{}.", None),
         ("See https://example.com/c/Users/" + "alice.", None),
@@ -234,6 +235,22 @@ def test_a_commit_message_is_read_with_the_mark_git_uses(mark):
     message = f"Title\n{mark} a note\n# mine\n{mark}{mark} mine\n{CUT}\nBody\n"
     cut = f"{mark} {CUT[2:]}\ndiff\n"
     assert lint.commit_message(message + cut, mark) == (message, {1, 3, 4, 5, 6})
+
+
+def test_a_trailer_above_another_ends_a_sentence():
+    message = "Fix: it\n\nA-b: x \nC: y!\nd: z\n\nNote: w\nand more\n"
+    want = message.replace("x ", "x.")
+    assert lint.commit_message(message) == (want, set(range(1, 9)))
+
+
+@pytest.mark.needs_vale
+def test_a_block_of_trailers_is_not_one_long_sentence(tmp_path):
+    path = tmp_path / "msg"
+    trailers = [f"Tested-by: Ada Lovelace of team {n} <ada@example.com>\n" for n in range(9)]
+    path.write_text("Fix it\n\n" + "".join(trailers), encoding="utf-8")
+    assert run("--commit-msg", str(path))[:2] == (0, "")
+    path.write_text("Fix it\n\nRelease-note: " + "word " * 26, encoding="utf-8")
+    assert "PROSE-29" in run("--commit-msg", str(path))[1]
 
 
 @pytest.mark.parametrize(
@@ -1048,6 +1065,23 @@ def test_stdin_is_named_in_what_the_command_says(monkeypatch, capsys):
     assert lint.main(["--stdin"]) == 2
     err = capsys.readouterr().err
     assert err.startswith("CANNOT CHECK: <stdin> is not UTF-8: ")
+
+
+@pytest.mark.parametrize("text", ["", "\n \t\n"])
+def test_no_text_is_not_a_pass(monkeypatch, capsys, text):
+    fake_vale(monkeypatch)
+    feed_stdin(monkeypatch, text.encode())
+    assert lint.main(["--stdin"]) == 2
+    assert capsys.readouterr() == ("", "CANNOT CHECK: <stdin> has no text to check\n")
+
+
+def test_a_message_of_only_gits_notes_is_not_a_pass(tmp_path, monkeypatch, capsys):
+    (tmp_path / "msg").write_text("\n# a note\n", encoding="utf-8", newline="\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(lint, "comment_mark", lambda _: "#")
+    fake_vale(monkeypatch)
+    assert lint.main(["--commit-msg", "msg"]) == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: msg has no text to check\n"
 
 
 def test_an_unclosed_fence_is_said_in_full(monkeypatch, capsys):

@@ -10,8 +10,9 @@ level: error
 scope: raw
 nonword: true
 tokens:
-  - '~/(?!\.)[\w.-]+/'
-  - '(?i:\b[a-z]:[\\/]Users[\\/])'
+  - '~/(?!\.)[\w.-]*\w'
+  # With each backslash doubled too, as JSON and most code show it.
+  - '(?i:\b[a-z]:[\\/]{1,2}Users[\\/])'
   # After a drive letter, as Git Bash, WSL and Cygwin write it, in any case.
   - '(?<![\w.])(?i:(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z][\w.-]*)'
   # On its own, as on a Mac. Capital U only, since `/users/<name>` is a common web route.
@@ -22,7 +23,19 @@ tests:
   - name: a home path in code fires
     format: md
     input: "It lives in `~/code/project`."
-    want: "1:14:ShipText.Leaks:PROSE-39: '~/code/' is a private path. Use a repo-relative one."
+    want: "1:14:ShipText.Leaks:PROSE-39: '~/code' is a private path. Use a repo-relative one."
+  - name: a file in the home folder fires
+    format: md
+    input: "Notes are in ~/notes.md. Read them."
+    want: "1:14:ShipText.Leaks:PROSE-39: '~/notes.md' is a private path. Use a repo-relative one."
+  - name: a folder in the home folder fires with no slash after it
+    format: md
+    input: "Run `cd ~/work` first."
+    want: "1:9:ShipText.Leaks:PROSE-39: '~/work' is a private path. Use a repo-relative one."
+  - name: a Windows user path with doubled backslashes fires
+    format: md
+    input: "Set `\"C:\\\\Users\\\\<name>\"` in it."
+    contains: "ShipText.Leaks"
   - name: a dot folder every reader has stays quiet
     format: md
     input: "Settings live in `~/.config/tool`."
