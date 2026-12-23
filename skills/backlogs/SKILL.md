@@ -1,6 +1,6 @@
 ---
 name: backlogs
-description: Set up or keep a repository's in-repo backlog (three project-named Markdown files that only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit, with Closes trailers in PRs). Use when asked to add a backlog to a repo, move a backlog into one, run the backlog step, or write a PR's Closes line. Not for Linear tickets or any other tracker.
+description: Set up or keep a repository's in-repo backlog (three project-named Markdown files that only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit, with Closes trailers in PRs). Use when asked to add a backlog to a repo, move a backlog into one, run the backlog step, or write a PR's Closes line. Not for tickets in another tracker.
 license: MIT
 ---
 
@@ -15,7 +15,7 @@ Three files per repo, named for the project: `<project>-backlog.md` (open work),
 - An optional `## Needs the maintainer` section (after `Next ID`, above In progress) lists every open row whose Who is `maintainer`, one line each, `- <ID>: <what they must do>`, or `- none`. It is an index: Who and the row's own section stay the source of truth. Who is `maintainer` only when the maintainer must act now: a reserved action, or a decision that blocks ready work and that data cannot settle. A row the maintainer parked in On hold counts, since only they can move it out. A row parked under a recorded Deferred line with a reopen trigger has Who `agent`, even in On hold, and its Next step names the line as `Deferred line of <date>`, a date the notes file has. When the trigger fires, the agent sets Who to `maintainer` and lists the row. A choice no data ranks becomes a Dial or Deferred line (Who `agent`), unless deferring it would block ready work (a decision row, Who `maintainer`), and a wording approval is settled by review (Who `agent`). A missing section is valid unless an index line sits under another heading.
 - A design question is a Needs definition row whose Next step starts `Missing:`.
 - The files are public: no private links, personal data or local paths.
-- A Description is at most two sentences, with detail in the linked issue or decision record, or in the notes file when the row has neither. A Next step names a condition to check, not a snapshot. Each file keeps its `<!-- backlog-format: 4 -->` line.
+- A Description is at most two sentences, with detail in the linked issue or decision record, or in the notes file when the row has neither. A Description may not promise more than its Done when checks. Split the rest into rows of their own, and name them. A Next step names a condition to check, not a snapshot. Each file keeps its `<!-- backlog-format: 4 -->` line.
 
 Details and moving an old backlog in: [README.md](README.md).
 
