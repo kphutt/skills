@@ -475,6 +475,37 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--words", str(self.words), "--allow-email", address)
         self.assertIn(f"[{COMMITS}] clean\n", out)
 
+    def test_each_tag_message_is_read_once(self) -> None:
+        for name, target in (("in", "HEAD"), ("out", "in"), ("out2", "in")):
+            git(self.repo, "tag", "-a", name, "-m", "x", target)
+        for _ in ("the inner tag has a name", "it has none"):
+            _, out = self.run_script()
+            self.assertIn(", and 3 tag messages with ", out)
+            subprocess.run(["git", "tag", "-d", "in"], cwd=self.repo, capture_output=True)
+
+    def test_the_name_in_a_tag_behind_a_tag_is_read(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        git(self.repo, "tag", "-a", "zanzibar", "-m", "x")
+        git(self.repo, "tag", "-a", "out", "-m", "x", "zanzibar")
+        git(self.repo, "tag", "-d", "zanzibar")
+        self.assertIn(" at out message\n", self.found())
+
+    def test_a_file_made_while_merging_is_read(self) -> None:
+        self.words.write_text("Zanzibar\nre:QX\\d+\n", encoding="utf-8")
+        git(self.repo, "checkout", "-q", "-b", "side")
+        self.commit("side.md", "x")
+        git(self.repo, "checkout", "-q", "-")
+        git(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+        (self.repo / "Zanzibar.md").write_bytes(b"\0QX77\n")
+        merge = self.commit("side.md", "x")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"line 2 of the --words file at {merge} a file (name withheld)\n", out)
+
+    def test_a_path_in_utf_16_is_printed_as_plain_text(self) -> None:
+        self.save("x", f=f"x\n{HOME}someone/x\n".encode("utf-16"))
+        _, out = self.run_script()
+        self.assertIn(f"\n      {HOME}someone/x\n", out)
+
     def test_a_tag_holds_a_name_of_its_own(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         git(self.repo, "tag", "-a", "zanzibar", "-m", "x")
