@@ -792,3 +792,164 @@ def test_text_that_is_not_utf8_is_still_read(tmp_path):
     git(repo, "update-ref", "HEAD", git(repo, "hash-object", "-t", "commit", "-w", "raw"))
     _, out = run("r", repo, "--merged")
     assert f"PR #40 {OPEN}" in out
+
+
+# --due: a decision line whose Revisit or Reopens trigger has come due
+
+NOTES = "skills/one/one-notes.md"
+
+
+def decision(trigger: str) -> str:
+    return f"- 2026-11-01. Decision: do it. Data: a run. Cost accepted: none. Revisit: {trigger}\n"
+
+
+def deferred(trigger: str, collect: str = "counts") -> str:
+    return f"- 2026-11-01. Deferred: a choice. Reopens: {trigger} Collect: {collect}.\n"
+
+
+def repo_with_notes(tmp_path: Path, text: str) -> Path:
+    """The clean repo, with ON-1 archived, ON-2 open, and `text` from line 4 of one's notes."""
+    clean_repo(tmp_path)
+    folder = tmp_path / "skills" / "one"
+    board = backlog("ON", "ON-3")
+    head = "## Ready to build\n\n" + HEAD
+    board = board.replace(head, head + open_row("ON", 2), 1)
+    (folder / "one-backlog.md").write_text(board, encoding="utf-8")
+    shipped = "[#7](https://github.com/o/r/pull/7)"
+    row = f'| <a id="on-1"></a>ON-1 | 2026-11-02 | Item | It works. | {shipped} |\n'
+    sample = "\n<!-- sample\n| ON-9 | 2026-11-02 | Item | It works. | x |\n-->\n"
+    (folder / "one-archive.md").write_text(ARCHIVE + row + sample, encoding="utf-8")
+    (folder / "one-notes.md").write_text(f"{MARKER}# notes\n\n{text}", encoding="utf-8")
+    return tmp_path
+
+
+def due(tmp_path: Path, text: str, today: str = "2026-12-23") -> tuple[int, list[str]]:
+    code, out = run("r", repo_with_notes(tmp_path, text), "--due", "--today", today)
+    return code, findings(out)
+
+
+@pytest.mark.parametrize("line, field", [(decision, "Revisit"), (deferred, "Reopens")])
+@pytest.mark.parametrize(
+    "trigger, why",
+    [
+        ("on 2026-12-22.", "2026-12-22 is here"),
+        ("on 2026-12-23.", "2026-12-23 is here"),
+        ("when ON-1 merges.", "ON-1 is in the archive"),
+        ("when ON-2 merges, or ON-1 does.", "ON-1 is in the archive"),
+        ("see Note: when ON-1 merges.", "ON-1 is in the archive"),
+        ("closed-loop runs end with ON-1.", "ON-1 is in the archive"),
+    ],
+)
+def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
+    code, lines = due(tmp_path, line(trigger))
+    assert code == 1
+    assert lines == ["decision lines read: 1", f"{NOTES} line 4: {field} has come due: {why}"]
+
+
+@pytest.mark.parametrize("line", [decision, deferred])
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "on 2026-12-24.",
+        "when ON-2 merges.",
+        "at the next sync.",
+        "closed, ON-1 merged on 2026-12-01.",
+        "Closed: ON-1 merged.",
+        "closed",
+        "when ON-1-x or XON-1 or 2026-12-01-b is there.",
+        "when UTF-8 is gone.",
+    ],
+)
+def test_a_trigger_that_has_not_come_due_passes(tmp_path, line, trigger):
+    assert due(tmp_path, line(trigger)) == (0, ["decision lines read: 1"])
+
+
+def test_only_the_trigger_is_read_not_the_other_fields(tmp_path):
+    text = deferred("at the next sync.", collect="what ON-1 did by 2026-12-01")
+    text += "- 2026-11-01. Decision: ON-1 first. Data: ON-1. Revisit: later. Cost accepted: ON-1.\n"
+    text += "- 2026-11-01. Dial (adaptive): ON-1 = 2. Moves on: ON-1. Revisit: when ON-1 merges.\n"
+    assert due(tmp_path, text) == (0, ["decision lines read: 2"])
+
+
+def test_a_decision_can_go_on_in_indented_lines(tmp_path):
+    text = "2026-11-01. Decision: do it.\n  Data: a run. Revisit: when\n  ON-1 merges.\n\nON-1\n"
+    want = f"{NOTES} line 4: Revisit has come due: ON-1 is in the archive"
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+@pytest.mark.parametrize(
+    "text, what",
+    [
+        ("2026-11-01. Decision: do it. Data: a run.\n", "Decision of 2026-11-01 has no Revisit:"),
+        ("2026-11-01. Decision: do it. Revisit:\n", "Decision of 2026-11-01 has no Revisit:"),
+        ("2026-11-01. Decision: x. Reopens: later.\n", "Decision of 2026-11-01 has no Revisit:"),
+        ("2026-11-01. Deferred: x. Revisit: later.\n", "Deferred of 2026-11-01 has no Reopens:"),
+    ],
+)
+def test_a_line_with_no_trigger_fails(tmp_path, text, what):
+    want = [f"{NOTES} line 4: the {what} text"]
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", *want])
+
+
+def test_a_trigger_that_can_never_come_due_fails(tmp_path):
+    # ON-9 is only in the archive's sample comment
+    code, lines = due(tmp_path, decision("on 2026-02-30, or when ON-8 or ON-9 merges."))
+    assert code == 1
+    assert lines[1:] == [
+        f"{NOTES} line 4: Revisit names 2026-02-30, which is not a date",
+        f"{NOTES} line 4: Revisit names ON-8, which is not a row",
+        f"{NOTES} line 4: Revisit names ON-9, which is not a row",
+    ]
+
+
+def test_samples_are_not_read_and_line_numbers_are_kept(tmp_path):
+    fired = decision("when ON-1 merges, ON-1 at last.")
+    text = f"<!-- sample\n{fired}-->\n\n```\n{fired}```\n\n{fired}"
+    want = f"{NOTES} line 12: Revisit has come due: ON-1 is in the archive"
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+def test_every_notes_file_is_read_against_every_archive(tmp_path):
+    repo = repo_with_notes(tmp_path, decision("later."))
+    notes = repo / "r-notes.md"
+    text = notes.read_text(encoding="utf-8") + "\n" + decision("when ON-1 merges.")
+    notes.write_text(text, encoding="utf-8")
+    code, out = run("r", repo, "--due")
+    line = text.count("\n")
+    want = f"r-notes.md line {line}: Revisit has come due: ON-1 is in the archive"
+    assert (code, findings(out)) == (1, ["decision lines read: 2", want])
+
+
+def test_today_is_the_real_date_without_the_option(tmp_path):
+    repo = repo_with_notes(tmp_path, decision("on 2026-01-01.") + decision("on 9999-01-01."))
+    code, out = run("r", repo, "--due")
+    want = f"{NOTES} line 4: Revisit has come due: 2026-01-01 is here"
+    assert (code, findings(out)) == (1, ["decision lines read: 2", want])
+
+
+def test_a_lost_notes_file_is_still_an_error(tmp_path):
+    repo = repo_with_notes(tmp_path, "")
+    (repo / "skills" / "one" / "one-notes.md").unlink()
+    code, out = run("r", repo, "--due")
+    assert (code, findings(out)) == (2, ["decision lines read: 0"])
+
+
+def test_without_the_option_no_trigger_is_read(tmp_path):
+    code, out = run("r", repo_with_notes(tmp_path, decision("when ON-1 merges.")))
+    assert (code, findings(out)) == (0, [])
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--due", "--due"],
+        ["--today", "2026-12-23"],
+        ["--due", "--today"],
+        ["--due", "--today", "20261223"],
+        ["--due", "--today", "2026-02-30"],
+        ["--due", "--today", "2026-12-23", "--today", "2026-12-23"],
+    ],
+)
+def test_bad_due_options_print_the_usage(tmp_path, extra):
+    code, out = run("r", clean_repo(tmp_path), *extra)
+    assert (code, out.startswith("usage:")) == (2, True), out
