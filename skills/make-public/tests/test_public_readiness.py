@@ -124,7 +124,7 @@ class ReadinessTest(unittest.TestCase):
         # In the output of each kind of finding, in a file name, and inside a longer word.
         self.words.write_text("# terms\nZanzibar\nre:QX\\d+\n", encoding="utf-8")
         git(self.repo, "config", "user.email", "someone@zanzibar.example")
-        self.commit("notes.md", "at ZANZIBAR now\nid ABC-1 for zanzibar\n")
+        first = self.commit("notes.md", "at ZANZIBAR now\nid ABC-1 for zanzibar\n")
         text = f"{HOME}zanzibar/x\n{HOME}zanzibarian/y\nABC-2 QX77\n"
         second = self.commit("more.md", text, "Zanzibar moves")
         self.commit("Zanzibar.md", f"{HOME}someone/x\nQX78\n")
@@ -142,7 +142,8 @@ class ReadinessTest(unittest.TestCase):
                       "  word: the term on line 3 of the --words file at ", out)
         self.assertIn("  word: the term on line 2 of the --words file at pr #7 (+1 more)\n", out)
         withheld = "a match (withheld, because a private term is beside it)"
-        self.assertIn(f"  id: {withheld} at {second} more.md (+1 more)\n[", out)
+        self.assertIn(f"  id: {withheld} at {first} notes.md\n"
+                      f"  id: {withheld} at {second} more.md\n[", out)
         self.assertIn(f"  email: {withheld} at ", out)
         self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
 
@@ -227,6 +228,26 @@ class ReadinessTest(unittest.TestCase):
             f"  path: '{HOME}someone/' at {commit} notes.md\n      see {HOME}someone/x\n", out)
         self.assertIn(f"  email: 'someone@example.com' at {commit}\n[", out)
 
+    def test_each_withheld_finding_keeps_its_own_place(self) -> None:
+        self.words.write_text("zanzibar\n", encoding="utf-8")
+        git(self.repo, "config", "user.email", "zanzibar@one.example")
+        first = self.commit("a.md", f"{HOME}zanzibar/x\n")
+        git(self.repo, "config", "user.email", "me@zanzibar.example")
+        second = self.commit("b.md", f"{HOME}other/x for zanzibar\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("[personal email scrub] 2 finding(s)\n", out)
+        self.assertIn(f"  email: {pr.WITHHELD} at {first}\n", out)
+        self.assertIn(f"  email: {pr.WITHHELD} at {second}\n", out)
+        self.assertIn(f"  path: {pr.WITHHELD} at {first} a.md\n", out)
+        self.assertIn(f"  path: {pr.WITHHELD} at {second} b.md\n", out)
+        self.assertNotIn("zanzibar", out.lower())
+
+    def test_a_control_character_in_a_line_cannot_write_over_the_report(self) -> None:
+        self.commit("notes.md", f"{HOME}someone/x\r[private path scrub] clean\x9b2K\tend\n")
+        _, out = self.run_script()
+        self.assertIn(f"      {HOME}someone/x\\x0d[private path scrub] clean\\x9b2K\tend\n", out)
+        self.assertNotIn("\r", out)
+
     def test_the_first_term_is_found_after_a_byte_order_mark(self) -> None:
         self.words.write_bytes(b"\xef\xbb\xbfZanzibar\n")
         self.commit("notes.md", "Zanzibar\n")
@@ -247,6 +268,7 @@ class ReadinessTest(unittest.TestCase):
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
             (b"re:z{99999999999}\n", "line 1 of the --words file is not a valid regex"),
+            (b"re:(?a)(?u)x\n", "line 1 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),

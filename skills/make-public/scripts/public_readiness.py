@@ -88,6 +88,11 @@ def readings(text: str) -> list[str]:
     return list(dict.fromkeys(texts + [unicodedata.normalize("NFC", x) for x in texts]))
 
 
+def printable(text: str) -> str:
+    """`text` with its control characters as escapes, so none can start or write over a line."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", lambda m: f"\\x{ord(m[0]):02x}", text)
+
+
 def split_lines(text: str) -> list[str]:
     # Split on "\n" only. str.splitlines() also breaks on U+2028 and other marks.
     return text.split("\n")
@@ -122,7 +127,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         if term.startswith("re:"):
             try:
                 find = re.compile(term[3:])
-            except (re.error, OverflowError):  # the second is a repeat count too large
+            except (re.error, OverflowError, ValueError):  # a large repeat count, clashing flags
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
@@ -160,17 +165,18 @@ def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
         texts = readings(line)
         for number, find, _ in pats.words:
             if any(find.search(x) for x in texts):
-                found.setdefault(("word", number), []).append((where, ""))
+                found.setdefault(("word", number, False), []).append((where, ""))
         for kind, pat in pats.shown:
             m = next(filter(None, map(pat.search, texts)), None)
             if not m:
                 continue
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
             match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
-            if pats.private(line, match, snippet):
-                found.setdefault((kind, WITHHELD), []).append((where, ""))
-            else:
-                found.setdefault((kind, match), []).append((where, snippet))
+            snippet = "\t".join(map(printable, snippet.split("\t")))
+            hidden = pats.private(line, match, snippet)
+            # The key holds the match even when it is withheld, so each one gets its own line.
+            hit = (where, "" if hidden else snippet)
+            found.setdefault((kind, match, hidden), []).append(hit)
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
@@ -184,8 +190,8 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
         h, ae, ce = line.split("\x00")
         for e in {ae, ce}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
-                shown = WITHHELD if pats.private(e, e.lower()) else e.lower()
-                found.setdefault(("email", shown), []).append((h, ""))
+                key = ("email", e.lower(), pats.private(e, e.lower()))
+                found.setdefault(key, []).append((h, ""))
     return 0, found
 
 
@@ -219,7 +225,7 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
                 path = codecs.escape_decode(raw)[0].decode("utf-8", "surrogateescape")
             path = path.removeprefix("b/")
             # A name can hold a newline, which would print as a line of its own.
-            name = re.sub(r"[\x00-\x1f\x7f]", lambda m: f"\\x{ord(m[0]):02x}", readings(path)[0])
+            name = printable(readings(path)[0])
             label = "a file (name withheld)" if pats.private(path, name) else name
             skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif in_hunk and not skip and line.startswith("+"):
@@ -261,13 +267,13 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
         print(f"[{name}] clean")
         return
     print(f"[{name}] {len(found)} finding(s)")
-    for (kind, match), hits in sorted(found.items()):
+    for (kind, match, hidden), hits in sorted(found.items()):
         where, text = hits[0]
         more = f" (+{len(hits) - 1} more)" if len(hits) > 1 else ""
         if kind == "word":
             shown = f"the term on line {match} of the --words file"
         else:
-            shown = match if match == WITHHELD else repr(match)
+            shown = WITHHELD if hidden else repr(match)
         print(f"  {kind}: {shown} at {where}{more}")
         if text:
             print(f"      {text}")
