@@ -461,6 +461,31 @@ def test_the_resume_test_is_the_bar_and_the_script_a_floor():
     assert "Whether each term is defined is checked by a person." in script
 
 
+def test_setup_says_to_replace_the_kit_path_in_the_first_row():
+    step = between(guide_text(), "\n2. **Copy the three templates**", "\n3. ")
+    before_row = step[: step.index("| <PREFIX>-1 |")]
+    assert (
+        "replace `<kit>/scripts/check_backlog.py` with the script's path in your repo" in before_row
+    )
+
+
+def test_the_date_test_of_a_sync_reads_the_last_sync_not_the_setup_pr():
+    agents = (SCRIPT.parents[3] / "AGENTS.md").read_text(encoding="utf-8")
+    for text in (guide_text(), agents):
+        assert "If that sync's commit date in UTC is today, stop here" in text
+        assert "If its commit date" not in text
+
+
+def test_the_readme_and_the_guide_agree_that_the_tests_are_optional():
+    readme = (SCRIPT.parent.parent / "README.md").read_text(encoding="utf-8")
+    assert "copies the tests too" not in readme
+    assert "can copy the tests too. They are optional" in readme
+
+
+def test_the_guide_names_the_tests_that_need_a_real_process():
+    assert "drop those that need a real process" in guide_text()
+
+
 def test_the_audit_defines_a_known_working_branch():
     item = next(x for x in guide_text().splitlines() if "is a known working branch" in x)
     assert "one with an open PR, or one that a Decision line in the notes file names" in item
