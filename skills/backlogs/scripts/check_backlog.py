@@ -46,7 +46,8 @@ open row whose Who is `maintainer`, and every such row is listed. A file without
 passes unless it has an index line anywhere, which is an index under the wrong heading.
 A row with Who `maintainer` outside On hold names its ask: its Next step starts `Ask: ` or
 `Missing: ` and text, and an index line copies the ask or its start, word for word. Any other
-row whose Next step mentions the maintainer names an open maintainer row's ID. These three
+row whose Next step waits on the maintainer, such as "get the maintainer's yes", names an open
+maintainer row's ID; a row that only mentions the maintainer needs none. These three
 print `check:` notes for now and never change the exit code. A block that matches
 RULES_SHA256_PREVIOUS, the kit's block before it last changed, is a note too, until the repo's
 next sync copies the new one.
@@ -135,7 +136,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "6f4215f706f86eb72480ab58dc5663483e847dd7c0ac3323215a62799a21f66c"
+CHECKER_SHA256 = "74566bd2a0b0fa82b85de36f4e031dbc0f2e421f8821ff1c0e632bf33ea31051"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -204,6 +205,26 @@ NEEDS_WHO = "maintainer"
 # thing the maintainer must decide or do. `Missing: ` is a decision row's ask. A row that waits
 # on the maintainer points to such a row by ID instead of restating the ask.
 ASK = re.compile(r"(?:Ask|Missing): +(\S.*)")
+# A Next step that waits on an act of the maintainer: their yes, answer or choice, or a clause
+# that holds the row until they act. A step that only mentions the maintainer matches none of
+# these, and neither does an act already given, such as "the maintainer's yes of 2026-12-17".
+_WHO = r"(?:the|a)\s+maintainer"
+_ACT = (
+    r"(?:yes|ok|okay|go|approval|answer|pick|choice|decision|review|confirm(?:ation)?|"
+    r"sign-off|reply|acceptance)\b"
+)
+_NEEDS = r"(?<!not\s)(?<!longer\s)needs?"
+WAITS_ON_MAINTAINER = re.compile(
+    rf"\b(?:(?:{_NEEDS}|gets?|on|for|after|without|is|stays)|(?:missing|definition|on|left):)"
+    rf"\s+{_WHO}'s\s+(?:own\s+|explicit\s+)?{_ACT}(?!\s+of\s+[0-9])"
+    rf"|\bwait(?:s|ing)?\s+(?:on|for)\s[^.;]*\band\s+{_WHO}'s\s+{_ACT}"
+    rf"|\b(?:{_NEEDS}|gets?|on|for)\s+(?:an?\s+)?(?:explicit\s+)?{_ACT}\s+from\s+{_WHO}\b"
+    rf"|\b(?:(?:{_NEEDS}|on|for)|(?:missing|on):)\s+{_WHO}\s+to\s"
+    rf"|\b(?:ask|once|until|before|unless)\s+{_WHO}\b"
+    rf"|(?<!\bwhen\s)\b{_WHO}\s+(?:says?|approves?|accepts?|agrees?|confirms?|picks?|chooses?|"
+    r"decides?|answers?|supplies|gives?|provides?|sends?|publishes|merges)\b",
+    re.I,
+)
 # A heading, read the CommonMark way: up to three leading spaces, one to six `#`, a space or a
 # tab, then the name, with any closing run of `#` (after a space or a tab) not part of it.
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t](.*)")
@@ -783,7 +804,8 @@ def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: li
         step = cells.get("Next step", "")
         if cells.get("Who") != NEEDS_WHO:
             named = set(re.findall(rf"(?<![\w-]){prefix}-{ID_NUMBER}(?!\w)", step))
-            if "maintainer" in step.lower() and not named & holders:
+            waits = WAITS_ON_MAINTAINER.search(CODE_SPAN.sub("`", step))
+            if waits and not named & holders:
                 notes.append(
                     f"check: {rid} has Who {cells.get('Who')!r} but its Next step waits on the "
                     "maintainer; name the ID of the maintainer row that holds the ask, or set "
