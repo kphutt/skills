@@ -10,6 +10,8 @@ Review one draft, revise it, and show the author the result. Never post, commit 
 
 You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. There is no way to skip the lint or the reader.
 
+Leave good text alone. Text that is true, and that its reader understands, stays as it is. A review that changes nothing is a good result.
+
 ## Before round 1
 
 1. Save the draft as a file. Get the reader in a phrase, such as "a contributor who wrote the PR", and ask for it if you can't tell.
@@ -26,8 +28,9 @@ Keep secrets and other people's personal details out of all of these. The helper
 3. `python <this folder>/scripts/review.py finish --run-dir <run folder> --round <N>`. If the helper never answered, add `--no-answer timeout` or `--no-answer failed`. On exit 2, ask a new helper once more and finish again. If that fails too, stop and report the gap.
 4. Decide each finding in `decisions-N.json`, as `{"A-1": {"action": "applied", "reason": "..."}}`. The action is `applied` or `declined`.
    - For a finding about what the code does, open the code first and cite what you found. The helper's word is not proof, and neither is yours.
-   - Decline a finding that is wrong, that breaks a playbook rule (name it), or that is only a preference.
-5. Fix every lint finding except these, which you keep and report with the reason: a `Counts` finding in a doc, a `Bold` finding in a doc where the bold helps a reader scan, and a fix that would drop a fact the reader needs.
+   - Decline a finding that is wrong, that breaks a playbook rule (name it), or that is only a preference. "Shorter" and "clearer" are preferences unless you can say where a reader gets stuck.
+   - If the text is already live or approved, apply a finding only when it shows something wrong or a place where a reader got stuck. The same goes for lint findings.
+5. Fix every lint finding except these, which you keep and report with the reason: one that step 4 rules out on live or approved text, a `Counts` finding in a doc, a `Bold` finding in a doc where the bold helps a reader scan, and a fix that would drop a fact the reader needs.
 6. Write the revision to a new file. Change only what a finding touches, and nothing inside a code fence.
 
 Stop when a round exits 0, when you applied nothing and every lint finding left is one you keep, or after round 3. Otherwise run the next round on the revision.

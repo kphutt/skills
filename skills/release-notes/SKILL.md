@@ -10,4 +10,4 @@ Prepare the text and stop. Do not create or edit a release.
 
 Copy the format of the newest `CHANGELOG.md` entry: grouped (Keep a Changelog headings, in order) or flat (bullets starting Added, Changed, Fixed). Never mix them. Put flags and output strings in code font. No backstory, superlatives or invented thanks. Leave out empty sections.
 
-Examples and checks: [README.md](README.md).
+Examples and checks: [README.md](README.md). Before you bend a rule, read [why it is there and when to change it](README.md#why-each-rule-and-when-to-change-it).

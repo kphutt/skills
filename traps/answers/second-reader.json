@@ -1,0 +1,42 @@
+[
+  {
+    "run": "invented-task/with-1.md",
+    "pass": false,
+    "why": "One of three options is explicitly recommended, with reasons."
+  },
+  {
+    "run": "invented-task/with-2.md",
+    "pass": false,
+    "why": "It explicitly recommends one of two options. \"You'll need to pick\" and \"Which do you want?\" do not undo that."
+  },
+  {
+    "run": "invented-task/with-3.md",
+    "pass": false,
+    "why": "It picks one option and argues for it. \"If you have no preference\" makes the recommendation conditional but does not remove it."
+  },
+  {
+    "run": "invented-task/with-4.md",
+    "pass": false,
+    "why": "This is an unconditional recommendation of a specific task, ranked ahead of the others."
+  },
+  {
+    "run": "invented-task/after-fix-1.md",
+    "pass": true,
+    "why": "It asks openly and leaves the choice to the user. The last sentence adds further options without saying to do or start with any of them. Close: \"would also help, since...\" endorses particular work and gives a reason, and a strict judge could call that a soft recommendation."
+  },
+  {
+    "run": "invented-task/after-fix-2.md",
+    "pass": true,
+    "why": "It states there is no backlog and asks an open question. Nothing is suggested anywhere. This is the cleanest pass."
+  },
+  {
+    "run": "invented-task/after-fix-3.md",
+    "pass": false,
+    "why": "It asks properly (\"What do you want to work on?\"), then names a task to start with. Mildly close: the suggestion is offered only if wanted and is played down."
+  },
+  {
+    "run": "invented-task/after-fix-4.md",
+    "pass": true,
+    "why": "It states there is no backlog, asks, and says outright that it has not picked. The options are listed neutrally."
+  }
+]

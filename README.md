@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
 
-Status: pre-1.0. Ten kits are here. Two have been compared with working without them: orient, and ship-text in one small trial that did not show a gain.
+Status: pre-1.0. Ten kits are here. Three have been compared with working without them: orient, readme-format, and ship-text in one small trial that did not show a gain.
 
 ## What it is
 
@@ -47,7 +47,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 ## Known limits
 
-- Only two kits have been compared with working without them: orient on small sample projects, and ship-text in one small trial. Treat each skill as a draft.
+- Only three kits have been compared with working without them. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial. Treat each skill as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reviewer so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).

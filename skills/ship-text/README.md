@@ -6,10 +6,10 @@ Status: version 0.1.0, a draft. It has not been shown to find more than simply a
 
 ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has two parts:
 
-- **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as a 25-word limit for a sentence.
+- **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
 - **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
 
-Your AI tool weighs each point, revises the draft and shows you the result. It never posts. The goal is clear text, not text that passes as human.
+Your AI tool weighs each point, revises the draft and shows you the result. Text that is true and clear stays as it is, so a review that changes nothing is a good result. It never posts. The goal is clear text, not text that passes as human.
 
 This folder is a kit: a skill your AI tool can follow, the scripts it runs, and [the playbook](references/playbook.md), which is the list of writing rules it revises by.
 
@@ -59,7 +59,6 @@ The lint also works alone. Run it from your project's root, with the path to the
 
 ```sh
 python .claude/skills/ship-text/scripts/lint.py draft.md              # a file
-python .claude/skills/ship-text/scripts/lint.py --staged README.md    # only the lines this commit adds
 python .claude/skills/ship-text/scripts/lint.py --commit-msg FILE     # a commit message
 python .claude/skills/ship-text/scripts/lint.py --stdin < draft.md
 ```
@@ -82,7 +81,7 @@ The review stops after three rounds at most.
 
 ## Turn a rule off
 
-Some lint rules are style choices, not mistakes in your text: no bold, no semicolons, and the caps on length. On the description of one [pull request here](https://github.com/kphutt/skills/pull/130), 9 of the lint's 15 findings were bold or semicolons. Three more were false alarms, and those are now fixed.
+Some lint rules are style choices, not mistakes in your text: no bold, no semicolons, and the caps on list items. On the description of one [pull request here](https://github.com/kphutt/skills/pull/130), 9 of the lint's 15 findings were bold or semicolons. Three more were false alarms, and those are now fixed.
 
 To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's name from the finding, such as `ShipText.Bold = NO`. To change one, see [vale/README.md](vale/README.md).
 
@@ -95,7 +94,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - The rules are English only, and they are one maintainer's taste.
 - The lint finds common private home paths, but not inside fenced code. It does not look for names, email addresses, secrets or tracker IDs. Check all of those yourself.
 - The draft, the context you give and any code the reader opens go to your AI tool's model provider.
-- The lint can't tell a doc from a comment, so it flags bold and long sentences in both. In a doc, the playbook allows both, so you may keep those findings. This README keeps some of its own.
+- The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 
 ## Prior art
 

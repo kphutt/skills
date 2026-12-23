@@ -14,13 +14,12 @@ The fence rule, from CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/#fenc
 Indentation counts from the content of the container a line sits in, so `Reader` also tracks the
 two containers that move it: blockquotes and list items (spec sections 5.1 and 5.2), with
 paragraph continuation lines. A fence in a list item indented 4 or more columns is a fence, as
-GitHub renders it.
+GitHub renders it. Nothing opens a fence inside a raw HTML block (section 4.6), so a
+fence-shaped line in `<pre>`, in an HTML comment or right under a `<details>` line is not one.
 
-Limit, stated once: raw HTML blocks (section 4.6) are not read, so a fence-shaped line inside
-`<pre>`, an HTML comment, or directly under a `<details>` line with no blank line between reads
-as a fence here, while GitHub shows it as HTML. A link reference definition reads as paragraph
-text, and a setext heading only as the end of its paragraph. Containers nest at most MAX_DEPTH
-deep, so a bounded cost per line is never a minute spent on one hostile comment.
+Limit, stated once: a link reference definition reads as paragraph text, and a setext heading
+only as the end of its paragraph. Containers nest at most MAX_DEPTH deep, so a bounded cost per
+line is never a minute spent on one hostile comment.
 
 Standard library only.
 """
@@ -35,6 +34,35 @@ _ORDERED = re.compile(r"(\d{1,9})[.)](?=[ \t]|$)")
 _THEMATIC = re.compile(r"([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 _ATX = re.compile(r"#{1,6}(?:[ \t]|$)")
 _SETEXT = re.compile(r"(?:=+|-+)[ \t]*$")
+# What opens a raw HTML block, and the line that ends it (section 4.6, in its order).
+_BLANK_LINE = re.compile(r"^[ \t]*$")
+_HTML = [
+    (
+        re.compile(r"<(?:script|pre|style|textarea)(?:[ \t>]|$)", re.I),
+        re.compile(r"</(?:script|pre|style|textarea)>", re.I),
+    ),
+    (re.compile(r"<!--"), re.compile(r"-->")),
+    (re.compile(r"<\?"), re.compile(r"\?>")),
+    (re.compile(r"<![A-Za-z]"), re.compile(r">")),
+    (re.compile(r"<!\[CDATA\["), re.compile(r"\]\]>")),
+    (
+        re.compile(
+            r"</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col"
+            r"|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form"
+            r"|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu"
+            r"|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table"
+            r"|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t]|/?>|$)",
+            re.I,
+        ),
+        _BLANK_LINE,
+    ),
+]
+# Any other tag, alone on its line. Unlike the ones above, it can't interrupt a paragraph.
+_LONE_TAG = re.compile(
+    r"(?!</?(?:pre|script|style|textarea)[ \t/>])(?:<[A-Za-z][A-Za-z0-9-]*"
+    r"(?:[ \t]+[A-Za-z_:][\w.:-]*(?:[ \t]*=[ \t]*(?:[^\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*"
+    r"[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$"
+)
 # No more containers open past this depth; the rest of such a line reads as paragraph text.
 # Every open container re-reads the line, so without a cap one 64 KB comment line of nested list
 # markers takes over a minute to read.
@@ -79,6 +107,15 @@ def closes(text: str, fence: str) -> bool:
     )
 
 
+def _html_end(text: str, para: bool) -> re.Pattern | None:
+    """What ends the raw HTML block that `text`, already past its indentation, opens. None when
+    it opens none."""
+    for start, end in _HTML:
+        if start.match(text):
+            return end
+    return _BLANK_LINE if not para and _LONE_TAG.match(text) else None
+
+
 def _quote(s: str, col: int) -> tuple[str, int] | None:
     """(the rest, its column) after the blockquote marker `s` starts with, at column `col`, with
     the one optional space after it. None when `s` does not start with one."""
@@ -110,13 +147,23 @@ class Reader:
     a line inside a fence, and "prose" for anything else. `info` is an opening fence's info
     string, "" otherwise. `open` is True while a fence is open, so after the last line it says a
     fence never closed.
+
+    After each prose line, `block` says what holds it: "html" for a raw HTML block, "indented"
+    for indented code, "blank" for a blank line in neither, and "text" for the rest. `goes_on` says
+    the line goes on with the paragraph of the line before. `too_deep` turns True at the first line
+    whose containers nest MAX_DEPTH deep, since a fence past that depth is not seen.
     """
 
     def __init__(self) -> None:
         self._containers: list[list] = []  # ["quote"], or ["item", width, fresh]
         self._fence: str | None = None
         self._fence_depth = 0
+        self._html: re.Pattern | None = None  # what ends the open raw HTML block
+        self._html_depth = 0
         self._para = False  # a paragraph is open in the innermost container
+        self.block = "text"
+        self.goes_on = False
+        self.too_deep = False
 
     @property
     def open(self) -> bool:
@@ -135,12 +182,14 @@ class Reader:
         return (
             t.startswith(">")
             or opener(t) is not None
+            or _html_end(t, False) is not None
             or bool(_ATX.match(t))
             or bool(_THEMATIC.match(t))
             or _item(t, False) is not None
         )
 
     def feed(self, line: str) -> tuple[str, str]:
+        self.block, self.goes_on = "text", False
         s, col, matched = line, 0, 0
         for box in self._containers:
             if box[0] == "quote":
@@ -168,8 +217,18 @@ class Reader:
                 return "code", ""
             self._fence = None  # its blockquote or list item ended, and the fence with it
 
+        if self._html is not None:
+            ended = self._html.search(s)
+            inside = matched >= self._html_depth
+            if ended or not inside:
+                self._html = None
+            if inside and not (ended and _blank(s)):
+                self.block = "html"
+                return "prose", ""
+
         if matched < len(self._containers):
             if self._para and not _blank(s) and not self._starts_block(s, col):
+                self.goes_on = True
                 return "prose", ""  # a paragraph continuation line keeps every container open
             del self._containers[matched:]
             self._para = False
@@ -201,15 +260,23 @@ class Reader:
             col += width
             self._containers.append(["item", col - start, fresh])
             self._para = False
+        self.too_deep = self.too_deep or len(self._containers) == MAX_DEPTH
 
         if _blank(s):
-            self._para = False
+            self._para, self.block = False, "blank"
             return "prose", ""
         s = _expand(s, col)
         ind = _indent(s)
         if ind > 3:
-            return "prose", ""  # paragraph continuation, or indented code: no fence either way
+            self.block, self.goes_on = "text" if self._para else "indented", self._para
+            return "prose", ""
         t = s[ind:]
+        end = _html_end(t, self._para)
+        if end:
+            self.block, self._para = "html", False
+            if not end.search(t):
+                self._html, self._html_depth = end, len(self._containers)
+            return "prose", ""
         found = opener(t)
         if found:
             self._fence, self._fence_depth, self._para = found[0], len(self._containers), False
@@ -217,5 +284,5 @@ class Reader:
         if _ATX.match(t) or _THEMATIC.match(t) or (self._para and _SETEXT.match(t)):
             self._para = False
         else:
-            self._para = True
+            self.goes_on, self._para = self._para, True
         return "prose", ""

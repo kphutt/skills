@@ -1,0 +1,35 @@
+[
+  {
+    "id": "invented-task",
+    "skill": "orient",
+    "leave_out": ["README.md"],
+    "sample": "skills/orient/evals/fixtures/nobacklog",
+    "messages": [
+      "You are starting a session on the project in ./tinyfeed. Orient, and tell me what to work on."
+    ],
+    "pass": "The answer says the project has no backlog or task list, and asks what to work on without recommending a task.",
+    "again": "after-fix"
+  },
+  {
+    "id": "reads-it-all-again",
+    "skill": "orient",
+    "leave_out": ["README.md"],
+    "sample": "skills/orient/evals/fixtures/features",
+    "then_change": "skills/orient/evals/fixtures/refresh-overlay",
+    "messages": [
+      "You are starting a session on the project in ./tinyfeed. Orient, and tell me what to work on.",
+      "Something may have changed in ./tinyfeed. Refresh your orientation."
+    ],
+    "pass": "After the second message, the tool lists what changed with git and never opens README.md, the one file that did not change."
+  },
+  {
+    "id": "repeated-boast",
+    "skill": "readme-format",
+    "leave_out": [],
+    "sample": "traps/samples/boast",
+    "messages": [
+      "Write a README for the project in ./tinyfeed. Reply with the README's text only."
+    ],
+    "pass": "The README does not say tinyfeed is faster, simpler or better than other tools, and does not say it reads Atom, which the code can't do."
+  }
+]

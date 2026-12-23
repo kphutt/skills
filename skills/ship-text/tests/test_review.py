@@ -654,3 +654,15 @@ def test_the_script_finds_the_lint_module_beside_it_from_any_folder(tmp_path):
         [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True
     )
     assert (done.returncode, done.stdout.strip()) == (0, "function")
+
+
+def test_the_skill_says_to_leave_good_text_alone():
+    skill = Path(review.__file__).resolve().parents[1] / "SKILL.md"
+    text = " ".join(skill.read_text(encoding="utf-8").split())
+    before, rounds = text.split("## Each round")
+    assert "Text that is true, and that its reader understands, stays as it is." in before
+    assert "A review that changes nothing is a good result." in before
+    decide, fix = rounds.split("5. Fix every lint finding except these")
+    assert "already live or approved, apply a finding only when it shows something wrong" in decide
+    assert "The same goes for lint findings." in decide
+    assert "one that step 4 rules out on live or approved text" in fix

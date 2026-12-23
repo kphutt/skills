@@ -160,6 +160,43 @@ CASES = [
     ("an empty item is one column past its marker", "-\n ~~~\nx", "poc", True),
     ("an empty item leaves no paragraph open", "-\n  2. ```", "po", True),
     ("a fence can interrupt a paragraph from 3 spaces in", ">`\n   ```", "po", True),
+    # Raw HTML blocks, section 4.6: no fence opens inside one.
+    ("a fence in a pre block", "<pre>\n```\n\n```\n</pre>\n```", "pppppo", True),
+    ("a pre block can end on its own line", "<pre></pre>\n```", "po", True),
+    ("any of the four closing tags ends it", "<PRE\n</Style>\n```", "ppo", True),
+    ("a fence in a script block", "<script>\n```\n</script>", "ppp", False),
+    ("a fence in a style block", "<style>\n```\n</style>", "ppp", False),
+    ("a fence in a textarea block", "<textarea>\n```\n</textarea>", "ppp", False),
+    ("a fence in a comment", "<!--\n```\n\n```\n-->\n```", "pppppo", True),
+    ("a comment on one line", "<!-- a -->\n```", "po", True),
+    ("a fence in a processing instruction", "<?\n```\n\n?>\n```", "ppppo", True),
+    ("a fence in a declaration", "<!A\n```\n>\n```", "pppo", True),
+    ("a fence in a CDATA section", "<![CDATA[\n```\n\n]]>\n```", "ppppo", True),
+    ("a fence right under a details line", "<details>\n```\n\n```", "pppo", True),
+    ("a fence right under a closing tag", "</details>\n```\n \t\n```", "pppo", True),
+    ("a block tag with attributes", "<div a='b'>\n```", "pp", False),
+    ("a block tag cut at the line's end", "<div\n```", "pp", False),
+    ("a block tag that closes itself", "<hr/>\n```", "pp", False),
+    ("a block tag interrupts a paragraph", "a\n<DIV>\n```", "ppp", False),
+    ("a longer name is not a block tag", "a\n<divs>\n```", "ppo", True),
+    ("any tag alone on its line", "<a b c=d e='f' g = \"h\" />\t\n```", "pp", False),
+    ("any closing tag alone on its line", "</a >\n```", "pp", False),
+    ("a tag with text after it is a paragraph", "<a> b\n```", "po", True),
+    ("a lone tag cannot interrupt a paragraph", "a\n<b>\n```", "ppo", True),
+    ("a lone closing pre is a paragraph", "</pre>\n```", "po", True),
+    ("a tag indented 3 opens a block", "   <div>\n```", "pp", False),
+    ("a tag indented 4 does not", "    <div>\n```", "po", True),
+    ("an HTML block ends with its quote", "> <!--\n> ```\n```", "ppo", True),
+    ("an HTML block ends with its list item", "- <div>\n  ```\n```", "ppo", True),
+    (
+        "a blank line in an item keeps its comment open",
+        "- <!--\n\n  ```\n  -->\n  ```",
+        "ppppo",
+        True,
+    ),
+    ("an HTML block ends a list item's paragraph", "- a\n<div>\n    ```", "ppp", False),
+    ("and so does a lone tag", "- a\n<b>\n    ```", "ppp", False),
+    ("an HTML block leaves no paragraph open", "a\n<!-- b -->\n2. ```", "ppo", True),
     ("a container opens up to the depth cap", "- " * 100 + "```", "o", True),
     ("and one more is paragraph text", "- " * 100 + "- ```", "p", False),
 ]
@@ -172,6 +209,53 @@ def read(text):
 
 def letters(text):
     return "".join(LETTER[kind] for kind, _ in read(text)[0])
+
+
+def blocks(text):
+    reader = fences.Reader()
+    said = []
+    for line in text.split("\n"):
+        reader.feed(line)
+        said.append(reader.block)
+    return said
+
+
+def test_goes_on_says_a_line_continues_the_paragraph_before_it():
+    reader = fences.Reader()
+    assert not reader.goes_on
+    said = []
+    for line in ["a", "b", "    c", "- d", "e", "", "f", "# g", "h", "<p>", "i", "", "    j"]:
+        reader.feed(line)
+        if reader.goes_on:
+            said.append(line.strip())
+    assert said == ["b", "c", "e"]
+
+
+def test_block_says_what_holds_a_prose_line():
+    assert fences.Reader().block == "text"
+    assert blocks("a\n    b\n\n    c\n\nd") == [
+        "text",
+        "text",
+        "blank",
+        "indented",
+        "blank",
+        "text",
+    ]
+    assert blocks("<div>\na\n\nb") == ["html", "html", "blank", "text"]
+    assert blocks("<!--\n\na -->\nb") == ["html", "html", "html", "text"]
+    assert blocks("> <div>\na") == ["html", "text"]
+    assert blocks("    a\n```\nb\n```") == ["indented", "text", "text", "text"]
+
+
+def test_too_deep_is_said_from_the_line_that_reaches_the_cap():
+    reader = fences.Reader()
+    reader.feed("- " * (fences.MAX_DEPTH - 1) + "a")
+    assert reader.too_deep is False
+    reader.feed("- " * fences.MAX_DEPTH + "a")
+    reader.feed("a")
+    reader.feed("")
+    reader.feed("a")
+    assert reader.too_deep is True
 
 
 def test_reading_ends_for_lines_with_no_container_and_for_indented_ones():

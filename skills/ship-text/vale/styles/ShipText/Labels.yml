@@ -7,8 +7,8 @@ level: error
 nonword: true
 tokens:
   - '\b(?:To merge|Next|Not your fault|Gap|Fix):'
-  - '(?i)\(required\)'
-  - '(?i)\bnit:'
+  - '(?i:\(required\))'
+  - '(?i:\bnit:)'
 tests:
   - name: fires
     format: md

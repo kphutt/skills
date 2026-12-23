@@ -16,7 +16,7 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 ## Proof
 
 - **PROSE-1.** Proving and saying are separate jobs. Keep the evidence in your own files. The text carries only what helps the reader act. Why: pasted proof buries the point. Taste.
-- **PROSE-2.** Prove every claim before it goes out. A proof is a code path, a run and its output, or a line of a CI log. A test counts only if it fails with the fix removed. Cut what isn't proved, and list it for the author with the command that would prove it. Why: a wrong claim in public needs a public correction. Taste.
+- **PROSE-2.** Prove every claim before it ships. A proof is a code path, a run and its output, or a CI log line. A test counts only if it fails without the fix. Cut what isn't proved, and list it for the author with the command that would prove it. Why: a wrong public claim needs a public correction. Taste.
 - **PROSE-3.** Check a claim against what the code does today, not what it was meant to do. Why: a README can promise a gentler failure than the code delivers. Taste.
 - **PROSE-27.** Write each identifier exactly as typed, in code font, and copy it from the source rather than an earlier draft. Why: a wrong flag name becomes a wrong command. Taste.
 - **PROSE-53.** Before calling code unused, search every reader of the name, in other branches and in overrides too. Then check that removing it breaks nothing. Why: "nothing reads this" is easy to write and often wrong. Taste.
@@ -34,14 +34,14 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 
 A cap is a signal to rewrite, never to trim words until the count passes. A cut that drops a fact the reader needs is still wrong (PROSE-14).
 
-- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code fences, tables and headings are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable (`Counts`).
-- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable (`Counts`).
+- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code blocks, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable in part: `Counts` checks list items only, and a reader checks sentences.
+- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable in part: `Counts` checks list items only, and a reader checks sentences.
 
 ## Words
 
 - **PROSE-9.** Use plain words for ideas, and exact code names only to point at a place in the code. Why: a sentence full of code names reads like a stack trace. Taste.
 - **PROSE-10.** Plain means no project jargon. It doesn't mean avoiding words every developer knows, such as "worker" or "Windows line endings". Explain an idea in place rather than coin a label, and explain a term only your project uses once. Why: an over-explained text reads as talking down, and a label only the author knows means nothing. Taste.
-- **PROSE-11.** Read each sentence for a second meaning. One word never carries two meanings. Write "in A but not B", since "in A, not B" can read as "instead of B". Use "good" for an opinion, since "right" can read as "correct". Why: the author knows which meaning was meant, and the reader doesn't. Taste, except "the right call", which is countable (`RightCall`).
+- **PROSE-11.** Read each sentence for a second meaning. No word carries two meanings. Write "in A but not B", since "in A, not B" can read as "instead of B". Use "good" for an opinion, since "right" can read as "correct". Why: the author knows the intended meaning, and the reader doesn't. Taste, except "the right call", which is countable (`RightCall`).
 - **PROSE-32.** No bare adjective without a number or a named condition. Not "more robust", but what changed and by how much. Why: an adjective with nothing behind it is filler. Countable in part (`BareAdjectives`, a word list).
 - **PROSE-33.** No hedges. Not "may potentially affect some runs", but "only runs with timeouts are affected". Why: a hedge is weaker than the fact it hides. Countable (`Hedges`).
 - **PROSE-34.** No slang and no chat shorthand, such as "imo" or "fwiw". Countable (`Slang`).
@@ -55,7 +55,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 
 - **PROSE-14.** Ask "what can go?" of everything. Cut what adds nothing, but never make a cut that leaves the text harder to understand. Taste.
 - **PROSE-15.** No needless claims, even true ones: no superlatives, no claim to be first, no comparisons with other tools. Say what did not change only when the reader needs that fact, as in an upgrade note. Why: a needless claim invites doubt. Countable in part (`Claims`, which catches a few shapes).
-- **PROSE-16.** No boilerplate labels, and no summary that repeats the items. The labels include `Next:`, `Gap:`, `Fix:` and `nit:`. A field a program reads, such as a commit trailer, is exempt. Why: it reads as a filled-in form. Countable (`Labels`).
+- **PROSE-16.** No boilerplate labels, and no summary that repeats the items. The labels include Next, Gap, Fix and nit, each followed by a colon. A field a program reads, such as a commit trailer, is exempt. Why: it reads as a filled-in form. Countable (`Labels`).
 - **PROSE-17.** Put a claim only where it applies, and a caveat inside the example it changes. Why: a reader copies the example and never reaches the caveat two paragraphs later. Taste.
 - **PROSE-35.** Say a thing once. No apology, thanks or phrase repeated in one text. Countable in part (`Apology` and `Thanks`).
 
@@ -73,13 +73,13 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 - **PROSE-22.** No em dashes, en dashes, semicolons, or a spaced double hyphen used as a dash. Vary the replacement: a full stop, comma, colon or parentheses. Why: a sentence these marks hold together is often two, and two short ones are easier to read. Countable (`Punctuation`).
 - **PROSE-23.** No bold, except a real "you could lose work" warning. Where bold carried structure, use headings or lists. A doc may also use bold where it helps a reader scan, as this page does for its IDs. Why: when much of a text is bold, nothing stands out. Countable (`Bold`, which flags all bold, so in a doc you decide).
 - **PROSE-24.** Never write `by hand`. Say what was done: "I ran it", "approved the run". Countable (`ByHand`).
-- **PROSE-25.** Never edit inside a fenced code block, even to fix the marks above. Why: quoted output is evidence, and "fixing" it makes it false. The lint does not read fenced code. Taste.
+- **PROSE-25.** Never edit inside a fenced code block, even to fix the marks above. Why: quoted output is evidence, and "fixing" it makes it false. The lint does not read code blocks. Taste.
 - **PROSE-38.** No exclamation marks. Countable (`Exclamation`).
 
 ## Leaks and attribution
 
 - **PROSE-39.** No private path, internal tracker ID, internal tool name, secret or third party's personal detail. Repo paths are relative, with forward slashes. A tracker ID may stay in a ticket body. Why: what is public once can be copied for good. Countable in part (`Leaks`, which knows private paths only).
-- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default, not advice to hide AI use. Where a project or employer asks you to disclose it, disclose it and turn the rule off in `vale/.vale.ini`. Countable (`Attribution`).
+- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default. Where a project or employer asks for disclosure, disclose it and turn the rule off in `vale/.vale.ini`. Countable in part (`Attribution`, which knows a short list). A reader checks the rest.
 
 ## Process
 
@@ -95,7 +95,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 
 The [comments kit](https://github.com/kphutt/skills/blob/main/skills/comments/README.md) has the shape of a review comment and what to prove first. These are the rules for its words.
 
-- **PROSE-42.** Open with thanks and a verdict: "Looks good" when that is true, never `LGTM`, and otherwise a plain statement that the change doesn't do its job yet. One sentence says what the change does for users. Then come the asks, numbered when there are two or more, each saying what to change first. Countable in part (`LGTM`).
+- **PROSE-42.** Open with thanks and a verdict. Say "Looks good" when that is true, never `LGTM`. Otherwise say plainly that the change doesn't do its job yet. One sentence says what the change does for users. Then come the asks, numbered when there are two or more, each saying what to change first. Countable in part (`LGTM`).
 - **PROSE-43.** Post one comment, never a review followed by a string of corrections. A later round says in a sentence what is done, and numbers only what is still open. Taste.
 - **PROSE-44.** Fold a bot's finding into your own comment if it holds up, and drop it if it doesn't. Taste.
 - **PROSE-45.** Every finding is an ask that blocks merge, never "optional" and never a `nit:`. If a point isn't worth asking for, drop it. Taste.
@@ -111,7 +111,7 @@ Each entry is one list item, so the 60-word cap applies. Design reasoning stays 
 
 ### Docs
 
-A README, decision page or guide follows every rule here except the caps in PROSE-29 and PROSE-31. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
+A README, decision page or guide follows every rule here, but the caps in PROSE-29 and PROSE-31 are a guide there. `Counts` still flags a list item that goes over them, so in a doc you decide. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
 
 ## Claims and limits
 
