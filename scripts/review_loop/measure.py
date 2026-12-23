@@ -225,7 +225,6 @@ def changes(prs: list[dict], since: str) -> dict:
             "branch": branch,
             "prs": [pr["number"] for pr in group],
             "rounds": rounds,
-            "done": finished_at(group),
         }
         result[how_it_ended(group)].append(row)
     if reviews and unparsed / reviews > MAX_UNPARSED:

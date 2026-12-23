@@ -13,6 +13,7 @@ import measure
 import pytest
 
 SINCE = "2030-01-02"
+home_cache = measure.CACHE  # the tests below use another
 
 
 def sha(name):
@@ -163,12 +164,25 @@ def test_every_unreadable_block_counts():
         ("merged", [broken("```review-verdict\n{}\n```")], "unreadable"),
         ("merged", [review(1), broken("```review-verdict\n{}\n```")], "merged"),
         ("open", [broken("```review-verdict\n{}\n```")], "open"),
+        ("closed", [review(1)], "skipped"),
     ],
 )
 def test_a_change_whose_deciding_review_cannot_be_read_is_listed_as_that(state, reviews, ending):
     good = [pull(n, f"b{n}", "merged", [review(1)]) for n in range(1, 12)]
     result = measure.changes([*good, pull(12, "last", state, reviews)], SINCE)
     assert [k for k in measure.ENDINGS if any(c["branch"] == "last" for c in result[k])] == [ending]
+
+
+def test_a_closed_change_goes_by_its_last_pull_request():
+    prs = [pull(1, "x", "closed", CAPPED), pull(2, "x", "closed", [review(1)])]
+    result = measure.changes(prs, SINCE)
+    assert [c["prs"] for c in result["skipped"]] == [[1, 2]]
+    assert [c["rounds"] for c in result["skipped"]] == [4]
+
+
+def test_a_change_with_no_review_has_no_rounds():
+    prs = [pull(1, "x", "merged", [review(1)]), pull(2, "y", "merged")]
+    assert [c["rounds"] for c in measure.changes(prs, SINCE)["unreviewed"]] == [0]
 
 
 def test_a_window_with_no_review_stops_the_run():
@@ -539,6 +553,10 @@ def test_lines_are_unknown_when_git_lists_the_files_and_then_fails(monkeypatch):
 # Reading GitHub
 
 
+def test_the_cache_is_in_the_home_folder():
+    assert home_cache == Path.home() / ".cache" / "review-loop"
+
+
 @pytest.fixture(autouse=True)
 def cache(tmp_path, monkeypatch):
     """No test reads or writes the cache in the home folder."""
@@ -628,6 +646,31 @@ def test_a_change_that_does_not_count_makes_room_for_an_older_one(github):
     ]
     # Two rounds of reading: 5 and 4 do not count, so 3 and 1 are read next.
     assert read(github, 2) == ([1, 3], 1 + 4 * 3)
+
+
+def test_reading_on_keeps_what_counted_and_reads_no_more_than_it_needs(github):
+    github.prs = [pull(n, f"b{n}", "merged", [review(1)], day=n) for n in range(2, 9)]
+    github.prs.append(pull(9, "no-review", "merged", day=9))
+    assert read(github, 2) == ([7, 8], 1 + 3 * 3)
+    assert read(github, 1) == ([8], 1)
+
+
+def test_an_open_change_is_not_read_when_the_newest_are_asked_for(github):
+    github.prs = [
+        pull(1, "x", "merged", [review(1)], day=3),
+        pull(2, "y", "closed", CAPPED, day=4),
+        pull(3, "y", "open", day=5),
+    ]
+    assert read(github, 2) == ([1], 1 + 3)
+
+
+def test_a_change_with_a_pull_request_left_open_goes_by_the_one_that_closed(github):
+    github.prs = [
+        pull(1, "x", "open", day=2),
+        pull(2, "x", "merged", [review(1)], day=3),
+        pull(3, "y", "merged", [review(1)], day=5),
+    ]
+    assert read(github, 1)[0] == [3]
 
 
 def test_a_finished_change_with_an_unreadable_review_is_kept_and_shown(github, capsys):
@@ -760,6 +803,10 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
         "  not counted: open changes, and those closed for another reason or not reviewed"
     )
     assert fetched == [("o/r", SINCE, None, False), ("o/r", SINCE, 2, True)]
+
+
+def test_the_newest_one_change_can_be_asked_for():
+    assert measure.positive("1") == 1
 
 
 def test_a_share_is_given_in_whole_percent():
