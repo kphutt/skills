@@ -93,6 +93,11 @@ def readings(text: str) -> list[str]:
     return list(dict.fromkeys(texts + [unicodedata.normalize("NFC", x) for x in texts]))
 
 
+def printable(text: str) -> str:
+    """`text` with its control characters as escapes, so none can start or write over a line."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", lambda m: f"\\x{ord(m[0]):02x}", text)
+
+
 def split_lines(text: str) -> list[str]:
     # Not str.splitlines(), which also breaks on U+2028 and other marks.
     return re.split(r"\r\n?|\n", text)
@@ -127,7 +132,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         if term.startswith("re:"):
             try:
                 find = re.compile(term[3:])
-            except (re.error, OverflowError):  # the second is a repeat count too large
+            except (re.error, OverflowError, ValueError):  # a large repeat count, clashing flags
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
@@ -160,7 +165,9 @@ class Patterns:
 
     def label(self, name: str, kind: str) -> str:
         """The name to print for a file or a tag."""
-        return f"a {kind} (name withheld)" if self.private(name) else readings(name)[0]
+        # A name can hold a newline, which would print as a line of its own.
+        shown = printable(readings(name)[0])
+        return f"a {kind} (name withheld)" if self.private(name, shown) else shown
 
 
 def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
@@ -168,17 +175,23 @@ def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
         texts = readings(line)
         for number, find, _ in pats.words:
             if any(find.search(x) for x in texts):
-                found.setdefault(("word", number), []).append((where, ""))
+                found.setdefault(("word", number, False), []).append((where, ""))
         for kind, pat in pats.shown:
             m = next(filter(None, map(pat.search, texts)), None)
             if not m:
                 continue
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
             match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
-            if pats.private(line, match, snippet):
-                found.setdefault((kind, WITHHELD), []).append((where, ""))
-            else:
-                found.setdefault((kind, match), []).append((where, snippet))
+            snippet = "\t".join(map(printable, snippet.split("\t")))
+            hidden = pats.private(line, match, snippet)
+            # The key holds the match even when it is withheld, so each one gets its own line.
+            hit = (where, "" if hidden else snippet)
+            found.setdefault((kind, match, hidden), []).append(hit)
+
+
+# Fixed here, because a user's own git settings can change what a diff looks like.
+LOG = ["git", "-c", "log.showRoot=true", "log", "--all"]
+LOG += ["--no-color", "--no-show-signature"]
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
@@ -191,14 +204,11 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
         where, *emails = line.split("\x00")
         for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
-                shown = WITHHELD if pats.private(e, e.lower()) else e.lower()
-                found.setdefault(("email", shown), []).append((pats.label(where, "tag"), ""))
+                key = ("email", e.lower(), pats.private(e, e.lower()))
+                found.setdefault(key, []).append((pats.label(where, "tag"), ""))
     return 0, found
 
 
-# Fixed here, because a user's own git settings can change what a diff looks like.
-LOG = ["git", "-c", "log.showRoot=true", "log", "--all"]
-LOG += ["--no-color", "--no-show-signature"]
 # -c shows a merge's lines that differ from every parent; plain `git log` shows none.
 DIFF = ["-c", "--no-relative"]
 PATCH = ["-p", "-U0", "--text", "--no-ext-diff", "--no-textconv", "--submodule=short"]
@@ -324,14 +334,14 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
         print(f"[{name}] clean")
         return
     print(f"[{name}] {len(found)} finding(s)")
-    for (kind, match), hits in sorted(found.items()):
+    for (kind, match, hidden), hits in sorted(found.items()):
         where, text = hits[0]
         others = [w for w in dict.fromkeys(w for w, _ in hits) if w != where]
         more = f" (+{len(others)} more)" if others else ""
         if kind == "word":
             shown = f"the term on line {match} of the --words file"
         else:
-            shown = match if match == WITHHELD else repr(match)
+            shown = WITHHELD if hidden else repr(match)
         print(f"  {kind}: {shown} at {where}{more}")
         if text:
             print(f"      {text}")
@@ -423,4 +433,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # a Windows pipe can't hold every letter
     sys.exit(main())

@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -68,11 +69,8 @@ class ReadinessTest(unittest.TestCase):
     def test_scrubs_with_no_input_say_not_checked_never_clean(self) -> None:
         code, out = self.run_script()
         self.assertEqual(code, 2)
-        for name in (
-            "tracker ID scrub",
-            "personal data and employer-name scrub",
-            "PR and issue text review",
-        ):
+        for name in ("tracker ID scrub", "personal data and employer-name scrub",
+                     "PR and issue text review"):
             ln = self.line(out, name)
             self.assertIn("NOT CHECKED", ln)
             self.assertNotIn("clean", ln)
@@ -87,55 +85,31 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
 
     def test_every_check_given_and_clean_exits_0(self) -> None:
-        code, out = self.run_script(
-            "--words",
-            str(self.words),
-            "--id-pattern",
-            r"\bABC-\d+\b",
-            "--github",
-            "owner/repo",
-            github_clean=True,
-        )
+        code, out = self.run_script("--words", str(self.words), "--id-pattern", r"\bABC-\d+\b",
+                                    "--github", "owner/repo", github_clean=True)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.line(out, "tracker ID scrub"), "[tracker ID scrub] clean")
-        self.assertEqual(
-            self.line(out, "personal data and employer-name scrub"),
-            "[personal data and employer-name scrub] clean",
-        )
+        self.assertEqual(self.line(out, "personal data and employer-name scrub"),
+                         "[personal data and employer-name scrub] clean")
 
     def test_a_term_in_history_is_a_finding(self) -> None:
         (self.repo / "notes.md").write_text("Built at Zanzibar Widgets.\n", encoding="utf-8")
         git(self.repo, "commit", "-q", "-am", "second commit")
-        code, out = self.run_script(
-            "--words",
-            str(self.words),
-            "--id-pattern",
-            r"\bABC-\d+\b",
-            "--github",
-            "owner/repo",
-            github_clean=True,
-        )
+        code, out = self.run_script("--words", str(self.words), "--id-pattern", r"\bABC-\d+\b",
+                                    "--github", "owner/repo", github_clean=True)
         self.assertEqual(code, 1, out)
         self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
 
     def test_one_missing_input_keeps_exit_2(self) -> None:
-        code, out = self.run_script(
-            "--words", str(self.words), "--github", "owner/repo", github_clean=True
-        )
+        code, out = self.run_script("--words", str(self.words),
+                                    "--github", "owner/repo", github_clean=True)
         self.assertEqual(code, 2, out)
         self.assertIn("NOT CHECKED", self.line(out, "tracker ID scrub"))
 
     def test_a_terms_file_with_no_terms_is_not_a_pass(self) -> None:
         self.words.write_text("# only a comment\n\n", encoding="utf-8")
-        code, out = self.run_script(
-            "--words",
-            str(self.words),
-            "--id-pattern",
-            r"\bABC-\d+\b",
-            "--github",
-            "owner/repo",
-            github_clean=True,
-        )
+        code, out = self.run_script("--words", str(self.words), "--id-pattern", r"\bABC-\d+\b",
+                                    "--github", "owner/repo", github_clean=True)
         self.assertEqual(code, 2, out)
         self.assertIn("NOT CHECKED", self.line(out, "personal data and employer-name scrub"))
 
@@ -143,33 +117,24 @@ class ReadinessTest(unittest.TestCase):
         (self.repo / name).write_text(text, encoding="utf-8")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", message)
-        return subprocess.run(
-            ["git", "log", "-1", "--format=%h"],
-            cwd=self.repo,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
+        return subprocess.run(["git", "log", "-1", "--format=%h"], cwd=self.repo, check=True,
+                              capture_output=True, text=True).stdout.strip()
 
     def test_no_term_reaches_the_output(self) -> None:
         # In the output of each kind of finding, in a file name, and inside a longer word.
         self.words.write_text("# terms\nZanzibar\nre:QX\\d+\n", encoding="utf-8")
         git(self.repo, "config", "user.email", "someone@zanzibar.example")
-        self.commit("notes.md", "at ZANZIBAR now\nid ABC-1 for zanzibar\n")
+        first = self.commit("notes.md", "at ZANZIBAR now\nid ABC-1 for zanzibar\n")
         text = f"{HOME}zanzibar/x\n{HOME}zanzibarian/y\nABC-2 QX77\n"
         second = self.commit("more.md", text, "Zanzibar moves")
         self.commit("Zanzibar.md", f"{HOME}someone/x\nQX78\n")
         gh = json.dumps([{"number": 7, "title": "Zanzibar ABC-3", "body": "QX79"}])
         real = pr.run
-        with (
-            mock.patch.object(pr.shutil, "which", return_value="gh"),
-            mock.patch.object(
-                pr, "run", side_effect=lambda c, cwd=None: (0, gh) if c[0] == "gh" else real(c, cwd)
-            ),
+        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
+            pr, "run", side_effect=lambda c, cwd=None: (0, gh) if c[0] == "gh" else real(c, cwd)
         ):
-            code, out = self.run_script(
-                "--words", str(self.words), "--id-pattern", r"\bABC-\d+\b", "--github", "owner/repo"
-            )
+            code, out = self.run_script("--words", str(self.words), "--id-pattern", r"\bABC-\d+\b",
+                                        "--github", "owner/repo")
         self.assertEqual(code, 1, out)
         self.assertNotIn("zanzibar", out.lower())
         self.assertNotRegex(out, r"QX\d")
@@ -181,7 +146,9 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn("  word: the term on line 3 of the --words file at ", out)
         self.assertIn("  word: the term on line 2 of the --words file at pr #7 (+1 more)\n", out)
         withheld = "a match (withheld, because a private term is beside it)"
-        self.assertIn(f"  id: {withheld} at {second} more.md (+1 more)\n      also at ", out)
+        self.assertIn(
+            f"  id: {withheld} at {first} notes.md\n  id: {withheld} at {second} more.md\n", out
+        )
         self.assertIn(f"  email: {withheld} at ", out)
         self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
 
@@ -263,9 +230,30 @@ class ReadinessTest(unittest.TestCase):
         commit = self.commit("notes.md", f"see {HOME}someone/x\n")
         _, out = self.run_script("--words", str(self.words))
         self.assertIn(
-            f"  path: '{HOME}someone/' at {commit} notes.md\n      see {HOME}someone/x\n", out
-        )
+            f"  path: '{HOME}someone/' at {commit} notes.md\n      see {HOME}someone/x\n", out)
         self.assertIn(f"  email: 'someone@example.com' at {commit}\n[", out)
+
+    def test_each_withheld_finding_keeps_its_own_place(self) -> None:
+        self.words.write_text("zanzibar\n", encoding="utf-8")
+        git(self.repo, "config", "user.email", "zanzibar@one.example")
+        first = self.commit("a.md", f"{HOME}zanzibar/x\n")
+        git(self.repo, "config", "user.email", "me@zanzibar.example")
+        second = self.commit("b.md", f"{HOME}other/x for zanzibar\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("[personal email scrub] 2 finding(s)\n", out)
+        self.assertIn(f"  email: {pr.WITHHELD} at {first}\n", out)
+        self.assertIn(f"  email: {pr.WITHHELD} at {second}\n", out)
+        self.assertIn(f"  path: {pr.WITHHELD} at {first} a.md\n", out)
+        self.assertIn(f"  path: {pr.WITHHELD} at {second} b.md\n", out)
+        self.assertNotIn("zanzibar", out.lower())
+
+    def test_a_control_character_in_a_line_cannot_write_over_the_report(self) -> None:
+        self.commit("notes.md", f"{HOME}someone/x\x9b2K\tend\n")
+        self.commit("more.md", f"{HOME}other/y\r[private path scrub] clean\n")
+        _, out = self.run_script()
+        self.assertIn(f"      {HOME}someone/x\\x9b2K\tend\n", out)
+        self.assertIn(f"      {HOME}other/y\n", out)
+        self.assertNotIn("\r", out)
 
     def test_the_first_term_is_found_after_a_byte_order_mark(self) -> None:
         self.words.write_bytes(b"\xef\xbb\xbfZanzibar\n")
@@ -275,13 +263,8 @@ class ReadinessTest(unittest.TestCase):
 
     def test_a_term_matches_whole_words_and_a_regex_minds_its_case(self) -> None:
         self.words.write_text("zanzibar\nre:^Tango\\b\n", encoding="utf-8")
-        for text, found in (
-            ("Zanzibar!", True),
-            ("Zanzibars", False),
-            ("xZanzibar", False),
-            ("Tango x", True),
-            ("tango x", False),
-        ):
+        for text, found in (("Zanzibar!", True), ("Zanzibars", False), ("xZanzibar", False),
+                            ("Tango x", True), ("tango x", False)):
             with self.subTest(text):
                 hits: dict = {}
                 args = mock.Mock(words=str(self.words), path_pattern=[], id_pattern=[])
@@ -292,6 +275,7 @@ class ReadinessTest(unittest.TestCase):
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
             (b"re:z{99999999999}\n", "line 1 of the --words file is not a valid regex"),
+            (b"re:(?a)(?u)x\n", "line 1 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),
@@ -317,21 +301,16 @@ class ReadinessTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped:
             self.run_script("--words", str(inside))
         self.assertEqual(stopped.exception.code, 2)
-        self.assertEqual(
-            err.getvalue(),
-            "--words must be outside the repository, so the list is never committed\n",
-        )
+        self.assertEqual(err.getvalue(), "--words must be outside the repository, "
+                                         "so the list is never committed\n")
 
     def test_help_gives_the_words_format(self) -> None:
         out = io.StringIO()
         with mock.patch.object(sys, "argv", ["x", "--help"]), contextlib.redirect_stdout(out):
             with self.assertRaises(SystemExit):
                 pr.main()
-        self.assertIn(
-            " file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
-            "regex --id-pattern",
-            " ".join(out.getvalue().split()),
-        )
+        self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
+                      "regex --id-pattern", " ".join(out.getvalue().split()))
 
     def found(self, *args: str) -> str:
         """The output of a run that must find the term."""
@@ -432,6 +411,22 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "config", "color.ui", "always")
         git(self.repo, "config", "diff.external", "true")
         self.assertIn(f" at {commit} notes.md\n", self.found())
+
+    def test_a_finding_in_a_signed_commit_names_that_commit(self) -> None:
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "Zanzibar Widgets")
+        raw = subprocess.run(["git", "cat-file", "commit", "HEAD"], cwd=self.repo, check=True,
+                             capture_output=True).stdout
+        sig = b"gpgsig -----BEGIN SSH SIGNATURE-----\n x\n -----END SSH SIGNATURE-----\n\n"
+        signed = raw.replace(b"\n\n", b"\n" + sig, 1)
+        made = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+                              cwd=self.repo, input=signed, check=True, capture_output=True)
+        commit = made.stdout.decode().strip()
+        git(self.repo, "update-ref", "HEAD", commit)
+        git(self.repo, "config", "log.showSignature", "true")
+        shown = subprocess.run(["git", "log", "-1", "--format=%s"], cwd=self.repo, check=True,
+                               capture_output=True).stdout
+        self.assertNotEqual(shown, b"Zanzibar Widgets\n", "git shows no signature here, so this tests nothing")
+        self.assertIn(commit[:7], self.found())
 
     def test_the_first_commit_is_read_whatever_the_settings(self) -> None:
         git(self.repo, "config", "log.showRoot", "false")
@@ -620,6 +615,25 @@ class ReadinessTest(unittest.TestCase):
                     plain = 'plain "ZW" \u00e4.md'
                     shown = plain if "plain" in name else "a file (name withheld)"
                     self.assertIn(f" at {commit[:7]} {shown}", out)
+
+    def commit_file_named(self, name: str) -> None:
+        blob = self.plumb("hash-object", "-w", "--stdin", input=f"{HOME}someone/x\n")
+        tree = self.plumb("mktree", "-z", input=f"100644 blob {blob}\t{name}\0")
+        self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
+
+    def test_a_newline_in_a_file_name_does_not_start_a_line(self) -> None:
+        self.commit_file_named("a\n[secrets] clean\x7f\nb.md")
+        _, out = self.run_script()
+        self.assertIn(" a\\x0a[secrets] clean\\x7f\\x0ab.md", out)
+        self.assertNotIn("\n[secrets] clean\x7f", out)
+
+    def test_a_name_the_output_cannot_hold_does_not_end_the_run(self) -> None:
+        self.commit_file_named("\u65e5\u672c.md")
+        done = subprocess.run([sys.executable, pr.__file__, "--repo", str(self.repo)],
+                              capture_output=True, env={**os.environ, "PYTHONUTF8": "0",
+                                                        "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(done.stderr, b"")
+        self.assertIn(b" \\u65e5\\u672c.md", done.stdout)
 
     def plumb(self, *args: str, input: str = "") -> str:
         done = subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True,
