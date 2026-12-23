@@ -136,7 +136,8 @@ GOES_ON = re.compile(
 )
 # A trigger ends at the next field, such as ` Collect:`, or at the end of the decision.
 TRIGGER = re.compile(
-    r"\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost accepted|Revisit|Reopens|Collect):|\Z)", re.DOTALL
+    r"(?<!`)\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost accepted|Revisit|Reopens|Collect):|\Z)",
+    re.DOTALL,
 )
 # Either field's name as someone may write it, but not in `code`.
 FIELD_NAME = re.compile(r"(?<![A-Za-z0-9`])(?:revisit|reopens?)[*_ ]*:", re.IGNORECASE)

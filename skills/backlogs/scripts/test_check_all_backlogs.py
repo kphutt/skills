@@ -896,6 +896,23 @@ def test_a_line_with_no_trigger_fails(tmp_path, text, what):
     assert due(tmp_path, text) == (1, ["decision lines read: 1", *want])
 
 
+@pytest.mark.parametrize(
+    ("line", "field"),
+    [
+        (
+            "- 2026-11-01. Decision: the check reads `Revisit:` text. Data: a run. "
+            "Cost accepted: none.",
+            "Revisit",
+        ),
+        ("- 2026-11-01. Deferred: whether to rename `Reopens:`. Collect: counts.", "Reopens"),
+    ],
+)
+def test_a_field_name_in_code_is_not_a_trigger(tmp_path, line, field):
+    kind = {"Revisit": "Decision", "Reopens": "Deferred"}[field]
+    why = f"{NOTES} line 4: the {kind} of 2026-11-01 has no {field}: text"
+    assert due(tmp_path, line) == (1, ["decision lines read: 1", why])
+
+
 def test_a_trigger_that_can_never_come_due_fails(tmp_path):
     # ON-9 is only in the archive's sample comment
     code, lines = due(tmp_path, decision("on 2026-02-30, or when ON-8 or ON-9 merges."))
