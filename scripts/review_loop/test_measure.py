@@ -461,6 +461,12 @@ def test_a_head_is_never_read_as_an_option(clone):
     assert not target.exists()
 
 
+def test_lines_are_unknown_when_git_lists_the_files_and_then_fails(monkeypatch):
+    replies = iter(["M\0f.md\0", None])
+    monkeypatch.setattr(measure, "git_diff", lambda *_: next(replies))
+    assert measure.changed_lines("clone", "a", "b", "f.md") is None
+
+
 # Reading GitHub
 
 
