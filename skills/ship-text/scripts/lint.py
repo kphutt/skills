@@ -13,13 +13,15 @@ Vale skips some text on its own, and reports nothing for it. Where that text is 
 would see, this file refuses the input: a Vale control comment, a tag such as `<pre>` or `<style>`,
 a comment or tag that never ends. What is left unread is code, and text a page doesn't show as
 prose: whole HTML comments, link titles, `$$` math and footnotes nothing points to. A few rules
-read those too. A commit message's lines that start with one `#` count as git's notes.
+read those too. A commit message's lines that start with one `#`, or with what git's
+`core.commentChar` says, count as git's notes.
 
 Exit codes:
     0  no finding. Stderr says how many lines were read, so an empty run can't pass for a clean one.
     1  findings, printed as `path:line: rule message`.
     2  could not check: no input, an unreadable file, git or Vale failed, text Vale would skip,
-       or a code fence that never closes. Findings win over an unclosed fence.
+       `core.commentChar` set to `auto`, or a code fence that never closes. Findings win over an
+       unclosed fence.
 
 Needs Vale 3.26.0 or later on PATH (https://vale.sh/docs/install). There is no way to skip it.
 Standard library only.
@@ -54,10 +56,9 @@ _STRUCTURE = re.compile(r"^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]
 # What it gets for its text. Markdown does not read a no-break space as a blank line, so the block
 # the line sits in stays open, and the lines after it parse as they did.
 PLACEHOLDER = chr(0xA0)
-# The line `git commit -v` writes above the diff. Git cuts the message at this exact line only.
-_SCISSORS = "# " + "-" * 24 + " >8 " + "-" * 24
-# Git's own notes start with one `#`. A line with two or more is a heading the author typed.
-_GIT_COMMENT = re.compile(r"^#(?!#)")
+# The line `git commit -v` writes above the diff, after git's comment mark and a space. Git cuts
+# the message at this exact line only.
+_SCISSORS = "-" * 24 + " >8 " + "-" * 24
 # Each one overrides a git setting or attribute that would drop or shift the added lines.
 _DIFF_FLAGS = (
     "-U0",
@@ -296,23 +297,47 @@ def read_file(path: str) -> str:
         raise CannotCheck(f"can't read {path}: {exc}") from exc
 
 
-def commit_message(text: str) -> tuple[str, set[int]]:
-    """The message without the diff `git commit -v` puts under it, and the numbers of the author's
-    own lines, trailers included, without git's notes. The diff goes first, so a code fence in it
-    is not taken for one in the message."""
-    lines = split_lines(text)
-    if _SCISSORS in lines:
-        lines = lines[: lines.index(_SCISSORS)]
-    picked = {n for n, line in enumerate(lines, 1) if not _GIT_COMMENT.match(line)}
-    return "\n".join([*lines, ""]), picked
+def _checked(proc: subprocess.CompletedProcess, path: str, command: str) -> str:
+    if proc.returncode != 0:
+        said = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise CannotCheck(f"{path}: git {command} failed: {said}")
+    return _decode(proc.stdout, path)
 
 
 def _git(path: str, *args: str) -> str:
-    proc = _run(["git", *args])
-    if proc.returncode != 0:
-        said = proc.stderr.decode("utf-8", errors="replace").strip()
-        raise CannotCheck(f"{path}: git {args[0]} failed: {said}")
-    return _decode(proc.stdout, path)
+    # Without the option, git reads a path as a pattern: `[id].md` also means `i.md`.
+    return _checked(_run(["git", "--literal-pathspecs", *args]), path, args[0])
+
+
+def comment_mark(path: str) -> str:
+    """What git starts its own lines in a commit message with: `#`, unless a setting changes it."""
+    proc = _run(["git", "config", "-z", "--get-regexp", r"^core\.comment(char|string)$"])
+    if proc.returncode == 1:
+        return "#"  # not set
+    said = _checked(proc, path, "config")
+    mark = said.split("\0")[-2].partition("\n")[2]  # the two names are one setting, last one wins
+    if mark.lower() in ("", "auto"):
+        raise CannotCheck(
+            f"{path}: git's core.commentChar is {mark!r}, which doesn't say what git's own lines "
+            "start with. Set it to one mark, such as `#`"
+        )
+    return mark
+
+
+def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
+    """The message without the diff `git commit -v` puts under it, and the numbers of the author's
+    own lines, trailers included, without git's notes. Those start with one `mark`. A line with two
+    or more is taken for the author's, since `##` is a heading. The diff goes first, so a code
+    fence in it is not taken for one in the message."""
+    lines = split_lines(text)
+    if f"{mark} {_SCISSORS}" in lines:
+        lines = lines[: lines.index(f"{mark} {_SCISSORS}")]
+    picked = {
+        n
+        for n, line in enumerate(lines, 1)
+        if not line.startswith(mark) or line.startswith(mark * 2)
+    }
+    return "\n".join([*lines, ""]), picked
 
 
 def staged(path: str) -> tuple[str, set[int]]:
@@ -341,7 +366,8 @@ def inputs(args: argparse.Namespace):
             yield (path, *staged(path))
         else:
             text = read_file(path)
-            yield (path, *(commit_message(text) if args.commit_msg else (text, None)))
+            message = args.commit_msg and commit_message(text, comment_mark(path))
+            yield (path, *(message or (text, None)))
 
 
 def main(argv: list[str] | None = None) -> int:

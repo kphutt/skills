@@ -173,6 +173,67 @@ def test_a_commit_message_leaves_out_gits_notes_and_the_diff():
     assert lint.commit_message(message) == (message, {1, 2, 3, 6})
 
 
+@pytest.mark.parametrize("mark", [";", "%", "//", "-- "])
+def test_a_commit_message_is_read_with_the_mark_git_uses(mark):
+    message = f"Title\n{mark} a note\n# mine\n{mark}{mark} mine\n{CUT}\nBody\n"
+    cut = f"{mark} {CUT[2:]}\ndiff\n"
+    assert lint.commit_message(message + cut, mark) == (message, {1, 3, 4, 5, 6})
+
+
+@pytest.mark.parametrize(
+    ("settings", "mark"),
+    [
+        ([], "#"),
+        ([("core.commentChar", ";")], ";"),
+        ([("core.commentString", "//")], "//"),
+        ([("core.commentChar", "auto"), ("core.commentString", "%")], "%"),
+    ],
+)
+def test_the_comment_mark_comes_from_gits_settings(repo, monkeypatch, settings, mark):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(repo / "none"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.chdir(repo)
+    for name, value in settings:
+        git(repo, "config", name, value)
+    assert lint.comment_mark("msg") == mark
+
+
+@pytest.mark.parametrize("mark", ["auto", "Auto", ""])
+def test_a_comment_mark_that_is_not_known_is_exit_2(monkeypatch, capsys, tmp_path, mark):
+    (tmp_path / "msg").write_text("Title\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    settings = f"[core]\n\tcommentString = ;\n\tcommentChar = {mark}\n"
+    (tmp_path / "settings").write_text(settings, encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "settings"))
+    assert lint.main(["--commit-msg", "msg"]) == 2
+    assert capsys.readouterr().err == (
+        f"CANNOT CHECK: msg: git's core.commentChar is {mark!r}, which doesn't say what git's own "
+        "lines start with. Set it to one mark, such as `#`\n"
+    )
+
+
+def test_git_settings_that_cannot_be_read_are_exit_2(monkeypatch):
+    def failed(cmd, **_kwargs):
+        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: bad config")
+
+    monkeypatch.setattr(lint, "_run", failed)
+    with pytest.raises(lint.CannotCheck) as caught:
+        lint.comment_mark("msg")
+    assert str(caught.value) == "msg: git config failed: fatal: bad config"
+
+
+@pytest.mark.needs_vale
+def test_a_diff_under_another_comment_mark_is_not_the_messages(repo):
+    git(repo, "config", "core.commentChar", ";")
+    text = f"Fix it\n\n; Yes!\n; {CUT[2:]}\ndiff!\n"
+    (repo / "msg").write_text(text, encoding="utf-8")
+    assert run("--commit-msg", "msg", cwd=repo)[0] == 0
+    (repo / "msg").write_text(
+        text.replace("it", "it\n\n```\na\n```\nIt works!", 1), encoding="utf-8"
+    )
+    assert run("--commit-msg", "msg", cwd=repo)[0] == 1
+
+
 @pytest.mark.needs_vale
 def test_a_fence_in_the_diff_under_a_commit_message_is_not_the_messages(tmp_path):
     path = tmp_path / "msg"
@@ -198,6 +259,18 @@ def test_staged_mode_picks_only_the_added_lines(repo):
             lint.staged("missing.md")
     finally:
         os.chdir(here)
+
+
+@pytest.mark.parametrize(("name", "other"), [("[id].md", "i.md"), (":x.md", "x.md")])
+def test_a_staged_path_is_a_name_and_not_a_pattern(repo, monkeypatch, name, other):
+    # Put into the index by hand, since Windows allows no file called `:x.md`.
+    monkeypatch.chdir(repo)
+    git(repo, "config", "core.protectNTFS", "false")
+    for path, text in ((name, "one\n"), (other, "one\ntwo\nthree\n")):
+        (repo / "text").write_bytes(text.encode())
+        blob = lint._git("text", "hash-object", "-w", "text").strip()
+        git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+    assert lint.staged(name) == ("one\n", {1})
 
 
 def staged_after(repo, monkeypatch, *config):
