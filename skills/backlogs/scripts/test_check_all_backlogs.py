@@ -838,6 +838,11 @@ def due(tmp_path: Path, text: str, today: str = "2026-12-23") -> tuple[int, list
         ("when ON-2 merges, or ON-1 does.", "ON-1 is in the archive"),
         ("see Note: when ON-1 merges.", "ON-1 is in the archive"),
         ("closed-loop runs end with ON-1.", "ON-1 is in the archive"),
+        ("when _ON-1_ merges.", "ON-1 is in the archive"),
+        ("when ON-2/ON-1 merges.", "ON-1 is in the archive"),
+        ("when [ON-1](one-backlog.md) merges.", "ON-1 is in the archive"),
+        ("on _2026-12-01_.", "2026-12-01 is here"),
+        ("in 2027-01-01/2026-12-01/2027-01-05.", "2026-12-01 is here"),
     ],
 )
 def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
@@ -907,7 +912,7 @@ def test_a_trigger_that_can_never_come_due_fails(tmp_path):
     [
         ("on 2026-12-1.", "2026-12-1, not a YYYY-MM-DD date"),
         ("on 2026/12/01.", "2026/12/01, not a YYYY-MM-DD date"),
-        ("when on-1 merges.", "on-1, not written like a row ID"),
+        ("when _on-1_ merges.", "on-1, not written like a row ID"),
         ("when ON1 merges, ON1 at last.", "ON1, not written like a row ID"),
     ],
 )
@@ -922,6 +927,7 @@ def test_a_mistyped_date_or_row_id_fails(tmp_path, trigger, why):
         "when utf-8 or UTF8 is gone.",
         "when [the row](../one-backlog.md#on-1) is done.",
         "when https://example.com/2026/12/1/on-1 says so.",
+        "when [it](https://example.com/2026-12-01/ON-1) says so.",
     ],
 )
 def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
@@ -957,6 +963,8 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
         "- [ ] 2026-11-01. Decision:",
         "> 2026-11-01. Decision:",
         "## Decision:",
+        "- 2026-11-01. Decision (final):",
+        "- 2026-11-01. _Deferred_ by the maintainer:",
     ],
 )
 def test_a_decision_line_in_another_shape_fails(tmp_path, start):
@@ -986,6 +994,8 @@ def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
         "| Decision: | ON-1 |",
         "`Decision:` starts such a line, as with ON-1.",
         "- 2026-11-01. The Decision: ON-1.",
+        "- Decision-making: ON-1.",
+        "- Deferred work is in ON-1. Note: it is old.",
     ],
 )
 def test_a_line_that_is_no_decision_is_left_alone(tmp_path, line):

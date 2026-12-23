@@ -62,12 +62,13 @@ finding. So is a decision that goes on in a line with no indent.
 
 The text from `Revisit:` or `Reopens:` to the next of the fields shown, or to the end, is the
 trigger. It has come due when a date in it, such as 2026-12-27, is today or earlier, or when a row
-ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say.
+ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say,
+but not one in a link's address.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
 alone, such as "at the next sync", is not judged. A line whose first word is `Decision` or
-`Deferred` with a colon, but that is written another way, fails, and so does a mistyped date or row
-ID in a trigger. After acting on a line, give it a new trigger, or start the text with `closed`, as
-in `Revisit: closed, kept as it is`, and it is not read again.
+`Deferred`, with a colon in its first sentence, but that is written another way, fails, and so does
+a mistyped date or row ID in a trigger. After acting on a line, give it a new trigger, or start the
+text with `closed`, as in `Revisit: closed, kept as it is`, and it is not read again.
 
 A line with no such field is a finding, and so is a date that is not in the calendar, or an ID with
 a registered prefix that is neither an open row nor in the archive, since neither can come due. The
@@ -107,7 +108,8 @@ USAGE = (
     "usage: check_all_backlogs.py <project> [root] [--merged] [--due] [--today DATE] "
     "[-- CHECK_BACKLOG_OPTIONS...]"
 )
-ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
+# An underscore may stand beside an ID or a date: `_ON-1_` is ON-1 in italics.
+ROW_ID = re.compile(r"(?<![A-Za-z0-9-])[A-Z]{2,3}-[0-9]+(?![A-Za-z0-9-])")
 # Like git, takes a following line that starts with a space or a tab as part of the same trailer.
 CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
 # A squash can also join the trailer to the end of the last paragraph.
@@ -124,10 +126,11 @@ CHOICE = re.compile(
     r"(.*(?:\n(?:[ \t]*\n)*[ \t]+\S.*)*)",
     re.MULTILINE,
 )
-# The start of a line that looks like one: its first word is Decision or Deferred, with a colon.
-# A table row and a line that starts in `code` are not.
+# The start of a line that looks like one: its first word is Decision or Deferred, and its first
+# sentence has a colon. A table row and a line that starts in `code` are not.
 NEAR_CHOICE = re.compile(
-    r"^(?:(?![|`\n])[\W\d_])*(?:Decision|Deferred)[*_ \t]*:", re.MULTILINE | re.IGNORECASE
+    r"^(?:(?![|`\n])[\W\d_])*(?:Decision|Deferred)(?![A-Za-z0-9-])[^:.\n]*:",
+    re.MULTILINE | re.IGNORECASE,
 )
 # A line right under a decision that Markdown joins to it: no blank line, indent or new block.
 GOES_ON = re.compile(
@@ -140,9 +143,10 @@ TRIGGER = re.compile(
 TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
 TRIGGER_CLOSED = re.compile(r"\s*closed(?:[,.:;]|\s*\Z)", re.IGNORECASE)
 DATE = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\w-])")
-# A date or a row ID as someone may mistype it. One in a link's address does not count.
-NEAR_DATE = re.compile(r"(?<![\w/#-])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?![\w/-])")
-NEAR_ROW_ID = re.compile(r"(?<![\w/#-])([A-Za-z]{2,3})-?[0-9]+(?![\w/-])")
+ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
+# A date or a row ID as someone may mistype it.
+NEAR_DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?![A-Za-z0-9-])")
+NEAR_ROW_ID = re.compile(r"(?<![A-Za-z0-9-])([A-Za-z]{2,3})-?[0-9]+(?![A-Za-z0-9-])")
 
 
 def split_cells(line: str) -> list[str]:
@@ -387,6 +391,7 @@ def fired_triggers(
             for trigger in triggers:
                 if TRIGGER_CLOSED.match(trigger):
                     continue
+                trigger = ADDRESS.sub("] ", trigger)
                 for named in dict.fromkeys(NEAR_DATE.findall(trigger)):
                     day = calendar_date(named)
                     if day is None:
