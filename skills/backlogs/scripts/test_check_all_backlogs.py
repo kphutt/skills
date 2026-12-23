@@ -993,6 +993,8 @@ YEAR = "2026, but not in a YYYY-MM-DD date"
         ("when ON 1st merges.", "ON 1st, not written like a row ID"),
         ("after the x-ON--1 work.", "x-ON--1, not written like a row ID"),
         ("after the x-ON_1 work.", "x-ON_1, not written like a row ID"),
+        ("afterON-1 merges.", "afterON-1, not written like a row ID"),
+        ("after the x-1ON_1 work.", "x-1ON_1, not written like a row ID"),
     ],
 )
 def test_a_mistyped_date_or_row_id_fails(tmp_path, trigger, why):

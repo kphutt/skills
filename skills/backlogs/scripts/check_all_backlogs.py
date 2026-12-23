@@ -150,9 +150,11 @@ DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9-])"
 YEAR = re.compile(r"(?<![0-9])20[0-9]{2}(?![0-9])")
 ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
 # A word that holds a row ID, however it is joined or mistyped: a prefix, then a digit. With a space
-# between them the prefix must be in capitals, or "on 5 May" would be one. `{0}` is every prefix.
+# between them the prefix must be in capitals, or "on 5 May" would be one. So must one right after a
+# small letter or a digit, as in `afterON-1`. `{0}` is every prefix.
 NEAR_ROW_ID = (
-    r"(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]*-)?(?:(?:{0})[\W_]{{0,3}}|(?i:{0})(?:-+|[^\w\s]|_)?)"
+    r"(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]*(?:-|[a-z0-9](?={0})))?"
+    r"(?:(?:{0})[\W_]{{0,3}}|(?i:{0})(?:-+|[^\w\s]|_)?)"
     r"[0-9][A-Za-z0-9-]*"
 )
 
