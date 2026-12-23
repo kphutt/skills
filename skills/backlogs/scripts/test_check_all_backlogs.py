@@ -541,6 +541,17 @@ def test_a_commit_that_closes_an_open_row_fails(tmp_path):
     assert findings(out) == ["commits read: 2, with a Closes: line: 1", f"PR #40 {OPEN}"]
 
 
+def test_newer_commits_that_close_nothing_do_not_end_the_search(tmp_path):
+    newer = ["chore: tidy", "chore(backlog): sync (#41)\n\nCloses: none, backlog sync"]
+    for i, order in enumerate((newer, newer[::-1])):
+        root = tmp_path / str(i)
+        root.mkdir()
+        repo = repo_with_open_row(root, "feat: do it (#40)\n\nCloses: ON-1", *order)
+        code, out = run("r", repo, "--merged")
+        assert code == 1, out
+        assert findings(out) == ["commits read: 3, with a Closes: line: 2", f"PR #40 {OPEN}"]
+
+
 def test_a_row_that_left_its_backlog_passes(tmp_path):
     repo = repo_with_open_row(tmp_path, "feat: do it (#40)\n\nCloses: ON-2", n=1)
     code, out = run("r", repo, "--merged")

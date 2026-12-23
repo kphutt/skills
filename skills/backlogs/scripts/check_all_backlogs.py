@@ -197,7 +197,6 @@ def merged_commits(root: Path, problems: list[str]) -> list[str]:
                 ["git", *command],
                 check=False,
                 capture_output=True,
-                text=True,
                 encoding="utf-8",
                 errors="replace",
                 cwd=root,
