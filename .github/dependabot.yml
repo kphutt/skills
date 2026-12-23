@@ -1,4 +1,4 @@
-# Dependabot opens pull requests that move the pins in the CI workflow and in the two
+# Dependabot opens pull requests that move the pins in the workflows and in the two
 # hash-locked requirement files. No version is proposed until it is 7 days old.
 #
 # Two pins still move by hand: the gitleaks version in ci.yml, which must match the
