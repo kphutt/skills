@@ -446,6 +446,46 @@ def test_a_renamed_file_is_compared_with_the_one_it_came_from(clone):
     assert measure.changed_lines(clone.path, old, new, "new name.md") == {10}
 
 
+def test_a_low_rename_limit_does_not_hide_a_rename(clone):
+    folder = Path(clone.path)
+    files = {name: "".join(f"{name} {n}\n" for n in range(1, 21)) for name in ("a", "b")}
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8", newline="\n")
+    old = clone.save("1\n")
+    for name, text in files.items():
+        (folder / name).unlink()
+        edited = text.replace(f"{name} 10\n", "ten\n")
+        (folder / f"new {name}").write_text(edited, encoding="utf-8", newline="\n")
+    new = clone.save("1\n")
+    clone.git("config", "diff.renameLimit", "1")
+    assert measure.changed_lines(clone.path, old, new, "new a") == {10}
+
+
+@pytest.mark.parametrize(
+    ("setting", "value", "old", "new", "lines"),
+    [
+        (
+            "diff.indentHeuristic",
+            "false",
+            "#\na\n\n#\nc\n\n",
+            "#\na\n\n#\nb\n\n#\nc\n\n",
+            {4, 5, 6},
+        ),
+        (
+            "diff.algorithm",
+            "patience",
+            *("\n".join(x) + "\n" for x in ("bacaddu", "uddbada")),
+            {1, 2, 3, 7},
+        ),
+    ],
+)
+def test_settings_that_place_a_change_do_not_move_it(clone, setting, value, old, new, lines):
+    commits = clone.save(old), clone.save(new)
+    plain = measure.changed_lines(clone.path, *commits, "f.md")
+    clone.git("config", setting, value)
+    assert measure.changed_lines(clone.path, *commits, "f.md") == plain == lines
+
+
 def test_a_new_file_is_changed_on_every_line(clone):
     old = clone.save("1\n")
     (Path(clone.path) / "new.md").write_text("a\nb\n", encoding="utf-8", newline="\n")

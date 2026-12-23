@@ -187,7 +187,8 @@ def git_diff(git_dir: str, *options: str) -> str | None:
     """The output of `git diff`, or None if it fails. The reader's own setup must not change it."""
     run = subprocess.run(
         ["git", "-C", git_dir, "diff", "--no-ext-diff", "--no-textconv", "--no-color"]
-        + ["--no-relative", "--text", "--find-renames", *options],
+        + ["--no-relative", "--text", "--find-renames", "-l1000", "--indent-heuristic"]
+        + ["--diff-algorithm=default", *options],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
