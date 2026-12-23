@@ -864,6 +864,7 @@ def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
         "`closed, kept on 2026-12-01`.",
         "**closed**, kept on 2026-12-01.",
         "when XON-1 or XON-1-x is there.",
+        "on 1st May.",
         "when UTF-8 is gone.",
     ],
 )
@@ -986,6 +987,12 @@ YEAR = "2026, but not in a YYYY-MM-DD date"
         ("when ON-1- merges.", "ON-1-, not written like a row ID"),
         ("when XX-8-ON-1a merges.", "XX-8-ON-1a, not written like a row ID"),
         ("when on1-on2 merge.", "on1-on2, not written like a row ID"),
+        ("when ON-1st merges.", "ON-1st, not written like a row ID"),
+        ("after ON-1and ON-2.", "ON-1and, not written like a row ID"),
+        ("when ON_1st merges.", "ON_1st, not written like a row ID"),
+        ("when ON 1st merges.", "ON 1st, not written like a row ID"),
+        ("after the x-ON--1 work.", "x-ON--1, not written like a row ID"),
+        ("after the x-ON_1 work.", "x-ON_1, not written like a row ID"),
     ],
 )
 def test_a_mistyped_date_or_row_id_fails(tmp_path, trigger, why):

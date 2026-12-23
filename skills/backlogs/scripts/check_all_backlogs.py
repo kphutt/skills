@@ -149,15 +149,12 @@ TRIGGER_CLOSED = re.compile(r"[\s*_`]*closed[*_`]*(?:[,.:;]|\s*\Z)", re.IGNORECA
 DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9-])")
 YEAR = re.compile(r"(?<![0-9])20[0-9]{2}(?![0-9])")
 ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
-# A row ID as someone may mistype it. With a space it is in capitals, or "on 5 May" would be one.
-NEAR_ROW_ID = re.compile(
-    r"(?<![A-Za-z0-9-])(?:([A-Z]{2,3})[\W_]{0,3}|([A-Za-z]{2,3})(?:[^\w\s]|_)?)[0-9]+[A-Za-z]?"
-    r"(?![A-Za-z0-9-])"
+# A word that holds a row ID, however it is joined or mistyped: a prefix, then a digit. With a space
+# between them the prefix must be in capitals, or "on 5 May" would be one. `{0}` is every prefix.
+NEAR_ROW_ID = (
+    r"(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]*-)?(?:(?:{0})[\W_]{{0,3}}|(?i:{0})(?:-+|[^\w\s]|_)?)"
+    r"[0-9][A-Za-z0-9-]*"
 )
-
-# A word, hyphens and all, and an ID inside one: `ON-1-ON-2` may be meant as a range.
-WORD = re.compile(r"[A-Za-z0-9-]+")
-ID_INSIDE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2,3})-*[0-9]+[A-Za-z]?(?![A-Za-z0-9])")
 
 
 def split_cells(line: str) -> list[str]:
@@ -372,6 +369,7 @@ def fired_triggers(
 
     boards = [(root / path, name) for name, _, path in registry]
     prefixes = {prefix for _, prefix, _ in registry}
+    near_row_id = re.compile(NEAR_ROW_ID.format("|".join(map(re.escape, sorted(prefixes)))))
     opened, archived = set(), set()
     for board, name in boards:
         opened |= row_ids(board)
@@ -417,12 +415,7 @@ def fired_triggers(
                         problems.append(f"{at}: {field} has come due: {row_id} is in the archive")
                     elif row_id not in opened and row_id.split("-")[0] in prefixes:
                         problems.append(f"{at}: {field} names {row_id}, which is not a row")
-                typed = [
-                    (n.group(), n.group(1) or n.group(2)) for n in NEAR_ROW_ID.finditer(trigger)
-                ]
-                for word in WORD.findall(trigger):
-                    typed += [(word, prefix) for prefix in ID_INSIDE.findall(word)]
-                for near in dict.fromkeys(n for n, prefix in typed if prefix.upper() in prefixes):
+                for near in dict.fromkeys(near_row_id.findall(trigger)):
                     if not ROW_ID.fullmatch(near):
                         problems.append(f"{at}: {field} names {near}, not written like a row ID")
         stray = [m for m in FIELD_NAME.finditer(masked) if m.start() not in read]
