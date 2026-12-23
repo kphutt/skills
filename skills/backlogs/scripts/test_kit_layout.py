@@ -378,6 +378,7 @@ def test_the_row_bar_bars_a_promise_the_done_when_does_not_check():
     readme = (kit / "README.md").read_text(encoding="utf-8").split(chr(10))
     homes = {
         "README.md": next(line for line in readme if line.startswith("13. Row bar.")),
+        "SKILL.md": (kit / "SKILL.md").read_text(encoding="utf-8"),
         "template": next(x for x in template_rules_lines() if x.startswith("- Row bar.")),
         "guide": guide[guide.index("## The row bar") : guide.index("## Audit an existing")],
     }
