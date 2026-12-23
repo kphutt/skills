@@ -629,6 +629,29 @@ def test_the_note_on_a_trailer_with_no_id_is_about_the_last_line(tmp_path):
     assert findings(out)[1:] == ["note: the Closes: line of PR #40 names no row ID: 'the row'"]
 
 
+@pytest.mark.parametrize("ids", ["ON-1", "ON-2, ON-1", "ON-1 ON-2", "ON-1\n"])
+def test_a_trailer_joined_to_the_last_paragraph_is_read(tmp_path, ids):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\nText. Closes: {ids}")
+    _, out = run("r", repo, "--merged")
+    assert findings(out) == ["commits read: 1, with a Closes: line: 1", f"PR #40 {OPEN}"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Text. Closes: ON-1 and more",
+        "Text. Closes: ON-1\n\nMore text.",
+        "Text. Closes: none, not ON-1",
+        "Text. Discloses: ON-1",
+        "Closes: ON-2\n\nText. Closes: ON-1",
+    ],
+)
+def test_a_closes_inside_a_paragraph_is_not_a_trailer(tmp_path, text):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
 def test_an_id_two_closes_lines_name_is_read(tmp_path):
     repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1\nCloses: ON-1")
     _, out = run("r", repo, "--merged")

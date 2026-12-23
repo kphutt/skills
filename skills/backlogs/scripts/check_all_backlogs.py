@@ -30,11 +30,12 @@ folder, on each registered backlog's folder with that row's project and prefix. 
 With `--merged`, the script also flags a done row that is still open. It reads the commits of the
 branch checked out in `[root]` from git, following only the first parent of a merge. In each one,
 the last line that starts with `Closes:`, in any letter case, is its trailer, along with any
-indented lines right under it. A trailer that starts with `none` closes nothing. In any other, each
-row ID counts, whatever stands between them. An ID that is still a row in a registered backlog is a
-finding, which names the ID and the merged PR. The PR number comes from the subject, `... (#40)` or
-`Merge pull request #40`; without one, the commit hash is shown. Whole IDs match, so `BL-1` never
-matches `BL-16`.
+indented lines right under it. If no line starts that way, a `Closes:` at the very end of the
+message with only row IDs after it is the trailer. A trailer that starts with `none` closes nothing.
+In any other, each row ID counts, whatever stands between them. An ID that is still a row in a
+registered backlog is a finding, which names the ID and the merged PR. The PR number comes from the
+subject, `... (#40)` or `Merge pull request #40`; without one, the commit hash is shown. Whole IDs
+match, so `BL-1` never matches `BL-16`.
 
 A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
 not a finding. In In progress the highest `#N` in a row is taken for the PR it waits for, so that PR
@@ -80,6 +81,8 @@ USAGE = "usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACK
 ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
 # Like git, takes a following line that starts with a space or a tab as part of the same trailer.
 CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
+# A squash can also join the trailer to the end of the last paragraph.
+CLOSES_AT_END = re.compile(r"\bcloses:((?:[ ,]*[A-Z]{2,3}-[0-9]+)+)\s*\Z", re.IGNORECASE)
 CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
 SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
@@ -228,7 +231,7 @@ def closed_but_open(
         subject = SUBJECT_PR.search(message.partition("\n")[0].rstrip())
         number = int(subject.group(1) or subject.group(2)) if subject else None
         by = f"PR #{number}" if subject else f"commit {commit}"
-        found = CLOSES.findall(message)
+        found = CLOSES.findall(message) or CLOSES_AT_END.findall(message)
         if not found:
             continue
         trailers += 1
