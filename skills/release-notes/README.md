@@ -64,6 +64,18 @@ The examples are illustrations, adapted from one maintainer's project.
 
 The notes are only as good as what was written down when each change merged. Each PR that changes what a user sees records, in its body, the category, the exact flags and output strings, the one fact a reader acts on, and any figure with what it measured. A PR that changes nothing visible says so. At release time, build the notes from those records, not by rereading the commit log.
 
+A record with every field filled in (the tool, its output and the figure are made up):
+
+```text
+Release note
+- Category: Changed
+- Flags and output, exact: `--jobs`, and the new output line `sharing 4 workers`
+- What the reader does: lower `--jobs` if a run now needs more memory than the machine has
+- Figure: 38 s instead of 61 s, the median of 5 runs of the example project with `--jobs 4`
+```
+
+Leave out a line that has nothing to say, such as the figure when nobody measured one.
+
 ## Checks
 
 These can be checked by a script before the notes go out: every merged PR since the last tag is either mentioned or marked as invisible; every flag named exists in the tool's help output; every output string appears in the built package; every link resolves; the section order holds; the version and date match the tag. A check that could not run is reported as not checked, never as passed.
