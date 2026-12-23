@@ -46,6 +46,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import NoReturn
 
@@ -73,16 +74,22 @@ def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
         p = subprocess.run(cmd, cwd=cwd, capture_output=True)
     except FileNotFoundError:
         return 127, ""
-    # Not text=True, which turns a lone "\r" inside a line of the diff into a new line.
+    # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
+    # A byte that is not UTF-8 is kept as a stand-in, for readings() to turn back.
     return p.returncode, p.stdout.decode("utf-8", "surrogateescape")
 
 
 def readings(text: str) -> list[str]:
-    """The texts to search: UTF-8, or that and cp1252 where a byte is not UTF-8."""
-    if not re.search("[\udc80-\udcff]", text):
-        return [text]
-    raw = text.encode("utf-8", "surrogateescape")
-    return [raw.decode("cp1252", "replace"), raw.decode("utf-8", "replace")]
+    """The texts to search. The first is the one to print.
+
+    Text with a byte that is not UTF-8 is read as cp1252 too. An accented letter can be stored
+    as one character or as two, so each text is also read with every such pair joined.
+    """
+    texts = [text]
+    if re.search("[\udc80-\udcff]", text):
+        raw = text.encode("utf-8", "surrogateescape")
+        texts = [raw.decode("cp1252", "replace"), raw.decode("utf-8", "replace")]
+    return list(dict.fromkeys(texts + [unicodedata.normalize("NFC", x) for x in texts]))
 
 
 def split_lines(text: str) -> list[str]:
@@ -112,7 +119,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         stop("the --words file cannot be read")
     words = []
     for number, line in enumerate(text.splitlines(), 1):
-        term = line.strip()
+        term = unicodedata.normalize("NFC", line.strip())
         if not term or term.startswith("#"):
             continue
         bad = f"line {number} of the --words file"
@@ -183,7 +190,7 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
         where, *emails = line.split("\x00")
         for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
-                shown = WITHHELD if pats.private(e) else e.lower()
+                shown = WITHHELD if pats.private(e, e.lower()) else e.lower()
                 found.setdefault(("email", shown), []).append((pats.label(where, "tag"), ""))
     return 0, found
 
