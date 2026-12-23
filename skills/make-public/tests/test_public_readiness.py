@@ -64,15 +64,18 @@ class ReadinessTest(unittest.TestCase):
                            for n, body in comments),
         }
         real = pr.run
+        calls: list[list[str]] = []
 
         def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
-            if cmd[0] != "gh":
-                return real(cmd, cwd)
-            return (1, "") if cmd[1] == fails else (0, answers[cmd[1]])
+            if cmd[0] == "gh":
+                calls.append(cmd)
+            if cmd[1] == fails:
+                return 1, ""
+            return (0, answers[cmd[1]]) if cmd[0] == "gh" else real(cmd, cwd)
 
         with (mock.patch.object(pr.shutil, "which", return_value="gh"),
               mock.patch.object(pr, "run", side_effect=run)):
-            yield
+            yield calls
 
     def run_script(self, *args: str, github_clean: bool = False) -> tuple[int, str]:
         out = io.StringIO()
@@ -531,6 +534,34 @@ class ReadinessTest(unittest.TestCase):
         with mock.patch.object(pr, "LIMIT", 2), self.github([{"number": 1}]):
             _, out = self.run_script("--github", "owner/repo")
         self.assertIn("[PR and issue text review] clean\n", out)
+
+    def test_what_github_is_asked_for(self) -> None:
+        with self.github() as calls:
+            _, out = self.run_script("--github", "owner/repo")
+        text = "number,title,body,comments"
+        self.assertEqual([" ".join(c) for c in calls], [
+            f"gh pr list -R owner/repo --state all --limit 5000 --json {text},reviews,headRefOid",
+            f"gh issue list -R owner/repo --state all --limit 5000 --json {text}",
+            "gh api --paginate repos/owner/repo/pulls/comments?per_page=100 "
+            "--jq .[] | {body, pull_request_url}",
+        ])
+        _, out = self.run_script()
+        for check in ("PR and issue text review", "pull request commits"):
+            self.assertIn(
+                f"[{check}] NOT CHECKED: not requested (pass --github OWNER/REPO)\n", out)
+
+    def test_a_clone_whose_commits_can_not_be_listed_is_not_checked(self) -> None:
+        with self.github(fails="rev-list"):
+            code, out = self.run_script("--github", "owner/repo")
+        self.assertEqual(code, 2)
+        self.assertIn("[pull request commits] NOT CHECKED: the check could not run\n", out)
+
+    def test_a_clone_with_only_pull_request_commits_is_checked(self) -> None:
+        heads = subprocess.run(["git", "rev-list", "--all"], cwd=self.repo, check=True,
+                               capture_output=True, text=True).stdout.split()
+        with self.github([{"number": n, "headRefOid": h} for n, h in enumerate(heads)]):
+            _, out = self.run_script("--github", "owner/repo")
+        self.assertIn("[pull request commits] in this clone", out)
 
     def test_a_pull_request_commit_this_clone_lacks_is_not_checked(self) -> None:
         with self.github([{"number": 1}, {"number": 2, "headRefOid": "0" * 40}]):
