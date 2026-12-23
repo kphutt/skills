@@ -53,8 +53,8 @@ the next sync a merged row is rightly still open, so run this in the backlog ste
 branch, not in CI.
 
 With `--due`, the script also flags a decision whose time to look again has come. It reads two kinds
-of line in each registered project's notes file, as a bullet or not, with any indented lines under
-them. HTML comments and code fences are left out.
+of line in each registered project's notes file, as a `- ` bullet or not, with any indented lines
+under them. HTML comments and code fences are left out.
 
     2026-11-01. Decision: <what>. Data: <source>. Cost accepted: <cost>. Revisit: <when>.
     2026-11-01. Deferred: <what>. Reopens: <trigger or date>. Collect: <data>.
@@ -63,8 +63,10 @@ The text from `Revisit:` or `Reopens:` to the next of the fields shown, or to th
 trigger. It has come due when a date in it, such as 2026-12-27, is today or earlier, or when a row
 ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
-alone, such as "at the next sync", is not judged. After acting on a line, give it a new trigger, or
-start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is not read again.
+alone, such as "at the next sync", is not judged. A line that looks like one of these but is written
+another way fails, and so does a mistyped date or row ID in a trigger. After acting on a line, give
+it a new trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is
+not read again.
 
 A line with no such field is a finding, and so is a date that is not in the calendar, or an ID with
 a registered prefix that is neither an open row nor in the archive, since neither can come due. The
@@ -115,10 +117,17 @@ CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
 SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
 
-# A decision line in a notes file, with the indented lines under it.
+# A decision line in a notes file, with the indented lines under it, after a blank line too.
 CHOICE = re.compile(
-    r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. (Decision|Deferred):(.*(?:\n[ \t]+\S.*)*)",
+    r"^(?:- )?([0-9]{4}-[0-9]{2}-[0-9]{2})\. (Decision|Deferred):"
+    r"(.*(?:\n(?:[ \t]*\n)*[ \t]+\S.*)*)",
     re.MULTILINE,
+)
+# The start of a line that looks like one, whatever its bullet, bold, date or capitals.
+NEAR_CHOICE = re.compile(
+    r"^[ \t]*(?:[-*+][ \t]+)?\**(?:[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}\b[ .:*]*)?"
+    r"(?:Decision|Deferred)\**:",
+    re.MULTILINE | re.IGNORECASE,
 )
 # A trigger ends at the next field, such as ` Collect:`, or at the end of the decision.
 TRIGGER = re.compile(
@@ -127,6 +136,9 @@ TRIGGER = re.compile(
 TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
 TRIGGER_CLOSED = re.compile(r"\s*closed(?:[,.:;]|\s*\Z)", re.IGNORECASE)
 DATE = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\w-])")
+# A date or a row ID as someone may mistype it. One in a link's address does not count.
+NEAR_DATE = re.compile(r"(?<![\w/#-])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?![\w/-])")
+NEAR_ROW_ID = re.compile(r"(?<![\w/#-])([A-Za-z]{2,3})-?[0-9]+(?![\w/-])")
 
 
 def split_cells(line: str) -> list[str]:
@@ -332,21 +344,31 @@ def fired_triggers(
     for board, name in boards:
         notes = board.with_name(f"{name}-notes.md")
         text = written(notes)
-        for m in CHOICE.finditer(text):
-            count += 1
-            line = text.count("\n", 0, m.start()) + 1
+        choices = {m.start(): m for m in CHOICE.finditer(text)}
+        starts = sorted({m.start() for m in NEAR_CHOICE.finditer(text)} | set(choices))
+        for start, following in zip(starts, [*starts[1:], len(text)]):  # noqa: B905, needs 3.10
+            line = text.count("\n", 0, start) + 1
             at = f"{notes.relative_to(root).as_posix()} line {line}"
+            m = choices.get(start)
+            if m is None:
+                problems.append(
+                    f"{at}: looks like a decision line, but does not start "
+                    "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
+                )
+                continue
+            count += 1
+            body = m.group(3)[: following - m.start(3)]
             field = TRIGGER_FIELD[m.group(2)]
-            triggers = [t for label, t in TRIGGER.findall(m.group(3)) if label == field]
+            triggers = [t for label, t in TRIGGER.findall(body) if label == field]
             if not any(t.strip() for t in triggers):
                 problems.append(f"{at}: the {m.group(2)} of {m.group(1)} has no {field}: text")
             for trigger in triggers:
                 if TRIGGER_CLOSED.match(trigger):
                     continue
-                for named in dict.fromkeys(DATE.findall(trigger)):
+                for named in dict.fromkeys(NEAR_DATE.findall(trigger)):
                     day = calendar_date(named)
                     if day is None:
-                        problems.append(f"{at}: {field} names {named}, which is not a date")
+                        problems.append(f"{at}: {field} names {named}, not a YYYY-MM-DD date")
                     elif day <= today:
                         problems.append(f"{at}: {field} has come due: {named} is here")
                 for row_id in dict.fromkeys(ROW_ID.findall(trigger)):
@@ -354,6 +376,10 @@ def fired_triggers(
                         problems.append(f"{at}: {field} has come due: {row_id} is in the archive")
                     elif row_id not in opened and row_id.split("-")[0] in prefixes:
                         problems.append(f"{at}: {field} names {row_id}, which is not a row")
+                typed = {n.group(): n.group(1).upper() for n in NEAR_ROW_ID.finditer(trigger)}
+                for near, prefix in typed.items():
+                    if prefix in prefixes and not ROW_ID.fullmatch(near):
+                        problems.append(f"{at}: {field} names {near}, not written like a row ID")
     print(f"decision lines read: {count}")
 
 

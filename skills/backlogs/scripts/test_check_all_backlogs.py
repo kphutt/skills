@@ -896,10 +896,83 @@ def test_a_trigger_that_can_never_come_due_fails(tmp_path):
     code, lines = due(tmp_path, decision("on 2026-02-30, or when ON-8 or ON-9 merges."))
     assert code == 1
     assert lines[1:] == [
-        f"{NOTES} line 4: Revisit names 2026-02-30, which is not a date",
+        f"{NOTES} line 4: Revisit names 2026-02-30, not a YYYY-MM-DD date",
         f"{NOTES} line 4: Revisit names ON-8, which is not a row",
         f"{NOTES} line 4: Revisit names ON-9, which is not a row",
     ]
+
+
+@pytest.mark.parametrize(
+    "trigger, why",
+    [
+        ("on 2026-12-1.", "2026-12-1, not a YYYY-MM-DD date"),
+        ("on 2026/12/01.", "2026/12/01, not a YYYY-MM-DD date"),
+        ("when on-1 merges.", "on-1, not written like a row ID"),
+        ("when ON1 merges, ON1 at last.", "ON1, not written like a row ID"),
+    ],
+)
+def test_a_mistyped_date_or_row_id_fails(tmp_path, trigger, why):
+    want = f"{NOTES} line 4: Revisit names {why}"
+    assert due(tmp_path, decision(trigger)) == (1, ["decision lines read: 1", want])
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "when utf-8 or UTF8 is gone.",
+        "when [the row](../one-backlog.md#on-1) is done.",
+        "when https://example.com/2026/12/1/on-1 says so.",
+    ],
+)
+def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
+    assert due(tmp_path, decision(trigger)) == (0, ["decision lines read: 1"])
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        "* 2026-11-01. Decision:",
+        "+ 2026-11-01. Decision:",
+        "-  2026-11-01. Decision:",
+        "  - 2026-11-01. Deferred:",
+        "- **2026-11-01. Decision:**",
+        "- 2026-11-01. **Decision**:",
+        "- 2026-11-01 Decision:",
+        "- 2026-1-1. Decision:",
+        "- 2026/11/01. Decision:",
+        "- 2026-11-01. decision:",
+        "- 2026-11-01. DEFERRED:",
+        "- Decision:",
+        "DECISION:",
+    ],
+)
+def test_a_decision_line_in_another_shape_fails(tmp_path, start):
+    # the one before it is read, and does not swallow it
+    text = decision("later.") + f"{start} do it. Revisit: when ON-1 merges.\n"
+    want = (
+        f"{NOTES} line 5: looks like a decision line, but does not start "
+        "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
+    )
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The Decision: and Deferred: lines are above.",
+        "- 2026-11-01. Dial (adaptive): x = 2. Moves on: ON-1.",
+        "- 2026-11-01. Decisions made: none.",
+        "| Decision: | ON-1 |",
+    ],
+)
+def test_a_line_that_is_no_decision_is_left_alone(tmp_path, line):
+    assert due(tmp_path, f"{line}\n") == (0, ["decision lines read: 0"])
+
+
+def test_a_decision_can_go_on_after_a_blank_line(tmp_path):
+    text = "- 2026-11-01. Decision: do it. Revisit: later, or\n\n  \n  when ON-1 merges.\n\nON-2\n"
+    want = f"{NOTES} line 4: Revisit has come due: ON-1 is in the archive"
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
 
 
 def test_samples_are_not_read_and_line_numbers_are_kept(tmp_path):
