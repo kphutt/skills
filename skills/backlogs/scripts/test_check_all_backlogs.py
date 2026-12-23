@@ -939,6 +939,7 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
         "- 2026-11-01. **Decision**:",
         "- 2026-11-01 Decision:",
         "- 2026-1-1. Decision:",
+        " 2026-1-1. Decision:",
         "- 2026/11/01. Decision:",
         "- 2026-11-01. decision:",
         "- 2026-11-01. DEFERRED:",
@@ -954,6 +955,14 @@ def test_a_decision_line_in_another_shape_fails(tmp_path, start):
         "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
     )
     assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+
+
+def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
+    text = "- Decision: do it.\n" + decision("when ON-1 merges.")
+    code, lines = due(tmp_path, text)
+    assert code == 1
+    assert "decision lines read: 1" in lines
+    assert any("Revisit has come due: ON-1 is in the archive" in line for line in lines)
 
 
 @pytest.mark.parametrize(
