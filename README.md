@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
 
-Status: pre-1.0. Ten kits are here. Two have been compared with working without them: orient, and ship-text in one small trial that showed no gain.
+Status: pre-1.0. Ten kits are here. Two have been compared with working without them: orient, and ship-text in one small trial that did not show a gain.
 
 ## What it is
 

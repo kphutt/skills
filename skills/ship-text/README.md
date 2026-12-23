@@ -36,7 +36,7 @@ After two rounds of ship-text on 2026-12-22, on the passage they come from:
   secrets.
 ```
 
-We picked this text because a separate review of that pull request had already found two false claims in it. The two readers were not told, so we can say what they caught and what they missed:
+We picked this text because a separate automated review of that pull request had already found two false claims in it. The two readers were not told, so we can say what they caught and what they missed:
 
 - Caught: the script [doesn't read inline review comments](https://github.com/kphutt/skills/pull/131#discussion_r5026410316), which also go public. A maintainer who trusted the first version would not have known to read them.
 - Missed: neither scan [reads the lines a merge commit adds](https://github.com/kphutt/skills/pull/131#discussion_r5026410294), and `gitleaks` skips some files too. So "the lines each commit adds" is still wrong after both rounds.
@@ -88,7 +88,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 
 ## Known limits
 
-- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, the plain request raised 9 points and this kit's reader raised 6, with 2 in common. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
+- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
 - We can't say how many problems it catches, or how often it raises a false one.
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
