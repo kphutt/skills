@@ -138,7 +138,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "214729cc66890565cc03ddb0f34721cdcb5490f4bce37739eefbd17bb550745d"
+CHECKER_SHA256 = "8a7ceb09569008bd4b35256cd9c626b205157655aa0e9e76a9278473499166b5"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -835,7 +835,11 @@ def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: li
 def other_prefix(texts: list[str], prefix: str) -> str | None:
     """The one prefix all IDs share, if it isn't `prefix`. With several, each needs its finding."""
     row_id = r"^(?:Next ID: |[ \t]*\|[ \t]*(?:<a id=\"[^\"]*\"></a>)?)([A-Z]+)-[0-9]"
-    found = {x for text in texts for x in re.findall(row_id, strip_comments(text), re.M)}
+    # A feature's name can look like an ID, as "UTF-8" does.
+    text = re.sub(
+        r"^## Features$.*?(?=^## )", "", strip_comments("\n".join(texts)), flags=re.M | re.S
+    )
+    found = set(re.findall(row_id, text, re.M))
     return found.pop() if len(found) == 1 and prefix not in found else None
 
 

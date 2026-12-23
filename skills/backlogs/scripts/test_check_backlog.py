@@ -264,6 +264,15 @@ def test_a_wrong_prefix_is_one_finding(tmp_path):
     assert run_script("p", "ZZ", tmp_path) == want
 
 
+def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path):
+    for name in ("UTF-8 output", "UTF-8"):
+        section = features(f"| {name} | o | d | XY-2 |\n")
+        write_files(tmp_path, backlog(ready=ROW_TWO, features=section))
+        assert run_script("p", "XY", tmp_path)[0] == 0
+        want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+        assert run_script("p", "ZZ", tmp_path) == want
+
+
 def test_a_file_with_two_prefixes_gets_its_own_findings(tmp_path):
     other = "  | ZZ-2 | b | agent | d | n | ok |\n"
     sample = "\n<!-- sample\n| ZZ-9 | b | agent | d | n | ok |\n-->\n"
