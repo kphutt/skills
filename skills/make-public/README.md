@@ -16,7 +16,7 @@ git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'
 
 Two gaps stay. The first: a commit that a force-push or a history rewrite replaced is on no ref, so no scan finds it, but GitHub can still show it to anyone who has its SHA. If you know of such a commit and its content cannot be made harmless, see [History decision](#history-decision).
 
-The second: the readiness script does not read text that someone added while resolving a merge conflict. Read that text yourself with `git log --all --remerge-diff --merges -p`, which needs git 2.35 or newer.
+The second: the readiness script does not read text that someone added while resolving a merge conflict. Read that text yourself with `git log --all --remerge-diff --merges -p`, which needs git 2.35 or newer. The secret scan reads it only with `--remerge-diff` in its `--log-opts`. If your git is too old to know that flag, gitleaks prints an error and "0 commits scanned" but still exits 0, so check that count.
 
 So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -55,7 +55,7 @@ Proof that no secret was ever committed, on any ref.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do), or every finding left is in history only and a decision record by the maintainer names its commits and confirms that its secret was revoked.
+- Check: `gitleaks git --log-opts="--all --remerge-diff" .` exits 0 and its count of commits scanned is not 0 (any scanner that covers every commit on every ref, and text added while resolving a merge conflict, will do), or every finding left is in history only and a decision record by the maintainer names its commits and confirms that its secret was revoked.
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub

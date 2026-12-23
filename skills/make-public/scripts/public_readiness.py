@@ -14,7 +14,9 @@ comments and review bodies through the GitHub CLI (`gh`), because a visibility
 change publishes those too.
 
 It does not look for secrets. Run a full-history secret scanner for that, such
-as `gitleaks git --log-opts="--all" .`. The summary says so every time.
+as `gitleaks git --log-opts="--all --remerge-diff" .` (git 2.35 or newer). The
+summary says so every time. This script does not read text that someone added
+while resolving a merge conflict: the playbook shows how to read it yourself.
 
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
