@@ -599,8 +599,34 @@ class ReadinessTest(unittest.TestCase):
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         git(self.repo, "tag", "-a", "zanzibar", "-m", "x")
         git(self.repo, "tag", "-a", "out", "-m", "x", "zanzibar")
+        inner = self.plumb("rev-parse", "zanzibar")[:10]
         git(self.repo, "tag", "-d", "zanzibar")
-        self.assertIn(" at out message\n", self.found())
+        self.assertIn(f" at tag {inner} behind out message\n", self.found())
+
+    def test_a_tag_behind_a_tag_goes_by_its_own_name(self) -> None:
+        # Whichever of the two git lists first, and also when both hold the term.
+        for outer, inner in (("a-out", "z-in"), ("z-out", "a-in")):
+            for text in ("x", "Zanzibar Widgets"):
+                with self.subTest(outer=outer, text=text):
+                    git(self.repo, "-c", "user.email=ana@example.com", "tag", "-a", inner, "-m",
+                        "Zanzibar Widgets")
+                    git(self.repo, "-c", f"user.email={NOREPLY}", "tag", "-a", outer, "-m", text,
+                        inner)
+                    out = self.found()
+                    self.assertIn(f"  email: 'ana@example.com' at {inner}\n", out)
+                    self.assertIn(f"{inner} message", out)
+                    self.assertEqual(f"{outer} message" in out, text != "x", out)
+                    git(self.repo, "tag", "-d", inner, outer)
+
+    def test_a_private_name_is_withheld_for_a_tag_behind_it(self) -> None:
+        self.words.write_text("re:^zanzibar\nWidgets\n", encoding="utf-8")
+        git(self.repo, "tag", "-a", "in", "-m", "Widgets")
+        inner = self.plumb("rev-parse", "in")[:10]
+        git(self.repo, "tag", "-a", "zanzibar", "-m", "x", "in")
+        git(self.repo, "tag", "-d", "in")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f" at tag {inner} behind tag #1 (name withheld) message\n", out)
+        self.assertNotIn("zanzibar", out)
 
     def test_a_term_at_either_end_of_each_part_of_a_tag_is_read(self) -> None:
         # A tag's own name, its tagger and its message must stay apart, or a term that starts or
@@ -619,8 +645,10 @@ class ReadinessTest(unittest.TestCase):
                         git(self.repo, "tag", "-a", "v1", "-m", "x", name)
                     else:  # read by itself, under another name
                         git(self.repo, "update-ref", "refs/tags/v1", f"refs/tags/{name}")
+                    made = self.plumb("rev-parse", name)[:10]
+                    place = f"tag {made} behind v1" if behind else "v1"
                     git(self.repo, "tag", "-d", name)
-                    self.assertIn(" at v1 message\n", self.found())
+                    self.assertIn(f" at {place} message\n", self.found())
                     git(self.repo, "tag", "-d", "v1")
 
     def test_a_file_made_while_merging_is_read(self) -> None:
@@ -692,16 +720,17 @@ class ReadinessTest(unittest.TestCase):
         tag = self.tag_object(head, "commit", "v9", "xan@example.com") + "for Zanzibar Widgets\n"
         raw = self.plumb("cat-file", "commit", "HEAD")
         kept = "mergetag " + tag.rstrip("\n").replace("\n", "\n ")
+        kept += "\n" + kept  # a merge can keep more than one
         made = self.plumb("hash-object", "-t", "commit", "-w", "--stdin",
                           input=raw.replace("\n\n", f"\n{kept}\n\n", 1) + "\n")
         self.plumb("update-ref", "HEAD", made)
         self.commit("a.md", "x")  # the newest commit is not the only one looked at
         git(self.repo, "config", "log.decorate", "full")
-        place = f" at the tag kept in commit {made}\n"
+        one, two = (f"tag {n} kept in commit {made}" for n in (1, 2))
         out = self.found()
-        self.assertIn(place, out)
-        self.assertIn("  email: 'xan@example.com'" + place, out)
-        self.assertIn(", and 1 tag messages with ", out)
+        self.assertIn(f" at {one} message (+1 more)\n      also at {two} message\n", out)
+        self.assertIn(f"  email: 'xan@example.com' at {one} (+1 more)\n      also at {two}\n", out)
+        self.assertIn(", and 2 tag messages with ", out)
         self.assertIn("] clean", self.line(self.run_script("--allow-email", "xan@example.com")[1],
                                            "personal email scrub"))
 
@@ -830,10 +859,11 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "-c", mail, "tag", "-a", "in", "-m", "one\n\nZanzibar Widgets")
         git(self.repo, "tag", "-a", "mid", "-m", "x", "in")
         git(self.repo, "tag", "-a", "out", "-m", "x", "mid")
+        place = f"tag {self.plumb('rev-parse', 'in')[:10]} behind out"
         git(self.repo, "tag", "-d", "in", "mid")
         out = self.found()
-        self.assertIn(" at out message\n", out)
-        self.assertIn("  email: 'ana@example.com' at out\n", out)
+        self.assertIn(f" at {place} message\n", out)
+        self.assertIn(f"  email: 'ana@example.com' at {place}\n", out)
         self.assertIn(", and 3 tag messages with ", out)
 
     def test_every_commit_with_a_finding_is_named(self) -> None:

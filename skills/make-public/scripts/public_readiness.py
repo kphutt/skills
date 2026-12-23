@@ -296,7 +296,7 @@ class Added:
 GIT = ["git", "--no-replace-objects"]
 LOG = [*GIT, "-c", "log.showRoot=true", "log", "--all"]
 LOG += ["--no-color", "--no-show-signature", "--encoding=UTF-8"]
-Tags = list[tuple[str, str]]  # the tagger's address and the text of each
+Tags = list[tuple[str, str, str]]  # what to call each, its tagger's address and its text
 
 
 def read_tag(raw: str) -> tuple[str, tuple[str, str]]:
@@ -309,64 +309,68 @@ def read_tag(raw: str) -> tuple[str, tuple[str, str]]:
     return field["object"], (rest.partition(">")[0], f"{field['tag']}\n{tagger}\n{message}")
 
 
-def read_refs(repo: Path) -> tuple[int, list[tuple[str, str, Tags]]]:
-    """Each branch and tag name, the kind of thing it leads to, and each tag on the way there.
+def read_refs(repo: Path, pats: Patterns) -> tuple[int, list[tuple[str, str]], Tags]:
+    """Each branch and tag name with the kind of thing it leads to, then each tag on the way there.
 
-    A tag can point to another tag, which is published with it.
+    A tag can point to another tag, which is published with it. Each tag is read once. It goes by
+    its own ref's name, or by its ID when only another tag leads to it.
     """
     form = "--format=%(objectname) %(objecttype) %(refname:short)"
     code, out = run([*GIT, "for-each-ref", form], repo)
+    rows = [row.split(" ", 2) for row in split_lines(out)[:-1]]
+    own = {target: name for target, _, name in rows}
     seen = set()
     refs = []
-    for row in split_lines(out)[:-1]:
-        target, kind, name = row.split(" ", 2)
-        tags = []
+    tags: Tags = []
+    for target, kind, name in rows:
         while kind == "tag":
             # Git's own formats stop at a NUL in the message, so the tag is read as it is stored.
             bad, raw = run([*GIT, "cat-file", "tag", target], repo)
             if bad:
-                return 2, []
-            known = target in seen
-            seen.add(target)
-            target, (email, text) = read_tag(raw)
-            if not known:  # the tag's own name is read only where it differs from the ref's
-                tags.append((email, text.removeprefix(name + "\n")))
+                return 2, [], []
+            tag, (target, (email, text)) = target, read_tag(raw)
+            if tag not in seen:
+                seen.add(tag)
+                place = pats.label(own.get(tag, name), "tag")
+                if tag not in own:
+                    place = f"tag {tag[:10]} behind {place}"
+                # The name inside the tag is read only where it differs from its ref's.
+                tags.append((place, email, text.removeprefix(own.get(tag, "") + "\n")))
             bad, kind = run([*GIT, "cat-file", "-t", target], repo)
             if bad:
-                return 2, []
+                return 2, [], []
             kind = kind.strip()
-        refs.append((name, kind, tags))
-    return code, refs
+        refs.append((name, kind))
+    return code, refs, tags
 
 
-def read_kept_tags(repo: Path) -> tuple[int, list[tuple[str, Tags]]]:
-    """Each commit that keeps signed tags inside it, as a merge of a signed tag does."""
+def read_kept_tags(repo: Path) -> tuple[int, Tags]:
+    """Each signed tag that a commit keeps inside it, as a merge of a signed tag does."""
     code, out = run([*LOG, "-z", "--format=raw"], repo)
-    kept = []
+    kept: Tags = []
     for commit in filter(None, out.split("\x00")):
         head = commit.partition("\n\n")[0]
         found = re.findall(r"^mergetag (.*(?:\n .*)*)", head, re.M)
-        tags = [read_tag(raw.replace("\n ", "\n"))[1] for raw in found]
-        if tags:
-            kept.append((f"the tag kept in commit {head.split()[1]}", tags))
+        for number, raw in enumerate(found, 1):
+            _, (email, text) = read_tag(raw.replace("\n ", "\n"))
+            kept.append((f"tag {number} kept in commit {head.split()[1]}", email, text))
     return code, kept
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
     code, out = run([*LOG, "--format=%h%x00%ae%x00%ce"], repo)
-    rcode, refs = read_refs(repo)
+    rcode, refs, tags = read_refs(repo, pats)
     kcode, kept = read_kept_tags(repo)
     if code or rcode or kcode:
         return 2, {}
     found: dict = {}
     places = [line.split("\x00") for line in split_lines(out)]
-    held = [(name, tags) for name, _, tags in refs] + kept
-    places += [[name, *(email for email, _ in tags)] for name, tags in held]
+    places += [[place, email] for place, email, _ in tags + kept]
     for where, *emails in places:
         for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
                 key = ("email", e.lower(), pats.private(e, e.lower()))
-                found.setdefault(key, []).append((pats.label(where, "tag"), ""))
+                found.setdefault(key, []).append((where, ""))
     return 0, found
 
 
@@ -385,7 +389,7 @@ def check_history(
         run([*LOG, *DIFF, "-z", "--name-only", "--format=/%h"], repo),
         run([*LOG, *DIFF, *PATCH, "--format=commit %h"], repo),
     ]
-    rcode, refs = read_refs(repo)
+    rcode, refs, tags = read_refs(repo, pats)
     kcode, kept = read_kept_tags(repo)
     if rcode or kcode or any(code for code, _ in runs):
         return 2, {}
@@ -429,21 +433,17 @@ def check_history(
     if added.finish(repo):
         return 2, {}
 
-    for number, (name, _, tags) in enumerate(refs, 1):
+    for number, (name, _) in enumerate(refs, 1):
         # A number, because the name can be private.
         place = f"the name of ref {number} that `git for-each-ref` lists"
         scan_text(name, place, pats, found)
-        for email, text in tags:
-            scan_signed([email], text, f"{pats.label(name, 'tag')} message")
-    for place, tags in kept:
-        for email, text in tags:
-            scan_signed([email], text, place)
-    messages_read = sum(len(tags) for tags in [t for *_, t in refs] + [t for _, t in kept])
+    for place, email, text in tags + kept:
+        scan_signed([email], text, f"{place} message")
     read += [
         f"{len(commits)} commits: messages, names and addresses of authors and committers, "
         "file names, and added lines (also those typed while merging), as UTF-8, Windows-1252 or "
         "UTF-16 text",
-        f"{len(refs)} branch and tag names, and {messages_read} tag messages with "
+        f"{len(refs)} branch and tag names, and {len(tags + kept)} tag messages with "
         "the name and address of their tagger",
     ]
     return 0, found
@@ -535,7 +535,7 @@ def unread_refs(repo: Path, pats: Patterns) -> list[str]:
     """A line for each ref that leads to no commit, because only commits are read."""
     return [
         f"[ref to a {kind}] NOT CHECKED: look at what {pats.label(name, 'ref')} points to yourself"
-        for name, kind, _ in read_refs(repo)[1]
+        for name, kind in read_refs(repo, pats)[1]
         if kind != "commit"
     ]
 
