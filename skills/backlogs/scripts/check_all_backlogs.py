@@ -65,16 +65,19 @@ trigger. It has come due when a date in it, such as 2026-12-27, is today or earl
 ID in it is in its project's archive. Any such date or ID counts, whatever the words around it say,
 but not one in a link's address.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
-alone, such as "at the next sync", is not judged. A line whose first word is `Decision` or
-`Deferred`, with a colon in its first sentence or a year before that word, but that is written
-another way, fails, and so does a mistyped date or row ID in a trigger. After acting on a line,
-give it a new trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and
-it is not read again.
+alone, such as "at the next sync" or "in May", is not judged. After acting on a line, give it a new
+trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and it is not
+read again.
 
-A line with no such field is a finding, and so is a date that is not in the calendar, or an ID with
-a registered prefix that is neither an open row nor in the archive, since neither can come due. The
-script prints how many lines it read. A `Dial` line is not read. A date passes, and a sync archives
-a row, with no change to the notes, so run this in the backlog step too, not in CI.
+These are findings too, because each could hide a trigger that has come due:
+
+- `Revisit:` or `Reopens:` anywhere outside a decision this reads, such as one written another way
+- a decision with no such field, or a trigger with a year that is not in a real YYYY-MM-DD date
+- an ID with a registered prefix that is mistyped, or is neither an open row nor in the archive
+
+A line in another shape that has neither field is not noticed. The script prints how many lines it
+read. A `Dial` line is not read. A date passes, and a sync archives a row, with no change to the
+notes, so run this in the backlog step too, not in CI.
 
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
@@ -127,14 +130,6 @@ CHOICE = re.compile(
     r"(.*(?:\n(?:[ \t]*\n)*[ \t]+\S.*)*)",
     re.MULTILINE,
 )
-# The start of a line that looks like one: its first word is Decision or Deferred, and its first
-# sentence has a colon or it has a year before that word. A table row and a line that starts in
-# `code` are not.
-NEAR_CHOICE = re.compile(
-    r"^(?=(?P<year>[\W_]*[0-9]{4})?)(?:(?![|`\n])[\W\d_])*"
-    r"(?:Decision|Deferred)(?![A-Za-z0-9-])(?(year)|[^:.\n]*:)",
-    re.MULTILINE | re.IGNORECASE,
-)
 # A line right under a decision that Markdown joins to it: no blank line, indent or new block.
 GOES_ON = re.compile(
     r"\n(?!\s|\Z|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|[-*_=]+[ \t]*$)", re.MULTILINE
@@ -143,15 +138,17 @@ GOES_ON = re.compile(
 TRIGGER = re.compile(
     r"\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost accepted|Revisit|Reopens|Collect):|\Z)", re.DOTALL
 )
+# Either field's name as someone may write it, but not in `code`.
+FIELD_NAME = re.compile(r"(?<![A-Za-z0-9`])(?:revisit|reopens?)[*_ ]*:", re.IGNORECASE)
 TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
 TRIGGER_CLOSED = re.compile(r"\s*closed(?:[,.:;]|\s*\Z)", re.IGNORECASE)
-DATE = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\w-])")
+DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9-])")
+YEAR = re.compile(r"(?<![0-9])20[0-9]{2}(?![0-9])")
 ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
-# A date or a row ID as someone may mistype it, with any one mark or space where a hyphen belongs.
-NEAR_DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}[\W_][0-9]{1,2}[\W_][0-9]{1,2}(?![A-Za-z0-9-])")
-# With a space, a row ID is in capitals, or "on 5 May" would be one.
+# A row ID as someone may mistype it. With a space it is in capitals, or "on 5 May" would be one.
 NEAR_ROW_ID = re.compile(
-    r"(?<![A-Za-z0-9-])([A-Z]{2,3}(?=\s)|[A-Za-z]{2,3}(?!\s))[\W_]?[0-9]+(?![A-Za-z0-9-])"
+    r"(?<![A-Za-z0-9-])(?:([A-Z]{2,3})[\W_]{0,3}|([A-Za-z]{2,3})(?:[^\w\s]|_)?)[0-9]+"
+    r"(?![A-Za-z0-9-])"
 )
 
 
@@ -324,6 +321,10 @@ def closed_but_open(
         print(line)
 
 
+def line_of(text: str, at: int) -> int:
+    return text.count("\n", 0, at) + 1
+
+
 def calendar_date(text: str) -> date | None:
     """The day a `YYYY-MM-DD` names, or None if there is no such day."""
     try:
@@ -370,49 +371,49 @@ def fired_triggers(
     for board, name in boards:
         notes = board.with_name(f"{name}-notes.md")
         text = written(notes)
-        choices = {m.start(): m for m in CHOICE.finditer(text)}
-        starts = sorted({m.start() for m in NEAR_CHOICE.finditer(text)} | set(choices))
-        for start, following in zip(starts, [*starts[1:], len(text)]):  # noqa: B905, needs 3.10
-            line = text.count("\n", 0, start) + 1
-            at = f"{notes.relative_to(root).as_posix()} line {line}"
-            m = choices.get(start)
-            if m is None:
-                problems.append(
-                    f"{at}: looks like a decision line, but does not start "
-                    "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
-                )
-                continue
+        rel = notes.relative_to(root).as_posix()
+        read = set()  # where each field name that is read stands
+        for m in CHOICE.finditer(text):
+            at = f"{rel} line {line_of(text, m.start())}"
             count += 1
-            if m.end() + 1 not in starts and GOES_ON.match(text, m.end()):
-                after = text.count("\n", 0, m.end()) + 2
+            if GOES_ON.match(text, m.end()):
                 problems.append(
-                    f"{notes.relative_to(root).as_posix()} line {after}: "
+                    f"{rel} line {line_of(text, m.end()) + 1}: "
                     "goes on without an indent, so its last lines are not read: indent them"
                 )
-            body = m.group(3)[: following - m.start(3)]
             field = TRIGGER_FIELD[m.group(2)]
-            triggers = [t for label, t in TRIGGER.findall(body) if label == field]
-            if not any(t.strip() for t in triggers):
+            triggers = list(TRIGGER.finditer(text, m.start(3), m.end()))
+            read |= {t.start() for t in triggers}
+            if not any(t.group(1) == field and t.group(2).strip() for t in triggers):
                 problems.append(f"{at}: the {m.group(2)} of {m.group(1)} has no {field}: text")
-            for trigger in triggers:
+            for field, trigger in (t.groups() for t in triggers):
                 if TRIGGER_CLOSED.match(trigger):
                     continue
                 trigger = ADDRESS.sub("] ", trigger)
-                for named in dict.fromkeys(NEAR_DATE.findall(trigger)):
+                for named in dict.fromkeys(DATE.findall(trigger)):
                     day = calendar_date(named)
                     if day is None:
-                        problems.append(f"{at}: {field} names {named}, not a YYYY-MM-DD date")
+                        problems.append(f"{at}: {field} names {named}, which is not a day")
                     elif day <= today:
                         problems.append(f"{at}: {field} has come due: {named} is here")
+                trigger = DATE.sub(" ", trigger)
+                for year in dict.fromkeys(YEAR.findall(trigger)):
+                    problems.append(f"{at}: {field} names {year}, but not in a YYYY-MM-DD date")
                 for row_id in dict.fromkeys(ROW_ID.findall(trigger)):
                     if row_id in archived:
                         problems.append(f"{at}: {field} has come due: {row_id} is in the archive")
                     elif row_id not in opened and row_id.split("-")[0] in prefixes:
                         problems.append(f"{at}: {field} names {row_id}, which is not a row")
-                typed = {n.group(): n.group(1).upper() for n in NEAR_ROW_ID.finditer(trigger)}
+                typed = {n.group(): n.group(1) or n.group(2) for n in NEAR_ROW_ID.finditer(trigger)}
                 for near, prefix in typed.items():
-                    if prefix in prefixes and not ROW_ID.fullmatch(near):
+                    if prefix.upper() in prefixes and not ROW_ID.fullmatch(near):
                         problems.append(f"{at}: {field} names {near}, not written like a row ID")
+        stray = [m for m in FIELD_NAME.finditer(text) if m.start() not in read]
+        for line in dict.fromkeys(line_of(text, m.start()) for m in stray):
+            problems.append(
+                f"{rel} line {line}: this trigger is not read, because its line does not start "
+                "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
+            )
     print(f"decision lines read: {count}")
 
 

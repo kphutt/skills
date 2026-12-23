@@ -861,7 +861,7 @@ def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
         "closed, ON-1 merged on 2026-12-01.",
         "Closed: ON-1 merged.",
         "closed",
-        "when ON-1-x or XON-1 or 2026-12-01-b is there.",
+        "when ON-1-x or XON-1 is there.",
         "when UTF-8 is gone.",
     ],
 )
@@ -872,7 +872,7 @@ def test_a_trigger_that_has_not_come_due_passes(tmp_path, line, trigger):
 def test_only_the_trigger_is_read_not_the_other_fields(tmp_path):
     text = deferred("at the next sync.", collect="what ON-1 did by 2026-12-01")
     text += "- 2026-11-01. Decision: ON-1 first. Data: ON-1. Revisit: later. Cost accepted: ON-1.\n"
-    text += "- 2026-11-01. Dial (adaptive): ON-1 = 2. Moves on: ON-1. Revisit: when ON-1 merges.\n"
+    text += "- 2026-11-01. Dial (adaptive): ON-1 = 2. Moves on: ON-1.\n"
     assert due(tmp_path, text) == (0, ["decision lines read: 2"])
 
 
@@ -901,24 +901,32 @@ def test_a_trigger_that_can_never_come_due_fails(tmp_path):
     code, lines = due(tmp_path, decision("on 2026-02-30, or when ON-8 or ON-9 merges."))
     assert code == 1
     assert lines[1:] == [
-        f"{NOTES} line 4: Revisit names 2026-02-30, not a YYYY-MM-DD date",
+        f"{NOTES} line 4: Revisit names 2026-02-30, which is not a day",
         f"{NOTES} line 4: Revisit names ON-8, which is not a row",
         f"{NOTES} line 4: Revisit names ON-9, which is not a row",
     ]
 
 
+YEAR = "2026, but not in a YYYY-MM-DD date"
+
+
 @pytest.mark.parametrize(
     "trigger, why",
     [
-        ("on 2026-12-1.", "2026-12-1, not a YYYY-MM-DD date"),
-        ("on 2026/12/01.", "2026/12/01, not a YYYY-MM-DD date"),
-        ("on 2026\u201112\u201101.", "2026\u201112\u201101, not a YYYY-MM-DD date"),
-        ("on 2026\u201312\u201301.", "2026\u201312\u201301, not a YYYY-MM-DD date"),
-        ("on 2026.12.01.", "2026.12.01, not a YYYY-MM-DD date"),
-        ("on 2026 12 01.", "2026 12 01, not a YYYY-MM-DD date"),
+        ("on 2026-12-1.", YEAR),
+        ("on 2026/12/01.", YEAR),
+        ("on 2026\u201112\u201101.", YEAR),
+        ("on 01.12.2026, or in _2026_.", YEAR),
+        ("on 1 December 2026.", YEAR),
+        ("in 2026-12.", YEAR),
+        ("in early 2026.", YEAR),
+        ("when 2026-12-01-b is there.", YEAR),
+        ("on 20261201 or 12026 or in 2099.", "2099, but not in a YYYY-MM-DD date"),
         ("when ON\u20111 merges.", "ON\u20111, not written like a row ID"),
         ("when ON\u20131 merges.", "ON\u20131, not written like a row ID"),
         ("when ON_1 merges.", "ON_1, not written like a row ID"),
+        ("when ON--1 merges.", "ON--1, not written like a row ID"),
+        ("when ON - 1 merges.", "ON - 1, not written like a row ID"),
         ("when ON 1 merges.", "ON 1, not written like a row ID"),
         ("when _on-1_ merges.", "on-1, not written like a row ID"),
         ("when ON1 merges, ON1 at last.", "ON1, not written like a row ID"),
@@ -943,18 +951,22 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
     assert due(tmp_path, decision(trigger)) == (0, ["decision lines read: 1"])
 
 
+STRAY = (
+    "this trigger is not read, because its line does not start "
+    "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
+)
+
+
 @pytest.mark.parametrize(
     "start",
     [
         "* 2026-11-01. Decision:",
         "+ 2026-11-01. Decision:",
         "-  2026-11-01. Decision:",
-        "  - 2026-11-01. Deferred:",
         "- **2026-11-01. Decision:**",
         "- 2026-11-01. **Decision**:",
         "- 2026-11-01 Decision:",
         "- 2026-1-1. Decision:",
-        " 2026-1-1. Decision:",
         "- 2026/11/01. Decision:",
         "- 2026-11-01. decision:",
         "- 2026-11-01. DEFERRED:",
@@ -978,20 +990,41 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
         "- 2026-11-01. Decision;",
         "2026/11/01. Deferred,",
         "- [ ] _2026-11-01._ Decision.",
+        "- [x] 2026-11-01. Decision:",
+        "- 01/11/2026. Decision:",
+        "- 2026-11-01. The decision is to",
+        "- 2026-11-01. Dial (adaptive): x = 2.",
+        "| Decision: |",
+        "- We",
     ],
 )
 def test_a_decision_line_in_another_shape_fails(tmp_path, start):
     # the one before it is read, and does not swallow it
-    text = decision("later.") + f"{start} do it. Revisit: when ON-1 merges.\n"
-    want = (
-        f"{NOTES} line 5: looks like a decision line, but does not start "
-        "'- YYYY-MM-DD. Decision:' or '- YYYY-MM-DD. Deferred:'"
-    )
-    assert due(tmp_path, text) == (1, ["decision lines read: 1", want])
+    text = decision("later.") + f"\n{start} do it. Revisit: when ON-1 merges.\n"
+    assert due(tmp_path, text) == (1, ["decision lines read: 1", f"{NOTES} line 6: {STRAY}"])
+
+
+@pytest.mark.parametrize("name", ["**Revisit:**", "_Revisit_:", "revisit:", "Reopen :", "Reopens:"])
+def test_a_field_name_that_is_not_read_fails(tmp_path, name):
+    text = f"Kept as it is. {name} when ON-1 merges.\n"
+    assert due(tmp_path, text) == (1, ["decision lines read: 0", f"{NOTES} line 4: {STRAY}"])
+
+
+def test_two_field_names_on_a_line_are_one_finding(tmp_path):
+    text = "One. Revisit: later. Two. Reopens: later.\nThree. Revisit: later.\n"
+    want = [f"{NOTES} line {n}: {STRAY}" for n in (4, 5)]
+    assert due(tmp_path, text) == (1, ["decision lines read: 0", *want])
+
+
+def test_a_decision_under_another_is_read(tmp_path):
+    text = decision("later.") + "  - 2026-11-01. Deferred: x. Reopens: when ON-1 merges.\n"
+    code, lines = due(tmp_path, text)
+    assert code == 1
+    assert f"{NOTES} line 4: Reopens has come due: ON-1 is in the archive" in lines
 
 
 def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
-    text = "- Decision: do it.\n" + decision("when ON-1 merges.")
+    text = "- Decision: do it. Revisit: later.\n" + decision("when ON-1 merges.")
     code, lines = due(tmp_path, text)
     assert code == 1
     assert "decision lines read: 1" in lines
@@ -1003,13 +1036,8 @@ def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
     [
         "The Decision: and Deferred: lines are above.",
         "- 2026-11-01. Dial (adaptive): x = 2. Moves on: ON-1.",
-        "- 2026-11-01. Decisions made: none.",
-        "| Decision: | ON-1 |",
-        "`Decision:` starts such a line, as with ON-1.",
-        "- 2026-11-01. The Decision: ON-1.",
-        "- Decision-making: ON-1.",
-        "- Deferred work is in ON-1. Note: it is old.",
-        "2. Decision records are in ON-1.",
+        "`Revisit:` says when, as with ON-1.",
+        "We revisit ON-1, and it reopens at 5:00.",
     ],
 )
 def test_a_line_that_is_no_decision_is_left_alone(tmp_path, line):
