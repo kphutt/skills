@@ -74,7 +74,8 @@ These are findings too, because each could hide a trigger that has come due:
 - `Revisit:` or `Reopens:` anywhere outside a decision this reads, such as one written another way
 - a decision with no such field or only a placeholder in it, such as `<when>`
 - a trigger with a year that is not in a real YYYY-MM-DD date
-- an ID with a registered prefix that is mistyped, or is neither an open row nor in the archive
+- an ID with a registered prefix that is mistyped, is part of a longer word, or is neither an open
+  row nor in the archive
 
 A line in another shape that has neither field is not noticed. The script prints how many lines it
 read. A `Dial` line is not read. A date passes, and a sync archives a row, with no change to the
@@ -153,6 +154,10 @@ NEAR_ROW_ID = re.compile(
     r"(?<![A-Za-z0-9-])(?:([A-Z]{2,3})[\W_]{0,3}|([A-Za-z]{2,3})(?:[^\w\s]|_)?)[0-9]+[A-Za-z]?"
     r"(?![A-Za-z0-9-])"
 )
+
+# A word, hyphens and all, and an ID inside one: `ON-1-ON-2` may be meant as a range.
+WORD = re.compile(r"[A-Za-z0-9-]+")
+ID_INSIDE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2,3})-*[0-9]+[A-Za-z]?(?![A-Za-z0-9])")
 
 
 def split_cells(line: str) -> list[str]:
@@ -412,9 +417,13 @@ def fired_triggers(
                         problems.append(f"{at}: {field} has come due: {row_id} is in the archive")
                     elif row_id not in opened and row_id.split("-")[0] in prefixes:
                         problems.append(f"{at}: {field} names {row_id}, which is not a row")
-                typed = {n.group(): n.group(1) or n.group(2) for n in NEAR_ROW_ID.finditer(trigger)}
-                for near, prefix in typed.items():
-                    if prefix.upper() in prefixes and not ROW_ID.fullmatch(near):
+                typed = [
+                    (n.group(), n.group(1) or n.group(2)) for n in NEAR_ROW_ID.finditer(trigger)
+                ]
+                for word in WORD.findall(trigger):
+                    typed += [(word, prefix) for prefix in ID_INSIDE.findall(word)]
+                for near in dict.fromkeys(n for n, prefix in typed if prefix.upper() in prefixes):
+                    if not ROW_ID.fullmatch(near):
                         problems.append(f"{at}: {field} names {near}, not written like a row ID")
         stray = [m for m in FIELD_NAME.finditer(masked) if m.start() not in read]
         for line in dict.fromkeys(line_of(text, m.start()) for m in stray):
