@@ -6,7 +6,7 @@ nonword: true
 tokens:
   - '(?i)\bwithin (?:\d+|a|one|two|three|four|five|six|seven|ten|a few|the next) (?:business )?(?:days?|weeks?|months?)\b'
   - '(?i)\bby (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|eod|eow|next week|(?:the )?end of (?:the )?(?:day|week|month))\b'
-  - '(?i)\bby (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d'
+  - '(?i)\bby (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? \d'
   - '\bby \d{4}-\d{2}-\d{2}\b'
   - '\bASAP\b'
 tests:
@@ -21,4 +21,16 @@ tests:
   - name: a timeout fact stays quiet
     format: md
     input: "A worker that answers within 5 seconds is kept. Sorted by name."
+    absent: "ShipText.Deadlines"
+  - name: by a short month fires
+    format: md
+    input: "Merge it by Sept. 3 please."
+    contains: "'by Sept. 3' sets a deadline"
+  - name: by a full month fires
+    format: md
+    input: "Merge it by december 12 please."
+    contains: "'by december 1' sets a deadline"
+  - name: words that start like a month stay quiet
+    format: md
+    input: "It works by marking 2 tests, by separating 3 steps, by decreasing 5 limits and by Mary 2."
     absent: "ShipText.Deadlines"

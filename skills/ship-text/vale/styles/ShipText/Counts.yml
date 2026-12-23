@@ -92,3 +92,27 @@ tests:
     format: md
     input: "<!--\nOne two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone.\n-->\n\nShort."
     absent: "ShipText.Counts"
+  - name: a closing quote ends a sentence
+    format: md
+    input: 'He wrote "one two three four five six seven eight nine ten eleven twelve thirteen." Then one two three four five six seven eight nine ten eleven twelve thirteen.'
+    absent: "ShipText.Counts"
+  - name: a closing bracket ends a sentence
+    format: md
+    input: "(one two three four five six seven eight nine ten eleven twelve thirteen.) Then one two three four five six seven eight nine ten eleven twelve thirteen."
+    absent: "ShipText.Counts"
+  - name: closing emphasis ends a sentence
+    format: md
+    input: "**one two three four five six seven eight nine ten eleven twelve thirteen.** Then one two three four five six seven eight nine ten eleven twelve thirteen."
+    absent: "ShipText.Counts"
+  - name: code on both sides of a closing quote is two sentences
+    format: md
+    input: 'Call "`foo`." Then call `bar`.'
+    absent: "ShipText.Counts"
+  - name: a long sentence that ends in a quote still fires
+    format: md
+    input: 'one two three four five six seven eight nine ten eleven twelve thirteen one two three four five six seven eight nine ten eleven twelve thirteen "done." Then stop.'
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a quoted file name ends no sentence
+    format: md
+    input: 'Open "setup.py" and call `foo` before `bar`.'
+    contains: "PROSE-31: 2 code identifiers in one sentence"

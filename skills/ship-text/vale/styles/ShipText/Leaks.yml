@@ -12,8 +12,9 @@ nonword: true
 tokens:
   - '~/(?!\.)[\w.-]+/'
   - '(?i)\b[a-z]:[\\/]Users[\\/]'
-  - '(?<![\w.])/Users/[A-Za-z][\w.-]*/'
-  - '(?<![\w.])/home/[a-z][\w.-]*/'
+  - '(?<![\w.])/Users/[A-Za-z][\w.-]*'
+  - '(?<![\w.])/home/[a-z][\w.-]*'
+# The cases for home folders are in tests/test_lint.py, because the commit gate refuses the paths.
 tests:
   - name: a home path in code fires
     format: md

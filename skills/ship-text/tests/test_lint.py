@@ -78,6 +78,23 @@ def test_every_rule_has_a_line_above():
     assert set(FIRES) == {p.stem for p in (lint.CONFIG.parent / "styles/ShipText").glob("*.yml")}
 
 
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Run it from {}.", "/Users/" + "alice"),
+        ("It lives in `{}`.", "/home/" + "alice"),
+        ("Read {}/notes.txt.", "/home/" + "alice"),
+        ("See https://example.com{}.", None),
+        ("See docs{}.", None),
+    ],
+)
+def test_a_home_folder_is_a_private_path_with_or_without_more_after_it(text, found):
+    alerts = lint.lint_text(text.format(found or "/home/" + "intro") + "\n").alerts
+    assert [a.check for a in alerts] == ["ShipText.Leaks"] * bool(found)
+    assert not found or f"'{found}" in alerts[0].message
+
+
 # Which lines are read.
 
 

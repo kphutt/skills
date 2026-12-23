@@ -1,11 +1,11 @@
 # PROSE-38. Adapted from the Exclamation rule in Vale's Google style (MIT). The notice is in
-# vale/LICENSE-Google.
+# vale/LICENSE-Google. The mark in a GitHub alert, such as [!NOTE], is markup and is left alone.
 extends: existence
 message: "PROSE-38: no exclamation marks."
 level: error
 nonword: true
 tokens:
-  - '!'
+  - '(?i)(?<!\[)!|!(?!(?:note|tip|important|warning|caution)\])'
 tests:
   - name: fires
     format: md
@@ -15,3 +15,15 @@ tests:
     format: md
     input: "Use `a != b` here."
     absent: "ShipText.Exclamation"
+  - name: a GitHub alert stays quiet
+    format: md
+    input: "> [!NOTE]\n> Read this.\n\n> [!warning]\n> And this."
+    absent: "ShipText.Exclamation"
+  - name: an exclamation mark after an alert still fires
+    format: md
+    input: "> [!TIP]\n> It works!"
+    contains: "PROSE-38"
+  - name: a mark before a word an alert uses fires
+    format: md
+    input: "Read this !NOTE first."
+    contains: "PROSE-38"

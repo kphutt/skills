@@ -16,8 +16,9 @@ WORD := `[\p{L}\p{N}](?:[\p{L}\p{N}'’_-]|\.[\p{L}\p{N}])*`
 CODE := `\x60[^\x60\n]+\x60`
 // A code span that opens with one or two dashes and a letter: a flag, with or without its value.
 FLAG := `^\x60--?[A-Za-z]`
-// A sentence ends at . ! or ? followed by space or the end. "setup.py" and "0.1.5" do not end one.
-SENT := `(?:[^.!?]|[.!?]+[^\s.!?])+[.!?]*`
+// A sentence ends at . ! or ? followed by space or the end, with any closing quotes, brackets and
+// emphasis marks between. "setup.py" and "0.1.5" do not end one.
+SENT := `(?:[^.!?]|[.!?]+["'”’)\]*_]*[^\s.!?"'”’)\]*_])+(?:[.!?]+["'”’)\]*_]*)*`
 ITEM := `^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`
 SKIP := `^[ \t]{0,3}(?:#|\||>|<!--|[-*_=][ \t]*[-*_=][ \t]*[-*_=])`
 
