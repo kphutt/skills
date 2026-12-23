@@ -6,6 +6,8 @@ Status: pre-1.0. Nine kits are here, and only orient and readme-format have been
 
 ## With and without a skill
 
+A skill is a page of instructions an AI tool reads before a task. The orient skill has it find out where a project stands before it suggests work.
+
 A tiny project has code and a README with two loose ideas, but no backlog. We asked Claude the same thing with and without the orient skill: "Orient, and tell me what to work on."
 
 Without it, Claude makes up a plan:
@@ -29,7 +31,7 @@ The README's two ideas are options, but the choice is yours. Adding tests or a
 | Skill | What counts as a pass | Without the skill | With the skill |
 |---|---|---|---|
 | orient | No backlog: says so and asks, and suggests no task | 0 of 4 | First try: 0 of 4. After we fixed the skill: 2 of 4 |
-| orient | Asked to catch up after a change: reads only what changed | 1 of 4 | 4 of 4 |
+| orient | Asked to catch up after a change: lists what changed with git, and doesn't open the one file that didn't change | 1 of 4 | 4 of 4 |
 | readme-format | Writes a README without false claims from the notes | 4 of 4 | 4 of 4 |
 
 Claude Sonnet 5.5, 2026-12-23. Four runs a side is a small demo. We fixed orient after seeing this exact test, so the 2 of 4 shows how it does here, not on other projects. We didn't choose the two answers above: a rule written before the runs did. `[...]` marks a cut. [Every answer in full, and how we judged it](traps/README.md).
