@@ -643,6 +643,8 @@ def test_the_option_twice_or_with_another_one_prints_the_usage(tmp_path):
     ):
         code, out = run("r", repo, *extra)
         assert (code, out.startswith("usage:")) == (2, True), out
+    code, out = run("r", "--merged-prs", "-x", repo)
+    assert (code, out.startswith("usage:")) == (2, True), out
 
 
 def test_a_backlog_that_is_not_utf8_still_has_its_rows_read(tmp_path):
