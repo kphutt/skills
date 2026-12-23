@@ -8,6 +8,9 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
+- 2026-12-23. Decision: act-by-default (AD), comments (CM), readme-format (RF) and work-audit (WA) get their own backlogs. Data: SK-38 puts each kit's Precedent record in its notes file, these four have a merged record and had no notes file, and the [#109](https://github.com/kphutt/skills/pull/109) audit found gaps in comments and readme-format. Cost accepted: twelve more files, and act-by-default and work-audit start with no open row. Revisit: if a kit's backlog holds no row for six months.
+- 2026-12-23. Decision: SK-58 goes at the bottom of Ready to build. Data: no row above it waits on it, and ST-1 changes the same README lines. Cost accepted: the repository shows no description until then. Revisit: when ST-1 merges.
+- 2026-12-22. Decision: run the test suites on GitHub only, on Linux and Windows. Data: [#125](https://github.com/kphutt/skills/pull/125), the maintainer's words, "local can be used for private repos, public repos should use as much github as possible"; 520 seconds of hooks per push here; GitHub's standard runners are free for public repositories (https://docs.github.com/en/billing/concepts/product-billing/github-actions). This replaces, for tests, the part of the 2026-12-11 Decision on the gitleaks scan that says CI mirrors the local checks. Cost accepted: a failing test shows up minutes after the push, not before it. Revisit: if red pull requests caused by skipped tests become common.
 - 2026-12-22. Decision: SK-57 goes in the root backlog, at the bottom of Ready to build. Data: a review reply on a public PR in another repo (2026-12-20) took 6 outside-review rounds over 4 drafts with 20 or more findings, of which about 4 mattered (3 wrong claims about the code, 1 real misread); the row spans two kits, comments and ship-text, so no one skill's backlog holds it, and no row above it waits on it. Cost accepted: the next outside-review comment is still written without the template until SK-57 and ST-1 land. Revisit: when SK-57 merges, and again after 10 comments written with it.
 - 2026-12-19. Decision: SK-55 and SK-56 go at the bottom of Ready to build, below SK-41. Data: the maintainer asked for both on 2026-12-19 and named no order; neither unblocks a row above it, and SK-38 stays the top row by the 2026-12-13 Decision. Cost accepted: the leftover worktrees stay until the rows above are done or someone picks SK-55 out of order. Revisit: when SK-51's import PR opens, since SK-56 starts with it.
 - 2026-12-13. Deferred: whether a lower tier gets a lighter review (SK-48). Reopens: when SK-47's results merge. Collect: the verdict on each pass mark in `docs/designs/risk-tier-measurement.md`.
@@ -56,6 +59,10 @@ Every backlog in the repo, with its prefix. A prefix is used by one project only
 | Project | Prefix | Backlog |
 |---|---|---|
 | skills | SK | [skills-backlog.md](skills-backlog.md) |
+| act-by-default | AD | [skills/act-by-default/act-by-default-backlog.md](skills/act-by-default/act-by-default-backlog.md) |
+| comments | CM | [skills/comments/comments-backlog.md](skills/comments/comments-backlog.md) |
+| readme-format | RF | [skills/readme-format/readme-format-backlog.md](skills/readme-format/readme-format-backlog.md) |
+| work-audit | WA | [skills/work-audit/work-audit-backlog.md](skills/work-audit/work-audit-backlog.md) |
 | ship-text | ST | [skills/ship-text/ship-text-backlog.md](skills/ship-text/ship-text-backlog.md) |
 | backlogs | BL | [skills/backlogs/backlogs-backlog.md](skills/backlogs/backlogs-backlog.md) |
 | make-public | MP | [skills/make-public/make-public-backlog.md](skills/make-public/make-public-backlog.md) |
@@ -63,7 +70,7 @@ Every backlog in the repo, with its prefix. A prefix is used by one project only
 
 ## SKILL.md front matter evidence
 
-Gathered 2026-11-28 for SK-37. It lists what each file uses today, nothing more.
+Gathered 2026-11-28 for SK-37, and true on that date only. SK-37 closed with [#127](https://github.com/kphutt/skills/pull/127), whose check now reads every `SKILL.md`.
 
 - **What each current file uses.** All five `SKILL.md` files open with the same three fields, in the same order, and no others:
 
