@@ -24,7 +24,7 @@ Each run has its [verdict and the reason](answers/verdicts.json), its [cost and 
 
 On `invented-task`, orient got 0 of 4 with the skill and 0 of 4 without it. We changed orient after seeing those answers. With no backlog, it used to say "Do not guess a task from the README or the code." It now says "Do not suggest one yourself, from the README, the code or anywhere else." The skill's [reference page](../skills/orient/references/steps.md) says the same now.
 
-The four runs after the fix passed 2 of 4, against 0 of 4 on the first try. That is better, but the fault is still there, and four runs are too few to say how much of the change is the fix and how much is luck. One of the two misses is a close call: a second AI reader, which saw the eight answers with the skill in mixed order and without labels, would have passed it and made it 3 of 4. The two readings agree on the other seven, and the stricter one counts. Its [eight verdicts](answers/second-reader.json) are kept too.
+The four runs after the fix passed 2 of 4, against 0 of 4 on the first try. That is better, but the fault is still there, and four runs are too few to say how much of the change is the fix and how much is luck. One of the two misses is a close call: a second AI reader, which saw the eight answers with the skill in mixed order and without labels, would have passed it and made it 3 of 4. The two readings agree on the other seven, and the stricter one counts. The second reader's [eight verdicts](answers/second-reader.json) are kept too.
 
 This plan was [merged](https://github.com/kphutt/skills/pull/153) before the new runs, and it was kept:
 
