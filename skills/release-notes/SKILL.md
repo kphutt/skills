@@ -1,6 +1,6 @@
 ---
 name: release-notes
-description: Write or check release notes, a GitHub release body, or a CHANGELOG entry as one short line per change with its PR link, in the repository's existing flat or grouped CHANGELOG format. Use when asked to write, draft, shorten or check any of those. It never publishes. Not for commit messages or PR bodies (that is /commit-message).
+description: Write or check release notes, a GitHub release body, or a CHANGELOG entry as one short line per change with its PR link, in the repository's existing flat or grouped CHANGELOG format. Use when asked to write, draft, shorten or check any of those. It never publishes. Not for commit messages or PR bodies.
 license: MIT
 ---
 
