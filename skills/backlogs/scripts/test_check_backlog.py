@@ -264,13 +264,31 @@ def test_a_wrong_prefix_is_one_finding(tmp_path):
     assert run_script("p", "ZZ", tmp_path) == want
 
 
-def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path):
-    for name in ("UTF-8 output", "UTF-8"):
-        section = features(f"| {name} | o | d | XY-2 |\n")
-        write_files(tmp_path, backlog(ready=ROW_TWO, features=section))
-        assert run_script("p", "XY", tmp_path)[0] == 0
-        want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
-        assert run_script("p", "ZZ", tmp_path) == want
+@pytest.mark.parametrize("name", ["UTF-8 output", "UTF-8"])
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Features",
+        "## Features ##",
+        "## Features ",
+        "   ## Features",
+        "##\tFeatures",
+        "## Features\n\n### All",
+    ],
+)
+def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path, name, heading):
+    section = features(f"| {name} | o | d | XY-2 |\n").replace("## Features", heading)
+    write_files(tmp_path, backlog(ready=ROW_TWO, features=section))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+    assert run_script("p", "ZZ", tmp_path) == want
+
+
+def test_a_comment_left_open_does_not_blame_the_prefix(tmp_path):
+    text = backlog(next_id="ZZ-3", ready="<!-- note\n" + ROW_TWO)
+    write_files(tmp_path, text, archive=MARKER + ARCHIVE_HEAD)
+    code, out = run_script("p", "XY", tmp_path)
+    assert code == 1 and "prefix mismatch" not in out
 
 
 def test_a_file_with_two_prefixes_gets_its_own_findings(tmp_path):
