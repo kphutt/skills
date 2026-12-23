@@ -11,7 +11,7 @@ Changing a repository to public publishes its whole history, not just today's fi
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
 - `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files.
-- `scripts/public_readiness.py` reads the lines that ordinary commits (not merge commits) add to text files, plus commit messages and author and committer addresses. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
+- `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 

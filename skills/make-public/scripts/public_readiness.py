@@ -4,7 +4,7 @@
 Scans every commit on every ref in this clone (branches, tags and remote refs):
 its message, its author and committer names, its file names, and every line it
 adds to a file, lines typed while merging included. It also reads the names of
-those refs and the message of each annotated tag. It searches them for:
+those refs, and the message and tagger name of each annotated tag. It searches them for:
 
   email   an author, committer or tagger address that is not a GitHub noreply one
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
@@ -198,7 +198,11 @@ def check_history(
         run([*LOG, *DIFF, "-z", "--name-only", "--format=%x01%h"], repo),
         run([*LOG, *DIFF, *PATCH, "--format=commit %h"], repo),
         run(
-            ["git", "for-each-ref", "--format=%(objecttype)%00%(refname:short)%00%(contents)%01"],
+            [
+                "git",
+                "for-each-ref",
+                "--format=%(objecttype)%00%(refname:short)%00%(taggername)%0a%(contents)%01",
+            ],
             repo,
         ),
     ]
@@ -232,7 +236,8 @@ def check_history(
     read += [
         f"{len(commits)} commits: messages, names and addresses of authors and committers, "
         "file names, and added lines (also those typed while merging)",
-        f"{len(ref_list)} branch and tag names, and {tags} tag messages with their addresses",
+        f"{len(ref_list)} branch and tag names, and {tags} tag messages with "
+        "the name and address of their tagger",
     ]
     return 0, found
 
