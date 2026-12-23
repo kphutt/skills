@@ -461,6 +461,15 @@ def test_the_resume_test_is_the_bar_and_the_script_a_floor():
     assert "Whether each term is defined is checked by a person." in script
 
 
+def test_the_audit_says_the_script_checks_ready_order():
+    item = between(guide_text(), "\n19. Ready to build rows follow", "\n20. ")
+    assert "Script." in item
+    assert "Manual" not in item
+    readme = (SCRIPT.parent.parent / "README.md").read_text(encoding="utf-8")
+    rule = next(x for x in readme.splitlines() if x.startswith("15. Features"))
+    assert "a Ready to build row out of the table's order" in rule
+
+
 def test_the_audit_defines_a_known_working_branch():
     item = next(x for x in guide_text().splitlines() if "is a known working branch" in x)
     assert "one with an open PR, or one that a Decision line in the notes file names" in item

@@ -2092,8 +2092,6 @@ def test_every_open_section_needs_its_rows_in_a_feature(tmp_path, section):
 def test_rows_cell_order_is_free(tmp_path):
     reversed_rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-3, XY-2")
     assert with_features(tmp_path, features(reversed_rows))[0] == 0
-    rows = "| Search | An outcome | A check | XY-3 |\n| Export | Another | Another check | XY-2 |\n"
-    assert with_features(tmp_path, features(rows))[0] == 0
 
 
 def test_research_row_that_no_feature_lists_is_a_finding(tmp_path):
@@ -2410,6 +2408,140 @@ def test_on_hold_description_cap_applies(tmp_path):
     long = "One long sentence about parked work. " * 6
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + held_row(desc=long.strip()))
     assert_only(code, out, "XY-3 in On hold has a Description of more than 2 sentences")
+
+
+def ordered(tmp_path, ready, table, blocked="", extra=""):
+    """Run a backlog whose Ready rows and Features table are given as short lists.
+
+    `ready` holds an ID number, or an ID number and its link text. `table` holds each feature's
+    ID numbers, top feature first.
+    """
+    rows = ""
+    for item in ready:
+        number, link = item if isinstance(item, tuple) else (item, "")
+        rows += f"| XY-{number} | i | agent | d | n {link} | `run.py` works |\n"
+    names = "ABCDEF"
+    lines = "".join(
+        f"| {names[i]} | o | d | {', '.join(f'XY-{n}' for n in ids)} |\n"
+        for i, ids in enumerate(table)
+    )
+    top = max(n for ids in table for n in ids)
+    archived = "".join(
+        f'| <a id="xy-{n}"></a>XY-{n} | 2026-01-01 | done | d | #1 | Unreleased |\n'
+        for n in range(1, top)
+        if not any(n in ids for ids in table)
+    )
+    text = backlog(
+        next_id=f"XY-{top + 1}",
+        ready=rows,
+        blocked=blocked,
+        extra=extra,
+        features=features(lines),
+    )
+    return run(tmp_path, text, archive=MARKER + ARCHIVE_HEAD + archived)
+
+
+def out_of_order(row, name, above, other):
+    return (
+        f"{row} in Ready to build serves feature {name!r}, but sits below {above}, which serves "
+        f"{other!r}, a feature lower in the Features table: move {row} above {above}, or show "
+        "the dependency with a Blocks and Blocked by link"
+    )
+
+
+def test_ready_rows_in_features_order_are_clean(tmp_path):
+    assert ordered(tmp_path, [3, 2, 5, 4], [[3, 2], [5], [4]])[0] == 0
+
+
+def test_ready_row_below_a_row_of_a_lower_feature_is_a_finding(tmp_path):
+    code, out = ordered(tmp_path, [2, 3], [[3], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-2", "B"))
+
+
+def test_a_ready_row_is_compared_with_every_row_above_it(tmp_path):
+    # XY-3 drops below XY-2 though the row just above it, XY-4, serves the same feature as XY-3.
+    code, out = ordered(tmp_path, [4, 2, 3], [[4, 3], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-2", "B"))
+
+
+def test_each_misplaced_ready_row_is_named_once_with_the_first_row_to_pass(tmp_path):
+    code, out = ordered(tmp_path, [2, 3, 4, 5], [[4, 5], [2], [3]])
+    assert code == 1
+    assert out.count("lower in the Features table") == 2
+    assert out_of_order("XY-4", "A", "XY-2", "B") in out
+    assert out_of_order("XY-5", "A", "XY-2", "B") in out
+
+
+def test_a_ready_row_that_waits_on_the_row_above_it_may_sit_below_it(tmp_path):
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2")]
+    assert ordered(tmp_path, ready, [[3], [2]])[0] == 0
+
+
+def test_a_link_through_another_row_explains_the_order_too(tmp_path):
+    # XY-4 waits on XY-3, which waits on XY-2, so XY-2 comes first though its feature is lowest.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2. Blocks XY-4"), (4, "Blocked by XY-3")]
+    assert ordered(tmp_path, ready, [[4], [3], [2]])[0] == 0
+
+
+def test_a_row_pulled_up_by_what_it_blocks_may_pass_a_feature_between(tmp_path):
+    # XY-2 serves the lowest feature but blocks XY-3 in the top one, so it also passes XY-4.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2"), 4]
+    assert ordered(tmp_path, ready, [[3], [4], [2]])[0] == 0
+
+
+def test_a_row_below_its_blocker_still_comes_before_a_lower_feature(tmp_path):
+    # XY-2 explains why XY-3 is not first. Nothing explains why XY-4 comes before XY-3.
+    ready = [(2, "Blocks XY-3"), 4, (3, "Blocked by XY-2")]
+    code, out = ordered(tmp_path, ready, [[3], [4], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-4", "B"))
+
+
+def test_a_row_that_waits_on_a_row_lower_down_may_sit_below_too(tmp_path):
+    # XY-3 can't pass XY-4 while the row it waits on, XY-2, is itself below XY-4.
+    ready = [4, (2, "Blocks XY-3"), (3, "Blocked by XY-2")]
+    code, out = ordered(tmp_path, ready, [[3], [4], [2]])
+    assert (code, "lower in the Features table" in out) == (0, False)
+
+
+def test_a_row_that_waits_on_a_blocked_row_may_sit_below(tmp_path):
+    blocked = "| XY-2 | i | agent | d | n Blocks XY-3 | ok | 2026-01-01 |\n"
+    assert ordered(tmp_path, [4, (3, "Blocked by XY-2")], [[3], [4], [2]], blocked)[0] == 0
+
+
+def test_a_link_to_another_row_does_not_explain_the_order(tmp_path):
+    # XY-3 blocks XY-5, which says nothing about XY-2 coming first.
+    ready = [2, (3, "Blocks XY-5"), (5, "Blocked by XY-3")]
+    code, out = ordered(tmp_path, ready, [[3, 5], [2]])
+    assert code == 1
+    assert out_of_order("XY-3", "A", "XY-2", "B") in out
+
+
+def test_two_ready_rows_that_block_each_other_end_the_order_check(tmp_path):
+    ready = [(2, "Blocks XY-3. Blocked by XY-3"), (3, "Blocks XY-2. Blocked by XY-2")]
+    assert ordered(tmp_path, ready, [[3], [2]])[0] == 0
+
+
+def test_only_ready_rows_are_held_to_features_order(tmp_path):
+    extra = "| XY-3 | i | agent | d | n | ok |\n| XY-4 | i | agent | d | n | ok |\n"
+    assert ordered(tmp_path, [2], [[4], [3], [2]], extra=extra)[0] == 0
+
+
+def test_a_ready_row_in_no_feature_or_in_two_has_no_place_to_check(tmp_path):
+    rows = ROW_TWO + ROW_THREE + "| XY-4 | c | agent | d | n | ok |\n"
+    table = "| A | o | d | XY-4, XY-3 |\n| B | o | d | XY-3 |\n"
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows, features=features(table)))
+    assert code == 1
+    assert "XY-2 is an open row that no feature lists" in out
+    assert "XY-3 is listed 2 times" in out
+    assert "lower in the Features table" not in out
+
+
+def test_a_ready_row_that_cannot_be_read_is_not_judged_on_order(tmp_path):
+    rows = ROW_TWO + "| XY-3 | too | few |\n"
+    table = "| A | o | d | XY-3 |\n| B | o | d | XY-2 |\n"
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=rows, features=features(table)))
+    assert code == 1
+    assert "lower in the Features table" not in out
 
 
 def test_held_feature_is_not_flagged(tmp_path):
