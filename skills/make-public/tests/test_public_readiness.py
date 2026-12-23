@@ -540,6 +540,27 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "tag", "-d", "zanzibar")
         self.assertIn(" at out message\n", self.found())
 
+    def test_a_term_at_either_end_of_each_part_of_a_tag_is_read(self) -> None:
+        # A tag's own name, its tagger and its message must stay apart, or a term that starts or
+        # ends one of them would run into the next word.
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        term = "Zanzibar"
+        for case, (tag, tagger, message) in enumerate(
+            ((term, "a", "x"), ("t", f"{term} a", "x"), ("t", f"a {term}", "x"), ("t", "a", term))
+        ):
+            for behind in (True, False):
+                name = f"{tag}{case}{behind}" if tag != term else term
+                with self.subTest(tag=tag, tagger=tagger, message=message, behind=behind):
+                    who = f"user.name={tagger}"
+                    git(self.repo, "-c", who, "tag", "-a", name, "-m", message)
+                    if behind:  # read through another tag, once its own name is gone
+                        git(self.repo, "tag", "-a", "v1", "-m", "x", name)
+                    else:  # read by itself, under another name
+                        git(self.repo, "update-ref", "refs/tags/v1", f"refs/tags/{name}")
+                    git(self.repo, "tag", "-d", name)
+                    self.assertIn(" at v1 message\n", self.found())
+                    git(self.repo, "tag", "-d", "v1")
+
     def test_a_file_made_while_merging_is_read(self) -> None:
         self.words.write_text("Zanzibar\nre:QX\\d+\n", encoding="utf-8")
         git(self.repo, "checkout", "-q", "-b", "side")
