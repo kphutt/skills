@@ -1,6 +1,6 @@
 """Check every backlog in a repo that keeps more than one. Exit 0 clean, 1 on a finding, 2 on error.
 
-Usage: check_all_backlogs.py <project> [root] [--merged-prs [FILE]] [-- CHECK_BACKLOG_OPTIONS...]
+Usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]
 
 `<project>` is the root project: its notes file, `<project>-notes.md` in `[root]`, holds the
 prefix registry, a `## Prefix registry` section with one table:
@@ -27,23 +27,24 @@ folder, on each registered backlog's folder with that row's project and prefix. 
 `--` is passed to every run unchanged, for example `--private-file PATH`. The
 `CHECK_BACKLOG_PRIVATE_FILE` variable reaches each run through the environment.
 
-With `--merged-prs`, the script also flags a done row that is still open. It reads merged pull
-requests as the JSON that `gh pr list --state merged --limit 1000 --json number,body` prints,
-from FILE, or by running that `gh` command when no FILE is given. A bare `--merged-prs` takes the
-next argument as FILE, so write it after `[root]`. For each PR, the last body line that starts
-with `Closes:` is its trailer: comma-separated IDs, or `none, <reason>`. An ID whose prefix is in
-the registry and that is still a row in its backlog is a finding, which names the ID and the PR
-number only. Whole IDs match, so `BL-1` never matches `BL-16`.
+With `--merged`, the script also flags a done row that is still open. It reads the commits of the
+branch checked out in `[root]` from git, following only the first parent of a merge. In each one,
+the last line that starts with `Closes:`, in any letter case, is its trailer. A trailer that starts
+with `none` closes nothing. In any other, each row ID counts, whatever stands between them. An ID
+that is still a row in a registered backlog is a finding, which names the ID and the merged PR. The
+PR number comes from the subject, `... (#40)` or `Merge pull request #40`; without one, the commit
+hash is shown. Whole IDs match, so `BL-1` never matches `BL-16`.
 
 A row can stay open on purpose after a PR closed it: name that PR in the row as `#N`, and the row is
-not a finding. In In progress the newest PR a row names is the one it waits for, so that PR still
-counts.
+not a finding. In In progress the highest `#N` in a row is taken for the PR it waits for, so that PR
+still counts. The script can't tell a PR from an issue, so a higher issue number in such a row hides
+a merged PR it names.
 
-A missing or unreadable FILE, bad JSON, the wrong shape, no `gh`, a failing `gh`, or a `gh` list
-that fills the limit (so it may be cut short) is a finding, never a silent pass. The script can't
-tell whether a FILE was cut short, so it prints how many PRs it read. `gh` runs in `[root]`.
-Without the option the script makes no `gh` call. Between a merge and the next sync a merged row is
-rightly still open, so run it in the backlog step, not in CI.
+The script prints how many commits it read and how many had a trailer. It also prints each trailer
+that names neither an ID nor `none`. That one is not a finding, because a commit on the main branch
+can't be corrected, so the check could never pass again. If git can't run or fails, or the clone is
+shallow, that is a finding. Between a merge and the next sync a merged row is rightly still open, so
+run this in the backlog step, on a fresh main branch, not in CI.
 
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
@@ -56,7 +57,6 @@ at 100 columns.
 """
 
 import contextlib
-import json
 import os
 import re
 import subprocess
@@ -74,25 +74,11 @@ DELIMITER_CELL = re.compile(r":?-+:?")
 SUFFIX = "-backlog.md"
 SKIP_DIRS = {".git"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
-USAGE = (
-    "usage: check_all_backlogs.py <project> [root] [--merged-prs [FILE]]"
-    " [-- CHECK_BACKLOG_OPTIONS...]"
-)
-ROW_ID = re.compile(r"([A-Z]{2,3})-[0-9]+")
-CLOSES = re.compile(r"^Closes:[ \t]*(.*?)[ \t\r]*$", re.MULTILINE)
-PR_REF = re.compile(r"#([0-9]+)")
-GH_LIMIT = 1000
-GH_COMMAND = [
-    "gh",
-    "pr",
-    "list",
-    "--state",
-    "merged",
-    "--limit",
-    str(GH_LIMIT),
-    "--json",
-    "number,body",
-]
+USAGE = "usage: check_all_backlogs.py <project> [root] [--merged] [-- CHECK_BACKLOG_OPTIONS...]"
+ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
+CLOSES = re.compile(r"^closes:(.*)$", re.MULTILINE | re.IGNORECASE)
+PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
+SUBJECT_PR = re.compile(r"\(#([0-9]+)\)$|^Merge pull request #([0-9]+)\b")
 
 
 def split_cells(line: str) -> list[str]:
@@ -182,13 +168,13 @@ def find_backlogs(root: Path) -> list[str]:
 def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
     """Each open row's ID, with its file and the PRs it names as `#N`.
 
-    A row in In progress links the PR that will finish it, so there the newest one is left out.
+    A row in In progress links the PR that will finish it, so there the highest number is left out.
     """
     found: dict[str, tuple[str, set[int]]] = {}
     for path in paths:
         text = (root / path).read_text(encoding="utf-8", errors="replace")
         heading = ""
-        for line in text.splitlines():
+        for line in text.split("\n"):  # not splitlines(): it also splits on form feeds and U+2028
             if line.startswith("## "):
                 heading = line.rstrip()
             if line.startswith("|"):  # a table's header line has no ID, so no PR ever closes it
@@ -199,73 +185,63 @@ def open_rows(root: Path, paths: list[str]) -> dict[str, tuple[str, set[int]]]:
     return found
 
 
-def load_merged_prs(
-    source: str | None, root: Path, problems: list[str]
-) -> list[tuple[int, str]] | None:
-    """Merged PRs as (number, body), from FILE or `gh`, or None after a finding."""
-    if source is None:
+def merged_commits(root: Path, problems: list[str]) -> list[str]:
+    """Each commit of the branch checked out in `root`: its short hash, then its message."""
+    outputs = []
+    for command in (
+        ["rev-parse", "--is-shallow-repository"],
+        ["log", "--first-parent", "--no-show-signature", "-z", "--format=%h%n%B"],
+    ):
         try:
             r = subprocess.run(
-                GH_COMMAND,
+                ["git", *command],
                 check=False,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=120,
                 cwd=root,
             )
-        except (OSError, subprocess.SubprocessError):
-            problems.append("--merged-prs: no FILE given and `gh` could not run")
-            return None
+        except OSError:
+            problems.append("--merged: `git` could not run")
+            return []
         if r.returncode != 0:
-            problems.append(f"--merged-prs: `gh pr list` failed with exit {r.returncode}")
-            return None
-        raw, where = r.stdout, "`gh pr list`"
-    else:
-        try:
-            raw = Path(source).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            problems.append(f"--merged-prs: cannot read {source!r} as UTF-8 text")
-            return None
-        where = repr(source)
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        problems.append(f"--merged-prs: {where} is not JSON")
-        return None
-    if not isinstance(data, list) or not all(
-        isinstance(d, dict) and type(d.get("number")) is int and isinstance(d.get("body"), str)
-        for d in data
-    ):
-        problems.append(
-            f"--merged-prs: {where} is not a JSON list of objects with an integer 'number'"
-            " and a string 'body'"
-        )
-        return None
-    if source is None and len(data) >= GH_LIMIT:
-        problems.append(
-            f"--merged-prs: `gh` returned {len(data)} PRs, so the list may be cut short"
-        )
-        return None
-    return [(d["number"], d["body"]) for d in data]
+            problems.append(f"--merged: `git {command[0]}` failed with exit {r.returncode}")
+            return []
+        outputs.append(r.stdout)
+    if outputs[0].strip() != "false":
+        problems.append("--merged: this clone is shallow, so older commits are missing")
+        return []
+    return [c for c in outputs[1].split("\0") if c]
 
 
 def closed_but_open(
-    prs: list[tuple[int, str]], rows: dict[str, tuple[str, set[int]]], prefixes: set[str]
-) -> list[str]:
-    """The merged PRs whose `Closes:` line names a row that is still open."""
-    out = set()
-    for number, body in prs:
-        for item in (CLOSES.findall(body) or [""])[-1].split(","):
-            row_id = item.strip()
-            match = ROW_ID.fullmatch(row_id)
-            if not match or match.group(1) not in prefixes or row_id not in rows:
-                continue
-            path, named = rows[row_id]
+    commits: list[str], rows: dict[str, tuple[str, set[int]]], problems: list[str]
+) -> None:
+    """Flag each open row that a commit's `Closes:` line names, and print what was read."""
+    trailers, unread = 0, []
+    for text in commits:
+        commit, _, message = text.partition("\n")
+        subject = SUBJECT_PR.search(message.partition("\n")[0].rstrip())
+        number = int(subject.group(1) or subject.group(2)) if subject else None
+        by = f"PR #{number}" if subject else f"commit {commit}"
+        found = CLOSES.findall(message)
+        if not found:
+            continue
+        trailers += 1
+        trailer = found[-1].strip()
+        if re.match(r"none\b", trailer, re.IGNORECASE):
+            continue
+        ids = dict.fromkeys(ROW_ID.findall(trailer))
+        if not ids:
+            unread.append(f"note: the Closes: line of {by} names no row ID: {trailer!r}")
+        for row_id in ids:
+            path, named = rows.get(row_id, ("", {number}))
             if number not in named:
-                out.add(f"PR #{number} closes {row_id}, which is still open in {path}")
-    return sorted(out)
+                problems.append(f"{by} closes {row_id}, which is still open in {path}")
+    print(f"commits read: {len(commits)}, with a Closes: line: {trailers}")
+    for line in unread:
+        print(line)
 
 
 def parse_args(argv: list[str]):
@@ -275,19 +251,9 @@ def parse_args(argv: list[str]):
         args, forwarded = args[:cut], args[cut + 1 :]
     if args in (["-h"], ["--help"]) and not forwarded:
         return "help"
-    merged: str | None | bool = False  # False: option absent, None: use `gh`, str: FILE
-    for i, a in enumerate(args):
-        option, equals, value = a.partition("=")
-        if option == "--merged-prs":
-            before, after = args[:i], args[i + 1 :]
-            if equals:
-                merged = value
-            elif after and not after[0].startswith("-"):
-                merged = after.pop(0)
-            else:
-                merged = None
-            args = before + after
-            break  # given twice, the second one is left over and refused below
+    merged = "--merged" in args
+    if merged:
+        args.remove("--merged")  # given twice, the second one is refused below
     if not 1 <= len(args) <= 2 or any(a.startswith("-") for a in args):
         return None
     return args[0], (args[1] if len(args) > 1 else "."), forwarded, merged
@@ -384,13 +350,11 @@ def main(argv: list[str]) -> int:
         if not (root / path).is_file():
             problems.append(f"{path} is registered but does not exist")
 
-    if merged is not False:
-        prs = load_merged_prs(merged, root, problems)
-        if prs is not None:
-            print(f"merged PRs read: {len(prs)}")
-            paths = [r[2] for r in registry if (root / r[2]).is_file()]
-            prefixes = {r[1] for r in registry}
-            problems.extend(closed_but_open(prs, open_rows(root, paths), prefixes))
+    if merged:
+        commits = merged_commits(root, problems)
+        if commits:
+            rows = open_rows(root, [path for _, _, path in registry if (root / path).is_file()])
+            closed_but_open(commits, rows, problems)
 
     worst = 1 if problems else 0
     for p in problems:

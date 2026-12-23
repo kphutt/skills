@@ -4,8 +4,6 @@ Each test builds its repo in a temporary folder, so no fixture file in this repo
 by the gate itself.
 """
 
-import importlib.util
-import json
 import os
 import subprocess
 import sys
@@ -485,7 +483,7 @@ def test_root_defaults_to_current_folder(tmp_path):
     assert r.returncode == 0, r.stdout
 
 
-# --merged-prs: a merged PR whose Closes: line names a row that is still open
+# --merged: a commit on the main branch whose Closes: line names a row that is still open
 
 
 def open_row(prefix: str, n: int) -> str:
@@ -493,8 +491,32 @@ def open_row(prefix: str, n: int) -> str:
     return f"| {prefix}-{n} | {cells} |\n"
 
 
-def repo_with_open_row(tmp_path: Path, n: int = 1) -> Path:
-    """The clean repo, with row ON-<n> in Ready to build of the skill `one`."""
+def git(repo: Path, *args: str, text: str | None = None) -> str:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    r = subprocess.run(
+        ["git", *who, *args],
+        check=True,
+        capture_output=True,
+        cwd=repo,
+        env=env,
+        input=text,
+        encoding="utf-8",
+    )
+    return r.stdout.strip()
+
+
+def commit(repo: Path, message: str, *parents: str) -> str:
+    """Add a commit with this message to the checked-out branch, and return its hash."""
+    tree = git(repo, "hash-object", "-t", "tree", "-w", "--stdin", text="")
+    flags = [x for parent in parents for x in ("-p", parent)]
+    new = git(repo, "commit-tree", tree, *flags, "-F", "-", text=message)
+    git(repo, "update-ref", "HEAD", new)
+    return new
+
+
+def repo_with_open_row(tmp_path: Path, *messages: str, n: int = 1) -> Path:
+    """The clean repo, with row ON-<n> in Ready to build, and one commit for each message."""
     clean_repo(tmp_path)
     path = tmp_path / "skills" / "one" / "one-backlog.md"
     text = path.read_text(encoding="utf-8")
@@ -502,50 +524,92 @@ def repo_with_open_row(tmp_path: Path, n: int = 1) -> Path:
     text = text.replace(head, head + open_row("ON", n), 1)
     text = text.replace("Next ID: ON-1", f"Next ID: ON-{n + 1}", 1)
     path.write_text(text, encoding="utf-8")
+    git(tmp_path, "init", "-q")
+    last: list[str] = []
+    for message in messages:
+        last = [commit(tmp_path, message, *last)]
     return tmp_path
 
 
-def prs_file(tmp_path: Path, *bodies: str) -> Path:
-    data = [{"number": 40 + i, "body": b} for i, b in enumerate(bodies)]
-    path = tmp_path / "merged.json"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
+OPEN = "closes ON-1, which is still open in skills/one/one-backlog.md"
 
 
-def test_merged_pr_naming_an_open_row_fails(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(tmp_path, "Did it.\n\nCloses: ON-1\n")
-    code, out = run("r", repo, "--merged-prs", f)
+def test_a_commit_that_closes_an_open_row_fails(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start", "feat: do it (#40)\n\nText.\n\nCloses: ON-1\n")
+    code, out = run("r", repo, "--merged")
     assert code == 1, out
-    assert findings(out) == [
-        "merged PRs read: 1",
-        "PR #40 closes ON-1, which is still open in skills/one/one-backlog.md",
-    ]
+    assert findings(out) == ["commits read: 2, with a Closes: line: 1", f"PR #40 {OPEN}"]
 
 
-def test_archived_row_passes(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo", 1)
-    f = prs_file(tmp_path, "Closes: ON-2", "")  # ON-2 is not a row here
-    code, out = run("r", repo, f"--merged-prs={f}")
+def test_a_row_that_left_its_backlog_passes(tmp_path):
+    repo = repo_with_open_row(tmp_path, "feat: do it (#40)\n\nCloses: ON-2", n=1)
+    code, out = run("r", repo, "--merged")
     assert code == 0, out
-    assert findings(out) == ["merged PRs read: 2"]
+    assert findings(out) == ["commits read: 1, with a Closes: line: 1"]
 
 
-def test_row_leaving_the_backlog_clears_the_finding(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(tmp_path, "Closes: ON-1")
-    assert run("r", repo, "--merged-prs", f)[0] == 1
-    clean_repo(tmp_path / "again")
-    assert run("r", tmp_path / "again", "--merged-prs", f)[0] == 0
+@pytest.mark.parametrize(
+    ("subject", "name"),
+    [
+        ("feat: do it (#40)", "PR #40"),
+        ("Merge pull request #40 from a/b", "PR #40"),
+        ('Revert "x (#39)" (#40)', "PR #40"),
+        ("fix #40 by hand", None),
+    ],
+)
+def test_the_pull_request_comes_from_the_subject(tmp_path, subject, name):
+    repo = repo_with_open_row(tmp_path, f"{subject}\n\nCloses: ON-1")
+    _, out = run("r", repo, "--merged")
+    name = name or "commit " + git(repo, "rev-parse", "--short", "HEAD")
+    assert findings(out)[1:] == [f"{name} {OPEN}"]
 
 
-def test_whole_ids_only_and_several_backlogs(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo", 16)
-    f = prs_file(tmp_path, "Closes: ON-1", "x\nCloses: RR-5, ON-16, ZZ-16")
-    code, out = run("r", repo, "--merged-prs", f)
-    assert code == 1
-    assert [x for x in findings(out) if x.startswith("PR")] == [
-        "PR #41 closes ON-16, which is still open in skills/one/one-backlog.md"
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        "Closes: ON-1.",
+        "Closes: ON-1 and ON-2",
+        "Closes: ON-2 ON-1",
+        "Closes: ON-2; ON-1",
+        "Closes: `ON-1`",
+        "Closes: ON-1 (part)",
+        "Closes:ON-1",
+        "closes: ON-1, ON-1",
+        "Closes: none\nCloses: ON-1",
+        "Closes: RR-5, ZZ-1, ON-1",
+    ],
+)
+def test_every_row_id_in_the_last_trailer_counts_once(tmp_path, trailer):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{trailer}")
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Closes: none, follow-up to the review, ON-1, and docs",
+        "Closes: None. ON-1 was not this",
+        "Closes: ON-1\nCloses: none, replaced",
+        "Closes: ON-16, XON-1, a-ON-1, ON-1-b",
+        "It mentions Closes: ON-1 in a line",
+        "Closes ON-1",
+    ],
+)
+def test_text_that_closes_nothing_here(tmp_path, text):
+    repo = repo_with_open_row(tmp_path, f"x (#40)\n\n{text}")
+    code, out = run("r", repo, "--merged")
+    assert (code, len(findings(out))) == (0, 1), out
+
+
+def test_a_trailer_with_no_id_is_printed_but_does_not_fail(tmp_path):
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: the row", "y (#41)\n\nCloses:")
+    code, out = run("r", repo, "--merged")
+    assert code == 0
+    assert findings(out) == [
+        "commits read: 2, with a Closes: line: 2",
+        "note: the Closes: line of PR #41 names no row ID: ''",
+        "note: the Closes: line of PR #40 names no row ID: 'the row'",
     ]
 
 
@@ -553,7 +617,11 @@ def test_whole_ids_only_and_several_backlogs(tmp_path):
     ("section", "text", "flagged"),
     [
         ("Ready to build", "[#40](https://example.com/40) did half.", False),
-        ("Ready to build", "#400 and #4 did half.", True),
+        ("Ready to build", "Half.\u2028#40 did half.", False),
+        ("Ready to build", "Half.\f#40 did half.", False),
+        ("Ready to build", "#400, #4 and #40a did half.", True),
+        ("Ready to build", "Copied from other/tool#40.", True),
+        ("Ready to build", "See https://example.com/a/#40 and b.md#40.", True),
         ("In progress", "[#40](https://example.com/40)", True),
         ("In progress", "#40 did half, [#57](https://example.com/57) does the rest.", False),
         ("In progress", "#9 did half, [#40](https://example.com/40) does the rest.", True),
@@ -561,182 +629,71 @@ def test_whole_ids_only_and_several_backlogs(tmp_path):
     ],
 )
 def test_a_row_kept_open_on_purpose_names_the_pull_request(tmp_path, section, text, flagged):
-    repo = repo_with_open_row(tmp_path / "repo")
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
     path = repo / "skills" / "one" / "one-backlog.md"
     old = path.read_text(encoding="utf-8").replace("Does a thing.", text)
     path.write_text(old.replace("## Ready to build", f"## {section}"), encoding="utf-8")
-    _, out = run("r", repo, "--merged-prs", prs_file(tmp_path, "Closes: ON-1"))
-    assert ("PR #40 closes ON-1" in out) == flagged
+    _, out = run("r", repo, "--merged")
+    assert (f"PR #40 {OPEN}" in out) == flagged
 
 
-def test_none_missing_and_earlier_trailers_are_ignored(tmp_path):
+def test_only_the_first_parent_of_a_merge_is_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start")
+    start = git(repo, "rev-parse", "HEAD")
+    side = commit(repo, "an imported commit\n\nCloses: ON-1", start)
+    commit(repo, "Merge pull request #40 from a/b", start, side)
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)) == (0, ["commits read: 2, with a Closes: line: 0"])
+
+
+def test_a_shallow_clone_is_a_finding(tmp_path):
+    source = repo_with_open_row(tmp_path / "source", "x (#40)\n\nCloses: ON-1", "y")
     repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(
-        tmp_path,
-        "Closes: none, ON-1 was not this",
-        "no trailer, mentions ON-1 in text",
-        "",
-        "Closes: ON-1\nCloses: none, replaced",
-    )
-    code, out = run("r", repo, "--merged-prs", f)
-    assert code == 0, out
-
-
-def test_bad_files_are_findings(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    bad = {
-        "notjson": "{oops",
-        "dict": '{"number": 1, "body": ""}',
-        "nonumber": '[{"body": ""}]',
-        "strnumber": '[{"number": "1", "body": ""}]',
-        "boolnumber": '[{"number": true, "body": ""}]',
-        "nobody": '[{"number": 1}]',
-        "nullbody": '[{"number": 1, "body": null}]',
-        "notobject": "[1]",
-    }
-    for name, text in bad.items():
-        f = tmp_path / f"{name}.json"
-        f.write_text(text, encoding="utf-8")
-        code, out = run("r", repo, "--merged-prs", f)
-        assert code == 1, name
-        says = (
-            "is not JSON"
-            if name == "notjson"
-            else "is not a JSON list of objects with an integer 'number' and a string 'body'"
-        )
-        assert findings(out) == [f"--merged-prs: {str(f)!r} {says}"], name
-    code, out = run("r", repo, "--merged-prs", tmp_path / "missing.json")
+    git(repo, "fetch", "-q", "--depth=1", source.as_uri(), "HEAD:refs/heads/new")
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/new")
+    code, out = run("r", repo, "--merged")
     assert code == 1
-    missing = str(tmp_path / "missing.json")
-    assert findings(out) == [f"--merged-prs: cannot read {missing!r} as UTF-8 text"]
-    f = tmp_path / "binary.json"
-    f.write_bytes(b"\xff\xfe\x00")
-    assert run("r", repo, "--merged-prs", f)[0] == 1
+    assert findings(out) == ["--merged: this clone is shallow, so older commits are missing"]
 
 
-def test_no_file_and_no_gh_is_a_finding(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    code, out = run("r", repo, "--merged-prs", env={"PATH": str(empty)})
-    assert code == 1, out
-    assert findings(out) == ["--merged-prs: no FILE given and `gh` could not run"]
+def test_git_that_fails_or_is_missing_is_a_finding(tmp_path):
+    repo = repo_with_open_row(tmp_path / "repo")  # no commit yet
+    code, out = run("r", repo, "--merged")
+    assert (code, findings(out)) == (1, ["--merged: `git log` failed with exit 128"])
+    code, out = run("r", repo, "--merged", env={"GIT_DIR": str(tmp_path / "gone")})
+    assert (code, findings(out)) == (1, ["--merged: `git rev-parse` failed with exit 128"])
+    (tmp_path / "empty").mkdir()
+    code, out = run("r", repo, "--merged", env={"PATH": str(tmp_path / "empty")})
+    assert (code, findings(out)) == (1, ["--merged: `git` could not run"])
 
 
 def test_the_option_can_stand_before_the_root(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(tmp_path, "Closes: ON-1")
-    for args in (["--merged-prs", f, repo], [f"--merged-prs={f}", repo]):
-        code, out = run("r", *args)
-        assert code == 1
-        assert findings(out)[1].startswith("PR #40 closes ON-1")
+    repo = repo_with_open_row(tmp_path, "x (#40)\n\nCloses: ON-1")
+    code, out = run("r", "--merged", repo)
+    assert (code, findings(out)[1:]) == (1, [f"PR #40 {OPEN}"])
 
 
 def test_the_option_twice_or_with_another_one_prints_the_usage(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(tmp_path)
-    for extra in (
-        ["--merged-prs", f, "--merged-prs", f],
-        [f"--merged-prs={f}", f"--merged-prs={f}"],
-        ["--merged-prs", "--other"],
-        ["--merged-prs", "-x"],
-    ):
+    repo = repo_with_open_row(tmp_path)
+    for extra in (["--merged", "--merged"], ["--merged", "-x"], ["--merged=1"]):
         code, out = run("r", repo, *extra)
         assert (code, out.startswith("usage:")) == (2, True), out
-    code, out = run("r", "--merged-prs", "-x", repo)
-    assert (code, out.startswith("usage:")) == (2, True), out
 
 
-def test_a_backlog_that_is_not_utf8_still_has_its_rows_read(tmp_path):
-    repo = repo_with_open_row(tmp_path / "repo")
+def test_without_the_option_git_is_not_needed(tmp_path):
+    (tmp_path / "empty").mkdir()
+    repo = repo_with_open_row(tmp_path / "repo", "x (#40)\n\nCloses: ON-1")
+    code, out = run("r", repo, env={"PATH": str(tmp_path / "empty")})
+    assert (code, findings(out)) == (0, [])
+
+
+def test_text_that_is_not_utf8_is_still_read(tmp_path):
+    repo = repo_with_open_row(tmp_path, "start")
     path = repo / "skills" / "one" / "one-backlog.md"
     path.write_bytes(path.read_bytes().replace(b"Does a thing.", b"Caf\xe9."))
-    _, out = run("r", repo, "--merged-prs", prs_file(tmp_path, "Closes: ON-1"))
-    assert "PR #40 closes ON-1" in out
-
-
-def load_module():
-    spec = importlib.util.spec_from_file_location("check_all_backlogs_under_test", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def fake_run(real, calls, gh_result, root):
-    def run_(cmd, *a, **kw):
-        calls.append(list(cmd))
-        if cmd[0] == "gh":
-            assert kw == {
-                "check": False,  # with True, a failing gh is reported as one that is missing
-                "capture_output": True,
-                "text": True,
-                "encoding": "utf-8",
-                "errors": "replace",
-                "timeout": 120,
-                "cwd": root,
-            }
-            if isinstance(gh_result, Exception):
-                raise gh_result
-            return subprocess.CompletedProcess(cmd, gh_result[0], gh_result[1], "")
-        return real(cmd, *a, **kw)
-
-    return run_
-
-
-def run_in_process(monkeypatch, capsys, args, gh_result=(0, "[]")):
-    module = load_module()
-    calls: list[list[str]] = []
-    monkeypatch.setattr(
-        module.subprocess, "run", fake_run(subprocess.run, calls, gh_result, args[1])
-    )
-    code = module.main(["x", *map(str, args)])
-    return code, capsys.readouterr().out, calls
-
-
-def test_gh_fallback_reads_merged_prs(tmp_path, monkeypatch, capsys):
-    repo = repo_with_open_row(tmp_path)
-    body = json.dumps([{"number": 7, "body": "Closes: ON-1"}])
-    code, out, calls = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], (0, body))
-    assert code == 1
-    assert "PR #7 closes ON-1" in out
-    gh = [c for c in calls if c[0] == "gh"]
-    assert gh == [
-        ["gh", "pr", "list", "--state", "merged", "--limit", "1000", "--json", "number,body"]
-    ]
-
-
-def test_gh_failure_and_full_list_are_findings(tmp_path, monkeypatch, capsys):
-    repo = repo_with_open_row(tmp_path)
-    for result, says in (
-        ((1, ""), "`gh pr list` failed with exit 1"),
-        ((0, "not json"), "`gh pr list` is not JSON"),
-        (FileNotFoundError("gh"), "no FILE given and `gh` could not run"),
-        (subprocess.TimeoutExpired("gh", 120), "no FILE given and `gh` could not run"),
-    ):
-        code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], result)
-        assert code == 1
-        assert findings(out) == [f"--merged-prs: {says}"]
-    full = json.dumps([{"number": n, "body": ""} for n in range(1000)])
-    code, out, _ = run_in_process(monkeypatch, capsys, ["r", repo, "--merged-prs"], (0, full))
-    assert code == 1
-    assert findings(out) == ["--merged-prs: `gh` returned 1000 PRs, so the list may be cut short"]
-
-
-def test_without_the_option_gh_is_never_called(tmp_path, monkeypatch, capsys):
-    repo = repo_with_open_row(tmp_path)
-    code, out, calls = run_in_process(
-        monkeypatch, capsys, ["r", repo], FileNotFoundError("must not run")
-    )
-    assert code == 0, out
-    assert calls
-    assert all(c[0] != "gh" for c in calls)
-
-
-def test_file_given_means_gh_is_not_called(tmp_path, monkeypatch, capsys):
-    repo = repo_with_open_row(tmp_path / "repo")
-    f = prs_file(tmp_path)
-    code, out, calls = run_in_process(
-        monkeypatch, capsys, ["r", repo, "--merged-prs", f], FileNotFoundError("no")
-    )
-    assert code == 0, out
-    assert all(c[0] != "gh" for c in calls)
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    raw = f"tree {tree}\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\n\n"
+    (tmp_path / "raw").write_bytes(raw.encode() + b"Caf\xe9 (#40)\n\nCloses: ON-1\n")
+    git(repo, "update-ref", "HEAD", git(repo, "hash-object", "-t", "commit", "-w", "raw"))
+    _, out = run("r", repo, "--merged")
+    assert f"PR #40 {OPEN}" in out
