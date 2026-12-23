@@ -645,14 +645,25 @@ def test_a_change_that_does_not_count_makes_room_for_an_older_one(github):
         pull(6, "working", "open", day=7),
     ]
     # Two rounds of reading: 5 and 4 do not count, so 3 and 1 are read next.
-    assert read(github, 2) == ([1, 3], 1 + 4 * 3)
+    # 5 is kept for the report, because it merged with no review.
+    assert read(github, 2) == ([1, 3, 5], 1 + 4 * 3)
 
 
 def test_reading_on_keeps_what_counted_and_reads_no_more_than_it_needs(github):
     github.prs = [pull(n, f"b{n}", "merged", [review(1)], day=n) for n in range(2, 9)]
     github.prs.append(pull(9, "no-review", "merged", day=9))
-    assert read(github, 2) == ([7, 8], 1 + 3 * 3)
-    assert read(github, 1) == ([8], 1)
+    assert read(github, 2) == ([7, 8, 9], 1 + 3 * 3)
+    assert read(github, 1) == ([8, 9], 1)
+
+
+def test_newer_changes_merged_with_no_review_are_counted_in_the_report(github, capsys):
+    renamed = {**review(1), "body": "```another-name\n{}\n```"}
+    github.prs = [pull(n, f"b{n}", "merged", [review(1)], day=n) for n in range(2, 7)]
+    github.prs += [pull(n, f"b{n}", "merged", [renamed], day=n) for n in range(7, 12)]
+    assert measure.main(["--repo", "o/r", "--since", SINCE, "--last", "5"]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0] == "one-PR rate: 5 of 5 (100%)"
+    assert printed[3].startswith("  not counted: 5 merged with no review, and any")
 
 
 def test_an_open_change_is_not_read_when_the_newest_are_asked_for(github):
@@ -800,7 +811,7 @@ def test_the_report_says_what_each_line_covers(monkeypatch, capsys):
         "this and everything below covers the newest 2 finished changes since 2030-01-02"
     )
     assert printed[3] == (
-        "  not counted: open changes, and those closed for another reason or not reviewed"
+        "  not counted: 1 merged with no review, and any that are open or closed for another reason"
     )
     assert fetched == [("o/r", SINCE, None, False), ("o/r", SINCE, 2, True)]
 

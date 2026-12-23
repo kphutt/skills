@@ -113,20 +113,22 @@ def fetch(repo: str, since: str, last: int | None, fresh: bool = False) -> list[
     if last:
         groups = [g for g in groups if g[-1]["state"] != "open"]
         groups.sort(key=finished_at, reverse=True)
-    wanted: list[list[dict]] = []
+    finished: list[list[dict]] = []
+    unreviewed: list[list[dict]] = []  # kept, so the report can say how many there were
     try:
         with ThreadPoolExecutor(6) as pool:
-            while groups and (not last or len(wanted) < last):
-                size = last - len(wanted) if last else len(groups)
+            while groups and (not last or len(finished) < last):
+                size = last - len(finished) if last else len(groups)
                 batch, groups = groups[:size], groups[size:]
                 list(pool.map(fill, [pr for group in batch for pr in group]))
-                wanted += [g for g in batch if not last or how_it_ended(g) in FINISHED]
+                finished += [g for g in batch if not last or how_it_ended(g) in FINISHED]
+                unreviewed += [g for g in batch if last and how_it_ended(g) == "unreviewed"]
     finally:  # a run that stops half way keeps what it has read
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
         part.write_text(json.dumps(kept), encoding="utf-8")
         part.replace(path)  # so a run that is stopped here never leaves half a file
-    return [pr for group in wanted for pr in group]
+    return [pr for group in finished + unreviewed for pr in group]
 
 
 def listed(verdict: dict) -> list[tuple[str, int]]:
@@ -344,7 +346,8 @@ def report(prs: list[dict], since: str, differ, last: int | None) -> str:
         f"  not counted: {len(result['open'])} open, {len(result['skipped'])} closed for another"
         f" reason, {len(result['unreviewed'])} merged with no review"
         if not last
-        else "  not counted: open changes, and those closed for another reason or not reviewed",
+        else f"  not counted: {len(result['unreviewed'])} merged with no review, and any that are"
+        " open or closed for another reason",
         f"  not in the rate, because a review could not be read: {len(result['unreadable'])}",
         f"  review rounds of merged changes: {rounds}"
         + (f" ({rounds / len(merged):.1f} each)" if merged else "")
