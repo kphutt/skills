@@ -38,6 +38,13 @@ def test_a_rule_has_cases_and_names_a_playbook_rule_that_names_it(rule):
     assert f"`{rule.stem}`" in entry
 
 
+def test_an_inline_flag_covers_its_own_pattern_only():
+    """Vale joins a rule's tokens into one pattern, so an open `(?i)` spreads to the later ones."""
+    for rule in RULES:
+        tokens = rule.read_text(encoding="utf-8").partition("\ntokens:\n")[2]
+        assert not re.search(r"\(\?[a-zA-Z]+\)", tokens.partition("\ntests:\n")[0]), rule.stem
+
+
 def test_the_playbook_names_no_check_that_does_not_exist():
     named = set(re.findall(r"Countable[^(]*\(((?:`\w+`(?:, | and )?)+)", PLAYBOOK))
     checks = {check for group in named for check in re.findall(r"\w+", group)} - {"and"}

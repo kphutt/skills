@@ -90,6 +90,8 @@ def test_every_rule_has_a_line_above():
         ("Run it from {}/x.", "/c/Users/" + "alice"),
         ("It lives in `{}`.", "/mnt/c/Users/" + "alice"),
         ("It lives in `{}`.", "/cygdrive/D/Users/" + "alice"),
+        ("It lives in `{}`.", "/mnt/c/users/" + "alice"),
+        ("It lives in `{}`.", "/home/" + "Alice"),
         ("See https://example.com{}.", None),
         ("See docs{}.", None),
         ("See https://example.com/c/Users/" + "alice.", None),

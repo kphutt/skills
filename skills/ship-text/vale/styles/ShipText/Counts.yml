@@ -208,3 +208,67 @@ tests:
     format: md
     input: "-\tItem.\n\n\t<!--\n\tone two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n\t-->"
     absent: "ShipText.Counts"
+  - name: e.g. does not end a sentence
+    format: md
+    input: "word word word word word word word word word word word word word, e.g. word word word word word word word word word word word word word word word word."
+    contains: "PROSE-29: a sentence of 30 words"
+  - name: vs. does not end a sentence
+    format: md
+    input: "word word word word word word word word word word word word word vs. word word word word word word word word word word word word word word word word."
+    contains: "PROSE-29: a sentence of 30 words"
+  - name: i.e. and cf. do not end a sentence
+    format: md
+    input: "Call `foo`, i.e. the first, cf. `bar`."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: a title does not end a sentence
+    format: md
+    input: "word word word word word word word word word word word word word Dr. word word word word word word word word word word word word word."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a word that ends like an abbreviation ends a sentence
+    format: md
+    input: "word word word word word word word word word word word word word canvs. word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: the paragraphs of a list item count together
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word. word word word word word word word word word word word word word word word word word word word word. \n\n  word word word word word word word word word word word word word word word word word word word word. word word word word word word word word word word word word word word word word word word word word. "
+    contains: "PROSE-29: a list item of 80 words"
+  - name: a second paragraph in a list item may hold two names
+    format: md
+    input: "- One.\n\n  Call `a` before `b` runs."
+    absent: "ShipText.Counts"
+  - name: a second paragraph in a numbered item belongs to it
+    format: md
+    input: "1. One.\n\n   Call `a` before `b` runs."
+    absent: "ShipText.Counts"
+  - name: a paragraph less indented than its item is not in it
+    format: md
+    input: "1. One.\n\n  Call `a` before `b` runs."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: a paragraph after a list is not in it
+    format: md
+    input: "- One.\n\nCall `a` before `b` runs."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: a paragraph after a nested item belongs to the outer one
+    format: md
+    input: "- Call `a` before `b` runs.\n  - Two.\n\n  Then `c` runs at the very end of it."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph after a quote in a list item belongs to it
+    format: md
+    input: "- One.\n\n  > A quote.\n\n  Call `a` before `b` runs."
+    absent: "ShipText.Counts"
+  - name: a heading ends a list item
+    format: md
+    input: "- One.\n\n# Two\n\n  Call `a` before `b` runs."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: a paragraph under a marker with a tab belongs to the item
+    format: md
+    input: "-\tOne.\n\n\tCall `a` before `b` runs."
+    absent: "ShipText.Counts"
+  - name: a sentence ends with its paragraph in a list item
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word\n\n  word word word word word word word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a code span does not cross paragraphs in a list item
+    format: md
+    input: "- A lone ` mark.\n\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word and ` again."
+    contains: "PROSE-29: a sentence of 29 words"

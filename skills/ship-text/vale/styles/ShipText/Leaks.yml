@@ -11,10 +11,12 @@ scope: raw
 nonword: true
 tokens:
   - '~/(?!\.)[\w.-]+/'
-  - '(?i)\b[a-z]:[\\/]Users[\\/]'
-  # On its own as on a Mac, or after a drive letter as Git Bash, WSL and Cygwin write it.
-  - '(?<![\w.])(?:(?:/mnt|/cygdrive)?/[A-Za-z])?/Users/[A-Za-z][\w.-]*'
-  - '(?<![\w.])/home/[a-z][\w.-]*'
+  - '(?i:\b[a-z]:[\\/]Users[\\/])'
+  # After a drive letter, as Git Bash, WSL and Cygwin write it, in any case.
+  - '(?<![\w.])(?i:(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z][\w.-]*)'
+  # On its own, as on a Mac. Capital U only, since `/users/<name>` is a common web route.
+  - '(?<![\w.])/Users/[A-Za-z][\w.-]*'
+  - '(?<![\w.])/home/[A-Za-z][\w.-]*'
 # The cases for home folders are in tests/test_lint.py, because the commit gate refuses the paths.
 tests:
   - name: a home path in code fires
@@ -32,4 +34,8 @@ tests:
   - name: rule IDs and repo paths stay quiet
     format: md
     input: "PROSE-22 applies to `scripts/lint.py`, see #334."
+    absent: "ShipText.Leaks"
+  - name: a web route in lowercase stays quiet
+    format: md
+    input: "Call `GET /users/octocat` for one account."
     absent: "ShipText.Leaks"
