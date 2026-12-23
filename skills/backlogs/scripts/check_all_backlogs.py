@@ -44,11 +44,12 @@ still counts. The script can't tell a PR from an issue, so a higher issue number
 a merged PR it names.
 
 The script prints how many commits it read and how many had a trailer. It also prints a note for
-each trailer that names neither an ID nor `none`, and for each ID that only an earlier `Closes:`
-line names. A note is not a finding, because a commit on the main branch can't be corrected, so the
-check could never pass again. If git can't run or fails, or the clone is
-shallow, that is a finding. Between a merge and the next sync a merged row is rightly still open, so
-run this in the backlog step, on a fresh main branch, not in CI.
+each trailer that names neither an ID nor `none`, for text beside an ID that only looks like one,
+such as `on-1` or `ON1`, and for each ID that only an earlier `Closes:` line names. A note is not a
+finding, because a commit on the main branch can't be corrected, so the check could never pass
+again. If git can't run or fails, or the clone is shallow, that is a finding. Between a merge and
+the next sync a merged row is rightly still open, so run this in the backlog step, on a fresh main
+branch, not in CI.
 
 A missing or misshapen registry is a finding, never a skip. A missing notes file, a missing
 `check_backlog.py`, a file that is not UTF-8 or a bad argument exits 2. The exit code is the
@@ -84,6 +85,7 @@ ROW_ID = re.compile(r"(?<![\w-])[A-Z]{2,3}-[0-9]+(?![\w-])")
 CLOSES = re.compile(r"^closes:(.*(?:\n[ \t]+\S.*)*)", re.MULTILINE | re.IGNORECASE)
 # A squash can also join the trailer to the end of the last paragraph.
 CLOSES_AT_END = re.compile(r"\bcloses:((?:[ ,]*[A-Z]{2,3}-[0-9]+)+)\s*\Z", re.IGNORECASE)
+NEAR_ID = re.compile(r"(?<![\w-])[A-Za-z]{2,3}-?[0-9]+(?![\w-])")  # `on-1`, `ON1`, `ON-1`
 ANCHOR = re.compile(r'^<a id="[^"]*"></a>')  # an open row's ID may carry one
 CLOSES_NONE = re.compile(r"\s*none\b", re.IGNORECASE)
 PR_REF = re.compile(r"(?<![\w./-])#([0-9]+)\b")  # not another repo's `tool#40` or a link's `/a#40`
@@ -247,6 +249,9 @@ def closed_but_open(
             unread.append(f"note: an earlier Closes: line of {by} was not read: {dropped}")
         if not ids and not CLOSES_NONE.match(found[-1]):
             unread.append(f"note: the Closes: line of {by} names no row ID: {found[-1].strip()!r}")
+        slips = [text for text in NEAR_ID.findall(found[-1]) if text not in ids]
+        if ids and slips:
+            unread.append(f"note: the Closes: line of {by} has text like a row ID: {slips}")
         for row_id in ids:
             path, named = rows.get(row_id, ("", {number}))
             if number not in named:
