@@ -335,6 +335,44 @@ def test_a_second_message_that_dies_is_counted_at_all_it_could_cost(monkeypatch,
     assert [t["dollars"] for t in turns] == [0.2, 0.4]
 
 
+@pytest.mark.parametrize("why", ["Claude Code did not start", "not a clean session: a hook ran"])
+def test_a_second_message_that_cannot_start_leaves_a_void_run(answers, monkeypatch, why):
+    came = [turn(), SystemExit(why)]
+
+    def ask(*_):
+        got = came.pop(0)
+        if isinstance(got, SystemExit):
+            raise got
+        return got
+
+    monkeypatch.setattr(run, "git", lambda *_: None)
+    monkeypatch.setattr(run, "check_context", lambda *_: None)
+    monkeypatch.setattr(run, "ask", ask)
+    monkeypatch.setattr(run, "RUNS_A_SIDE", 1)
+    traps = answers / "traps.json"
+    real = run.Path.read_text
+    monkeypatch.setattr(
+        run.Path,
+        "read_text",
+        lambda p, **k: json.dumps([TRAPS[1]]) if p.name == traps.name else real(p, **k),
+    )
+    with pytest.raises(SystemExit, match=f"^reads-it-all-again/without-1.md is void: {why}$"):
+        run.main()
+    [only] = json.loads(real(answers / "runs.json", encoding="utf-8"))
+    assert (only["dollars"], only["void"]) == (0.6, why)
+
+
+def test_a_first_message_that_cannot_start_records_nothing(monkeypatch, tmp_path):
+    def ask(*_):
+        raise SystemExit("Claude Code did not start")
+
+    monkeypatch.setattr(run, "git", lambda *_: None)
+    monkeypatch.setattr(run, "check_context", lambda *_: None)
+    monkeypatch.setattr(run, "ask", ask)
+    with pytest.raises(SystemExit, match="^Claude Code did not start$"):
+        run.one_run(TRAPS[1], "without", tmp_path)
+
+
 def test_check_shows_the_context_and_runs_nothing(monkeypatch, fake, answers, capsys):
     monkeypatch.setattr("sys.argv", ["run.py", "--check"])
     monkeypatch.setattr(run, "check_context", lambda folder, skills: f"holds {skills}")
@@ -450,6 +488,15 @@ def test_the_context_check_asks_claude_code_and_refuses_what_is_not_clean(monkey
         (
             [{**RESULT, "subtype": "error_max_budget_usd", "is_error": True}],
             ("error_max_budget_usd", None, 0.02, "hi"),
+        ),
+        (
+            [{**RESULT, "subtype": "error_during_execution", "is_error": True}],
+            (
+                "error_during_execution",
+                "Claude Code stopped before it answered (error_during_execution)",
+                0.02,
+                "hi",
+            ),
         ),
         ([], ("no answer", "Claude Code stopped before it answered", 0.4, "")),
     ],

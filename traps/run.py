@@ -152,6 +152,8 @@ def ask(folder, message, dollars, *extra):
         fault = "Claude Code stopped before it answered"
     elif result.get("subtype") == "success" and result.get("is_error"):
         fault = f"the service refused: {result.get('result')}"
+    elif result.get("subtype") not in ("success", "error_max_budget_usd"):
+        fault = f"Claude Code stopped before it answered ({result.get('subtype')})"
     return {
         "answer": result.get("result", ""),
         "ended": result.get("subtype"),
@@ -199,7 +201,14 @@ def one_run(trap, side, folder):
             shutil.copytree(ROOT / trap["then_change"], project, dirs_exist_ok=True)
             commit(project, "Change")
             extra = ["--resume", turns[-1]["session"]]
-        turn = ask(folder, message, MAX_DOLLARS_A_MESSAGE, *extra)
+        try:
+            turn = ask(folder, message, MAX_DOLLARS_A_MESSAGE, *extra)
+        except SystemExit as stopped:
+            if not turns:
+                raise
+            # Earlier messages cost money, so the run is recorded, at all this one could cost.
+            nothing = {"answer": "", "ended": "no answer", "tokens": {}, "calls": []}
+            turn = {**nothing, "fault": str(stopped), "dollars": MAX_DOLLARS_A_MESSAGE}
         if number and turn["ended"] != "no answer":  # a resumed session reports its cost so far
             turn["dollars"] -= sum(t["dollars"] for t in turns)
         turns.append({"message": message, **turn})
