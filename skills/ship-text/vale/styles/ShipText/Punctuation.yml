@@ -19,7 +19,9 @@ script: |
     near := text.re_find(`\S*\s*$`, scope[:begin], 1)[0][0].text + mark.text
     near += text.re_find(`^\s*\S*`, scope[end:], 1)[0][0].text
     near = text.replace(text.join(text.fields(near), " "), "%", "%%", -1)
-    said := "PROSE-22: '" + mark.text + "' is banned. Use a full stop, comma, colon or parentheses. Found in '" + near + "'."
+    // The dash is also named, since some consoles can't print it.
+    name := {"—": " (an em dash)", "–": " (an en dash)"}[mark.text] || ""
+    said := "PROSE-22: '" + mark.text + "'" + name + " is banned. Use a full stop, comma, colon or parentheses. Found in '" + near + "'."
     matches = append(matches, {begin: begin, end: end, message: said})
     list += "\x1e" + said
   }
@@ -34,11 +36,11 @@ tests:
   - name: em dash fires
     format: md
     input: "A fact — and a second."
-    contains: "ShipText.Punctuation"
+    contains: "PROSE-22: '—' (an em dash) is banned."
   - name: en dash fires
     format: md
     input: "Pages 1–4 changed."
-    contains: "ShipText.Punctuation"
+    contains: "PROSE-22: '–' (an en dash) is banned."
   - name: spaced double hyphen fires
     format: md
     input: "It runs -- then stops."

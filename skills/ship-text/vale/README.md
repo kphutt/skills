@@ -10,7 +10,12 @@ Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your 
 python scripts/lint.py path/to/draft.md
 ```
 
-Each finding gives the line, the playbook rule and what to change. The exit code is 0 when the text is clean, 1 when there are findings, and 2 when the text could not be checked. Run it with `--help` for the other ways to pass text.
+Each finding gives the line, the playbook rule and what to change. The exit code is 0 when the text is clean, 1 when there are findings, and 2 when the text could not be checked. Two options change what it reads:
+
+- `--commit-msg` reads each file as a commit message, and leaves out git's own notes and the diff that `git commit -v` adds.
+- `--stdin` reads the text from a pipe.
+
+A clean run does not mean the text is good. Most rules know a short list of phrases, so "I think this is fixed" and "much faster" both pass. The playbook covers the rest.
 
 The script leaves code blocks out, so quoted output is never flagged. It also stops with exit 2 on text that Vale would skip without saying so, such as a `<pre>` block or `$$` math that never ends.
 
