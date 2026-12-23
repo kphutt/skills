@@ -459,6 +459,15 @@ class ReadinessTest(unittest.TestCase):
                 self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
                 git(self.repo, "reset", "-q", "--soft", "HEAD~1")
 
+    def test_a_term_in_utf_16_is_found_after_an_odd_number_of_bytes(self) -> None:
+        term = "\u4e0a\u6d77"
+        self.words.write_text(f"{term}\n", encoding="utf-8")
+        for code in ("utf-16-le", "utf-16-be"):
+            with self.subTest(code):
+                self.save("x", f=b"x\n\0" + f"{term}\n".encode(code))
+                self.assertIn(f" at {self.short('HEAD')} f.md\n", self.found())
+                git(self.repo, "reset", "-q", "--soft", "HEAD~1")
+
     def test_a_term_in_utf_16_is_found_when_git_cuts_a_letter_in_two(self) -> None:
         # One byte of these letters is a line feed, and a later change can start in the middle.
         texts = ("\ufeffa\n%s\n", "\ufeff%s", "a\n%s\nb")
