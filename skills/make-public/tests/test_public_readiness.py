@@ -337,7 +337,7 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(" at a tag (name withheld) message\n", out)
 
     def test_a_tagger_address_is_found(self) -> None:
-        git(self.repo, "-c", "user.email=xan@example.com", "tag", "-a", "v1", "-m", "x")
+        git(self.repo, "-c", "user.email=Xan@example.com", "tag", "-a", "v1", "-m", "x")
         git(self.repo, "-c", f"user.email={NOREPLY}", "tag", "-a", "v2", "-m", "x")
         _, out = self.run_script()
         self.assertIn("  email: 'xan@example.com' at v1\n", out)
@@ -398,7 +398,7 @@ class ReadinessTest(unittest.TestCase):
         commits = [self.commit(f"{n}.md", "Zanzibar Widgets\n" * 2) for n in "abc"]
         out = self.found()
         places = [f"{c} {n}.md" for c, n in zip(commits, "abc", strict=True)]
-        self.assertRegex(out, r"\(\+2 more\)\n      also at [^,\n]+, [^,\n]+\n")
+        self.assertRegex(out, r"\(\+2 more\)\n      also at [^,X\n]+, [^,X\n]+\n")
         for place in places:
             self.assertEqual(out.count(place), 1, out)
 
