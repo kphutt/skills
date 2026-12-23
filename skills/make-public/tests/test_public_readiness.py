@@ -428,6 +428,16 @@ class ReadinessTest(unittest.TestCase):
                 self.assertIn(f"{merge} {name}", self.found())
                 git(self.repo, "branch", "-D", "side")
 
+    def test_a_term_typed_while_merging_utf_16_text_that_git_can_show_is_found(self) -> None:
+        # No byte is zero, so git shows the lines, and one byte of the term is a line feed.
+        self.words.write_text("\u4e0a\u6d77\n", encoding="utf-8")
+        for code in ("utf-16-le", "utf-16-be"):
+            with self.subTest(code):
+                texts = ("", "\u4e02", "\u4e03", "\u4e0a\u6d77")
+                merge = self.merge("a.md", *(f"\ufeff\u4e01\u3001{t}".encode(code) for t in texts))
+                self.assertIn(f" at {merge} a.md", self.found())
+                git(self.repo, "branch", "-D", "side")
+
     def test_a_merge_is_not_blamed_for_a_line_from_one_side(self) -> None:
         for name, side, main, result in (
             ("a.md", b"Zanzibar Widgets\n", b"main\n", b"Zanzibar Widgets\nmain\n"),
