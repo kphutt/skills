@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Check a git repository for content that must not go public.
 
-Scans every commit on every ref (all branches, tags and remote refs), including
-commit messages, for:
+Scans every commit on every ref in this clone (branches, tags and remote refs):
+its message, its author and committer names, its file names, and every line it
+adds to a file, lines typed while merging included. It also reads the names of
+those refs and the message of each annotated tag. It searches them for:
 
-  email   an author or committer address that is not a GitHub noreply address
+  email   an author, committer or tagger address that is not a GitHub noreply one
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
   id      a match for a tracker ID pattern you pass with --id-pattern
   word    a term from a word list you keep outside the repository (--words)
@@ -12,6 +14,8 @@ commit messages, for:
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
 comments and review bodies through the GitHub CLI (`gh`), because a visibility
 change publishes those too.
+
+The last lines say what the run read. Look at everything else yourself.
 
 The --words file has the format commit_gate.py reads: one term per line, `#`
 lines are comments, and a line that starts with `re:` is a case-sensitive
@@ -25,7 +29,8 @@ as `gitleaks git --log-opts="--all" .`. The summary says so every time.
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
 tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
-needs --words, and the PR and issue text review needs --github.
+needs --words, and the PR and issue text review needs --github. A shallow
+clone stops the run with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
@@ -65,17 +70,24 @@ NOT_REQUESTED = 3
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-        )
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True)
     except FileNotFoundError:
         return 127, ""
-    return p.returncode, p.stdout
+    # Not text=True, which turns a lone "\r" inside a line of the diff into a new line.
+    return p.returncode, p.stdout.decode("utf-8", "surrogateescape")
+
+
+def readings(text: str) -> list[str]:
+    """The texts to search: UTF-8, or that and cp1252 where a byte is not UTF-8."""
+    if not re.search("[\udc80-\udcff]", text):
+        return [text]
+    raw = text.encode("utf-8", "surrogateescape")
+    return [raw.decode("cp1252", "replace"), raw.decode("utf-8", "replace")]
 
 
 def split_lines(text: str) -> list[str]:
-    # Split on "\n" only. str.splitlines() also breaks on U+2028 and other marks.
-    return text.split("\n")
+    # Not str.splitlines(), which also breaks on U+2028 and other marks.
+    return re.split(r"\r\n?|\n", text)
 
 
 def stop(message: str) -> NoReturn:
@@ -130,75 +142,129 @@ class Patterns:
         self.words = load_words(Path(args.words), repo) if args.words else []
 
     def private(self, text: str) -> bool:
-        return any(hide.search(text) for _, _, hide in self.words)
+        return any(hide.search(r) for r in readings(text) for _, _, hide in self.words)
+
+    def label(self, name: str, kind: str) -> str:
+        """The name to print for a file or a tag."""
+        return f"a {kind} (name withheld)" if self.private(name) else readings(name)[0]
 
 
 def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
     for line in split_lines(text):
+        texts = readings(line)
         for number, find, _ in pats.words:
-            if find.search(line):
+            if any(find.search(x) for x in texts):
                 found.setdefault(("word", number), []).append((where, ""))
         for kind, pat in pats.shown:
-            m = pat.search(line)
+            m = next(filter(None, map(pat.search, texts)), None)
             if not m:
                 continue
             if pats.private(line):
                 found.setdefault((kind, WITHHELD), []).append((where, ""))
             else:
                 key = (kind, m.group(0).lower())
-                found.setdefault(key, []).append((where, line.strip()[:SNIPPET]))
+                found.setdefault(key, []).append((where, texts[0].strip()[:SNIPPET]))
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
     code, out = run(["git", "log", "--all", "--format=%h%x00%ae%x00%ce"], repo)
-    if code != 0:
+    tcode, tags = run(["git", "for-each-ref", "--format=%(refname:short)%00%(taggeremail)"], repo)
+    if code != 0 or tcode != 0:
         return 2, {}
     found: dict = {}
-    for line in split_lines(out):
-        if not line:
-            continue
-        h, ae, ce = line.split("\x00")
-        for e in {ae, ce}:
+    for line in split_lines(out + tags):
+        where, *emails = line.split("\x00")
+        for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
                 shown = WITHHELD if pats.private(e) else e.lower()
-                found.setdefault(("email", shown), []).append((h, ""))
+                found.setdefault(("email", shown), []).append((pats.label(where, "tag"), ""))
     return 0, found
 
 
-def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, dict]:
-    # One pass over every commit's message and patch, on every ref.
-    code, out = run(
-        ["git", "log", "--all", "-p", "--no-color", "--no-ext-diff", "--format=%x00%h%n%B"],
-        repo,
-    )
-    if code != 0:
+# Fixed here, because a user's own git settings can change what a diff looks like.
+LOG = ["git", "-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "--all"]
+LOG += ["--no-color", "--no-show-signature"]
+# -c shows a merge's lines that differ from every parent; plain `git log` shows none.
+DIFF = ["-c", "--no-relative"]
+PATCH = ["-p", "-U0", "--text", "--no-ext-diff", "--no-textconv", "--submodule=short"]
+PATCH += ["--src-prefix=a/", "--dst-prefix=b/"]
+
+
+def check_history(
+    repo: Path, pats: Patterns, exclude: list[str], read: list[str]
+) -> tuple[int, dict]:
+    runs = [
+        run([*LOG, "-z", "--format=%h%n%an%n%cn%n%B"], repo),
+        run([*LOG, *DIFF, "-z", "--name-only", "--format=%x01%h"], repo),
+        run([*LOG, *DIFF, *PATCH, "--format=commit %h"], repo),
+        run(
+            ["git", "for-each-ref", "--format=%(objecttype)%00%(refname:short)%00%(contents)%01"],
+            repo,
+        ),
+    ]
+    if any(code for code, _ in runs):
         return 2, {}
-    if not out:
-        return 0, {}  # no commits yet; otherwise the first line starts a commit
+    messages, names, patch, refs = (out for _, out in runs)
     found: dict = {}
-    for line in split_lines(out):
-        if line.startswith("\0"):  # git allows no NUL in a message
-            commit, path, label = line[1:], "message", "message"
-            continue
-        if line.startswith("+++ b/"):
-            path = line[6:]
-            label = "a file (name withheld)" if pats.private(path) else path
-            continue
-        if line.startswith(("---", "+++", "diff --git", "index ", "@@ ")):
-            continue
-        if path != "message" and not line.startswith("+"):
-            continue  # only added lines; removed ones were added by an earlier commit
-        if path != "message" and any(fnmatch.fnmatch(path, g) for g in exclude):
-            continue
-        added = line if path == "message" else line[1:]
-        scan_text(added, f"{commit} {label}", pats, found)
+
+    commits = [m for m in messages.split("\x00") if m]
+    for text in commits:
+        commit, _, rest = text.partition("\n")
+        scan_text(rest, f"{commit} message", pats, found)
+
+    for name in names.split("\x00"):
+        name = name.removeprefix("\n")
+        if name.startswith("\x01"):
+            commit = name[1:]
+        else:
+            scan_text(name, f"{commit} a file name" if name else "", pats, found)
+
+    scan_patch(patch, pats, exclude, found)
+
+    tags = 0
+    ref_list = [r.removeprefix("\n") for r in refs.split("\x01")][:-1]
+    for ref in ref_list:
+        kind, name, message = ref.split("\x00")
+        scan_text(name, "a branch or tag name", pats, found)
+        if kind == "tag":
+            tags += 1
+            scan_text(message, f"{pats.label(name, 'tag')} message", pats, found)
+    read += [
+        f"{len(commits)} commits: messages, names and addresses of authors and committers, "
+        "file names, and added lines (also those typed while merging)",
+        f"{len(ref_list)} branch and tag names, and {tags} tag messages with their addresses",
+    ]
     return 0, found
 
 
-def check_github(slug: str, pats: Patterns) -> tuple[int, dict]:
+def scan_patch(patch: str, pats: Patterns, exclude: list[str], found: dict) -> None:
+    in_hunk = skip = False
+    commit = label = ""
+    mark = 1  # how many "+" an added line starts with: one for each parent
+    for line in patch.split("\n"):
+        # Inside a hunk each line starts with "+", "-", " " or "\\", so none looks like these.
+        if line.startswith("commit "):
+            commit = line.removeprefix("commit ")
+        elif line.startswith("diff --"):
+            in_hunk = False
+        elif line.startswith("@@"):
+            in_hunk, mark = True, len(line) - len(line.lstrip("@")) - 1
+        elif line.startswith("+++ ") and not in_hunk:
+            # Git adds a tab after a name with a space, and quotes a name with odd characters.
+            path = line[4:].rstrip("\t").strip('"').removeprefix("b/")
+            label = pats.label(path, "file")
+            skip = any(fnmatch.fnmatch(path, g) for g in exclude)
+        elif in_hunk and not skip and line.startswith("+" * mark):
+            # Only added lines: removed ones were added by an earlier commit. Without its
+            # NULs, UTF-16 text reads as plain text.
+            scan_text(line[mark:].replace("\x00", ""), f"{commit} {label}", pats, found)
+
+
+def check_github(slug: str, pats: Patterns, read: list[str]) -> tuple[int, dict]:
     if not shutil.which("gh"):
         return 2, {}
     found: dict = {}
+    counts = []
     for kind, fields in (
         ("pr", "number,title,body,comments,reviews"),
         ("issue", "number,title,body,comments"),
@@ -208,12 +274,18 @@ def check_github(slug: str, pats: Patterns) -> tuple[int, dict]:
         )
         if code != 0:
             return 2, {}
-        for item in json.loads(out or "[]"):
+        items = json.loads(out or "[]")
+        counts.append(len(items))
+        for item in items:
             where = f"{kind} #{item['number']}"
             scan_text(item.get("title") or "", where, pats, found)
             scan_text(item.get("body") or "", where, pats, found)
             for c in (item.get("comments") or []) + (item.get("reviews") or []):
                 scan_text(c.get("body") or "", where + " comment", pats, found)
+    read.append(
+        f"{counts[0]} pull requests and {counts[1]} issues: titles, bodies, conversation "
+        "comments and review summaries"
+    )
     return 0, found
 
 
@@ -230,7 +302,8 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
     print(f"[{name}] {len(found)} finding(s)")
     for (kind, match), hits in sorted(found.items()):
         where, text = hits[0]
-        more = f" (+{len(hits) - 1} more)" if len(hits) > 1 else ""
+        others = [w for w in dict.fromkeys(w for w, _ in hits) if w != where]
+        more = f" (+{len(others)} more)" if others else ""
         if kind == "word":
             shown = f"the term on line {match} of the --words file"
         else:
@@ -238,6 +311,8 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
         print(f"  {kind}: {shown} at {where}{more}")
         if text:
             print(f"      {text}")
+        if others:
+            print(f"      also at {', '.join(others)}")
 
 
 def main() -> int:
@@ -270,7 +345,7 @@ def main() -> int:
         action="append",
         default=[],
         metavar="GLOB",
-        help="skip files matching GLOB, such as vendored test data; repeat for several",
+        help="skip the contents of files matching GLOB, such as test data; repeat for several",
     )
     ap.add_argument(
         "--github", metavar="OWNER/REPO", help="also scan PR and issue text on GitHub (needs gh)"
@@ -280,6 +355,9 @@ def main() -> int:
     repo = Path(args.repo)
     if run(["git", "rev-parse", "--git-dir"], repo)[0] != 0:
         print(f"not a git repository: {repo}", file=sys.stderr)
+        return 2
+    if run(["git", "rev-parse", "--is-shallow-repository"], repo)[1].strip() == "true":
+        print("this clone is shallow. Run git fetch --unshallow, then scan again", file=sys.stderr)
         return 2
     pats = Patterns(args, repo)
 
@@ -293,7 +371,8 @@ def main() -> int:
             None,
         )
     ]
-    hcode, hfound = check_history(repo, pats, args.exclude_path)
+    read: list[str] = []
+    hcode, hfound = check_history(repo, pats, args.exclude_path, read)
     for name, kind, needs in COMPONENTS:
         if needs and not given[needs]:
             # Nothing to search for, so a clean result would be a false pass.
@@ -301,15 +380,20 @@ def main() -> int:
             continue
         results.append((name, hcode, {k: v for k, v in hfound.items() if k[0] == kind}, None))
     if args.github:
-        results.append(("PR and issue text review", *check_github(args.github, pats), None))
+        results.append(("PR and issue text review", *check_github(args.github, pats, read), None))
     else:
         results.append(("PR and issue text review", NOT_REQUESTED, {}, "--github OWNER/REPO"))
 
     for name, code, found, needs in results:
         report(name, code, found, needs)
     print("[secrets] NOT CHECKED by this script: run a full-history secret scanner")
+    for what in read:
+        print(f"read {what}")
+    if args.exclude_path:
+        print("read only the names of files matching --exclude-path")
+    print("Nothing else was read. Look at the rest yourself.")
 
-    if any(code in (2, NOT_REQUESTED) for _, code, _, _ in results):
+    if any(code for _, code, _, _ in results):
         return 2
     return 1 if any(found for _, _, found, _ in results) else 0
 

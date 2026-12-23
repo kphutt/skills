@@ -138,10 +138,11 @@ class ReadinessTest(unittest.TestCase):
         self.assertNotIn("zanzibar", out.lower())
         self.assertNotRegex(out, r"QX\d")
         self.assertIn(f"  word: the term on line 2 of the --words file at {second} message (+3 more)\n"
-                      "  word: the term on line 3 of the --words file at ", out)
+                      "      also at ", out)
+        self.assertIn("  word: the term on line 3 of the --words file at ", out)
         self.assertIn("  word: the term on line 2 of the --words file at pr #7 (+1 more)\n", out)
         withheld = "a match (withheld, because a private term is beside it)"
-        self.assertIn(f"  id: {withheld} at {second} more.md (+1 more)\n[", out)
+        self.assertIn(f"  id: {withheld} at {second} more.md (+1 more)\n      also at ", out)
         self.assertIn(f"  email: {withheld} at ", out)
         self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
 
@@ -228,6 +229,144 @@ class ReadinessTest(unittest.TestCase):
                 pr.main()
         self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
                       "regex --id-pattern", " ".join(out.getvalue().split()))
+
+    def found(self, *args: str) -> str:
+        """The output of a run that must find the term."""
+        code, out = self.run_script("--words", str(self.words), *args)
+        self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
+        self.assertNotIn("zanzibar", out.lower())
+        self.assertEqual(code, 2)  # the checks that were not requested
+        return out
+
+    def test_a_term_in_a_tag_message_is_found(self) -> None:
+        git(self.repo, "tag", "-a", "v1", "-m", "First line\n\nfor Zanzibar Widgets")
+        self.assertIn(" at v1 message\n", self.found())
+
+    def test_a_private_tag_name_is_found_and_withheld(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        git(self.repo, "tag", "-a", "zanzibar", "-m", f"see {HOME}someone/x")
+        out = self.found()
+        self.assertIn(" at a branch or tag name\n", out)
+        self.assertIn(" at a tag (name withheld) message\n", out)
+
+    def test_a_tagger_address_is_found(self) -> None:
+        git(self.repo, "-c", "user.email=someone@example.com", "tag", "-a", "v1", "-m", "x")
+        _, out = self.run_script()
+        self.assertIn("  email: 'someone@example.com' at v1\n", out)
+
+    def test_a_term_in_a_file_name_is_found(self) -> None:
+        # An empty file has no lines in the diff, so only its name can give it away.
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        commit = self.commit("Zanzibar notes.md", "")
+        self.assertIn(f" at {commit} a file name\n", self.found("--exclude-path", "*"))
+
+    def test_an_author_name_is_searched(self) -> None:
+        git(self.repo, "config", "user.name", "Zanzibar Widgets")
+        self.assertIn(f" at {self.commit('a.md', 'x')} message\n", self.found())
+
+    def test_a_term_typed_while_merging_is_found_once(self) -> None:
+        git(self.repo, "checkout", "-q", "-b", "side")
+        side = self.commit("notes.md", "side\n" + f"{HOME}someone/x\n")
+        git(self.repo, "checkout", "-q", "-")
+        self.commit("notes.md", "main\n")
+        subprocess.run(["git", "merge", "side"], cwd=self.repo, capture_output=True)
+        text = f"Zanzibar Widgets\n{HOME}someone/x\n"
+        merge = self.commit("notes.md", text, "Merge side")
+        out = self.found()
+        self.assertIn(f" at {merge} notes.md\n", out)
+        # The line the side branch added belongs to its own commit only.
+        self.assertIn(f"  path: '{HOME}someone/' at {side} notes.md\n", out)
+
+    def test_every_commit_with_a_finding_is_named(self) -> None:
+        # The first line is in the diff twice for one commit, which counts as one place.
+        commits = [self.commit(f"{n}.md", "Zanzibar Widgets\n" * 2) for n in "abc"]
+        out = self.found()
+        places = [f"{c} {n}.md" for c, n in zip(commits, "abc", strict=True)]
+        self.assertIn("(+2 more)\n      also at ", out)
+        for place in places:
+            self.assertEqual(out.count(place), 1, out)
+
+    def test_a_message_line_that_looks_like_a_diff_is_searched(self) -> None:
+        for start in ("--- ", "+++ b/", "@@ ", "diff --git ", "index ", "commit "):
+            with self.subTest(start):
+                commit = self.commit("notes.md", start, f"x\n\n{start}Zanzibar Widgets")
+                self.assertIn(f"{commit} message", self.found())
+
+    def test_added_lines_that_look_like_a_diff_are_searched(self) -> None:
+        text = "++ b/other.md\n@@ x\nZanzibar Widgets\n"
+        commit = self.commit("notes.md", text)
+        self.assertIn(f" at {commit} notes.md\n", self.found())
+
+    def test_text_git_would_not_show_plainly_is_searched(self) -> None:
+        term = "Zanzibar Widgets"
+        self.words.write_text(f"{term}\nCaf\u00e9 Zanzibar\n", encoding="utf-8")
+        (self.repo / ".gitattributes").write_text("*.bin -diff\n", encoding="utf-8")
+        for name, data in (
+            ("a.bin", term.encode()),
+            ("b.md", b"\0\1" + term.encode()),
+            ("c.md", term.encode("utf-16")),
+            ("d.md", b"x\r" + term.encode() + b"\ry"),
+            ("e.md", "Caf\u00e9 Zanzibar".encode("cp1252")),
+            ("f g.md", term.encode()),
+            ("caf\u00e9.md", term.encode()),
+        ):
+            with self.subTest(name):
+                (self.repo / name).write_bytes(data)
+                commit = self.commit("notes.md", name)
+                _, out = self.run_script("--words", str(self.words))
+                self.assertIn(f"{commit} {name}", out)
+
+    def test_the_users_own_git_settings_do_not_hide_a_term(self) -> None:
+        commit = self.commit("notes.md", "Zanzibar Widgets\n")
+        for setting in ("diff.noprefix=true", "diff.mnemonicPrefix=true", "color.ui=always",
+                        "log.showSignature=true", "diff.external=true"):
+            with self.subTest(setting):
+                key, value = setting.split("=")
+                git(self.repo, "config", key, value)
+                self.assertIn(f" at {commit} notes.md\n", self.found())
+                git(self.repo, "config", "--unset", key)
+
+    def test_the_first_commit_is_read_whatever_the_settings(self) -> None:
+        git(self.repo, "config", "log.showRoot", "false")
+        self.commit("notes.md", "Zanzibar Widgets\n")
+        git(self.repo, "checkout", "-q", "--orphan", "new")
+        root = self.commit("notes.md", "Zanzibar Widgets\n")
+        self.assertIn(f"{root} notes.md", self.found())
+
+    def test_excluded_files_are_skipped(self) -> None:
+        self.commit("skip me.md", "Zanzibar Widgets\n")
+        _, out = self.run_script("--words", str(self.words), "--exclude-path", "skip me.md")
+        self.assertIn("] clean", self.line(out, "personal data and employer-name scrub"))
+        self.assertIn("\nread only the names of files matching --exclude-path\n", out)
+
+    def test_the_output_ends_with_what_was_read(self) -> None:
+        git(self.repo, "tag", "-a", "v1", "-m", "x")
+        self.commit("a.md", "x")
+        answers = iter(['[{"number": 1}, {"number": 2}]', '[{"number": 3}]'])
+        real = pr.run
+        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
+            pr, "run",
+            side_effect=lambda c, cwd=None: (0, next(answers)) if c[0] == "gh" else real(c, cwd),
+        ):
+            _, out = self.run_script("--github", "owner/repo")
+        self.assertTrue(out.endswith(
+            "\nread 2 commits: messages, names and addresses of authors and committers, file "
+            "names, and added lines (also those typed while merging)\n"
+            "read 2 branch and tag names, and 1 tag messages with their addresses\n"
+            "read 2 pull requests and 1 issues: titles, bodies, conversation comments and review "
+            "summaries\n"
+            "Nothing else was read. Look at the rest yourself.\n"), out)
+
+    def test_a_shallow_clone_stops_the_run(self) -> None:
+        self.commit("a.md", "x")
+        shallow = Path(self.tmp.name) / "shallow"
+        url = self.repo.as_uri()
+        git(self.repo, "clone", "-q", "--depth", "1", url, str(shallow))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, out = self.run_script("--repo", str(shallow))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("this clone is shallow", err.getvalue())
 
     def test_a_repository_with_no_commits_is_clean(self) -> None:
         empty = Path(self.tmp.name) / "empty"
