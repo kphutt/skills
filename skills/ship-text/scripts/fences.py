@@ -149,9 +149,9 @@ class Reader:
     fence never closed.
 
     After each prose line, `block` says what holds it: "html" for a raw HTML block, "indented"
-    for indented code, "blank" for a blank line in neither, and "text" for the rest. `too_deep`
-    turns True at the first line whose containers nest MAX_DEPTH deep, since a fence past that
-    depth is not seen.
+    for indented code, "blank" for a blank line in neither, and "text" for the rest. `goes_on` says
+    the line goes on with the paragraph of the line before. `too_deep` turns True at the first line
+    whose containers nest MAX_DEPTH deep, since a fence past that depth is not seen.
     """
 
     def __init__(self) -> None:
@@ -162,6 +162,7 @@ class Reader:
         self._html_depth = 0
         self._para = False  # a paragraph is open in the innermost container
         self.block = "text"
+        self.goes_on = False
         self.too_deep = False
 
     @property
@@ -188,7 +189,7 @@ class Reader:
         )
 
     def feed(self, line: str) -> tuple[str, str]:
-        self.block = "text"
+        self.block, self.goes_on = "text", False
         s, col, matched = line, 0, 0
         for box in self._containers:
             if box[0] == "quote":
@@ -227,6 +228,7 @@ class Reader:
 
         if matched < len(self._containers):
             if self._para and not _blank(s) and not self._starts_block(s, col):
+                self.goes_on = True
                 return "prose", ""  # a paragraph continuation line keeps every container open
             del self._containers[matched:]
             self._para = False
@@ -266,7 +268,7 @@ class Reader:
         s = _expand(s, col)
         ind = _indent(s)
         if ind > 3:
-            self.block = "text" if self._para else "indented"
+            self.block, self.goes_on = "text" if self._para else "indented", self._para
             return "prose", ""
         t = s[ind:]
         end = _html_end(t, self._para)
@@ -282,5 +284,5 @@ class Reader:
         if _ATX.match(t) or _THEMATIC.match(t) or (self._para and _SETEXT.match(t)):
             self._para = False
         else:
-            self._para = True
+            self.goes_on, self._para = self._para, True
         return "prose", ""

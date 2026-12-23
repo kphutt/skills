@@ -220,6 +220,17 @@ def blocks(text):
     return said
 
 
+def test_goes_on_says_a_line_continues_the_paragraph_before_it():
+    reader = fences.Reader()
+    assert not reader.goes_on
+    said = []
+    for line in ["a", "b", "    c", "- d", "e", "", "f", "# g", "h", "<p>", "i", "", "    j"]:
+        reader.feed(line)
+        if reader.goes_on:
+            said.append(line.strip())
+    assert said == ["b", "c", "e"]
+
+
 def test_block_says_what_holds_a_prose_line():
     assert fences.Reader().block == "text"
     assert blocks("a\n    b\n\n    c\n\nd") == [

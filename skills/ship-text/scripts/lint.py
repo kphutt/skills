@@ -8,6 +8,8 @@
 The rules are in `vale/`, and `references/playbook.md` explains them. This file only picks the
 lines Vale reads. Vale gets the whole text with every other line emptied of its words, so line
 numbers hold and a line that was not picked can't be flagged. Fenced code is never picked.
+A mark that only looks like the start of a comment, code or a heading is sent as a look-alike, so no
+rule has to tell them apart.
 
 Vale skips some text on its own, and reports nothing for it. Where that text is prose a reader
 would see, this file refuses the input: a Vale control comment, a tag such as `<pre>` or `<style>`,
@@ -33,7 +35,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import html
-import itertools
 import json
 import os
 import re
@@ -63,6 +64,10 @@ PLACEHOLDER = chr(0xA0)
 # Vale skips what stands between two dollar signs, so prose such as `"$HOME" and "$PATH"` would be
 # lost. It gets this look-alike instead, and never sees a real one.
 DOLLAR = chr(0xFF04)
+# A `<!--` that opens no comment gets this for its `<`, so that `Counts` can take every other one
+# for a comment. So does any other mark that `Counts` would misread where it stands: see
+# `mark_look_alikes`.
+LOOK_ALIKE = {ord(c): chr(ord(c) + 0xFEE0) for c in "<>#|`"}
 # The end of `$$` math: nothing may follow it but a label such as `{#eq-one}`.
 _MATH_END = re.compile(r"\$\$[ \t]*(?:\{#[\w:.-]+\}[ \t]*)?")
 # Vale takes this for a fence's info string wherever it stands, and drops findings after it.
@@ -86,9 +91,10 @@ _CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
 # The parts of Markdown text that decide whether a tag is a tag, first match first: an escaped
 # character, a code span, a comment, a tag. A raw HTML block has only the last two, and there a tag
 # with no end still counts as one. A comment with no end is matched by its opening mark.
-_TAG = r"<!--(?:.*?-->)?|<(?=[A-Za-z/!?])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"
+_TAG = r"<!--(?:-?>|.*?-->)?|<(?=[A-Za-z/!?])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"
 _IN_HTML = re.compile(_TAG + "?", re.DOTALL)
 _IN_TEXT = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|" + _TAG, re.DOTALL)
+_NOTHING = re.compile("(?!)")
 # The tags and classes whose text Vale 3.26.0 skips, beyond `<code>` and its like. The closing
 # tag is let through, since the opening one is refused.
 _SKIPPED = re.compile(
@@ -216,13 +222,42 @@ def _hides(text: str, raw_html: bool) -> re.Match | None:
     return None
 
 
-def refuse_hidden(lines: list[str], blocks: list[str], name: str) -> None:
+def mark_look_alikes(lines: list[str], groups: list[tuple[str, list[int]]]) -> list[str]:
+    """`lines` with a look-alike for each mark that `Counts` would take for more than it is.
+
+    That is a `<!--` that opens no comment, a backtick that is no part of a code span, and a mark
+    that starts a line of raw HTML or the middle of a paragraph, where it makes no quote, heading
+    or table. `groups` is as in `refuse_hidden`.
+    """
+
+    def swap(marks: str, text: str) -> str:
+        return re.sub(marks, lambda m: m[0].translate(LOOK_ALIKE), text)
+
+    out = list(lines)
+    for block, numbers in groups:
+        text = "\n".join(lines[n] for n in numbers)
+        parts, end = [], 0
+        for found in {"html": _IN_HTML, "text": _IN_TEXT}.get(block, _NOTHING).finditer(text):
+            if found[0].startswith(("<!--", "`")):
+                inside = found[0] if found[0][0] == "<" else swap("<(?=!--)", found[0])
+                parts += [swap("`|<(?=!--)", text[end : found.start()]), inside]
+                end = found.end()
+        text = "".join(parts) + swap("`|<(?=!--)", text[end:])
+        if ">" not in _STRUCTURE.match(text).group():
+            text = swap(r"(?<=\n)[ \t]*" + ("[>#|]" if block == "html" else "[>#]"), text)
+        for n, line in zip(numbers, text.split("\n"), strict=True):
+            out[n] = line
+    return out
+
+
+def refuse_hidden(lines: list[str], groups: list[tuple[str, list[int]]], name: str) -> None:
     """CannotCheck when something in `lines`, as Vale gets them, would make it skip prose.
 
-    `blocks` says what holds each line, as `Reader.block` does. A block is looked at whole, since a
-    tag or code span can wrap. Plain text is also looked at line by line, so a stray backtick in one
-    list item can't pair with one in the next and pass a tag off as code. The price is that a code
-    span which wraps next to a tag's name is refused too.
+    `groups` has each paragraph, raw HTML block or other line: what holds it, as `Reader.block`
+    says it, and the indexes of its lines. A group is looked at whole, since a tag or code span can
+    wrap. Plain text is also looked at line by line, so a stray backtick in one line can't pair with
+    one in the next and pass a tag off as code. The price is that a code span which wraps next to a
+    tag's name is refused too.
     """
 
     def refuse(n: int, found: str) -> None:
@@ -237,10 +272,9 @@ def refuse_hidden(lines: list[str], blocks: list[str], name: str) -> None:
     if control := _CONTROL.search(plain):
         n = plain.count("\n", 0, control.start()) + 1
         refuse(n, plain[control.start() :].split(">")[0] + ">")
-    for block, group in itertools.groupby(range(len(blocks)), key=blocks.__getitem__):
+    for block, numbers in groups:
         if block not in ("html", "text"):
             continue
-        numbers = list(group)
         pieces = [(numbers[0], "\n".join(lines[n] for n in numbers))]
         if block == "text":
             pieces += [(n, lines[n]) for n in numbers]
@@ -296,6 +330,7 @@ def run_vale(lines: list[str], keep: set[int]) -> list[Alert]:
         timeout=VALE_TIMEOUT,
     )
     stdout = proc.stdout.decode("utf-8", errors="replace").replace(DOLLAR, "$")
+    stdout = stdout.translate({ord(v): chr(k) for k, v in LOOK_ALIKE.items()})
     if proc.returncode not in (0, 1):
         said = proc.stderr.decode("utf-8", errors="replace").strip() or stdout.strip()
         raise CannotCheck(f"Vale exited {proc.returncode}: {said[:400]}")
@@ -314,7 +349,7 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
     if picked is None:
         picked = set(range(1, len(lines) + 1))
     reader = Reader()
-    prose, blocks = set(), []
+    prose, blocks, groups = set(), [], []
     for n, line in enumerate(lines, 1):
         if "\r" in line:
             raise CannotCheck(f"{name}:{n}: a carriage return inside a line, which ends it in Vale")
@@ -324,6 +359,10 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
         if reader.too_deep:
             raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
         blocks.append(reader.block if kind == "prose" else kind)
+        if reader.goes_on or blocks[-2:] == ["html", "html"]:
+            groups[-1][1].append(n - 1)
+        else:
+            groups.append((blocks[-1], [n - 1]))
     math, broken = display_math(lines, blocks)
     if found := picked & broken.keys():
         raise CannotCheck(
@@ -346,10 +385,11 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
             raise CannotCheck(
                 f"{name}:{n}: reads as code without the lines around it. Check the whole file"
             )
-    refuse_hidden(sent, blocks, name)
+    refuse_hidden(sent, groups, name)
     # Vale still gets indented code, for the rules that read code. The rest of them skip it.
     read = sum(blocks[n - 1] != "indented" for n in keep)
-    return Result(run_vale(lines, keep), read, len(picked) - read, reader.open)
+    alerts = run_vale(mark_look_alikes(sent, groups), keep)
+    return Result(alerts, read, len(picked) - read, reader.open)
 
 
 def _decode(data: bytes, name: str) -> str:

@@ -4,8 +4,8 @@
 # scripts. Vale's own `list` scope silently drops any item that holds inline code or bold, and
 # its `sentence` scope counts headings and table cells, which the playbook leaves out, so the
 # script reads raw text. Fenced code is NOT handled in the script: callers blank it first
-# (`scripts/lint.py`), so one function decides what code is. Each alert carries its own
-# PROSE ID and count in its message.
+# (`scripts/lint.py`), so one function decides what code is. It also decides what is a comment, and
+# tests/test_lint.py holds the cases for that. Each alert carries its own PROSE ID and count.
 extends: script
 message: "PROSE-29 or PROSE-31"
 level: error
@@ -160,10 +160,6 @@ tests:
     format: md
     input: "<!-- a\n\nb --> one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
     contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in indented code opens no comment
-    format: md
-    input: "Intro.\n\n\t<!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
   - name: a comment inside a list item stays quiet
     format: md
     input: "- Item.\n\n    <!--\n    one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n    -->"
@@ -200,38 +196,6 @@ tests:
     format: md
     input: "<img src='a.png'\nalt='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven'>"
     absent: "ShipText.Counts"
-  - name: a comment mark in code under a list item opens no comment
-    format: md
-    input: "- Item.\n\n        <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n\n# Two\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code under a numbered item opens no comment
-    format: md
-    input: "1. Run it:\n\n       <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code under a nested item opens no comment
-    format: md
-    input: "- One.\n  - Two.\n\n        <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code under an outer item opens no comment
-    format: md
-    input: "- One.\n  - Two.\n\n  Text.\n\n      <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code under a marker with a tab opens no comment
-    format: md
-    input: "-\tItem.\n\n\t\t<!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code after a list opens no comment
-    format: md
-    input: "- Item.\n\nText.\n\n    <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code after a wrapped item opens no comment
-    format: md
-    input: "- Item\nwraps.\n\n      <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
-  - name: a comment mark in code after an empty item opens no comment
-    format: md
-    input: "-\n\n    <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
-    contains: "PROSE-29: a sentence of 27 words"
   - name: a comment in a nested item stays quiet
     format: md
     input: "- One.\n  - Two.\n\n       <!--\n    one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n    -->"

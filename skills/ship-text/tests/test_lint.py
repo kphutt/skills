@@ -543,6 +543,90 @@ def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, sai
     )
 
 
+LONG = " ".join(f"word{n}" for n in range(27)) + "."
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Intro.\n\n\t<!-- start",
+        "- Item.\n\n        <!-- start",
+        "1. Run it:\n\n       <!-- start",
+        "- One.\n  - Two.\n\n        <!-- start",
+        "- One.\n  - Two.\n\n  Text.\n\n      <!-- start",
+        "-\tItem.\n\n\t\t<!-- start",
+        "- Item.\n\nText.\n\n    <!-- start",
+        "- Item\nwraps.\n\n      <!-- start",
+        "-\n\n    <!-- start",
+        "- Item.\n</details>\n\n    <!-- start",
+        "- Text\n  -\nmore\n\n    <!-- start",
+        "Use `<!--` here.",
+        r"Use \<!-- here.",
+        "<img alt='<!--'>",
+        "A ` b\n<!-- c -->\nd `",
+        "- a `\n- b `",
+        "    a `",
+        "<div>\na `\n</div>",
+    ],
+)
+@pytest.mark.parametrize("end", ["", "\n\n-->"])
+def test_no_mark_hides_the_sentences_after_it_from_counts(text, end):
+    found = lint.lint_text(f"{text}\n\n{LONG}\n\n# Two\n\n{LONG}{end}\n").alerts
+    first = text.count("\n") + 3
+    assert [a.line for a in found if a.check == "ShipText.Counts"] == [first, first + 4]
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"A ` b\n<div>\n{LONG} `",
+        f"</p>\n# {LONG}",
+        f"</p>\n| {LONG}",
+        f"A\n     > {LONG}",
+        f"A\n#{LONG}",
+        f"A <!--> {LONG} <!-- b -->",
+    ],
+)
+def test_counts_reads_text_after_a_mark_that_is_only_a_mark(text):
+    assert "Counts" in {check for _, check in checks(lint.lint_text(text + "\n"))}
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize("text", [f"A\n<!-- `\n{LONG}\n-->", f"- A <!-- {LONG} -->", f"> {LONG}"])
+def test_counts_reads_no_comment_or_quote(text):
+    assert lint.lint_text(text + "\n").alerts == []
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("a <!-- ` <!-- --> b", "a <!-- ` <!-- --> b"),
+        ("a `<!-- b` ` c", "a `＜!-- b` ｀ c"),
+        ("a ` b\n\nc ` d", "a ｀ b\n\nc ｀ d"),
+        ("a `b\nc` d `", "a `b\nc` d ｀"),
+        ("a\n    # b\n    > c\n    | d", "a\n    ＃ b\n    ＞ c\n    | d"),
+        ("    # ` <!-- a", "    # ｀ ＜!-- a"),
+        ("<p>\n# `a`\n| > b\n<!-- ` -->", "<p>\n＃ ｀a｀\n｜ > b\n<!-- ` -->"),
+        ("> <p>\n> `a", "> <p>\n> ｀a"),
+        ("<b title='`<!--'>", "<b title='｀＜!--'>"),
+        ("# a\n# b\n> c", "# a\n# b\n> c"),
+    ],
+)
+def test_marks_that_do_nothing_get_a_look_alike(monkeypatch, text, want):
+    sent = []
+    monkeypatch.setattr(lint, "run_vale", lambda lines, keep: sent.extend(lines) or [])
+    lint.lint_text(text + "\n")
+    assert "\n".join(sent) == want
+
+
+def test_a_message_shows_the_real_mark_for_a_look_alike(monkeypatch):
+    found = {"Line": 1, "Check": "ShipText.X", "Message": "＜＞＃｜｀＄"}
+    fake_vale(monkeypatch, out=json.dumps({"a": [found]}, ensure_ascii=False))
+    assert [a.message for a in lint.lint_text("a\n").alerts] == ["<>#|`$"]
+
+
 # Vale skips what it takes for math, and shows nothing for it.
 MATH = [
     "$$ x! $$",
