@@ -192,7 +192,7 @@ def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict
 def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, dict]:
     # One pass over every commit's message and patch, on every ref. git allows no NUL in a
     # message, so the two NULs show where each message starts and ends.
-    log = ["git", "-c", "core.quotePath=false", "log", "--all", "-p", "--no-color"]
+    log = ["git", "log", "--all", "-p", "--no-color"]
     code, out = run([*log, "--no-ext-diff", "--format=%x00%h%n%B%n%x00"], repo)
     if code != 0:
         return 2, {}

@@ -402,9 +402,24 @@ class ReadinessTest(unittest.TestCase):
                 _, out = self.run_script()
                 self.assertIn(f" at {commit[:7]} {term}.md", out)
 
+    def test_a_quoted_file_name_that_is_not_utf8_is_read_with_either_git_setting(self) -> None:
+        self.words.write_text('Zanzib\u00e4r "ZW"\n', encoding="utf-8")
+        blob = self.plumb("hash-object", "-w", "--stdin", input=f"{HOME}someone/x\n")
+        for setting in ("true", "false"):
+            for name in ('Zanzib\udce4r "ZW".md', 'Zanzib\u00e4r "ZW".md', 'plain "ZW" \udce4.md'):
+                with self.subTest(setting=setting, name=name):
+                    self.plumb("config", "core.quotePath", setting)
+                    tree = self.plumb("mktree", "-z", input=f"100644 blob {blob}\t{name}\0")
+                    commit = self.plumb("commit-tree", tree, "-m", "a change")
+                    self.plumb("update-ref", "refs/heads/quoted", commit)
+                    _, out = self.run_script("--words", str(self.words))
+                    plain = 'plain "ZW" \u00e4.md'
+                    shown = plain if "plain" in name else "a file (name withheld)"
+                    self.assertIn(f" at {commit[:7]} {shown}", out)
+
     def plumb(self, *args: str, input: str = "") -> str:
         done = subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True,
-                              input=input.encode())
+                              input=input.encode("utf-8", "surrogateescape"))
         return done.stdout.decode().strip()
 
     def test_an_address_is_hidden_when_its_lower_case_form_matches(self) -> None:
