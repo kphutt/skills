@@ -292,6 +292,42 @@ tests:
     format: md
     input: "<b>word word word word word word word word word word word word word word.</b> word word word word word word word word word word word word word word."
     absent: "ShipText.Counts"
+  - name: a sentence ends before a line break tag
+    format: md
+    input: "word word word word word word word word word word word word word word.<br>word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends before a paragraph tag
+    format: md
+    input: "<b>x</b> word word word word word word word word word word word word word .</p><p>word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends before a comment
+    format: md
+    input: "word word word word word word word word word word word word word word.<!-- c --> word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends before a comment with no space after it
+    format: md
+    input: "word word word word word word word word word word word word word word.<!-- c -->word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends before a backslash at the end of a line
+    format: md
+    input: "word word word word word word word word word word word word word word.\\\nword word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends before an escaped mark
+    format: md
+    input: "word word word word word word word word word word word word word word.\\* word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends at the end of a link
+    format: md
+    input: "[word word word word word word word word word word word word word word.](https://example.com/a) word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends at the end of a link with a label
+    format: md
+    input: "[word word word word word word word word word word word word word word.][a b] word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a sentence ends at the end of struck text
+    format: md
+    input: "~~word word word word word word word word word word word word word word.~~ word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
   - name: a full stop inside a bare link does not end a sentence
     format: md
     input: "word word word word word word word word word word word word word word https://example.com/a.b word word word word word word word word word word word word word word."

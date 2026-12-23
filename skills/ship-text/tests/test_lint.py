@@ -244,6 +244,24 @@ def test_a_trailer_above_another_ends_a_sentence():
     assert lint.commit_message("T\n\na: b\nc: d") == ("T\n\na: b.\nc: d\n", {1, 2, 3, 4})
 
 
+def test_a_wrapped_trailer_ends_at_its_last_line():
+    message = (
+        "Fix: it\n\nA-b: x\n  y\n\tz\n# a note\nC: y\n w!\nd: z\n   \ne: v\n  u\nprose\nf: t\n"
+    )
+    want = message.replace("\tz\n", "\tz.\n")
+    assert lint.commit_message(message)[0] == want
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "above", ["</details>", "[^1]", "[1]", "\\", "**", "<!-- a -->", "$$x$$", "<b>", "\\*"]
+)
+def test_a_long_sentence_is_reported_on_the_line_of_its_first_word(tmp_path, above):
+    path = tmp_path / "a.md"
+    path.write_text(f"Intro.\n\n{above}\n" + "word " * 27 + "word.\n", encoding="utf-8")
+    assert ":4: ShipText.Counts PROSE-29: a sentence of 28 words" in run(str(path))[1]
+
+
 @pytest.mark.needs_vale
 def test_a_block_of_trailers_is_not_one_long_sentence(tmp_path):
     path = tmp_path / "msg"
@@ -1076,8 +1094,9 @@ def test_no_text_is_not_a_pass(monkeypatch, capsys, text):
     assert capsys.readouterr() == ("", "CANNOT CHECK: <stdin> has no text to check\n")
 
 
-def test_a_message_of_only_gits_notes_is_not_a_pass(tmp_path, monkeypatch, capsys):
-    (tmp_path / "msg").write_text("\n# a note\n", encoding="utf-8", newline="\n")
+@pytest.mark.parametrize("message", ["\n# a note\n", "# a note\n# another\n"])
+def test_a_message_of_only_gits_notes_is_not_a_pass(tmp_path, monkeypatch, capsys, message):
+    (tmp_path / "msg").write_text(message, encoding="utf-8", newline="\n")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(lint, "comment_mark", lambda _: "#")
     fake_vale(monkeypatch)

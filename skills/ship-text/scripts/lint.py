@@ -431,7 +431,7 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
     own lines, trailers included, without git's notes. Those start with one `mark`. A line with two
     or more is taken for the author's, since `##` is a heading. The diff goes first, so a code
     fence in it is not taken for one in the message. A trailer right above another gets a full stop
-    if it ends in none, so that a block of them isn't counted as one sentence."""
+    on its last line if it ends in none, so that a block of them isn't counted as one sentence."""
     lines = split_lines(text)
     if f"{mark} {_SCISSORS}" in lines:
         lines = lines[: lines.index(f"{mark} {_SCISSORS}")]
@@ -440,9 +440,15 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
         for n, line in enumerate(lines, 1)
         if not line.startswith(mark) or line.startswith(mark * 2)
     }
-    for n in range(len(lines) - 1):
-        if _TRAILER.match(lines[n]) and _TRAILER.match(lines[n + 1]):
-            lines[n] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[n], count=1)
+    last = None  # the last line so far of the trailer being read, which can wrap
+    for n in sorted(picked):
+        line = lines[n - 1]
+        if _TRAILER.match(line):
+            if last:
+                lines[last - 1] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[last - 1], count=1)
+            last = n
+        elif last:
+            last = n if line[:1] in " \t" and line.strip() else None
     return "\n".join([*lines, ""]), picked
 
 
@@ -473,7 +479,8 @@ def main(argv: list[str] | None = None) -> int:
         results = []
         for name, text, picked in inputs(args):
             lines = split_lines(text)
-            if not any(lines[n - 1].strip() for n in picked or range(1, len(lines) + 1)):
+            read = range(1, len(lines) + 1) if picked is None else picked
+            if not any(lines[n - 1].strip() for n in read):
                 raise CannotCheck(f"{name} has no text to check")
             results.append((name, lint_text(text, picked, name)))
     except CannotCheck as exc:
