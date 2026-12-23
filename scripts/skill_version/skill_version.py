@@ -71,15 +71,19 @@ def read(folder: Path, name: str) -> str | None:
 
 def frontmatter(text: str) -> dict:
     """The keys in a SKILL.md's frontmatter."""
-    lines = text.splitlines()
-    if not lines or lines[0].rstrip() != "---":
+    # Not splitlines(), which also breaks on characters such as U+2028 that an editor shows inline.
+    lines = text.split("\n")
+    if lines[0].rstrip() != "---":
         raise Unreadable("no frontmatter: the first line must be ---")
     ends = [i for i, line in enumerate(lines) if line.rstrip() == "---"]
     if len(ends) < 2:
         raise Unreadable("the frontmatter never closes")
     try:
         data = yaml.load("\n".join(lines[: ends[1]]), UniqueKeys)
-    except yaml.YAMLError as e:
+    except Unreadable:
+        raise
+    # PyYAML lets a plain error through on a value it can't convert, such as the date 2026-13-45.
+    except Exception as e:
         raise Unreadable(f"the frontmatter is not valid YAML: {e}") from e
     if not isinstance(data, dict):
         raise Unreadable("the frontmatter is not a set of keys")
@@ -108,7 +112,7 @@ def unfenced(text: str) -> list[str]:
     """The lines outside fenced code blocks."""
     out: list[str] = []
     fence = ""
-    for line in text.splitlines():
+    for line in text.split("\n"):
         mark = FENCE.match(line)
         if fence:
             if mark and mark[1].startswith(fence) and not mark[2].strip():

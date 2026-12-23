@@ -6,7 +6,7 @@ Status: pre-1.0. Nine kits are here, and only orient has been compared with work
 
 ## What it is
 
-When you ask an AI tool to write a README or run a backlog, you want it to follow the same rules every time. This repo holds those rules as small folders. Each folder has a `SKILL.md` (the short version an AI tool reads, in the open Agent Skills format) and a `README.md` (the full rules, for people).
+When you ask an AI tool to write a README or run a backlog, you want it to follow the same rules every time. This repo holds those rules as small folders. Each folder has a `SKILL.md` (the short version an AI tool reads, in the open [Agent Skills format](docs/designs/skill-frontmatter.md)) and a `README.md` (the full rules, for people).
 
 ## Skills
 
