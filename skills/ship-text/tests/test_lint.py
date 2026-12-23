@@ -86,8 +86,15 @@ def test_every_rule_has_a_line_above():
         ("Run it from {}.", "/Users/" + "alice"),
         ("It lives in `{}`.", "/home/" + "alice"),
         ("Read {}/notes.txt.", "/home/" + "alice"),
+        ("Run it from {}/x.", "/c/Users/" + "alice"),
+        ("It lives in `{}`.", "/mnt/c/Users/" + "alice"),
+        ("It lives in `{}`.", "/cygdrive/D/Users/" + "alice"),
         ("See https://example.com{}.", None),
         ("See docs{}.", None),
+        ("See https://example.com/c/Users/" + "alice.", None),
+        ("See docs/c/Users/" + "alice.", None),
+        ("See docs/mnt/c/Users/" + "alice.", None),
+        ("See /cc/Users/" + "alice.", None),
     ],
 )
 def test_a_home_folder_is_a_private_path_with_or_without_more_after_it(text, found):

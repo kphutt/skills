@@ -12,7 +12,8 @@ nonword: true
 tokens:
   - '~/(?!\.)[\w.-]+/'
   - '(?i)\b[a-z]:[\\/]Users[\\/]'
-  - '(?<![\w.])/Users/[A-Za-z][\w.-]*'
+  # On its own as on a Mac, or after a drive letter as Git Bash, WSL and Cygwin write it.
+  - '(?<![\w.])(?:(?:/mnt|/cygdrive)?/[A-Za-z])?/Users/[A-Za-z][\w.-]*'
   - '(?<![\w.])/home/[a-z][\w.-]*'
 # The cases for home folders are in tests/test_lint.py, because the commit gate refuses the paths.
 tests:
