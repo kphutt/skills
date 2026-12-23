@@ -34,8 +34,8 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 
 A cap is a signal to rewrite, never to trim words until the count passes. A cut that drops a fact the reader needs is still wrong (PROSE-14).
 
-- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code blocks, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable (`Counts`).
-- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable (`Counts`).
+- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code blocks, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable in part: `Counts` checks list items only.
+- **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable in part: `Counts` checks list items only.
 
 ## Words
 
@@ -111,7 +111,7 @@ Each entry is one list item, so the 60-word cap applies. Design reasoning stays 
 
 ### Docs
 
-A README, decision page or guide follows every rule here, but the caps in PROSE-29 and PROSE-31 are a guide there. `Counts` still flags what goes over them, so in a doc you decide. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
+A README, decision page or guide follows every rule here, but the caps in PROSE-29 and PROSE-31 are a guide there. `Counts` still flags a list item that goes over them, so in a doc you decide. It may use bold where that helps a reader scan (PROSE-23). A doc that reports a run also follows [reporting-experiments.md](reporting-experiments.md), and one that defines terms follows [glossaries.md](glossaries.md).
 
 ## Claims and limits
 

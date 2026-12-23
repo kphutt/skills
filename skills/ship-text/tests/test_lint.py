@@ -25,7 +25,7 @@ FIRES = {
     "Bold": "This is **important** text.",
     "ByHand": "I checked it by hand.",
     "Claims": "This is the fastest runner.",
-    "Counts": "Call `foo` before `bar` runs.",
+    "Counts": "- Call `foo` before `bar` and `baz` in this run.",
     "Deadlines": "Please reply within two days.",
     "Exclamation": "It works!",
     "Hedges": "It may potentially fail.",
@@ -235,41 +235,6 @@ def test_a_commit_message_is_read_with_the_mark_git_uses(mark):
     message = f"Title\n{mark} a note\n# mine\n{mark}{mark} mine\n{CUT}\nBody\n"
     cut = f"{mark} {CUT[2:]}\ndiff\n"
     assert lint.commit_message(message + cut, mark) == (message, {1, 3, 4, 5, 6})
-
-
-def test_a_trailer_above_another_ends_a_sentence():
-    message = "Fix: it\n\nA-b: x \nC: y!\nd: z\n\nNote: w\nand more\n"
-    want = message.replace("x ", "x.")
-    assert lint.commit_message(message) == (want, set(range(1, 9)))
-    assert lint.commit_message("T\n\na: b\nc: d") == ("T\n\na: b.\nc: d\n", {1, 2, 3, 4})
-
-
-def test_a_wrapped_trailer_ends_at_its_last_line():
-    message = (
-        "Fix: it\n\nA-b: x\n  y\n\tz\n# a note\nC: y\n w!\nd: z\n   \ne: v\n  u\nprose\nf: t\n"
-    )
-    want = message.replace("\tz\n", "\tz.\n")
-    assert lint.commit_message(message)[0] == want
-
-
-@pytest.mark.needs_vale
-@pytest.mark.parametrize(
-    "above", ["</details>", "[^1]", "[1]", "\\", "**", "<!-- a -->", "$$x$$", "<b>", "\\*"]
-)
-def test_a_long_sentence_is_reported_on_the_line_of_its_first_word(tmp_path, above):
-    path = tmp_path / "a.md"
-    path.write_text(f"Intro.\n\n{above}\n" + "word " * 27 + "word.\n", encoding="utf-8")
-    assert ":4: ShipText.Counts PROSE-29: a sentence of 28 words" in run(str(path))[1]
-
-
-@pytest.mark.needs_vale
-def test_a_block_of_trailers_is_not_one_long_sentence(tmp_path):
-    path = tmp_path / "msg"
-    trailers = [f"Tested-by: Ada Lovelace of team {n} <ada@example.com>\n" for n in range(9)]
-    path.write_text("Fix it\n\n" + "".join(trailers), encoding="utf-8")
-    assert run("--commit-msg", str(path))[:2] == (0, "")
-    path.write_text("Fix it\n\nRelease-note: " + "word " * 26, encoding="utf-8")
-    assert "PROSE-29" in run("--commit-msg", str(path))[1]
 
 
 @pytest.mark.parametrize(
@@ -482,7 +447,7 @@ def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, sai
     )
 
 
-LONG = " ".join(f"word{n}" for n in range(27)) + "."
+LONG = " ".join(f"word{n}" for n in range(61)) + "."
 
 
 @pytest.mark.needs_vale
@@ -510,8 +475,8 @@ LONG = " ".join(f"word{n}" for n in range(27)) + "."
     ],
 )
 @pytest.mark.parametrize("end", ["", "\n\n-->"])
-def test_no_mark_hides_the_sentences_after_it_from_counts(text, end):
-    found = lint.lint_text(f"{text}\n\n{LONG}\n\n# Two\n\n{LONG}{end}\n").alerts
+def test_no_mark_hides_the_items_after_it_from_counts(text, end):
+    found = lint.lint_text(f"{text}\n\n- {LONG}\n\n# Two\n\n- {LONG}{end}\n").alerts
     first = text.count("\n") + 3
     assert [a.line for a in found if a.check == "ShipText.Counts"] == [first, first + 4]
 
@@ -520,12 +485,12 @@ def test_no_mark_hides_the_sentences_after_it_from_counts(text, end):
 @pytest.mark.parametrize(
     "text",
     [
-        f"A ` b\n<div>\n{LONG} `",
-        f"</p>\n# {LONG}",
-        f"</p>\n| {LONG}",
-        f"A\n     > {LONG}",
-        f"A\n#{LONG}",
-        f"A <!--> {LONG} <!-- b -->",
+        f"- A ` b\n  <div>\n  {LONG} `",
+        f"- </p>\n  # {LONG}",
+        f"- </p>\n  | {LONG}",
+        f"- A\n       > {LONG}",
+        f"- A\n  #{LONG}",
+        f"- A <!--> {LONG} <!-- b -->",
     ],
 )
 def test_counts_reads_text_after_a_mark_that_is_only_a_mark(text):
@@ -533,7 +498,10 @@ def test_counts_reads_text_after_a_mark_that_is_only_a_mark(text):
 
 
 @pytest.mark.needs_vale
-@pytest.mark.parametrize("text", [f"A\n<!-- `\n{LONG}\n-->", f"- A <!-- {LONG} -->", f"> {LONG}"])
+@pytest.mark.parametrize(
+    "text",
+    [f"- A\n  <!-- `\n  {LONG}\n  -->", f"- A <!-- {LONG} -->", f"- A\n\n  > {LONG}"],
+)
 def test_counts_reads_no_comment_or_quote(text):
     assert lint.lint_text(text + "\n").alerts == []
 
@@ -657,13 +625,6 @@ def test_text_after_math_is_not_passed_over(tmp_path, text, code):
 
 
 @pytest.mark.needs_vale
-def test_a_long_sentence_under_a_line_left_out_is_reported_on_its_own_line():
-    long = "The importer " + "reads one more file and " * 6 + "stops.\n"
-    result = lint.lint_text("- $$ x $$\n  " + long)
-    assert checks(result) == [(2, "Counts")]
-
-
-@pytest.mark.needs_vale
 @pytest.mark.parametrize(
     "text",
     ['Set "$HOME" first. It works! Then "$PATH".', "$5 is fine. It works! It costs 5$ now."],
@@ -777,7 +738,7 @@ def test_indented_code_is_not_counted_as_prose(text):
 
 @pytest.mark.needs_vale
 def test_text_after_indented_code_is_still_counted():
-    text = "Run this.\n\n    code\n\n" + "word " * 26 + "end.\n"
+    text = "Run this.\n\n    code\n\n" + "- " + "word " * 60 + "end.\n"
     assert [(a.line, a.check) for a in lint.lint_text(text).alerts] == [(5, "ShipText.Counts")]
 
 

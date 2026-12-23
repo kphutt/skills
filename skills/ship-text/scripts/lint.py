@@ -75,8 +75,6 @@ _LONG_TICKS = re.compile(r"`{3}[^`]")
 # The line `git commit -v` writes above the diff, after git's comment mark and a space. Git cuts
 # the message at this exact line only.
 _SCISSORS = "-" * 24 + " >8 " + "-" * 24
-# The start of a line such as `Signed-off-by: Ada <ada@example.com>` in a commit message.
-_TRAILER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*:[ \t]")
 # A comment, in any form Vale takes for one, that starts with `vale`: it can switch rules off.
 _CONTROL = re.compile(r"<[!/?][\s>!/?-]*vale\s")
 # The parts of Markdown text that decide whether a tag is a tag, first match first: an escaped
@@ -430,8 +428,7 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
     """The message without the diff `git commit -v` puts under it, and the numbers of the author's
     own lines, trailers included, without git's notes. Those start with one `mark`. A line with two
     or more is taken for the author's, since `##` is a heading. The diff goes first, so a code
-    fence in it is not taken for one in the message. A trailer right above another gets a full stop
-    on its last line if it ends in none, so that a block of them isn't counted as one sentence."""
+    fence in it is not taken for one in the message."""
     lines = split_lines(text)
     if f"{mark} {_SCISSORS}" in lines:
         lines = lines[: lines.index(f"{mark} {_SCISSORS}")]
@@ -440,15 +437,6 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
         for n, line in enumerate(lines, 1)
         if not line.startswith(mark) or line.startswith(mark * 2)
     }
-    last = None  # the last line so far of the trailer being read, which can wrap
-    for n in sorted(picked):
-        line = lines[n - 1]
-        if _TRAILER.match(line):
-            if last:
-                lines[last - 1] = re.sub(r"(?<![.!?\s])\s*$", ".", lines[last - 1])
-            last = n
-        elif last:
-            last = n if line[:1].isspace() and line.strip() else None
     return "\n".join([*lines, ""]), picked
 
 

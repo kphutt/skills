@@ -2,28 +2,20 @@
 //
 // `scope` is the raw text. The caller (scripts/lint.py) has already blanked code blocks and
 // swapped each mark that is no comment, code span, quote or heading for a look-alike.
-// So this splits the rest into blocks: a plain paragraph, or a list item with every paragraph
-// indented as far as its text. A paragraph is a run of non-blank lines, and a list marker starts a
-// new one. Headings, table rows, blockquotes, rules and HTML comments end a paragraph and are not
-// counted. It is not a Markdown parser: what it gets wrong is in the known limits in
-// vale/README.md.
+// So this finds each list item, with every paragraph indented as far as its text. A paragraph is a
+// run of non-blank lines, and a list marker starts a new one. Headings, table rows, blockquotes,
+// rules and HTML comments end a paragraph and are not counted. It is not a Markdown parser: what it
+// gets wrong is in the known limits in vale/README.md.
 text := import("text")
 
-SENT_CAP := 25
 ITEM_CAP := 60
-SENT_CODE_CAP := 1
 ITEM_CODE_CAP := 2
 
 // A word may hold inner dots, so "setup.py" and "v0.1.5" are one word each.
 WORD := `[\p{L}\p{N}](?:[\p{L}\p{N}'’_-]|\.[\p{L}\p{N}])*`
 // A code span that opens with one or two dashes and a letter: a flag, with or without its value.
 FLAG := `^\x60+ ?--?[A-Za-z]`
-// A sentence ends at . ! or ? followed by space or the end, with any closing quotes, brackets and
-// emphasis marks between. "setup.py" and "0.1.5" do not end one.
-SENT := `(?:[^.!?]|[.!?]+["'”’)\]*_]*[^\s.!?"'”’)\]*_])+(?:[.!?]+["'”’)\]*_]*)*`
-// The full stop of an abbreviation that sits inside a sentence. One that can also end a sentence,
-// such as "etc.", is left out.
-ABBR := `(?:^|[^\p{L}\p{N}.])(?:(?i:e\.g|i\.e|cf|vs)|Mr|Mrs|Ms|Dr)(\.)`
+REFERENCE := `&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9A-Fa-f]+);`
 ITEM := `^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`
 // A comment. `scripts/lint.py` sends no other `<!--` with this `<`, so nothing here has to tell a
 // comment from code.
@@ -89,7 +81,7 @@ markup := func(raw) {
 }
 
 matches := []
-blocks := []
+items := []
 open := [] // the list items the next paragraph can still belong to, outermost first
 para := undefined
 page := mask(scope, COMMENT, "~") // not "#", since "##### text" is a heading
@@ -118,85 +110,47 @@ for l in find(`(?m)^.*$`, page) {
     least := columns(text.trim_right(marker, " \t")) + 1
     // More than 4 columns after the marker is indented code, and the text starts 1 after it.
     if column - least > 3 { column = least }
-    blocks = append(blocks, {kind: "item", column: column, paras: [para]})
-    open = append(open, blocks[len(blocks)-1])
+    items = append(items, {column: column, paras: [para]})
+    open = append(open, items[len(items)-1])
   } else if len(open) > 0 {
     item := open[len(open)-1]
     item.paras = append(item.paras, para)
-  } else {
-    blocks = append(blocks, {kind: "para", paras: [para]})
   }
 }
 
-for b in blocks {
+for item in items {
   words := 0
   // A flag span (`--flag value`, which starts with a dash) is a command-line argument, not an
-  // identifier, so it does not count in a list item.
+  // identifier, so it does not count.
   names := 0
-  for p in b.paras {
+  for p in item.paras {
     raw := page[p.begin:p.end]
-    codes := []
     masked := ""
     last := 0
     for m in markup(raw) {
-      // A tag is not text, so it can't hide the end of a sentence. A code span or a link is.
-      fill := text.re_match(`^</?[A-Za-z][\w-]*[\s/>]`, m.text) ? " " : "#"
-      masked += raw[last:m.begin] + text.repeat(fill, m.end - m.begin)
+      masked += raw[last:m.begin] + text.repeat("#", m.end - m.begin)
       last = m.end
-      if m.text[:1] == "`" {
-        codes = append(codes, m)
-        if !text.re_match(FLAG, m.text) { names += 1 }
-      }
+      if m.text[:1] == "`" && !text.re_match(FLAG, m.text) { names += 1 }
     }
     masked += raw[last:]
-    // Nor are a comment, a strikethrough mark, a backslash and the address or label of a link.
-    masked = mask(masked, "~", " ")
-    masked = mask(masked, `\\`, "*")
-    masked = mask(masked, `\](?:\([^)\s]*\)|\[[^\[\]]*\])`, ")")
-    // The marks right after a bare link are the sentence's, not the link's.
-    masked = mask(masked, `https?://\S*[^\s.,;:!?"'”’)\]*_]`, "#")
-    // Nor is a footnote mark, `[^1]`, or a numbered source, `[1]`.
-    masked = mask(masked, `\[(?:\^[^\]\s]+|\d+)\]`, ")")
-    masked = mask(masked, ITEM, "#")
-    for m in find(ABBR, masked) { masked = masked[:m[1].begin] + "," + masked[m[1].end:] }
-    words += len(find(WORD, masked))
-
-    for s in find(SENT, masked) {
-      st := s[0]
-      found := find(WORD, st.text)
-      n := len(found)
-      if n == 0 { continue }
-      begin := p.begin + st.begin + found[0][0].begin
-      end := p.begin + st.end
-      if n > SENT_CAP {
-        matches = append(matches, {begin: begin, end: end,
-          message: "PROSE-29: a sentence of " + string(n) + " words. The cap is 25. Rewrite it for purpose, never trim words to pass."})
-      }
-      if b.kind == "para" {
-        c := 0
-        for m in codes {
-          if m.begin >= st.begin && m.begin < st.end { c += 1 }
-        }
-        if c > SENT_CODE_CAP {
-          matches = append(matches, {begin: begin, end: end,
-            message: "PROSE-31: " + string(c) + " code identifiers in one sentence. The cap is 1. Move exact names to a list or table."})
-        }
-      }
+    // Nor are these words: a character reference such as `&nbsp;`, the address or label of a link,
+    // a bare link, a footnote mark `[^1]`, a numbered source `[1]` and the number of the item.
+    for pat in [REFERENCE, `\](?:\([^)\s]*\)|\[[^\[\]]*\])`, `https?://\S+`, `\[(?:\^[^\]\s]+|\d+)\]`, ITEM] {
+      masked = mask(masked, pat, "#")
     }
+    words += len(find(WORD, masked))
   }
 
-  if b.kind == "item" {
-    // Its first paragraph marks the item, since text that is not counted can sit between two.
-    begin := b.paras[0].begin
-    end := b.paras[0].end
-    if words > ITEM_CAP {
-      matches = append(matches, {begin: begin, end: end,
-        message: "PROSE-29: a list item of " + string(words) + " words. The cap is about 60. Rewrite it for purpose, never trim words to pass."})
-    }
-    // A list of exact names is exempt: an item with fewer plain words than names is one.
-    if names > ITEM_CODE_CAP && words >= names {
-      matches = append(matches, {begin: begin, end: end,
-        message: "PROSE-31: " + string(names) + " code identifiers in one list item. The cap is 2. Move exact names to a list or table."})
-    }
+  // Its first paragraph marks the item, since text that is not counted can sit between two.
+  begin := item.paras[0].begin
+  end := item.paras[0].end
+  if words > ITEM_CAP {
+    matches = append(matches, {begin: begin, end: end,
+      message: "PROSE-29: a list item of " + string(words) + " words. The cap is about 60. Rewrite it for purpose, never trim words to pass."})
+  }
+  // A list of exact names is exempt: an item with fewer plain words than names is one.
+  if names > ITEM_CODE_CAP && words >= names {
+    matches = append(matches, {begin: begin, end: end,
+      message: "PROSE-31: " + string(names) + " code identifiers in one list item. The cap is 2. Move exact names to a list or table."})
   }
 }

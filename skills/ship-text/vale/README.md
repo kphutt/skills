@@ -41,9 +41,9 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - `Attribution` knows a short list of trailers and AI tools, so a new tool passes until you add it.
 - Vale can drop a finding when the whole target of a link also appears in the flagged phrase, such as `[cleaner](clean)`. `Punctuation` and `Exclamation` don't have this limit.
 - Vale can also drop a finding inside square brackets when a colon comes right after them, or another pair of brackets right before. The same two rules don't have this limit.
-- `Counts` reads line by line and is not a full Markdown parser. It counts a heading marked by a line under it, and it counts front matter. It also counts the later lines of a quote when they have no quote mark.
-- `Counts` takes a line that starts with a bar for a table row and skips it, but counts a row that doesn't. It takes a wrapped line that starts with a list mark for a new item. A sentence that runs over that line is counted in two parts.
-- `Counts` takes the full stop in "e.g.", "i.e.", "cf.", "vs.", "Mr.", "Mrs.", "Ms." and "Dr." as part of a sentence. After any other abbreviation, such as "etc.", it starts a new one.
+- `Counts` checks list items only. It never flags a long sentence, or a sentence with two code names in it. Check those yourself against PROSE-29 and PROSE-31.
+- `Counts` reads line by line and is not a full Markdown parser. It counts a list in front matter. Inside a list item it also counts a heading marked by a line under it, and the later lines of a quote when they have no quote mark.
+- `Counts` takes a line that starts with a bar for a table row and skips it, but counts a row that doesn't. It takes a wrapped line that starts with a list mark for a new item. So that item is counted in two parts.
 - `Exclamation` allows the mark a commit subject uses for a breaking change, such as `feat!: `. It allows that at the start of any paragraph, after any lowercase word.
 - `scripts/lint.py` skips math in `$$` blocks. It reads math between single dollar signs as prose, because two shell variables on one line look the same to Vale.
 - Three rare layouts are read as code, and nothing warns you. One is text indented four spaces after an empty nested list item. Another is text after a `</div>` that directly follows indented code. The third is text directly under a list item that starts with indented code.
