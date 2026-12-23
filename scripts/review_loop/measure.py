@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -182,21 +183,38 @@ def one_pr_rate(result: dict, last: int | None) -> tuple[int, int]:
     return good, len(done)
 
 
-def changed_lines(git_dir: str, old: str, new: str, path: str) -> set[int] | None:
-    """The line numbers of `path` at `new` that `old` did not have, or None if git can't tell."""
+def git_diff(git_dir: str, *options: str) -> str | None:
+    """The output of `git diff`, or None if it fails. The reader's own setup must not change it."""
     run = subprocess.run(
-        # The reader's own git settings must not change the output, and no name may be an option.
         ["git", "-C", git_dir, "diff", "--no-ext-diff", "--no-textconv", "--no-color"]
-        + ["-U0", "--inter-hunk-context=0", "--end-of-options", old, new]
-        + ["--", f":(top,literal){path}"],
+        + ["--no-relative", "--text", "--find-renames", *options],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
+        # GIT_DIFF_OPTS beats -U0, and GIT_DIR beats -C.
+        env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
     )
-    if run.returncode:
+    return None if run.returncode else run.stdout
+
+
+def changed_lines(git_dir: str, old: str, new: str, path: str) -> set[int] | None:
+    """The line numbers of `path` at `new` that `old` did not have, or None if git can't tell.
+
+    A renamed file is compared with the file it came from, when git sees the two as one.
+    """
+    # A commit or a path that starts with "-" must not be read as an option.
+    commits = ("--end-of-options", old, new, "--")
+    names = git_diff(git_dir, "--name-status", "-z", *commits)
+    if names is None:
+        return None
+    # git writes a rename as R<likeness>, the old name and the new name, each ended by a NUL.
+    renamed = re.search(rf"(?:^|\0)R[0-9]+\0([^\0]+)\0{re.escape(path)}\0", names)
+    paths = [f":(top,literal){name}" for name in [path, *(renamed.groups() if renamed else ())]]
+    out = git_diff(git_dir, "-U0", "--inter-hunk-context=0", *commits, *paths)
+    if out is None:
         return None
     lines: set[int] = set()
-    for match in HUNK.finditer(run.stdout):
+    for match in HUNK.finditer(out):
         start, length = int(match.group(1)), int(match.group(2) or 1)
         lines.update(range(start, start + length))
     return lines

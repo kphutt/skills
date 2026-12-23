@@ -405,6 +405,55 @@ def test_the_path_is_read_from_the_top_of_the_repo_and_as_typed(clone):
     assert measure.changed_lines(clone.path, old, new, "*.md") == set()
 
 
+def test_a_file_marked_as_binary_is_still_compared(clone):
+    old, new = clone.save("1\n2\n"), clone.save("1\ntwo\n")
+    (Path(clone.path) / ".gitattributes").write_text("*.md -diff\n", encoding="utf-8")
+    assert measure.changed_lines(clone.path, old, new, "f.md") == {2}
+
+
+def test_a_clone_named_by_its_subfolder_is_read_whole(clone):
+    old, new = clone.save("1\n2\n"), clone.save("1\ntwo\n")
+    inside = Path(clone.path) / "folder"
+    inside.mkdir()
+    clone.git("config", "diff.relative", "true")
+    assert measure.changed_lines(str(inside), old, new, "f.md") == {2}
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("GIT_DIFF_OPTS", "--unified=3"),
+        ("GIT_DIR", "nowhere"),
+        ("GIT_LITERAL_PATHSPECS", "1"),
+    ],
+)
+def test_the_readers_git_variables_do_not_change_the_lines(clone, monkeypatch, name, value):
+    old, new = clone.save("1\n2\n3\n"), clone.save("1\ntwo\n3\n")
+    monkeypatch.setenv(name, value)
+    assert measure.changed_lines(clone.path, old, new, "f.md") == {2}
+
+
+def test_a_renamed_file_is_compared_with_the_one_it_came_from(clone):
+    before = "".join(f"line {n}\n" for n in range(1, 21))
+    after = before.replace("line 10\n", "ten\n")
+    old = clone.save(before)
+    (Path(clone.path) / "other.md").unlink()
+    clone.git("mv", "f.md", "new name.md")
+    (Path(clone.path) / "new name.md").write_text(after, encoding="utf-8", newline="\n")
+    clone.git("add", "-A")
+    new = clone.git("commit-tree", clone.git("write-tree"), "-m", "x")
+    clone.git("config", "diff.renames", "false")
+    assert measure.changed_lines(clone.path, old, new, "new name.md") == {10}
+
+
+def test_a_new_file_is_changed_on_every_line(clone):
+    old = clone.save("1\n")
+    (Path(clone.path) / "new.md").write_text("a\nb\n", encoding="utf-8", newline="\n")
+    clone.git("add", ".")
+    new = clone.git("commit-tree", clone.git("write-tree"), "-m", "x")
+    assert measure.changed_lines(clone.path, old, new, "new.md") == {1, 2}
+
+
 def test_a_head_is_never_read_as_an_option(clone):
     commit = clone.save("1\n")
     target = Path(clone.path) / "written.txt"
