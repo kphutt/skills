@@ -165,7 +165,12 @@ def test_an_unpicked_line_keeps_all_its_markers():
 
 @pytest.mark.needs_vale
 @pytest.mark.parametrize(
-    "text", ["- 10. a\n\n      It works!\n", "10.\n    It works!\n", "- > 1. a\n  >\n  >    So!\n"]
+    "text",
+    [
+        "- 10. a\n\n      It works!\n",
+        "10.\n    a\n\n    It works!\n",
+        "- > 10. a\n  >\n  >     So!\n",
+    ],
 )
 def test_an_added_line_in_a_nested_list_is_read_as_text(text):
     last = text.count("\n")
