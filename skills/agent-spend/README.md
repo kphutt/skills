@@ -157,4 +157,4 @@ Read on 2026-12-22:
 
 Read on 2026-12-23:
 
-- Weinberger and Hozez, "Token Reduction Is Not Cost Reduction", 2026, the abstract and introduction: https://arxiv.org/html/2607.12161v4
+- Weinberger and Hozez, "Token Reduction Is Not Cost Reduction", 2026, the abstract, introduction, cost model and first results sections: https://arxiv.org/html/2607.12161v4
