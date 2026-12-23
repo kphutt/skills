@@ -39,10 +39,38 @@ A documentation-only repository may leave out Quick start.
 - The README is public text. No private paths, personal data, internal tracker IDs or internal status.
 - A table of contents is only for a README over about 100 lines.
 
+## Why each rule, and when to change it
+
+A rule marked "our choice" rests on one maintainer's judgment and no measurement, so change it when your readers show you otherwise.
+
+| Rule | Why | Change it when |
+|---|---|---|
+| The order, and the first screen | On ordinary web pages, people spent 57% of their viewing time on the first screen ([Nielsen Norman Group, 2018](https://www.nngroup.com/articles/scrolling-and-attention/)). That study did not cover READMEs. What the project is and whether it works come first, so a reader can stop early. The exact sequence is our choice. | Your readers ask something else first, such as which systems it runs on. |
+| The title is the repository's and package's name | A reader who arrives from a search or an install command can tell it is the right page. Standard Readme asks for the same. | The names differ. Then say so in What it is. |
+| One line, under 120 characters, the same as the repository's description | Standard Readme sets both the number and the match, and gives no reason for the number. One short line can be reused wherever the project is listed, and two versions drift apart. | A place that lists the project cuts it shorter. |
+| Status until version 1.0 | In version numbers that start with 0, [anything may change at any time](https://semver.org/#spec-item-4), so a reader needs to know what holds today. A [study of 393 READMEs](https://link.springer.com/article/10.1007/s10664-018-9660-3) found many leave out purpose and status. | The project is past 1.0 and all of it works, or work on it has stopped. If it has stopped, say that here. |
+| What it is, in a short paragraph | The same study found a section on why the project exists in 26% of the files. The template's two to four sentences is our choice. | The problem needs more background. Link to a longer page. |
+| Quick start, with the fewest commands and what the reader should see | Asked what they expect in a README, 20 software professionals named usage instructions most often (same study). The expected output tells the reader whether it worked. | There is no code to run. Standard Readme makes install and usage optional there too. |
+| Known limits near the top | A reader should learn what it does not do before spending time on it. Our choice. | There are none you know of. Leave the section out. |
+| Contributing is required | Standard Readme requires it: where to ask, and whether pull requests are welcome. | Never dropped. If you take no pull requests, say so in one line. |
+| License is required and last, by its SPDX ID | Standard Readme requires the section, puts it last, and takes the SPDX name or ID. A fixed place is quick to find, and an SPDX ID names one exact license. | The repository has no license yet. Standard Readme's word for that is `UNLICENSED`. |
+| An optional section with nothing to say is left out | An empty heading costs the reader time and tells them nothing. | Not expected to change. |
+| No claims to be first, only or best, and no product named for contrast | Such a claim is hard to prove and can turn false without any change in your code. Our choice. [Make a README](https://www.makeareadme.com/) suggests listing what sets you apart from alternatives. | Readers keep asking how it differs. Answer with facts they can check. |
+| Every claim is true today, and every command was run | A command that fails is the reader's first experience of the project. | Not expected to change. |
+| Plain words, short sentences, each term explained once | A newcomer can follow it, and an expert loses little time. | Every reader shares the terms. |
+| Badges after the title, with no heading, showing live facts | Standard Readme sets the place. A badge that never changes says nothing that words can't, and its image is one more request to an outside server. | A registry or a sponsor requires a badge. |
+| Relative links inside the repository | GitHub [recommends them](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes), because absolute links may not work in clones. | The README is also shown somewhere that does not resolve them. |
+| Every link works | Standard Readme rules out broken links. | Not expected to change. |
+| Nothing private | A repository can become public later, with its whole history. | Not expected to change. |
+| A table of contents only over about 100 lines | Standard Readme makes it optional under 100 lines and gives no reason for the number. GitHub also builds an outline from the headings of any Markdown file. | Readers use the file outside GitHub, or can't find a section. |
+
 ## Sources
 
 - Standard Readme specification (section order, the 120-character description, license last, no broken links): https://github.com/RichardLitt/standard-readme/blob/main/spec.md
 - GitHub Docs, about READMEs (relative links, where GitHub looks for the file): https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
 - Make a README (the reader's questions a README should answer): https://www.makeareadme.com/
+- Categorizing the Content of GitHub README Files, Prana and others, 2018 (what 393 READMEs contain, and what 20 professionals expect): https://link.springer.com/article/10.1007/s10664-018-9660-3
+- Nielsen Norman Group, Scrolling and Attention, 2018 (viewing time by screen): https://www.nngroup.com/articles/scrolling-and-attention/
+- Semantic Versioning 2.0.0 (what a version below 1.0 means): https://semver.org/
 - Examples of the order in practice, from one maintainer's public repositories: a question-led opening and Known limits near the top ([purnell-maneuver](https://github.com/kphutt/purnell-maneuver)), and What it is, Quick start and a License section last ([gdmutant](https://github.com/kphutt/gdmutant)).
 - Maintainer decisions: no superiority claims and no naming rival products (2026-07-25; an open-source tool in use may be named as a plain fact, 2026-11-11); all text is written as if public (2026-11-11). The status line was proposed for every skill README in this repository's own backlog (2026-11-10).
