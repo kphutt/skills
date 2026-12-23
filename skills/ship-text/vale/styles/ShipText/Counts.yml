@@ -200,3 +200,47 @@ tests:
     format: md
     input: "<img src='a.png'\nalt='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven'>"
     absent: "ShipText.Counts"
+  - name: a comment mark in code under a list item opens no comment
+    format: md
+    input: "- Item.\n\n        <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n\n# Two\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code under a numbered item opens no comment
+    format: md
+    input: "1. Run it:\n\n       <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code under a nested item opens no comment
+    format: md
+    input: "- One.\n  - Two.\n\n        <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code under an outer item opens no comment
+    format: md
+    input: "- One.\n  - Two.\n\n  Text.\n\n      <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code under a marker with a tab opens no comment
+    format: md
+    input: "-\tItem.\n\n\t\t<!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code after a list opens no comment
+    format: md
+    input: "- Item.\n\nText.\n\n    <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code after a wrapped item opens no comment
+    format: md
+    input: "- Item\nwraps.\n\n      <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in code after an empty item opens no comment
+    format: md
+    input: "-\n\n    <!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment in a nested item stays quiet
+    format: md
+    input: "- One.\n  - Two.\n\n       <!--\n    one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n    -->"
+    absent: "ShipText.Counts"
+  - name: a comment in an item that wraps to column one stays quiet
+    format: md
+    input: "- Item\nwraps.\n\n     <!--\n  one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n  -->"
+    absent: "ShipText.Counts"
+  - name: a comment under a marker with a tab stays quiet
+    format: md
+    input: "-\tItem.\n\n\t<!--\n\tone two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n\t-->"
+    absent: "ShipText.Counts"

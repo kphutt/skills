@@ -20,6 +20,8 @@ FLAG := `^\x60+ ?--?[A-Za-z]`
 // emphasis marks between. "setup.py" and "0.1.5" do not end one.
 SENT := `(?:[^.!?]|[.!?]+["'”’)\]*_]*[^\s.!?"'”’)\]*_])+(?:[.!?]+["'”’)\]*_]*)*`
 ITEM := `^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`
+// A list marker with the space around it, and nothing after it but the end of the line or text.
+MARKER := `^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|\r?$)`
 // A heading, a table row, a quote, or a line of nothing but rule marks, at any depth in a list.
 SKIP := `^[ \t]*(?:#{1,6}(?:\s|$)|\||>|(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*)\r?$)`
 // What can hold text that is not prose: an escaped character, the backticks that open a code span,
@@ -72,11 +74,21 @@ markup := func(raw) {
   return out
 }
 
+// The column after the spaces and tabs in `s`, which starts at column `col`.
+column := func(s, col) {
+  for c in s {
+    if c == '\t' { col += 4 - col % 4 } else if c == ' ' { col += 1 }
+  }
+  return col
+}
+
 matches := []
 blocks := []
 cur := undefined
 in_comment := false
-in_list := false
+items := []      // the column where the text of each open list item starts, outermost first
+is_empty := false // the last item has no text yet
+in_para := false // a paragraph is open, so a plain line goes on with it at any indent
 
 for l in find(`(?m)^.*$`, scope) {
   line := l[0].text
@@ -90,10 +102,49 @@ for l in find(`(?m)^.*$`, scope) {
     begin += close + 3
     line = scope[begin:l[0].end]
   }
-  if text.re_match(`^\S`, line) { in_list = text.re_match(ITEM, line) }
-  // Text after a comment is on the page. Outside a list, four spaces make code, where a comment is
-  // not one.
-  for text.re_match(in_list ? `^[ \t]*<!--` : `^ {0,3}<!--`, line) {
+  blank := text.trim_space(line) == ""
+  skipped := !after_comment && text.re_match(SKIP, line)
+  is_code := false
+  if blank && is_empty { items = items[:len(items)-1] } // an empty item ends at a blank line
+  is_empty = false
+  if !blank && !after_comment {
+    if is_undefined(cur) { in_para = false }
+    marker := skipped ? undefined : text.re_find(MARKER, line, 1)
+    indent := column(text.re_find(`^[ \t]*`, line, 1)[0][0].text, 0)
+    if !in_para || skipped || !is_undefined(marker) || text.re_match(`^[ \t]*<!--`, line) {
+      before := items
+      closed := false
+      for len(items) > 0 && indent < items[len(items)-1] {
+        items = items[:len(items)-1]
+        closed = true
+      }
+      // Four spaces past the text of its list item, a line is code.
+      base := len(items) > 0 ? items[len(items)-1] : 0
+      is_code = indent >= base + 4
+      if is_code && in_para { items = before } // it goes on with the paragraph instead
+      if !is_undefined(marker) && in_para && !closed {
+        // Only a 1 with text after it can start a list inside a paragraph.
+        number := text.trim_right(marker[0][2].text, ".)")
+        if (text.re_match(`\d`, number) && int(number) != 1) || text.trim_space(marker[0][3].text) == marker[0][3].text { marker = undefined }
+      }
+      if is_code { marker = undefined }
+      if is_undefined(marker) && !skipped && !is_code { in_para = true }
+      rest := line
+      col := 0
+      for !is_undefined(marker) {
+        after := column(marker[0][1].text, col) + len(marker[0][2].text)
+        col = column(marker[0][3].text, after)
+        rest = rest[marker[0][0].end:]
+        in_para = text.trim_space(rest) != "" && !text.re_match(SKIP, rest) && col - after < 5
+        if !in_para && col - after != 1 { col = after + 1 }
+        is_empty = text.trim_space(rest) == ""
+        items = append(items, col)
+        marker = in_para ? text.re_find(MARKER, rest, 1) : undefined
+      }
+    }
+  }
+  // Text after a comment is on the page. A comment mark in indented code opens no comment.
+  for !is_code && text.re_match(`^[ \t]*<!--`, line) {
     open := begin + text.index(line, "<!--") + 2
     close := text.index(scope[open:], "-->")
     after_comment = true
@@ -107,9 +158,10 @@ for l in find(`(?m)^.*$`, scope) {
   if after_comment {
     if !is_undefined(cur) { blocks = append(blocks, cur) }
     cur = undefined
+    in_para = false
     if in_comment { continue }
   }
-  if text.trim_space(line) == "" || (!after_comment && text.re_match(SKIP, line)) {
+  if text.trim_space(line) == "" || skipped {
     if !is_undefined(cur) { blocks = append(blocks, cur) }
     cur = undefined
     continue
