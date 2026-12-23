@@ -1,6 +1,6 @@
 // PROSE-29 and PROSE-31 for ShipText.Counts. See that rule's comment for why this is a script.
 //
-// `scope` is the raw text. The caller (scripts/lint.py) has already blanked fenced code and
+// `scope` is the raw text. The caller (scripts/lint.py) has already blanked code blocks and
 // swapped each mark that is no comment, code span, quote or heading for a look-alike.
 // So this splits the rest into blocks: a plain paragraph, or a list item with every paragraph
 // indented as far as its text. A paragraph is a run of non-blank lines, and a list marker starts a

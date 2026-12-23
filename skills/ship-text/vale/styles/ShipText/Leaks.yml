@@ -1,5 +1,5 @@
 # PROSE-39, the countable part: private local paths. Raw scope, so a path inside inline code is
-# caught too, since a leak in code font is still a leak. Fenced code is blanked before Vale sees
+# caught too, since a leak in code font is still a leak. A code block is blanked before Vale sees
 # the text, so read those blocks yourself.
 #
 # Your private tracker's IDs are not here, because the rule can't know your keys. Add them as one

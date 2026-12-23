@@ -73,13 +73,13 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 - **PROSE-22.** No em dashes, en dashes, semicolons, or a spaced double hyphen used as a dash. Vary the replacement: a full stop, comma, colon or parentheses. Why: a sentence these marks hold together is often two, and two short ones are easier to read. Countable (`Punctuation`).
 - **PROSE-23.** No bold, except a real "you could lose work" warning. Where bold carried structure, use headings or lists. A doc may also use bold where it helps a reader scan, as this page does for its IDs. Why: when much of a text is bold, nothing stands out. Countable (`Bold`, which flags all bold, so in a doc you decide).
 - **PROSE-24.** Never write `by hand`. Say what was done: "I ran it", "approved the run". Countable (`ByHand`).
-- **PROSE-25.** Never edit inside a fenced code block, even to fix the marks above. Why: quoted output is evidence, and "fixing" it makes it false. The lint does not read fenced code. Taste.
+- **PROSE-25.** Never edit inside a fenced code block, even to fix the marks above. Why: quoted output is evidence, and "fixing" it makes it false. The lint does not read code blocks. Taste.
 - **PROSE-38.** No exclamation marks. Countable (`Exclamation`).
 
 ## Leaks and attribution
 
 - **PROSE-39.** No private path, internal tracker ID, internal tool name, secret or third party's personal detail. Repo paths are relative, with forward slashes. A tracker ID may stay in a ticket body. Why: what is public once can be copied for good. Countable in part (`Leaks`, which knows private paths only).
-- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default, not advice to hide AI use. Where a project or employer asks you to disclose it, disclose it and turn the rule off in `vale/.vale.ini`. Countable in part (`Attribution`, which knows a short list of trailers and tools).
+- **PROSE-40.** No AI attribution: no trailer that names an AI, and no "Generated with" footer. Why: the author answers for the text, whatever helped write it. This is a default. Where a project or employer asks for disclosure, disclose it and turn the rule off in `vale/.vale.ini`. Countable in part (`Attribution`, which knows a short list of trailers and tools).
 
 ## Process
 

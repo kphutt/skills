@@ -7,7 +7,7 @@
 
 The rules are in `vale/`, and `references/playbook.md` explains them. This file only picks the
 lines Vale reads. Vale gets the whole text with every other line emptied of its words, so line
-numbers hold and a line that was not picked can't be flagged. Fenced code is never picked.
+numbers hold and a line that was not picked can't be flagged. Code blocks are never picked.
 A mark that only looks like the start of a comment, code or a heading is sent as a look-alike, so no
 rule has to tell them apart.
 
@@ -354,7 +354,7 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
         if "\r" in line:
             raise CannotCheck(f"{name}:{n}: a carriage return inside a line, which ends it in Vale")
         kind = reader.feed(line)[0]
-        if kind == "prose":
+        if kind == "prose" and reader.block != "indented":
             prose.add(n)
         if reader.too_deep:
             raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
@@ -381,15 +381,13 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
     again = Reader()
     for n, line in enumerate(sent, 1):
         code = again.feed(line)[0] != "prose" or again.block == "indented"
-        if code and n in keep and blocks[n - 1] != "indented":
+        if code and n in keep:
             raise CannotCheck(
                 f"{name}:{n}: reads as code without the lines around it. Check the whole file"
             )
     refuse_hidden(sent, groups, name)
-    # Vale still gets indented code, for the rules that read code. The rest of them skip it.
-    read = sum(blocks[n - 1] != "indented" for n in keep)
     alerts = run_vale(mark_look_alikes(sent, groups), keep)
-    return Result(alerts, read, len(picked) - read, reader.open)
+    return Result(alerts, len(keep), len(picked) - len(keep), reader.open)
 
 
 def _decode(data: bytes, name: str) -> str:

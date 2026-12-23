@@ -611,7 +611,6 @@ def test_counts_reads_no_comment_or_quote(text):
         ("a `b\nc` d `", "a `b\nc` d ｀"),
         ("a `b`\nc <!-- ` --> d `e` f", "a `b`\nc <!-- ` --> d `e` f"),
         ("a\n    # b\n    > c\n    | d", "a\n    ＃ b\n    ＞ c\n    | d"),
-        ("    # ` <!-- a", "    # ｀ ＜!-- a"),
         ("<p>\n# `a`\n| > b\n<!-- ` -->", "<p>\n＃ ｀a｀\n｜ > b\n<!-- ` -->"),
         ("> <p>\n> `a", "> <p>\n> ｀a"),
         ("<b title='`<!--'>", "<b title='｀＜!--'>"),
@@ -810,12 +809,35 @@ def test_a_byte_order_mark_does_not_hide_a_fence_on_the_first_line():
     assert lint._decode(b"\xef\xbb\xbf```\n", "a.md") == "```\n"
 
 
-def test_indented_code_goes_to_vale_and_is_counted_as_code(monkeypatch):
+def test_indented_code_is_skipped_as_fenced_code_is(monkeypatch):
     calls = fake_vale(monkeypatch)
     result = lint.lint_text("One.\n\n    code\n\n```\nx\n```\n")
     assert (result.read, result.skipped) == (3, 4)
-    assert b"    code\n" in calls[-1][1]["input"]
+    assert b"code" not in calls[-1][1]["input"]
     assert lint.lint_text("    code\nOne.\n", {1}).read == 0
+
+
+COMMANDS = "".join(f"    run step{n} one two three four\n" for n in range(12))
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Run these.\n\n" + COMMANDS,
+        "- Run these.\n\n" + COMMANDS.replace("    run", "      run"),
+        "Run these.\n\n" + COMMANDS + "\nThen stop.\n",
+    ],
+    ids=["on its own", "in a list item", "before more text"],
+)
+def test_indented_code_is_not_counted_as_prose(text):
+    assert lint.lint_text(text).alerts == []
+
+
+@pytest.mark.needs_vale
+def test_text_after_indented_code_is_still_counted():
+    text = "Run this.\n\n    code\n\n" + "word " * 26 + "end.\n"
+    assert [(a.line, a.check) for a in lint.lint_text(text).alerts] == [(5, "ShipText.Counts")]
 
 
 # The command.

@@ -3,7 +3,7 @@
 # same split into paragraphs, list items and sentences, and Tengo cannot share code between
 # scripts. Vale's own `list` scope silently drops any item that holds inline code or bold, and
 # its `sentence` scope counts headings and table cells, which the playbook leaves out, so the
-# script reads raw text. Fenced code is NOT handled in the script: callers blank it first
+# script reads raw text. A code block is NOT handled in the script: callers blank it first
 # (`scripts/lint.py`), so one function decides what code is. It also decides what is a comment, and
 # tests/test_lint.py holds the cases for that. Each alert carries its own PROSE ID and count.
 extends: script

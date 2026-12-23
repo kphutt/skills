@@ -2,7 +2,19 @@
 
 These rules check the countable part of [the playbook](../references/playbook.md). Each rule file under `styles/ShipText/` names the playbook rule it checks and holds its own test cases.
 
-`scripts/lint.py` runs them, and it's the way to use them. It blanks fenced code first, so your quoted output is never flagged. It exits 2 when a `<pre>` tag, `$$` math that never ends, a comment that turns rules off or the like would make Vale skip prose. Vale run directly on these files does read fenced code in some rules, and shows an extra alert for each paragraph with a banned mark. It also takes a comment mark inside code for a real one.
+## Check your text
+
+Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your PATH. It needs no setup of its own. Then, from the `ship-text` folder:
+
+```shell
+python scripts/lint.py path/to/draft.md
+```
+
+Each finding gives the line, the playbook rule and what to change. The exit code is 0 when the text is clean, 1 when there are findings, and 2 when the text could not be checked. Run it with `--help` for the other ways to pass text.
+
+The script leaves code blocks out, so quoted output is never flagged. It also stops with exit 2 on text that Vale would skip without saying so, such as a `<pre>` block or `$$` math that never ends.
+
+Use the script, not Vale itself. Vale alone reads some code blocks as text, and it can report one mark twice.
 
 ## Change a rule
 
@@ -10,7 +22,7 @@ These rules check the countable part of [the playbook](../references/playbook.md
 2. Add a case to its `tests:` list: one text the rule must flag, or one it must leave alone.
 3. From this folder, run `vale test --coverage styles/ShipText`. It must exit 0.
 
-To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini`. This kit's own tests expect every rule to be on.
+To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on.
 
 ## Credit
 
@@ -20,7 +32,7 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 
 - The rules are for English.
 - They match words and marks, never meaning. `BareAdjectives` and `Claims` know a short list of phrases each.
-- `Leaks` finds common private home paths, and `scripts/lint.py` never shows it fenced code. It doesn't look for names, email addresses, secrets or tracker IDs. Its file says how to add your tracker's key.
+- `Leaks` finds common private home paths, and `scripts/lint.py` never shows it a code block, fenced or indented. It doesn't look for names, email addresses, secrets or tracker IDs. Its file says how to add your tracker's key.
 - `Attribution` knows a short list of trailers and AI tools, so a new tool passes until you add it.
 - Vale can drop a finding when the whole target of a link also appears in the flagged phrase, such as `[cleaner](clean)`. `Punctuation` and `Exclamation` don't have this limit.
 - Vale can also drop a finding inside square brackets when a colon comes right after them, or another pair of brackets right before. The same two rules don't have this limit.
