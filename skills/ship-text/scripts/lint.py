@@ -172,7 +172,9 @@ def blank_outside(lines: list[str], keep: set[int]) -> str:
 def _in_math(line: str, quotes: int, column: int) -> bool:
     """Can `line` go on with math that opened at `column`, inside `quotes` blockquotes?"""
     marks = _STRUCTURE.match(line).group().expandtabs(4)
-    return not marks.strip(" >") and marks.count(">") == quotes and len(marks) >= column
+    if marks.replace(">", "").strip():
+        return False  # a list item or a heading
+    return marks.count(">") == quotes and len(marks) >= column
 
 
 def display_math(lines: list[str], blocks: list[str]) -> tuple[set[int], dict[int, int]]:
@@ -187,7 +189,7 @@ def display_math(lines: list[str], blocks: list[str]) -> tuple[set[int], dict[in
         n += 1
         if blocks[start] != "text" or "#" in marks or not rest.startswith("$$"):
             continue
-        rest, end = rest.lstrip("$"), None
+        rest = rest.lstrip("$")
         place = marks.count(">"), len(marks.expandtabs(4))
         while not (end := re.search(r"(?<!\\)\$\$", rest)):
             if n == len(lines) or blocks[n] != "text" or not _in_math(lines[n], *place):
@@ -196,10 +198,8 @@ def display_math(lines: list[str], blocks: list[str]) -> tuple[set[int], dict[in
             n += 1
         if end and _MATH_END.fullmatch(rest[end.start() :]):
             math.update(range(start + 1, n + 1))
-            continue
-        while n < len(lines) and blocks[n] == "text":
-            n += 1
-        broken.update(dict.fromkeys(range(start + 1, n + 1), start + 1))
+        else:
+            broken.update(dict.fromkeys(range(start + 1, n + 1), start + 1))
     return math, broken
 
 
@@ -323,7 +323,7 @@ def lint_text(text: str, picked: set[int] | None = None, name: str = "<text>") -
             prose.add(n)
         if reader.too_deep:
             raise CannotCheck(f"{name}:{n}: too many quotes and lists inside each other to read")
-        blocks.append(reader.block if kind == "prose" else "fence")
+        blocks.append(reader.block if kind == "prose" else kind)
     math, broken = display_math(lines, blocks)
     if found := picked & broken.keys():
         raise CannotCheck(

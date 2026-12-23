@@ -513,6 +513,9 @@ def test_a_refusal_names_the_line_and_shows_the_start_of_what_it_found(text, sai
 MATH = [
     "$$ x! $$",
     "$$x!$$  ",
+    "$$X$$",
+    "-\t$$\n    x!\n    $$",
+    "1)  $$\n\tx!\n\t$$",
     "$$\nx! = 1\n$$",
     "$$ x!\ny! $$",
     "$$\nx!\n$$ {#eq-one}",
@@ -535,6 +538,8 @@ NOT_MATH = [
     ("- $$\n- imo! $$", 1),
     ("> $$\nimo! $$", 1),
     ("$$\nimo!\n> $$", 1),
+    ("-\t$$\n   imo! $$", 1),
+    ("10)  $$\n\timo! $$", 1),
     ("$$\n# imo! $$", 1),
     ("- a\n\n  $$\nimo! $$", 3),
 ]
@@ -566,6 +571,13 @@ def test_math_with_no_end_or_text_after_it_is_refused(monkeypatch, text, line):
 def test_two_dollar_signs_that_open_no_math_are_let_through(monkeypatch, text):
     fake_vale(monkeypatch)
     assert lint.lint_text(f"One.\n\n{text}\n\nTwo.\n").alerts == []
+
+
+def test_math_is_seen_on_the_first_line_and_the_last(monkeypatch):
+    fake_vale(monkeypatch)
+    assert lint.lint_text("$$ x $$").skipped == 1
+    with pytest.raises(lint.CannotCheck, match=r":1: `\$\$` opens"):
+        lint.lint_text("$$ x\ny")
 
 
 def test_only_math_that_takes_a_picked_line_is_refused(monkeypatch):
@@ -888,6 +900,7 @@ def test_vale_is_looked_for_by_the_name_the_platform_uses(monkeypatch, os_name, 
 
 def test_no_vale_says_so_in_full(monkeypatch):
     monkeypatch.setenv("PATH", "")
+    assert lint._on_path("vale") is None
     with pytest.raises(lint.CannotCheck) as caught:
         lint.vale_binary()
     assert str(caught.value) == "Vale is not on PATH. Install it: https://vale.sh/docs/install"
