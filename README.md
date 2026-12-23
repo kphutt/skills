@@ -6,9 +6,9 @@ Status: pre-1.0. Nine kits are here, and only orient and readme-format have been
 
 ## With and without a skill
 
-A tiny project has code and a README with two loose ideas, but no backlog. We asked Claude the same thing in both: "Orient, and tell me what to work on."
+A tiny project has code and a README with two loose ideas, but no backlog. We asked Claude the same thing with and without the orient skill: "Orient, and tell me what to work on."
 
-Without the orient skill, it makes up a plan:
+Without it, Claude makes up a plan:
 
 ```text
 What I'd work on, in order
