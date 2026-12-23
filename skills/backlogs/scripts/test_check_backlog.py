@@ -3552,6 +3552,12 @@ def test_on_hold_maintainer_row_needs_no_ask(tmp_path):
         "Run both, and the maintainer picks the next step",
         "The maintainer supplies the file",
         "Say when the rule applies, then ask the maintainer",
+        "Waiting on: the maintainer",
+        "Build it. Waiting on: the maintainer",
+        "Waiting on the maintainer",
+        "Waiting for the maintainer",
+        "Blocked on the maintainer",
+        "Merge it when the maintainer approves",
     ],
 )
 def test_agent_row_that_waits_on_the_maintainer_is_a_note(tmp_path, step):
@@ -3581,6 +3587,7 @@ def test_agent_row_that_waits_on_the_maintainer_is_a_note(tmp_path, step):
         "Wait for the run. Compare the agent's pick and the maintainer's pick",
         "Parked under a Deferred line: reopens when the maintainer picks it up",
         "Read the key on the maintainer's machine",
+        "Waiting on the maintainer's machine to restart",
     ],
 )
 def test_agent_row_that_only_mentions_the_maintainer_is_clean(tmp_path, step):

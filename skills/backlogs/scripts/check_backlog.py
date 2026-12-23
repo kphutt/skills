@@ -47,7 +47,7 @@ passes unless it has an index line anywhere, which is an index under the wrong h
 A row with Who `maintainer` outside On hold names its ask: its Next step starts `Ask: ` or
 `Missing: ` and text, and an index line copies the ask or its start, word for word. Any other
 row whose Next step waits on the maintainer, such as "get the maintainer's yes", names an open
-maintainer row's ID; a row that only mentions the maintainer needs none. These three
+maintainer row's ID. It matches set phrases, so it can miss a wait or flag a rule. These three
 print `check:` notes for now and never change the exit code. A block that matches
 RULES_SHA256_PREVIOUS, the kit's block before it last changed, is a note too, until the repo's
 next sync copies the new one.
@@ -136,7 +136,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "74566bd2a0b0fa82b85de36f4e031dbc0f2e421f8821ff1c0e632bf33ea31051"
+CHECKER_SHA256 = "472595e51043847ec933cacc6c696acc1341e9ebbc040574a4fb050f55de48c8"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
@@ -206,8 +206,8 @@ NEEDS_WHO = "maintainer"
 # on the maintainer points to such a row by ID instead of restating the ask.
 ASK = re.compile(r"(?:Ask|Missing): +(\S.*)")
 # A Next step that waits on an act of the maintainer: their yes, answer or choice, or a clause
-# that holds the row until they act. A step that only mentions the maintainer matches none of
-# these, and neither does an act already given, such as "the maintainer's yes of 2026-12-17".
+# that holds the row until they act. An act already given, such as "the maintainer's yes of
+# 2026-12-17", does not match. A step that states a rule about the maintainer still can.
 _WHO = r"(?:the|a)\s+maintainer"
 _ACT = (
     r"(?:yes|ok|okay|go|approval|answer|pick|choice|decision|review|confirm(?:ation)?|"
@@ -221,7 +221,9 @@ WAITS_ON_MAINTAINER = re.compile(
     rf"|\b(?:{_NEEDS}|gets?|on|for)\s+(?:an?\s+)?(?:explicit\s+)?{_ACT}\s+from\s+{_WHO}\b"
     rf"|\b(?:(?:{_NEEDS}|on|for)|(?:missing|on):)\s+{_WHO}\s+to\s"
     rf"|\b(?:ask|once|until|before|unless)\s+{_WHO}\b"
-    rf"|(?<!\bwhen\s)\b{_WHO}\s+(?:says?|approves?|accepts?|agrees?|confirms?|picks?|chooses?|"
+    # A wait on them with no act named, but only as the step's own wait and not in passing.
+    rf"|(?:^(?:waiting|blocked)\s+(?:on|for)|\bwaiting\s+on:)\s+{_WHO}\b(?!')"
+    rf"|(?<!\breopens\swhen\s)\b{_WHO}\s+(?:says?|approves?|accepts?|agrees?|confirms?|picks?|chooses?|"
     r"decides?|answers?|supplies|gives?|provides?|sends?|publishes|merges)\b",
     re.I,
 )
