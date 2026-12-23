@@ -125,7 +125,7 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "config", "user.email", "someone@zanzibar.example")
         self.commit("notes.md", "at ZANZIBAR now\nid ABC-1 for zanzibar\n")
         text = f"{HOME}zanzibar/x\n{HOME}zanzibarian/y\nABC-2 QX77\n"
-        second = self.commit("more.md", text, "On Zanzibar")
+        second = self.commit("more.md", text, "Zanzibar moves")
         self.commit("Zanzibar.md", f"{HOME}someone/x\nQX78\n")
         gh = json.dumps([{"number": 7, "title": "Zanzibar ABC-3", "body": "QX79"}])
         real = pr.run
@@ -137,11 +137,12 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertNotIn("zanzibar", out.lower())
         self.assertNotRegex(out, r"QX\d")
-        self.assertIn(f"  word: the term on line 2 of the --words file at {second} message (+3 more)\n", out)
-        self.assertIn("  word: the term on line 3 of the --words file at ", out)
+        self.assertIn(f"  word: the term on line 2 of the --words file at {second} message (+3 more)\n"
+                      "  word: the term on line 3 of the --words file at ", out)
         self.assertIn("  word: the term on line 2 of the --words file at pr #7 (+1 more)\n", out)
-        self.assertIn(f"  id: {pr.WITHHELD} at {second} more.md (+1 more)\n", out)
-        self.assertIn(f"  email: {pr.WITHHELD} at ", out)
+        withheld = "a match (withheld, because a private term is beside it)"
+        self.assertIn(f"  id: {withheld} at {second} more.md (+1 more)\n[", out)
+        self.assertIn(f"  email: {withheld} at ", out)
         self.assertIn(f" a file (name withheld)\n      {HOME}someone/x\n", out)
 
     def test_a_finding_with_no_term_beside_it_is_shown(self) -> None:
@@ -172,6 +173,7 @@ class ReadinessTest(unittest.TestCase):
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
+            (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),
             (b"Zanzibar \xff\n", "the --words file is not UTF-8"),
             (None, "the --words file cannot be read"),
@@ -195,7 +197,23 @@ class ReadinessTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped:
             self.run_script("--words", str(inside))
         self.assertEqual(stopped.exception.code, 2)
-        self.assertIn("must be outside the repository", err.getvalue())
+        self.assertEqual(err.getvalue(), "--words must be outside the repository, "
+                                         "so the list is never committed\n")
+
+    def test_help_gives_the_words_format(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["x", "--help"]), contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit):
+                pr.main()
+        self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
+                      "regex --id-pattern", " ".join(out.getvalue().split()))
+
+    def test_a_repository_with_no_commits_is_clean(self) -> None:
+        empty = Path(self.tmp.name) / "empty"
+        empty.mkdir()
+        git(empty, "init", "-q")
+        _, out = self.run_script("--repo", str(empty))
+        self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
 
 
 if __name__ == "__main__":

@@ -173,11 +173,12 @@ def check_history(repo: Path, pats: Patterns, exclude: list[str]) -> tuple[int, 
     )
     if code != 0:
         return 2, {}
+    if not out:
+        return 0, {}  # no commits yet; otherwise the first line starts a commit
     found: dict = {}
-    commit, path, label = "?", "message", "message"
     for line in split_lines(out):
         if line.startswith("@@commit "):
-            commit, path, label = line.split(" ", 1)[1], "message", "message"
+            commit, path, label = line.removeprefix("@@commit "), "message", "message"
             continue
         if line.startswith("+++ b/"):
             path = line[6:]
