@@ -141,8 +141,14 @@ class Patterns:
         self.shown += [("id", re.compile(p)) for p in args.id_pattern]
         self.words = load_words(Path(args.words), repo) if args.words else []
 
-    def private(self, text: str) -> bool:
-        return any(hide.search(r) for r in readings(text) for _, _, hide in self.words)
+    def private(self, *texts: str) -> bool:
+        # Both patterns: ignoring case makes a negated part of a regex match less.
+        return any(
+            find.search(r) or hide.search(r)
+            for _, find, hide in self.words
+            for text in texts
+            for r in readings(text)
+        )
 
     def label(self, name: str, kind: str) -> str:
         """The name to print for a file or a tag."""
@@ -159,11 +165,12 @@ def scan_text(text: str, where: str, pats: Patterns, found: dict) -> None:
             m = next(filter(None, map(pat.search, texts)), None)
             if not m:
                 continue
-            if pats.private(line):
+            # Check what is printed too: a term with "^" or "$" can match only the cut text.
+            match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
+            if pats.private(line, match, snippet):
                 found.setdefault((kind, WITHHELD), []).append((where, ""))
             else:
-                key = (kind, m.group(0).lower())
-                found.setdefault(key, []).append((where, texts[0].strip()[:SNIPPET]))
+                found.setdefault((kind, match), []).append((where, snippet))
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:

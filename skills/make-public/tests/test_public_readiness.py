@@ -198,6 +198,50 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--words", str(self.words))
         self.assertIn(f"  path: '{HOME}anzibar/' at ", out)
 
+    def test_a_regex_term_that_is_found_is_always_hidden(self) -> None:
+        # Ignoring case makes a negated part refuse text that the term itself finds.
+        self.commit("notes.md", f"{HOME}someone/x at Zanzibar A\n")
+        for term in ("re:Zanzi(?!BAR)", "re:Zanzi[^A-Z]ar"):
+            with self.subTest(term):
+                self.words.write_text(term + "\n", encoding="utf-8")
+                _, out = self.run_script("--words", str(self.words))
+                self.assertIn("  word: the term on line 1 of the --words file at ", out)
+                self.assertIn("  path: a match (withheld", out)
+                self.assertNotIn("zanzibar", out.lower())
+
+    def test_a_term_is_hidden_when_only_the_printed_text_matches_it(self) -> None:
+        # The first is matched only once the line is cut short, the second only in the path.
+        self.words.write_text("re:Zanzibar$\nre:^/[a-z]+/quagga/$\n", encoding="utf-8")
+        start = f"{HOME}someone/"
+        cut = start + "x" * (pr.SNIPPET - len(start) - len("Zanzibar")) + "Zanzibar"
+        self.commit("cut.md", f"{cut}yyy\n")
+        self.commit("part.md", f"see {HOME}quagga/x\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("  path: a match (withheld", out)
+        self.assertNotIn("zanzibar", out.lower())
+        self.assertNotIn("quagga", out)
+
+    def test_a_term_at_the_end_of_a_line_is_found_in_github_text(self) -> None:
+        self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
+        body = f"{HOME}someone/x at Zanzibar\r\nmore\r\n"
+        gh = json.dumps([{"number": 7, "title": "t", "body": body}])
+        real = pr.run
+        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
+            pr, "run", side_effect=lambda c, cwd=None: (0, gh) if c[0] == "gh" else real(c, cwd)
+        ):
+            _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+        self.assertIn("the term on line 1 of the --words file at pr #7", out)
+        self.assertNotIn("Zanzibar", out)
+
+    def test_a_file_name_with_a_space_is_read_without_gits_tab(self) -> None:
+        self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
+        commit = self.commit("old Zanzibar", f"{HOME}someone/x\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f" at {commit} a file (name withheld)\n", out)
+        self.assertNotIn("Zanzibar", out)
+        _, out = self.run_script("--exclude-path", "* Zanzibar")
+        self.assertEqual(self.line(out, "private path scrub"), "[private path scrub] clean")
+
     def test_a_message_line_cannot_pass_for_the_start_of_a_commit(self) -> None:
         commit = self.commit("notes.md", "x\n", f"y\n\n@@commit Zanzibar\n{HOME}someone/x")
         _, out = self.run_script("--words", str(self.words))
@@ -436,6 +480,33 @@ class ReadinessTest(unittest.TestCase):
             code, out = self.run_script("--repo", str(shallow))
         self.assertEqual((code, out), (2, ""))
         self.assertIn("this clone is shallow", err.getvalue())
+
+    def test_file_content_never_passes_for_the_start_of_a_commit(self) -> None:
+        (self.repo / ".gitattributes").write_text("*.txt diff\n", encoding="utf-8")
+        for data in (b"y\r\0Zanzibar Widgets\n", "x\r\ny\r\n".encode("utf-16")):
+            with self.subTest(data):
+                (self.repo / "f.txt").write_bytes(data)
+                (self.repo / "g.txt").write_text(f"{HOME}someone/{len(data)}\n", encoding="utf-8")
+                git(self.repo, "add", ".")
+                git(self.repo, "commit", "-q", "-m", "text files")
+                commit = subprocess.run(
+                    ["git", "log", "-1", "--format=%h"],
+                    cwd=self.repo, check=True, capture_output=True, text=True,
+                ).stdout.strip()
+                _, out = self.run_script("--words", str(self.words))
+                self.assertIn(f" at {commit} g.txt", out)
+                self.assertNotIn("zanzibar", out.lower())
+                if b"Zanzibar" in data:
+                    self.assertIn(f"the term on line 2 of the --words file at {commit} f.txt", out)
+
+    def test_a_line_end_with_a_carriage_return_still_ends_the_line(self) -> None:
+        git(self.repo, "config", "core.autocrlf", "false")
+        self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
+        (self.repo / "f.txt").write_bytes(b"in Zanzibar\r\nmore\r\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "a file with Windows line ends")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("the term on line 1 of the --words file at ", out)
 
     def test_a_repository_with_no_commits_is_clean(self) -> None:
         empty = Path(self.tmp.name) / "empty"
