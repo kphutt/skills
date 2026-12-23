@@ -41,6 +41,7 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - `Attribution` knows a short list of trailers and AI tools, so a new tool passes until you add it. A trailer that names only Claude passes too, because Claude is also a person's name. A reader checks for those.
 - Vale can drop a finding when the whole target of a link also appears in the flagged phrase, such as `[cleaner](clean)`. `Punctuation` and `Exclamation` don't have this limit.
 - Vale can also drop a finding inside square brackets when a colon comes right after them, or another pair of brackets right before. The same two rules don't have this limit.
+- Vale can also drop a finding whose phrase contains the label of a reference link, when a colon comes right after that link in the text. So `- [clean]: removes the folder` can hide the next `cleaner`, even in another paragraph. The same two rules don't have this limit.
 - Vale can also drop a finding when an HTML comment stands in the middle of the same text, in a quote, a table or a footnote. The same two rules don't have this limit.
 - `Counts` checks list items only. It never flags a long sentence, or a sentence with two code names in it. Check those yourself against PROSE-29 and PROSE-31.
 - `Counts` reads line by line and is not a full Markdown parser. It counts a list in front matter. Inside a list item it also counts a heading marked by a line under it, and the later lines of a quote when they have no quote mark.
@@ -48,4 +49,6 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - `Exclamation` allows the mark a commit subject uses for a breaking change, such as `feat!: `. It allows that at the start of any paragraph, after any lowercase word.
 - `scripts/lint.py` skips math in `$$` blocks. It reads math between single dollar signs as prose, because two shell variables on one line look the same to Vale.
 - Three rare layouts are read as code, and nothing warns you. One is text indented four spaces after an empty nested list item. Another is text right after a closing tag, such as `</div>` or `</details>`, that comes after indented code. The third is text right after indented code in a list item, when the code starts the item or sits right under a heading that does. In the last two, a blank line before the text gets it read.
+- Text on the same line after an HTML comment is also skipped, with no warning, when the block before it is indented code. Put the comment on a line of its own, or use a fenced code block.
+- These lists hold the cases found so far, and there can be more. A clean run is not proof that every line was read. Plain paragraphs, fenced code blocks and inline links are the safest.
 - Tested with Vale 3.26.0. The wrapper refuses an older one.
