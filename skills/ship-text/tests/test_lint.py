@@ -20,7 +20,7 @@ EXCLAIMED = "ShipText.Exclamation PROSE-38: no exclamation marks. Found in '{}'.
 # One line that each rule must flag, sent through the wrapper.
 FIRES = {
     "Apology": "Sorry about that. The path was wrong. Sorry again.",
-    "Attribution": "Co-authored-by: Claude <noreply@example.com>",
+    "Attribution": "Co-authored-by: Claude <noreply@anthropic.com>",
     "BareAdjectives": "The runner is more robust.",
     "Bold": "This is **important** text.",
     "ByHand": "I checked it by hand.",
@@ -764,7 +764,7 @@ def test_findings_name_the_file_and_line(tmp_path):
 @pytest.mark.needs_vale
 def test_a_commit_message_trailer_is_read(tmp_path):
     path = tmp_path / "msg"
-    path.write_text("Fix it\n\nCo-authored-by: Claude <a@example.com>\n# note!\n", encoding="utf-8")
+    path.write_text("Fix it\n\nCo-authored-by: Copilot <a@example.com>\n# note!\n", encoding="utf-8")
     code, out, _ = run("--commit-msg", str(path))
     assert code == 1
     assert "msg:3: ShipText.Attribution" in out and "Exclamation" not in out

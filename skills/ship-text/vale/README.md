@@ -38,7 +38,7 @@ Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](htt
 - The rules are for English.
 - They match words and marks, never meaning. `BareAdjectives` and `Claims` know a short list of phrases each.
 - `Leaks` finds common private home paths, and `scripts/lint.py` never shows it a code block, fenced or indented. It doesn't look for names, email addresses, secrets or tracker IDs. Its file says how to add your tracker's key.
-- `Attribution` knows a short list of trailers and AI tools, so a new tool passes until you add it.
+- `Attribution` knows a short list of trailers and AI tools, so a new tool passes until you add it. A trailer that says only Claude, such as `Assisted-by: Claude`, passes too, because Claude is also a person's name. A reader checks those.
 - Vale can drop a finding when the whole target of a link also appears in the flagged phrase, such as `[cleaner](clean)`. `Punctuation` and `Exclamation` don't have this limit.
 - Vale can also drop a finding inside square brackets when a colon comes right after them, or another pair of brackets right before. The same two rules don't have this limit.
 - `Counts` checks list items only. It never flags a long sentence, or a sentence with two code names in it. Check those yourself against PROSE-29 and PROSE-31.
