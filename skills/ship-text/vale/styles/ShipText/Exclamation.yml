@@ -1,5 +1,7 @@
 # PROSE-38. Adapted from the Exclamation rule in Vale's Google style (MIT). The notice is in
 # vale/LICENSE-Google. The mark in a GitHub alert, such as [!NOTE], is markup and is left alone.
+# So are the marks in the subject of a commit, which release tools and git read: `feat(api)!:`, and
+# git's own `fixup!`, `squash!` and `amend!`. A type in capitals reads as prose and is not one.
 # A script, because Vale searches the source for the text of a match, and drops the alert when it
 # can't place it. That happens to a bare mark in a block that starts with inline code. So all the
 # marks of a block are also listed in one alert with no text, which Vale never drops.
@@ -13,8 +15,9 @@ script: |
   list := ""
   found := text.re_find(`(?i)\[!(?:note|tip|important|warning|caution)\]|!`, scope, -1)
   if is_undefined(found) { found = [] }
+  subject := text.re_find(`^\s*(?:(?:fixup|squash|amend)! |(?:Revert|Reapply) ")*(?:[a-z][\w-]*(?:\([^()\n]*\))?!: )?`, scope, 1)[0][0].end
   for m in found {
-    if m[0].text != "!" { continue }
+    if m[0].text != "!" || m[0].begin < subject { continue }
     mark := m[0]
     near := text.re_find(`\S*\s*$`, scope[:mark.begin], 1)[0][0].text + mark.text
     near += text.re_find(`^\s*\S*`, scope[mark.end:], 1)[0][0].text
@@ -51,3 +54,27 @@ tests:
     format: md
     input: "Read this !NOTE first."
     contains: "PROSE-38"
+  - name: a breaking-change mark in a commit subject stays quiet
+    format: md
+    input: "feat(api)!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: a breaking-change mark with no scope stays quiet
+    format: md
+    input: "feat!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: the subjects git writes for a fixup stay quiet
+    format: md
+    input: "fixup! fixup! feat!: drop the flag\n\nsquash! amend! fix the flag"
+    absent: "ShipText.Exclamation"
+  - name: a revert of a breaking change stays quiet
+    format: md
+    input: "Revert \"feat!: drop the flag\""
+    absent: "ShipText.Exclamation"
+  - name: a mark later in a commit subject fires once
+    format: md
+    input: "feat!: it works!"
+    contains: "1:16:ShipText.Exclamation:PROSE-38: no exclamation marks. Found in 'works!'."
+  - name: a commit mark in the middle of a sentence fires
+    format: md
+    input: "This is a feat!: read it."
+    contains: "Found in 'feat!:'"

@@ -3,7 +3,8 @@
 // `scope` is the raw text. The caller has already blanked fenced code (scripts/lint.py),
 // so this splits the rest into blocks: a paragraph is a run of non-blank lines, and a list item
 // starts at a list marker and runs to the next marker or blank line. Headings, table rows,
-// blockquotes, rules and HTML comments end a block and are not counted.
+// blockquotes, rules and HTML comments end a block and are not counted. It is not a Markdown
+// parser: what it gets wrong is in the known limits in vale/README.md.
 text := import("text")
 
 SENT_CAP := 25
@@ -13,14 +14,17 @@ ITEM_CODE_CAP := 2
 
 // A word may hold inner dots, so "setup.py" and "v0.1.5" are one word each.
 WORD := `[\p{L}\p{N}](?:[\p{L}\p{N}'’_-]|\.[\p{L}\p{N}])*`
-CODE := `\x60[^\x60\n]+\x60`
 // A code span that opens with one or two dashes and a letter: a flag, with or without its value.
-FLAG := `^\x60--?[A-Za-z]`
+FLAG := `^\x60+ ?--?[A-Za-z]`
 // A sentence ends at . ! or ? followed by space or the end, with any closing quotes, brackets and
 // emphasis marks between. "setup.py" and "0.1.5" do not end one.
 SENT := `(?:[^.!?]|[.!?]+["'”’)\]*_]*[^\s.!?"'”’)\]*_])+(?:[.!?]+["'”’)\]*_]*)*`
 ITEM := `^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`
-SKIP := `^[ \t]{0,3}(?:#|\||>|<!--|[-*_=][ \t]*[-*_=][ \t]*[-*_=])`
+// A heading, a table row, a quote, or a line of nothing but rule marks, at any depth in a list.
+SKIP := `^[ \t]*(?:#{1,6}(?:\s|$)|\||>|(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*)\r?$)`
+// What can hold text that is not prose: an escaped character, the backticks that open a code span,
+// a comment, a tag or a bare link.
+MARKUP := `(?s)\\.|\x60+|<!--.*?-->|</?[A-Za-z][\w-]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?/?>|<[A-Za-z][\w+.-]*[:@][^<>\s]*>`
 
 find := func(pat, s) {
   m := text.re_find(pat, s, -1)
@@ -40,30 +44,83 @@ mask := func(s, pat) {
   return out + s[last:]
 }
 
+// The code spans, comments and tags in one block. A code span ends at the next run of as many
+// backticks as opened it, on any line.
+markup := func(raw) {
+  out := []
+  pos := 0
+  for pos < len(raw) {
+    m := text.re_find(MARKUP, raw[pos:], 1)
+    if is_undefined(m) { break }
+    begin := pos + m[0][0].begin
+    pos += m[0][0].end
+    found := m[0][0].text
+    if text.has_prefix(found, "\\") { continue }
+    if text.has_prefix(found, "`") {
+      close := undefined
+      for run in find(`\x60+`, raw[pos:]) {
+        if len(run[0].text) == len(found) {
+          close = run[0].end
+          break
+        }
+      }
+      if is_undefined(close) { continue }
+      pos += close
+    }
+    out = append(out, {begin: begin, end: pos, text: raw[begin:pos]})
+  }
+  return out
+}
+
 matches := []
 blocks := []
 cur := undefined
 in_comment := false
+in_list := false
 
 for l in find(`(?m)^.*$`, scope) {
   line := l[0].text
+  begin := l[0].begin
+  after_comment := false
   if in_comment {
-    if text.contains(line, "-->") { in_comment = false }
-    continue
+    close := text.index(line, "-->")
+    if close < 0 { continue }
+    in_comment = false
+    after_comment = true
+    begin += close + 3
+    line = scope[begin:l[0].end]
   }
-  if text.trim_space(line) == "" || text.re_match(SKIP, line) {
+  if text.re_match(`^\S`, line) { in_list = text.re_match(ITEM, line) }
+  // Text after a comment is on the page. Outside a list, four spaces make code, where a comment is
+  // not one.
+  for text.re_match(in_list ? `^[ \t]*<!--` : `^ {0,3}<!--`, line) {
+    open := begin + text.index(line, "<!--") + 2
+    close := text.index(scope[open:], "-->")
+    after_comment = true
+    begin = open + close + 3
+    if close < 0 || begin > l[0].end {
+      in_comment = true
+      break
+    }
+    line = scope[begin:l[0].end]
+  }
+  if after_comment {
     if !is_undefined(cur) { blocks = append(blocks, cur) }
     cur = undefined
-    if text.re_match(`^[ \t]*<!--`, line) && !text.contains(line, "-->") { in_comment = true }
+    if in_comment { continue }
+  }
+  if text.trim_space(line) == "" || (!after_comment && text.re_match(SKIP, line)) {
+    if !is_undefined(cur) { blocks = append(blocks, cur) }
+    cur = undefined
     continue
   }
-  if text.re_match(ITEM, line) {
+  if !after_comment && text.re_match(ITEM, line) {
     if !is_undefined(cur) { blocks = append(blocks, cur) }
-    cur = {kind: "item", begin: l[0].begin, end: l[0].end}
+    cur = {kind: "item", begin: begin, end: l[0].end}
     continue
   }
   if is_undefined(cur) {
-    cur = {kind: "para", begin: l[0].begin, end: l[0].end}
+    cur = {kind: "para", begin: begin, end: l[0].end}
   } else {
     cur.end = l[0].end
   }
@@ -72,10 +129,16 @@ if !is_undefined(cur) { blocks = append(blocks, cur) }
 
 for b in blocks {
   raw := scope[b.begin:b.end]
-  codes := find(CODE, raw)
-  masked := mask(raw, CODE)
+  codes := []
+  masked := ""
+  last := 0
+  for m in markup(raw) {
+    masked += raw[last:m.begin] + text.repeat("#", m.end - m.begin)
+    last = m.end
+    if m.text[:1] == "`" { codes = append(codes, m) }
+  }
+  masked += raw[last:]
   masked = mask(masked, `\]\([^)\s]*\)`)
-  masked = mask(masked, `<[^>\n]*>`)
   masked = mask(masked, `https?://\S+`)
   if b.kind == "item" { masked = mask(masked, ITEM) }
 
@@ -93,7 +156,7 @@ for b in blocks {
     if b.kind == "para" {
       c := 0
       for m in codes {
-        if m[0].begin >= st.begin && m[0].begin < st.end { c += 1 }
+        if m.begin >= st.begin && m.begin < st.end { c += 1 }
       }
       if c > SENT_CODE_CAP {
         matches = append(matches, {begin: begin, end: end,
@@ -113,7 +176,7 @@ for b in blocks {
     // plain words than names is one.
     names := 0
     for m in codes {
-      if !text.re_match(FLAG, m[0].text) { names += 1 }
+      if !text.re_match(FLAG, m.text) { names += 1 }
     }
     if names > ITEM_CODE_CAP && n >= names {
       matches = append(matches, {begin: b.begin, end: b.end,

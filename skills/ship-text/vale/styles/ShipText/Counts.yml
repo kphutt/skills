@@ -116,3 +116,87 @@ tests:
     format: md
     input: 'Open "setup.py" and call `foo` before `bar`.'
     contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: a list item that opens with bold is counted
+    format: md
+    input: "- **Lead.** one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: names in a list item that opens with bold are counted
+    format: md
+    input: "- **Lead.** Call `a` then `b` and finally `c` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph that opens with bold italics is counted
+    format: md
+    input: "***Lead*** one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 28 words"
+  - name: a paragraph that opens with nested emphasis is counted
+    format: md
+    input: "**_Lead_** one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 28 words"
+  - name: a line that only starts with rule marks is counted
+    format: md
+    input: "--- one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: an issue number does not make a heading
+    format: md
+    input: "#334 one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 28 words"
+  - name: rules and an underlined heading stay quiet
+    format: md
+    input: "Title\n===\n\n***\n\n- - -\n\n_ _ _"
+    absent: "ShipText.Counts"
+  - name: a quote inside a list item stays quiet
+    format: md
+    input: "- Item.\n\n    > one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    absent: "ShipText.Counts"
+  - name: text after a comment is counted
+    format: md
+    input: "<!-- note --> one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: text after two comments is counted
+    format: md
+    input: "<!-- a --><!-- b --> one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: text after the end of a long comment is counted
+    format: md
+    input: "<!-- a\n\nb --> one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment mark in indented code opens no comment
+    format: md
+    input: "Intro.\n\n\t<!-- start\n\none two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven."
+    contains: "PROSE-29: a sentence of 27 words"
+  - name: a comment inside a list item stays quiet
+    format: md
+    input: "- Item.\n\n    <!--\n    one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven.\n    -->"
+    absent: "ShipText.Counts"
+  - name: a code span on two lines is one name
+    format: md
+    input: "Call `foo\nbar` before `baz` runs."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: words in a code span on two lines are not counted
+    format: md
+    input: "Run `one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven\nlast` now."
+    absent: "ShipText.Counts"
+  - name: a code span in double backticks is one name
+    format: md
+    input: "Call ``a `b` c`` before `d` runs."
+    contains: "PROSE-31: 2 code identifiers in one sentence"
+  - name: one code span that holds backticks is one name
+    format: md
+    input: "Call ``a `b` and `c` d`` now."
+    absent: "ShipText.Counts"
+  - name: a flag in double backticks is still a flag
+    format: md
+    input: "- Call `a` before `b`, with `` --one `` set."
+    absent: "ShipText.Counts"
+  - name: a lone backtick hides nothing
+    format: md
+    input: "A \\` mark and one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven then ` ends."
+    contains: "PROSE-29: a sentence of "
+  - name: words between two comparison signs are counted
+    format: md
+    input: "If a < b then one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven or c > d."
+    contains: "PROSE-29: a sentence of "
+  - name: an attribute on its own line is not counted
+    format: md
+    input: "<img src='a.png'\nalt='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven'>"
+    absent: "ShipText.Counts"

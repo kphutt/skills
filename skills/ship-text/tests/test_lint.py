@@ -315,6 +315,40 @@ def test_staged_mode_picks_only_the_added_lines(repo):
         os.chdir(here)
 
 
+def test_a_staged_path_on_another_drive_could_not_be_checked(monkeypatch, capsys):
+    def relpath(path):
+        raise ValueError("path is on mount 'Z:', start on mount 'C:'")
+
+    monkeypatch.setattr(lint.os.path, "relpath", relpath)
+    assert lint.main(["--staged", "Z:/x.md"]) == 2
+    said = "CANNOT CHECK: Z:/x.md: path is on mount 'Z:', start on mount 'C:'\n"
+    assert capsys.readouterr().err == said
+
+
+def test_an_empty_staged_path_could_not_be_checked(capsys):
+    assert lint.main(["--staged", ""]) == 2
+    assert capsys.readouterr().err == "CANNOT CHECK: : no path specified\n"
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    ("subject", "marks"),
+    [
+        ("feat!: drop it", []),
+        ("feat(api)!: drop it", []),
+        ("fixup! feat!: drop it", []),
+        ("feat!: it works!", ["works!"]),
+        ("fixup! it works!", ["works!"]),
+    ],
+)
+def test_a_commit_subject_may_hold_the_marks_that_tools_read(tmp_path, subject, marks):
+    path = tmp_path / "msg"
+    path.write_text(f"{subject}\n\nThe flag did nothing.\n", encoding="utf-8")
+    code, out, _ = run("--commit-msg", str(path))
+    assert (code, out.count("PROSE-38")) == (len(marks), len(marks))
+    assert all(EXCLAIMED.format(mark) in out for mark in marks)
+
+
 @pytest.mark.parametrize(("name", "other"), [("[id].md", "i.md"), (":x.md", "x.md")])
 def test_a_staged_path_is_a_name_and_not_a_pattern(repo, monkeypatch, name, other):
     # Put into the index by hand, since Windows allows no file called `:x.md`.

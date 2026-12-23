@@ -420,7 +420,10 @@ def commit_message(text: str, mark: str = "#") -> tuple[str, set[int]]:
 
 def staged(path: str) -> tuple[str, set[int]]:
     """The staged content of `path`, and the numbers of the lines the commit adds to it."""
-    here = Path(os.path.relpath(path)).as_posix()
+    try:
+        here = Path(os.path.relpath(path)).as_posix()
+    except ValueError as error:  # another drive on Windows, or no path at all
+        raise CannotCheck(f"{path}: {error}") from None
     whole = _git(path, "cat-file", "blob", f":./{here}")
     diff = _git(path, "diff", "--cached", *_DIFF_FLAGS, "--", here)
     added, in_hunk = set(), False

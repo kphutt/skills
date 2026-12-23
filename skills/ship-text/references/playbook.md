@@ -16,7 +16,7 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 ## Proof
 
 - **PROSE-1.** Proving and saying are separate jobs. Keep the evidence in your own files. The text carries only what helps the reader act. Why: pasted proof buries the point. Taste.
-- **PROSE-2.** Prove every claim before it goes out. A proof is a code path, a run and its output, or a line of a CI log. A test counts only if it fails with the fix removed. Cut what isn't proved, and list it for the author with the command that would prove it. Why: a wrong claim in public needs a public correction. Taste.
+- **PROSE-2.** Prove every claim before it ships. A proof is a code path, a run and its output, or a CI log line. A test counts only if it fails without the fix. Cut what isn't proved, and list it for the author with the command that would prove it. Why: a wrong public claim needs a public correction. Taste.
 - **PROSE-3.** Check a claim against what the code does today, not what it was meant to do. Why: a README can promise a gentler failure than the code delivers. Taste.
 - **PROSE-27.** Write each identifier exactly as typed, in code font, and copy it from the source rather than an earlier draft. Why: a wrong flag name becomes a wrong command. Taste.
 - **PROSE-53.** Before calling code unused, search every reader of the name, in other branches and in overrides too. Then check that removing it breaks nothing. Why: "nothing reads this" is easy to write and often wrong. Taste.
@@ -34,14 +34,14 @@ Each rule has an ID, so a review can name the rule that a draft breaks. The numb
 
 A cap is a signal to rewrite, never to trim words until the count passes. A cut that drops a fact the reader needs is still wrong (PROSE-14).
 
-- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code fences, tables and headings are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable (`Counts`).
+- **PROSE-29.** A sentence runs 25 words at most, and a list item about 60. Code fences, tables, headings and blockquotes are not counted. Why: the maintainer flagged long sentences while reviewing real drafts, and accepted rewrites of up to 23 words. Countable (`Counts`).
 - **PROSE-31.** At most one code identifier in a prose sentence and two in a list item. Lists and tables of exact names are exempt, and a flag does not count in a list item. Why: a sentence full of names is hard to read. Countable (`Counts`).
 
 ## Words
 
 - **PROSE-9.** Use plain words for ideas, and exact code names only to point at a place in the code. Why: a sentence full of code names reads like a stack trace. Taste.
 - **PROSE-10.** Plain means no project jargon. It doesn't mean avoiding words every developer knows, such as "worker" or "Windows line endings". Explain an idea in place rather than coin a label, and explain a term only your project uses once. Why: an over-explained text reads as talking down, and a label only the author knows means nothing. Taste.
-- **PROSE-11.** Read each sentence for a second meaning. One word never carries two meanings. Write "in A but not B", since "in A, not B" can read as "instead of B". Use "good" for an opinion, since "right" can read as "correct". Why: the author knows which meaning was meant, and the reader doesn't. Taste, except "the right call", which is countable (`RightCall`).
+- **PROSE-11.** Read each sentence for a second meaning. No word carries two meanings. Write "in A but not B", since "in A, not B" can read as "instead of B". Use "good" for an opinion, since "right" can read as "correct". Why: the author knows the intended meaning, and the reader doesn't. Taste, except "the right call", which is countable (`RightCall`).
 - **PROSE-32.** No bare adjective without a number or a named condition. Not "more robust", but what changed and by how much. Why: an adjective with nothing behind it is filler. Countable in part (`BareAdjectives`, a word list).
 - **PROSE-33.** No hedges. Not "may potentially affect some runs", but "only runs with timeouts are affected". Why: a hedge is weaker than the fact it hides. Countable (`Hedges`).
 - **PROSE-34.** No slang and no chat shorthand, such as "imo" or "fwiw". Countable (`Slang`).
@@ -55,7 +55,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 
 - **PROSE-14.** Ask "what can go?" of everything. Cut what adds nothing, but never make a cut that leaves the text harder to understand. Taste.
 - **PROSE-15.** No needless claims, even true ones: no superlatives, no claim to be first, no comparisons with other tools. Say what did not change only when the reader needs that fact, as in an upgrade note. Why: a needless claim invites doubt. Countable in part (`Claims`, which catches a few shapes).
-- **PROSE-16.** No boilerplate labels, and no summary that repeats the items. The labels include `Next:`, `Gap:`, `Fix:` and `nit:`. A field a program reads, such as a commit trailer, is exempt. Why: it reads as a filled-in form. Countable (`Labels`).
+- **PROSE-16.** No boilerplate labels, and no summary that repeats the items. The labels include Next, Gap, Fix and nit, each followed by a colon. A field a program reads, such as a commit trailer, is exempt. Why: it reads as a filled-in form. Countable (`Labels`).
 - **PROSE-17.** Put a claim only where it applies, and a caveat inside the example it changes. Why: a reader copies the example and never reaches the caveat two paragraphs later. Taste.
 - **PROSE-35.** Say a thing once. No apology, thanks or phrase repeated in one text. Countable in part (`Apology` and `Thanks`).
 
@@ -95,7 +95,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 
 The [comments kit](https://github.com/kphutt/skills/blob/main/skills/comments/README.md) has the shape of a review comment and what to prove first. These are the rules for its words.
 
-- **PROSE-42.** Open with thanks and a verdict: "Looks good" when that is true, never `LGTM`, and otherwise a plain statement that the change doesn't do its job yet. One sentence says what the change does for users. Then come the asks, numbered when there are two or more, each saying what to change first. Countable in part (`LGTM`).
+- **PROSE-42.** Open with thanks and a verdict. Say "Looks good" when that is true, never `LGTM`. Otherwise say plainly that the change doesn't do its job yet. One sentence says what the change does for users. Then come the asks, numbered when there are two or more, each saying what to change first. Countable in part (`LGTM`).
 - **PROSE-43.** Post one comment, never a review followed by a string of corrections. A later round says in a sentence what is done, and numbers only what is still open. Taste.
 - **PROSE-44.** Fold a bot's finding into your own comment if it holds up, and drop it if it doesn't. Taste.
 - **PROSE-45.** Every finding is an ask that blocks merge, never "optional" and never a `nit:`. If a point isn't worth asking for, drop it. Taste.
