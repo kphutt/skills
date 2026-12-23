@@ -251,6 +251,15 @@ class ReadinessTest(unittest.TestCase):
                 if b"Zanzibar" in data:
                     self.assertIn(f"the term on line 2 of the --words file at {commit} f.txt", out)
 
+    def test_a_line_end_with_a_carriage_return_still_ends_the_line(self) -> None:
+        git(self.repo, "config", "core.autocrlf", "false")
+        self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
+        (self.repo / "f.txt").write_bytes(b"in Zanzibar\r\nmore\r\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "a file with Windows line ends")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("the term on line 1 of the --words file at ", out)
+
     def test_a_repository_with_no_commits_is_clean(self) -> None:
         empty = Path(self.tmp.name) / "empty"
         empty.mkdir()
