@@ -126,14 +126,14 @@ The order is by the most each entry could have saved in the sample, largest firs
 
 - **Change:** Run checks in their quiet mode, and make your own scripts print only errors and surprises.
 - **Why:** Everything a command prints joins the conversation and is resent from then on.
-- **Saving:** Measured: 46% fewer characters than the default (2,147 down to 1,155) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large.
-- **Source:** This repository's test suite, run with `python -m pytest skills`, once as is, once with `-v` and once with `-q`.
+- **Saving:** Measured: 46% fewer characters than the default (2,147 down to 1,155) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large. Fewer characters need not mean a lower bill: in a study of Claude Code on 103 tasks, a setup that cut an estimated 38% of the tool output tokens cost 6.8% more than the same tasks without it (712 runs each way). That setup compressed the output. Quiet flags were not tested.
+- **Source:** This repository's test suite, run with `python -m pytest skills`, once as is, once with `-v` and once with `-q`. The study: https://arxiv.org/html/2607.12161v4
 - **How to apply:**
   1. Put the quiet command in the agent's instructions (`pytest -q`, `cargo test -q`). With npm, pass the test runner's own quiet option after `--`, such as `npm test -- --test-reporter=dot` for Node's built-in runner; `npm test --silent` hides only npm's own lines.
   2. In your own scripts, print one result line on success, and every error in full.
   3. Turn a warning that repeats per item into a count and a pointer: `12 files skipped, see skipped.txt`.
   4. Write a status line as information, such as `12 checked, 0 failed`, so the agent does not take it for a task.
-- **How to check it worked:** Compare the character counts of both modes. Then break one test on purpose, and see that the quiet run still names it and shows the error.
+- **How to check it worked:** Compare the character counts of both modes. Then break one test on purpose, and see that the quiet run still names it and shows the error. For the bill itself, compare the cost of the same kind of task over several runs before and after.
 - **Applies when:** The agent reads the output, and most of it reports success.
 - **Does not apply when:** You are chasing a hang or a flaky test and need the order of events. Use verbose mode for that run, or send the full log to a file.
 - **Quality it can cost:** Quiet mode may cut a long failure message short, so the agent needs a second run for that test. A test that silently stopped running is easier to miss. Keep the count in the summary line and compare it with the last run.
@@ -154,3 +154,7 @@ Read on 2026-12-22:
 - Claude Code, prompt caching: https://code.claude.com/docs/en/prompt-caching
 - Claude Platform, prompt caching and its price table: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 - The sample described above, and this repository's merged pull requests and tests.
+
+Read on 2026-12-23:
+
+- Weinberger and Hozez, "Token Reduction Is Not Cost Reduction", 2026, the abstract, introduction, cost model and first results sections: https://arxiv.org/html/2607.12161v4

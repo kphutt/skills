@@ -62,6 +62,21 @@ repos:
         language: python
         pass_filenames: false
         always_run: true
+      - id: skill-frontmatter
+        name: every SKILL.md's front matter follows the Agent Skills spec
+        entry: python scripts/skill_version/check_frontmatter.py skills
+        language: python
+        additional_dependencies:
+          # skills-ref is the spec's own checker. It needs strictyaml, click and python-dateutil,
+          # and that last one needs tzdata. PyYAML is for skill_version.py.
+          - skills-ref==0.1.1
+          - strictyaml==1.7.3
+          - click==8.5.1
+          - python-dateutil==4.0.0
+          - tzdata==2026.6
+          - pyyaml==6.0.4
+        pass_filenames: false
+        always_run: true
       - id: make-public-tests
         name: make-public tests
         entry: python -m unittest discover -s skills/make-public/tests
@@ -130,8 +145,13 @@ repos:
         entry: python -m pytest -q scripts/skill_version
         language: python
         additional_dependencies:
-          # The same pins as the backlogs tests above, PyYAML to read the frontmatter, and
+          # The same pins as the backlogs tests above, those of the frontmatter check, and
           # markdown-it-py (with mdurl, which it needs) to read a README.
+          - skills-ref==0.1.1
+          - strictyaml==1.7.3
+          - click==8.5.1
+          - python-dateutil==4.0.0
+          - tzdata==2026.6
           - pyyaml==6.0.4
           - markdown-it-py==4.3.0
           - mdurl==0.1.2

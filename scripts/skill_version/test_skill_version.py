@@ -164,6 +164,10 @@ NOT_SEMVER = "metadata.version must be a string like '0.1.0', found"
         ("SKILL.md", "# demo\n---\nname: demo\n---\n", NO_FRONTMATTER),
         ("SKILL.md", "---\nname: demo\n", "the frontmatter never closes"),
         ("SKILL.md", "---\nname: [demo\n---\n", "the frontmatter is not valid YAML: while"),
+        ("SKILL.md", "---\nlicense: 2026-13-45\n---\n", "the frontmatter is not valid YAML: month"),
+        ("SKILL.md", "---\nlicense: !!bool x\n---\n", "the frontmatter is not valid YAML: 'x'"),
+        ("SKILL.md", "---\na: b\u2028---\nversion: x\n---\n", "the frontmatter is not valid YAML:"),
+        ("CHANGELOG.md", "Text\u2028## 0.1.0\n\n## Added\n", f"{HAS_NO_VERSION}: ## Added"),
         (
             "SKILL.md",
             '---\nmetadata:\n  version: "0.1.0"\n  version: "0.2.0"\n---\n',
