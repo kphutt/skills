@@ -12,8 +12,9 @@ those refs, and the message and tagger name of each annotated tag. It searches t
   word    a term from a word list you keep outside the repository (--words)
 
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
-comments and review bodies through the GitHub CLI (`gh`), because a visibility
-change publishes those too.
+comments, review bodies and review comments on lines through the GitHub CLI
+(`gh`), because a visibility change publishes those too. It then checks that this
+clone holds the last commit of each pull request, which a normal clone may lack.
 
 The last lines say what the run read. Look at everything else yourself.
 
@@ -29,8 +30,8 @@ as `gitleaks git --log-opts="--all" .`. The summary says so every time.
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
 tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
-needs --words, and the PR and issue text review needs --github. A shallow
-clone stops the run with 2.
+needs --words, and the two pull request checks need --github. A shallow clone
+stops the run with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
@@ -68,6 +69,10 @@ COMPONENTS = [
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
 NOT_REQUESTED = 3
+LACKING = 4
+LIMIT = 5000  # `gh` stops at the --limit it is given and does not say so
+PR_TEXT = "PR and issue text review"
+PR_COMMITS = "pull request commits"
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -294,33 +299,54 @@ def scan_patch(patch: str, pats: Patterns, exclude: list[str], found: dict) -> N
             scan_text(line[mark:].replace("\x00", ""), f"{commit} {label}", pats, found)
 
 
-def check_github(slug: str, pats: Patterns, read: list[str]) -> tuple[int, dict]:
+def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) -> tuple[int, dict]:
+    """The findings in GitHub text. Adds the last commit of each pull request to `heads`."""
     if not shutil.which("gh"):
         return 2, {}
     found: dict = {}
     counts = []
     for kind, fields in (
-        ("pr", "number,title,body,comments,reviews"),
+        ("pr", "number,title,body,comments,reviews,headRefOid"),
         ("issue", "number,title,body,comments"),
     ):
         code, out = run(
-            ["gh", kind, "list", "-R", slug, "--state", "all", "--limit", "5000", "--json", fields]
+            ["gh", kind, "list", "-R", slug, "--state", "all", "--limit", str(LIMIT)]
+            + ["--json", fields]
         )
-        if code != 0:
+        items = json.loads(out or "[]") if code == 0 else []
+        if code != 0 or len(items) >= LIMIT:
             return 2, {}
-        items = json.loads(out or "[]")
         counts.append(len(items))
         for item in items:
             where = f"{kind} #{item['number']}"
+            if kind == "pr":
+                heads.add(item["headRefOid"])
             scan_text(item.get("title") or "", where, pats, found)
             scan_text(item.get("body") or "", where, pats, found)
             for c in (item.get("comments") or []) + (item.get("reviews") or []):
                 scan_text(c.get("body") or "", where + " comment", pats, found)
+    code, out = run(
+        ["gh", "api", "--paginate", f"repos/{slug}/pulls/comments?per_page=100"]
+        + ["--jq", ".[] | {body, pull_request_url}"]
+    )
+    if code != 0:
+        return 2, {}
+    for line in filter(None, out.split("\n")):
+        comment = json.loads(line)
+        where = f"pr #{comment['pull_request_url'].rpartition('/')[2]} comment on a line"
+        scan_text(comment["body"] or "", where, pats, found)
     read.append(
         f"{counts[0]} pull requests and {counts[1]} issues: titles, bodies, conversation "
-        "comments and review summaries"
+        "comments, review summaries and review comments on lines"
     )
     return 0, found
+
+
+def check_pr_commits(repo: Path, heads: set[str]) -> int:
+    code, out = run(["git", "rev-list", "--all"], repo)
+    if code != 0:
+        return 2
+    return 0 if heads <= set(out.split()) else LACKING
 
 
 def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
@@ -329,6 +355,13 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
         return
     if code == 2:
         print(f"[{name}] NOT CHECKED: the check could not run")
+        return
+    if code == LACKING:
+        print(f"[{name}] NOT CHECKED: this clone lacks some of them. Run this, then scan again:")
+        print('  git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"')
+        return
+    if name == PR_COMMITS:
+        print(f"[{name}] in this clone, so the checks above read them")
         return
     if not found:
         print(f"[{name}] clean")
@@ -414,9 +447,13 @@ def main() -> int:
             continue
         results.append((name, hcode, {k: v for k, v in hfound.items() if k[0] == kind}, None))
     if args.github:
-        results.append(("PR and issue text review", *check_github(args.github, pats, read), None))
+        heads: set[str] = set()
+        code, found = check_github(args.github, pats, read, heads)
+        results.append((PR_TEXT, code, found, None))
+        results.append((PR_COMMITS, code or check_pr_commits(repo, heads), {}, None))
     else:
-        results.append(("PR and issue text review", NOT_REQUESTED, {}, "--github OWNER/REPO"))
+        for name in (PR_TEXT, PR_COMMITS):
+            results.append((name, NOT_REQUESTED, {}, "--github OWNER/REPO"))
 
     for name, code, found, needs in results:
         report(name, code, found, needs)

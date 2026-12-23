@@ -11,7 +11,7 @@ Changing a repository to public publishes its whole history, not just today's fi
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
 - `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files.
-- `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
+- `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, the summary text of each review and review comments on lines, and says whether your clone holds the last commit of each pull request.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -103,8 +103,8 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: GitHub.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read inline review comments, release notes and any wiki pages yourself.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the inline review comments, release notes and wiki have been read.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -279,7 +279,7 @@ Then the Visibility switch, which needs all of them and the maintainer's go-ahea
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
+[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
 ## Example recipes
 
