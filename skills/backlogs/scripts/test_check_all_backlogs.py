@@ -861,6 +861,8 @@ def test_a_trigger_that_has_come_due_fails(tmp_path, line, field, trigger, why):
         "closed, ON-1 merged on 2026-12-01.",
         "Closed: ON-1 merged.",
         "closed",
+        "`closed, kept on 2026-12-01`.",
+        "**closed**, kept on 2026-12-01.",
         "when ON-1-x or XON-1 is there.",
         "when UTF-8 is gone.",
     ],
@@ -905,12 +907,43 @@ def test_a_line_with_no_trigger_fails(tmp_path, text, what):
             "Revisit",
         ),
         ("- 2026-11-01. Deferred: whether to rename `Reopens:`. Collect: counts.", "Reopens"),
+        (
+            "- 2026-11-01. Decision: write `Data: <x>. Revisit: <when>` once. Data: a run. "
+            "Cost accepted: none.",
+            "Revisit",
+        ),
+        ("- 2026-11-01. Decision: refuse `**Revisit:**`. Data: a run.", "Revisit"),
+        ("- 2026-11-01. Decision: x. Data: a run. **Revisit:**", "Revisit"),
+        ("- 2026-11-01. Decision: x. Data: a run. Revisit: <when>.", "Revisit"),
+        ("- 2026-11-01. Deferred: x. Reopens: <trigger or date>. Collect: counts.", "Reopens"),
     ],
 )
 def test_a_field_name_in_code_is_not_a_trigger(tmp_path, line, field):
     kind = {"Revisit": "Decision", "Reopens": "Deferred"}[field]
     why = f"{NOTES} line 4: the {kind} of 2026-11-01 has no {field}: text"
     assert due(tmp_path, line) == (1, ["decision lines read: 1", why])
+
+
+@pytest.mark.parametrize("text", ["`2026-11-01. Deferred: x. Reopens: y`", "`**Revisit:**`"])
+def test_a_field_name_in_code_outside_a_decision_is_no_finding(tmp_path, text):
+    assert due(tmp_path, f"The old form was {text}.") == (0, ["decision lines read: 0"])
+
+
+def test_a_field_name_in_code_does_not_end_a_trigger(tmp_path):
+    text = decision("when the `x. Collect: y` shape changes, or on 2026-12-01.")
+    code, lines = due(tmp_path, text)
+    assert code == 1
+    assert lines[1:] == [f"{NOTES} line 4: Revisit has come due: 2026-12-01 is here"]
+
+
+def test_a_wrapped_field_name_ends_a_trigger(tmp_path):
+    text = decision("later. Cost\n  accepted: the time ON-1 took.")
+    assert due(tmp_path, text) == (0, ["decision lines read: 1"])
+
+
+def test_a_row_id_with_a_letter_after_it_is_reported(tmp_path):
+    want = f"{NOTES} line 4: Revisit names ON-1a, not written like a row ID"
+    assert due(tmp_path, decision("when ON-1a merges."))[1][1:] == [want]
 
 
 def test_a_trigger_that_can_never_come_due_fails(tmp_path):

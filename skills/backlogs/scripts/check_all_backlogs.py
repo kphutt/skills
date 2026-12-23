@@ -136,19 +136,20 @@ GOES_ON = re.compile(
 )
 # A trigger ends at the next field, such as ` Collect:`, or at the end of the decision.
 TRIGGER = re.compile(
-    r"(?<!`)\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost accepted|Revisit|Reopens|Collect):|\Z)",
+    r"\b(Revisit|Reopens):(.*?)(?=\s(?:Data|Cost\s+accepted|Revisit|Reopens|Collect):|\Z)",
     re.DOTALL,
 )
-# Either field's name as someone may write it, but not in `code`.
-FIELD_NAME = re.compile(r"(?<![A-Za-z0-9`])(?:revisit|reopens?)[*_ ]*:", re.IGNORECASE)
+# Either field's name as someone may write it.
+FIELD_NAME = re.compile(r"(?<![A-Za-z0-9])(?:revisit|reopens?)[*_ ]*:", re.IGNORECASE)
 TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
-TRIGGER_CLOSED = re.compile(r"\s*closed(?:[,.:;]|\s*\Z)", re.IGNORECASE)
+PLACEHOLDER = re.compile(r"<[^<>:]*>")  # `<when>`, copied from the template and never filled in
+TRIGGER_CLOSED = re.compile(r"[\s*_`]*closed[*_`]*(?:[,.:;]|\s*\Z)", re.IGNORECASE)
 DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9-])")
 YEAR = re.compile(r"(?<![0-9])20[0-9]{2}(?![0-9])")
 ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
 # A row ID as someone may mistype it. With a space it is in capitals, or "on 5 May" would be one.
 NEAR_ROW_ID = re.compile(
-    r"(?<![A-Za-z0-9-])(?:([A-Z]{2,3})[\W_]{0,3}|([A-Za-z]{2,3})(?:[^\w\s]|_)?)[0-9]+"
+    r"(?<![A-Za-z0-9-])(?:([A-Z]{2,3})[\W_]{0,3}|([A-Za-z]{2,3})(?:[^\w\s]|_)?)[0-9]+[A-Za-z]?"
     r"(?![A-Za-z0-9-])"
 )
 
@@ -340,6 +341,7 @@ def fired_triggers(
     """Flag each decision whose Revisit or Reopens trigger has come due, and print the count."""
     from check_backlog import (
         fence_roles,
+        mask_code_spans,
         outside_fences,
         strip_comments,
     )  # main() has checked it is there
@@ -373,6 +375,7 @@ def fired_triggers(
         notes = board.with_name(f"{name}-notes.md")
         text = written(notes)
         rel = notes.relative_to(root).as_posix()
+        masked = mask_code_spans(text)  # a field name in `code` is not one, at the same offsets
         read = set()  # where each field name that is read stands
         for m in CHOICE.finditer(text):
             at = f"{rel} line {line_of(text, m.start())}"
@@ -383,11 +386,14 @@ def fired_triggers(
                     "goes on without an indent, so its last lines are not read: indent them"
                 )
             field = TRIGGER_FIELD[m.group(2)]
-            triggers = list(TRIGGER.finditer(text, m.start(3), m.end()))
-            read |= {t.start() for t in triggers}
-            if not any(t.group(1) == field and t.group(2).strip() for t in triggers):
+            found = list(TRIGGER.finditer(masked, m.start(3), m.end()))
+            read |= {t.start() for t in found}
+            triggers = [(t.group(1), text[t.start(2) : t.end(2)]) for t in found]
+            if not any(
+                f == field and re.search(r"\w", PLACEHOLDER.sub("", t)) for f, t in triggers
+            ):
                 problems.append(f"{at}: the {m.group(2)} of {m.group(1)} has no {field}: text")
-            for field, trigger in (t.groups() for t in triggers):
+            for field, trigger in triggers:
                 if TRIGGER_CLOSED.match(trigger):
                     continue
                 trigger = ADDRESS.sub("] ", trigger)
@@ -409,7 +415,7 @@ def fired_triggers(
                 for near, prefix in typed.items():
                     if prefix.upper() in prefixes and not ROW_ID.fullmatch(near):
                         problems.append(f"{at}: {field} names {near}, not written like a row ID")
-        stray = [m for m in FIELD_NAME.finditer(text) if m.start() not in read]
+        stray = [m for m in FIELD_NAME.finditer(masked) if m.start() not in read]
         for line in dict.fromkeys(line_of(text, m.start()) for m in stray):
             problems.append(
                 f"{rel} line {line}: this trigger is not read, because its line does not start "
