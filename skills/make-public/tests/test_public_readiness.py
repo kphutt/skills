@@ -513,6 +513,11 @@ class ReadinessTest(unittest.TestCase):
         git(self.repo, "tag", "-d", "zanzibar")
         self.assertIn(" at v1 message\n", self.found())
 
+    def test_a_term_with_a_stray_nul_inside_is_found(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        self.save("x", f=b"a Zan\0zibar b\n")
+        self.assertIn(" f.md\n", self.found())
+
     def test_a_term_beside_an_underscore_in_a_name_is_found(self) -> None:
         self.words.write_text("Zanzibar\n", encoding="utf-8")
         commit = self.commit("zanzibar_report.txt", "")
