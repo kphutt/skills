@@ -14,7 +14,7 @@ A skill folder passes when all of these hold:
 
 ## How it is checked
 
-A script, [scripts/skill_version/check_skill.py](../../scripts/skill_version/check_skill.py), checks items 1, 2, 3 and 5 and prints one line per failure. It runs in the push checks on every folder under `skills/` that has opted in by setting `metadata.version` in its `SKILL.md` (see [one version number](one-version-number.md)). No kit here passes yet, so a kit opts in when it is ready to release. The output lists each folder that has not opted in by name, so none is skipped silently. A script can see that the status line and the two blocks are there, not that they are true, so the pre-merge review reads them. Nor can it tell a quality claim from a plain one, so that review checks item 4 too: every number about quality in the README must cite a command or a file.
+A script, [scripts/skill_version/check_skill.py](../../scripts/skill_version/check_skill.py), checks items 1, 2, 3 and 5 and prints one line per failure. It runs in the push checks on every folder under `skills/` that has opted in by setting `metadata.version` in its `SKILL.md` (see [one version number](one-version-number.md)). A kit opts in when it is ready to release. The output lists each folder that has not opted in by name, so none is skipped silently. A script can see that the status line and the two blocks are there, not that they are true, so the pre-merge review reads them. Nor can it tell a quality claim from a plain one, so that review checks item 4 too: every number about quality in the README must cite a command or a file.
 
 A missing README, a missing section or unreadable frontmatter fails the check. Nothing is skipped.
 
