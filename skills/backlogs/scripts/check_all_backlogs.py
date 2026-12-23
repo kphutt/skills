@@ -66,9 +66,10 @@ ID in it is in its project's archive. Any such date or ID counts, whatever the w
 but not one in a link's address.
 Today is the date in UTC, or DATE with `--today DATE`, so a test can fix it. A trigger in words
 alone, such as "at the next sync", is not judged. A line whose first word is `Decision` or
-`Deferred`, with a colon in its first sentence, but that is written another way, fails, and so does
-a mistyped date or row ID in a trigger. After acting on a line, give it a new trigger, or start the
-text with `closed`, as in `Revisit: closed, kept as it is`, and it is not read again.
+`Deferred`, with a colon in its first sentence or a year before that word, but that is written
+another way, fails, and so does a mistyped date or row ID in a trigger. After acting on a line,
+give it a new trigger, or start the text with `closed`, as in `Revisit: closed, kept as it is`, and
+it is not read again.
 
 A line with no such field is a finding, and so is a date that is not in the calendar, or an ID with
 a registered prefix that is neither an open row nor in the archive, since neither can come due. The
@@ -127,9 +128,11 @@ CHOICE = re.compile(
     re.MULTILINE,
 )
 # The start of a line that looks like one: its first word is Decision or Deferred, and its first
-# sentence has a colon. A table row and a line that starts in `code` are not.
+# sentence has a colon or it has a year before that word. A table row and a line that starts in
+# `code` are not.
 NEAR_CHOICE = re.compile(
-    r"^(?:(?![|`\n])[\W\d_])*(?:Decision|Deferred)(?![A-Za-z0-9-])[^:.\n]*:",
+    r"^(?=(?P<year>[\W_]*[0-9]{4})?)(?:(?![|`\n])[\W\d_])*"
+    r"(?:Decision|Deferred)(?![A-Za-z0-9-])(?(year)|[^:.\n]*:)",
     re.MULTILINE | re.IGNORECASE,
 )
 # A line right under a decision that Markdown joins to it: no blank line, indent or new block.
@@ -144,9 +147,12 @@ TRIGGER_FIELD = {"Decision": "Revisit", "Deferred": "Reopens"}
 TRIGGER_CLOSED = re.compile(r"\s*closed(?:[,.:;]|\s*\Z)", re.IGNORECASE)
 DATE = re.compile(r"(?<![\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\w-])")
 ADDRESS = re.compile(r"\]\([^)\s]*\)|https?://\S+")  # a link's target, or a bare web address
-# A date or a row ID as someone may mistype it.
-NEAR_DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?![A-Za-z0-9-])")
-NEAR_ROW_ID = re.compile(r"(?<![A-Za-z0-9-])([A-Za-z]{2,3})-?[0-9]+(?![A-Za-z0-9-])")
+# A date or a row ID as someone may mistype it, with any one mark or space where a hyphen belongs.
+NEAR_DATE = re.compile(r"(?<![A-Za-z0-9-])[0-9]{4}[\W_][0-9]{1,2}[\W_][0-9]{1,2}(?![A-Za-z0-9-])")
+# With a space, a row ID is in capitals, or "on 5 May" would be one.
+NEAR_ROW_ID = re.compile(
+    r"(?<![A-Za-z0-9-])([A-Z]{2,3}(?=\s)|[A-Za-z]{2,3}(?!\s))[\W_]?[0-9]+(?![A-Za-z0-9-])"
+)
 
 
 def split_cells(line: str) -> list[str]:

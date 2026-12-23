@@ -912,6 +912,14 @@ def test_a_trigger_that_can_never_come_due_fails(tmp_path):
     [
         ("on 2026-12-1.", "2026-12-1, not a YYYY-MM-DD date"),
         ("on 2026/12/01.", "2026/12/01, not a YYYY-MM-DD date"),
+        ("on 2026\u201112\u201101.", "2026\u201112\u201101, not a YYYY-MM-DD date"),
+        ("on 2026\u201312\u201301.", "2026\u201312\u201301, not a YYYY-MM-DD date"),
+        ("on 2026.12.01.", "2026.12.01, not a YYYY-MM-DD date"),
+        ("on 2026 12 01.", "2026 12 01, not a YYYY-MM-DD date"),
+        ("when ON\u20111 merges.", "ON\u20111, not written like a row ID"),
+        ("when ON\u20131 merges.", "ON\u20131, not written like a row ID"),
+        ("when ON_1 merges.", "ON_1, not written like a row ID"),
+        ("when ON 1 merges.", "ON 1, not written like a row ID"),
         ("when _on-1_ merges.", "on-1, not written like a row ID"),
         ("when ON1 merges, ON1 at last.", "ON1, not written like a row ID"),
     ],
@@ -925,6 +933,7 @@ def test_a_mistyped_date_or_row_id_fails(tmp_path, trigger, why):
     "trigger",
     [
         "when utf-8 or UTF8 is gone.",
+        "from 2027-12-01\u20132027-12-05, or on: 12 rows.",
         "when [the row](../one-backlog.md#on-1) is done.",
         "when https://example.com/2026/12/1/on-1 says so.",
         "when [it](https://example.com/2026-12-01/ON-1) says so.",
@@ -965,6 +974,10 @@ def test_a_word_or_an_address_is_not_a_mistyped_trigger(tmp_path, trigger):
         "## Decision:",
         "- 2026-11-01. Decision (final):",
         "- 2026-11-01. _Deferred_ by the maintainer:",
+        "- 2026-11-01. Decision -",
+        "- 2026-11-01. Decision;",
+        "2026/11/01. Deferred,",
+        "- [ ] _2026-11-01._ Decision.",
     ],
 )
 def test_a_decision_line_in_another_shape_fails(tmp_path, start):
@@ -996,6 +1009,7 @@ def test_a_decision_after_one_in_another_shape_is_still_read(tmp_path):
         "- 2026-11-01. The Decision: ON-1.",
         "- Decision-making: ON-1.",
         "- Deferred work is in ON-1. Note: it is old.",
+        "2. Decision records are in ON-1.",
     ],
 )
 def test_a_line_that_is_no_decision_is_left_alone(tmp_path, line):
