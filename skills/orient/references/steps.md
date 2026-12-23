@@ -17,6 +17,7 @@ Read this only for the step you are on. Each step says where it applies, where i
 
 - Applies: always, even when everything is there. A reader who sees "no tests found" learns something a silent skip would hide.
 - Check for: code, tests, a backlog, a review routine (a CI job, a bot, a required reviewer), a rules file. A project can be only notes and still be a project.
+- Check command: copy the test, build or lint command as the agent rules or the README give it, with the form that runs one test if they give one. If two files disagree, name both commands. If no file gives one, say "No check command given." Do not run it here: a run can be slow, cost money or change files, so it belongs to the task.
 - Adapt: a project with no code (a docs repo, a data folder) lacks tests by nature. Say "no code", not "no tests".
 
 ## Name the next task
