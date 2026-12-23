@@ -40,7 +40,7 @@ A project README in the standard format.
 A license chosen on purpose, so others may legally reuse the work.
 
 - Needs: none.
-- Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. The choice is still open (MIT or Apache-2.0); this kit does not pick one. See [Choosing the license](#choosing-the-license).
+- Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. Pick a license, such as MIT or Apache-2.0. See [Choosing the license](#choosing-the-license).
 - Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID, and the README's License section (if there is a README) names the same ID.
 - When to use it: The repo is public or about to be. Without a license nobody may reuse the code.
 
@@ -294,8 +294,7 @@ These are examples. Anyone can compose their own list from the catalog. A recipe
 
 ## Choosing the license
 
-- The choice is still open. The candidates are MIT and Apache-2.0. This kit does not pick one.
-- Pick it on purpose and record why, in a decision record, before the switch.
+- Pick a license, such as MIT or Apache-2.0, before the switch, and record why in a decision record. This kit does not pick for you.
 - Use the project's default license unless the ecosystem norm or a dependency says otherwise. Examples of a norm: Rust crates are usually dual-licensed `MIT OR Apache-2.0` ([Rust API guidelines](https://rust-lang.github.io/api-guidelines/necessities.html#crate-and-its-dependencies-have-a-permissive-license-c-permissive)), and a plugin linked into a GPL program must be GPL-compatible ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLPlugins)).
 - Prose and code may differ, for example a content license such as CC BY 4.0 for a site's writing.
 - Vendored third-party files keep their own license.
