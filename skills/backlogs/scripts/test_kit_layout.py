@@ -370,3 +370,39 @@ def test_kit_rules_hashes_are_the_templates_block():
 def test_template_rules_block_names_its_kit_commit():
     lines = template_rules_lines()
     assert lines.count("Rules block from kphutt/skills backlogs at <sha>.") == 1
+
+
+def test_the_row_bar_bars_a_promise_the_done_when_does_not_check():
+    kit = SCRIPT.parent.parent
+    guide = (kit / "HOW-TO-START.md").read_text(encoding="utf-8")
+    readme = (kit / "README.md").read_text(encoding="utf-8").split(chr(10))
+    homes = {
+        "README.md": next(line for line in readme if line.startswith("13. Row bar.")),
+        "template": next(x for x in template_rules_lines() if x.startswith("- Row bar.")),
+        "guide": guide[guide.index("## The row bar") : guide.index("## Audit an existing")],
+    }
+    rule = "A Description may not promise more than its Done when checks. Split the rest into rows"
+    assert [name for name, text in homes.items() if rule not in text] == []
+
+
+def test_the_columns_rule_matches_the_templates_tables():
+    kit = SCRIPT.parent.parent
+    template = (kit / "assets" / "project-backlog.md").read_text(encoding="utf-8")
+    columns = {}
+    for part in template.split("\n## ")[1:]:
+        head = re.search(r"^\| # \|.*$", part, re.M)
+        if head:
+            columns[part.split("\n")[0]] = head[0]
+    base = columns.pop("Ready to build")
+    assert columns.pop("Blocked") == base + " Since |"
+    assert "In progress" in columns and set(columns.values()) == {base}
+    readme = (kit / "README.md").read_text(encoding="utf-8")
+    assert "the same columns, and Blocked and On hold add `Since`" in readme
+
+
+def test_the_skills_description_names_no_tracker_product():
+    text = (SCRIPT.parent.parent / "SKILL.md").read_text(encoding="utf-8")
+    described = re.search(r"^description: (.+)$", text, re.M)[1]
+    products = "asana|clickup|jira|linear|monday|notion|shortcut|trello"
+    assert not re.search(rf"\b({products})\b", described, re.I)
+    assert "another tracker" in described
