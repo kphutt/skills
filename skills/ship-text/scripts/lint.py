@@ -84,6 +84,10 @@ _TAG = r"<!--(?:-?>|.*?-->)?|<(?=[A-Za-z/!?])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"
 _IN_HTML = re.compile(_TAG + "?", re.DOTALL)
 _IN_TEXT = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|" + _TAG, re.DOTALL)
 _NOTHING = re.compile("(?!)")
+# Vale drops the rest of the block after code that ends with nothing in it. These are the places to
+# put something: in a code span of only spaces, which may wrap in a quote, and before the end of a
+# code tag, since an empty tag may stand there.
+_EMPTY_CODE = re.compile(r"`+(?=(?:[ \t]|\n[ \t>]*)+`)|(?=</(?:code|tt|kbd|samp)(?![\w-]))", re.I)
 # The tags and classes whose text Vale 3.26.0 skips, beyond `<code>` and its like. The closing
 # tag is let through, since the opening one is refused.
 _SKIPPED = re.compile(
@@ -212,9 +216,10 @@ def _hides(text: str, raw_html: bool) -> re.Match | None:
 
 
 def mark_look_alikes(lines: list[str], groups: list[tuple[str, list[int]]]) -> list[str]:
-    """`lines` with a look-alike for each mark that `Counts` would take for more than it is.
+    """`lines` with a look-alike for each mark that `Counts` would take for more than it is, and
+    something in code that may be empty, so that Vale reads on after it.
 
-    That is a `<!--` that opens no comment, a backtick that is no part of a code span, and a mark
+    Such a mark is a `<!--` that opens no comment, a backtick that is no part of a code span, or one
     that starts a line of raw HTML or the middle of a paragraph, where it makes no quote, heading
     or table. `groups` is as in `refuse_hidden`.
     """
@@ -227,8 +232,11 @@ def mark_look_alikes(lines: list[str], groups: list[tuple[str, list[int]]]) -> l
         text = "\n".join(lines[n] for n in numbers)
         parts, end = [], 0
         for found in {"html": _IN_HTML, "text": _IN_TEXT}.get(block, _NOTHING).finditer(text):
-            if found[0].startswith(("<!--", "`")):
+            code = _EMPTY_CODE.match(found[0])
+            if code or found[0].startswith(("<!--", "`")):
                 inside = found[0] if found[0][0] == "<" else swap("<(?=!--)", found[0])
+                if code:
+                    inside = code[0] + PLACEHOLDER + inside[code.end() :]
                 parts += [swap("`|<(?=!--)", text[end : found.start()]), inside]
                 end = found.end()
         text = "".join(parts) + swap("`|<(?=!--)", text[end:])

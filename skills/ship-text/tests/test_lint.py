@@ -764,7 +764,9 @@ def test_findings_name_the_file_and_line(tmp_path):
 @pytest.mark.needs_vale
 def test_a_commit_message_trailer_is_read(tmp_path):
     path = tmp_path / "msg"
-    path.write_text("Fix it\n\nCo-authored-by: Copilot <a@example.com>\n# note!\n", encoding="utf-8")
+    path.write_text(
+        "Fix it\n\nCo-authored-by: Copilot <a@example.com>\n# note!\n", encoding="utf-8"
+    )
     code, out, _ = run("--commit-msg", str(path))
     assert code == 1
     assert "msg:3: ShipText.Attribution" in out and "Exclamation" not in out
@@ -1150,3 +1152,24 @@ def import_from_elsewhere(tmp_path, script):
 
 def test_the_script_finds_its_own_fences_module_from_any_folder(tmp_path):
     assert import_from_elsewhere(tmp_path, SCRIPT)[:2] == (0, "function")
+
+
+@pytest.mark.needs_vale
+@pytest.mark.parametrize(
+    "blank",
+    ["` `", "``  ``", "`\t`", "`\n`", "<code></code>", "<TT> </TT>", "<kbd>a<b></b></kbd>"],
+)
+@pytest.mark.parametrize(
+    "line", ["A gap {} and", "- A gap {} and", "# A gap {} and", "<p>A gap {} and"]
+)
+def test_text_after_blank_code_is_read(blank, line):
+    if line[0] == "#" and "\n" in blank or line[0] == "<" and "`" in blank:
+        return  # a heading ends at its line, and raw HTML has no code spans
+    text = line.format(blank.replace("\n", "\n  ")) + " the build is more robust now.\n"
+    assert [a.check for a in lint.lint_text(text).alerts] == ["ShipText.BareAdjectives"]
+
+
+@pytest.mark.needs_vale
+def test_code_in_tags_stays_unread():
+    text = "Run <code>it is more robust</code>, <kbd></kbd> or <CODE id='a'> more robust </CODE>.\n"
+    assert lint.lint_text(text).alerts == []
