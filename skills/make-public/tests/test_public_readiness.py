@@ -315,7 +315,7 @@ class ReadinessTest(unittest.TestCase):
 
     def test_a_term_is_hidden_when_only_the_printed_text_matches_it(self) -> None:
         # The first is matched only once the line is cut short, the second only in the path.
-        self.words.write_text("re:Zanzibar$\nre:^/[a-z]+/quagga/$\n", encoding="utf-8")
+        self.words.write_text("re:Zanzibar$\nre:^/[a-z]+/quagga$\n", encoding="utf-8")
         start = f"{HOME}someone/"
         cut = start + "x" * (pr.SNIPPET - len(start) - len("Zanzibar")) + "Zanzibar"
         self.commit("cut.md", f"{cut}yyy\n")
