@@ -97,7 +97,7 @@ What the reader already knows (background only, not proof of any claim):
 """
 WITH_CODE = """\
 The code the draft talks about is in this folder: {code}
-Check claims against it. Read only. Do not change any file.
+Check claims against it. Read only. Do not run any of its code, and do not change any file.
 
 """
 WITHOUT_CODE = """\
@@ -555,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--read-only",
         action="store_true",
-        help="with --code: the reader may open the code, and nothing runs it",
+        help="with --code: the reader may open the code, and is told not to run it",
     )
     p.set_defaults(run=prepare)
     p = commands.add_parser("finish", help="check the reader's answer")

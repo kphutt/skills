@@ -20,7 +20,7 @@ Three misses from real use started this:
 - `review.py finish` reads the reply from `proof-N.json`. A claim called true or false with no check named is refused. Each false or unproven claim becomes a finding, and the author's agent decides it like any other.
 - A round without a usable reply is "not fully reviewed", never clean. A reply that lists no claims is usable only if it says why there are none, and the report shows that reason.
 - Every round checks the whole draft, so a claim that a revision added is checked too. A later round in the same run folder can't leave the check out.
-- `--read-only` beside `--code` leaves the second helper out, for code the author would not run. The first reader can still open it.
+- `--read-only` beside `--code` leaves the second helper out, for code the author would not run. The first reader can still open it, and its prompt says not to run it.
 - Without `--code`, nothing changes. We tried this only on text about code.
 
 The prompt tells the helper not to use secrets, publish, install or delete anything, and not to work around a refused command. Those are instructions, not a sandbox. The helper has whatever permissions the user's AI tool gives it.

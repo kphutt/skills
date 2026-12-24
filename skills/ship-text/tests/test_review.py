@@ -676,7 +676,7 @@ def test_the_context_and_code_blocks_are_worded_exactly(tmp_path):
         "What the reader already knows (background only, not proof of any claim):\n"
         "<<<\nThey know Git.\n>>>\n\n"
         f"The code the draft talks about is in this folder: {tmp_path.as_posix()}\n"
-        "Check claims against it. Read only. Do not change any file.\n\n"
+        "Check claims against it. Read only. Do not run any of its code, and do not change any file.\n\n"
         "Answer four questions about the draft."
     ) in both
     neither = review.build_prompt("The draft.", "a user")
@@ -1191,7 +1191,7 @@ def test_the_help_says_what_each_command_and_option_does(capsys, monkeypatch):
         "--reader READER who reads the text, in a phrase",
         "--context CONTEXT a file saying what the reader already knows",
         "--code CODE the folder of code the draft talks about. A second helper runs its claims",
-        "--read-only with --code: the reader may open the code, and nothing runs it",
+        "--read-only with --code: the reader may open the code, and is told not to run it",
     ):
         assert line in help_of("prepare")
     assert "--no-answer {timeout,failed} why there is no answer" in help_of("finish")
