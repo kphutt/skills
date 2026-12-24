@@ -13,10 +13,10 @@ signed tag that a merge commit keeps. It searches them for:
   word    a term from a word list you keep outside the repository (--words)
 
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
-comments, review bodies, and review comments on lines with the code above them,
-through the GitHub CLI (`gh`), because a visibility change publishes those too. It
-then checks that this clone holds the last commit of each pull request, which a
-normal clone may lack.
+comments, review bodies, pull request branch names, and review comments on lines
+with the file name and code above them, through the GitHub CLI (`gh`), because a
+visibility change publishes those too. It then checks that this clone holds the
+last commit of each pull request, which a normal clone may lack.
 
 The last lines say what the run read. Look at everything else yourself. A file
 is read as UTF-16 when a line of it, in any commit, has a control character or
@@ -519,7 +519,7 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
     found: dict = {}
     counts = []
     for kind, fields in (
-        ("pr", "number,title,body,comments,reviews,headRefOid"),
+        ("pr", "number,title,body,comments,reviews,headRefOid,headRefName"),
         ("issue", "number,title,body,comments"),
     ):
         code, out = run(
@@ -534,6 +534,8 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
             where = f"{kind} #{item['number']}"
             if kind == "pr":
                 heads.add(item["headRefOid"])
+                # GitHub keeps showing this name after the branch is deleted.
+                scan_text(item["headRefName"], f"{where} branch name", pats, found)
             scan_text(item.get("title") or "", where, pats, found)
             scan_text(item.get("body") or "", where, pats, found)
             for part in ("comments", "reviews"):
@@ -550,7 +552,7 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
                     scan_text(c.get("body") or "", where + " comment", pats, found)
     code, out = run(
         ["gh", "api", "--paginate", f"repos/{slug}/pulls/comments?per_page=100"]
-        + ["--jq", ".[] | {body, diff_hunk, pull_request_url}"]
+        + ["--jq", ".[] | {body, path, diff_hunk, pull_request_url}"]
     )
     if code != 0:
         return 2, {}
@@ -558,11 +560,14 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
         comment = json.loads(line)
         where = f"pr #{comment['pull_request_url'].rpartition('/')[2]}"
         scan_text(comment["body"] or "", f"{where} comment on a line", pats, found)
-        # GitHub keeps showing this code after a force-push takes its commit away.
-        scan_text(comment["diff_hunk"] or "", f"{where} code above a comment", pats, found)
+        # GitHub keeps showing the file name and code after a force-push takes the commit away.
+        scan_text(comment["path"], f"{where} file name above a comment", pats, found, name=True)
+        code = "\n".join(x[1:] for x in (comment["diff_hunk"] or "").split("\n"))
+        scan_text(code, f"{where} code above a comment", pats, found)
     read.append(
         f"{counts[0]} pull requests and {counts[1]} issues: titles, bodies, conversation "
-        "comments, review summaries, and review comments on lines with the code above them"
+        "comments, review summaries, pull request branch names, and review comments on lines with "
+        "the file name and code above them"
     )
     return 0, found
 

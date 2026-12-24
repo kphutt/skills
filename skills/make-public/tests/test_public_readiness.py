@@ -67,11 +67,11 @@ class ReadinessTest(unittest.TestCase):
         head = self.head()
         api = "https://api.github.com/repos/owner/repo/pulls/"
         answers = {
-            "pr": json.dumps([{"headRefOid": head, **p} for p in prs]),
+            "pr": json.dumps([{"headRefOid": head, "headRefName": "fix", **p} for p in prs]),
             "issue": json.dumps(list(issues)),
-            "api": "".join(json.dumps({"body": body, "diff_hunk": hunk,
+            "api": "".join(json.dumps({"body": body, "path": path, "diff_hunk": hunk,
                                        "pull_request_url": f"{api}{n}"}) + "\n"
-                           for n, body, hunk in comments),
+                           for n, body, hunk, path in comments),
             "view": json.dumps(whole),
         }
         real = pr.run
@@ -1086,15 +1086,16 @@ class ReadinessTest(unittest.TestCase):
                 "read 2 branch and tag names, and 1 tag messages with the name and address of "
                 "their tagger\n"
                 "read 2 pull requests and 1 issues: titles, bodies, conversation comments, review "
-                "summaries, and review comments on lines with the code above them\n"
+                "summaries, pull request branch names, and review comments on lines with the file "
+                "name and code above them\n"
                 "Nothing else was read. Look at the rest yourself.\n"
             ),
             out,
         )
 
     def test_a_review_comment_on_a_line_is_read(self) -> None:
-        comments = [(7, "fine", "@@ -1 +1 @@"), (8, None, None),
-                    (12, "for Zanzibar Widgets", "")]
+        comments = [(7, "fine", "@@ -1 +1 @@", "a.md"), (8, None, None, "a.md"),
+                    (12, "for Zanzibar Widgets", "", "a.md")]
         with self.github(comments=comments):
             code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
                                         "--github", "owner/repo")
@@ -1103,11 +1104,27 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(" of the --words file at pr #12 comment on a line\n", out)
 
     def test_the_code_above_a_review_comment_is_read(self) -> None:
-        with self.github(comments=[(12, "take this out", "@@ -0,0 +1 @@\n+Zanzibar Widgets")]):
-            code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
-                                        "--github", "owner/repo")
-        self.assertEqual(code, 1)
-        self.assertIn(" of the --words file at pr #12 code above a comment\n", out)
+        for words in ("Zanzibar", "re:^Zanzibar"):
+            self.words.write_text(words + "\n", encoding="utf-8")
+            hunk = "@@ -0,0 +1,2 @@\n+a line\n+Zanzibar Widgets"
+            with self.subTest(words), self.github(comments=[(12, "take it out", hunk, "a.md")]):
+                code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                            "--github", "owner/repo")
+                self.assertEqual(code, 1)
+                self.assertIn(" of the --words file at pr #12 code above a comment\n", out)
+
+    def test_the_file_name_above_a_review_comment_is_read(self) -> None:
+        comments = [(12, "take it out", None, "Zanzibar Widgets.md"), (13, "", "", "home/joe/x")]
+        with self.github(comments=comments):
+            _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+        self.assertIn(" of the --words file at pr #12 file name above a comment\n", out)
+        self.assertIn("pr #13 file name above a comment", out)
+
+    def test_the_branch_name_of_a_pull_request_is_read(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        with self.github([{"number": 4, "headRefName": "fix-Zanzibar-page"}]):
+            _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+        self.assertIn(" of the --words file at pr #4 branch name\n", out)
 
     def test_a_long_thread_is_read_past_its_first_page(self) -> None:
         fine = [{"body": "fine"}] * 100
@@ -1153,10 +1170,11 @@ class ReadinessTest(unittest.TestCase):
             _, out = self.run_script("--github", "owner/repo")
         text = "number,title,body,comments"
         self.assertEqual([" ".join(c) for c in calls], [
-            f"gh pr list -R owner/repo --state all --limit 5000 --json {text},reviews,headRefOid",
+            f"gh pr list -R owner/repo --state all --limit 5000 --json {text},reviews,headRefOid"
+            ",headRefName",
             f"gh issue list -R owner/repo --state all --limit 5000 --json {text}",
             "gh api --paginate repos/owner/repo/pulls/comments?per_page=100 "
-            "--jq .[] | {body, diff_hunk, pull_request_url}",
+            "--jq .[] | {body, path, diff_hunk, pull_request_url}",
         ])
         _, out = self.run_script()
         for check in ("PR and issue text review", "pull request commits"):
