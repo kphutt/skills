@@ -422,6 +422,42 @@ def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys
     )
 
 
+# Private details.
+
+LEAK = "Take it out unless it is meant to be public."
+
+
+def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
+    assert run.prepare("Mail ana@mail.zorb.\n```\ncall 202-555-0143\n```\n") == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[:3] == [
+        f"line 1: PRIVATE an email address. {LEAK}",
+        f"line 3: PRIVATE a phone number. {LEAK}",
+        "round 1: lint 2 finding(s)",
+    ]
+    run.answer([])
+    assert run.finish() == 1
+    assert run.report("Mail ana@mail.zorb.") == 0
+    out += capsys.readouterr().out
+    assert f"Final text: lint 1 finding(s).\n- line 1: PRIVATE an email address. {LEAK}\n" in out
+    assert "zorb" not in out and "0143" not in out
+
+
+def test_a_home_path_the_lint_reports_is_not_reported_twice(monkeypatch):
+    home = "/" + "home/ana"
+    seen = [lint.Alert(1, "ShipText.Leaks", "x"), lint.Alert(2, "ShipText.Bold", "y")]
+    monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
+    assert review.check(f"{home} a@mail.zorb\n{home}") == (
+        [
+            "line 1: ShipText.Leaks x",
+            "line 2: ShipText.Bold y",
+            f"line 1: PRIVATE an email address. {LEAK}",
+            f"line 2: PRIVATE a home folder path. {LEAK}",
+        ],
+        False,
+    )
+
+
 # Exact words, exact files, exact limits.
 
 NO_LINT = "line 1: ShipText.Exclamation PROSE-38: no exclamation marks."

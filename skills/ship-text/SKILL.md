@@ -23,7 +23,7 @@ Keep secrets and other people's personal details out of all of these. The helper
 
 ## Each round
 
-1. `python <this folder>/scripts/review.py prepare --draft <file> --reader "<reader>" --run-dir <run folder> --round <N>`, with `--context <file>` if you have one and `--code <folder>` if the draft talks about code. On exit 2, stop and report why.
+1. `python <this folder>/scripts/review.py prepare --draft <file> --reader "<reader>" --run-dir <run folder> --round <N>`, with `--context <file>` if you have one and `--code <folder>` if the draft talks about code. On exit 2, stop and report why. If a line says `PRIVATE`, don't start the helper: it would send that detail to its model provider. Ask the author. If it is private, take it out and prepare again in a new run folder. If it is meant to be public, go on and keep that finding.
 2. Start one new helper agent. Its whole task is the text of `prompt-N.md`, unchanged, with nothing added about what you think of the draft or hope to hear. Save its reply, unchanged, as `answer-N.json`.
 3. `python <this folder>/scripts/review.py finish --run-dir <run folder> --round <N>`. If the helper never answered, add `--no-answer timeout` or `--no-answer failed`. Exit 0 means no findings, and exit 1 means there are some to work through. On exit 2, ask a new helper once more and finish again. If that fails too, stop and report the gap.
 4. Decide each finding in `decisions-N.json` in the run folder, as `{"A-1": {"action": "applied", "reason": "..."}}`. The action is `applied` or `declined`.
