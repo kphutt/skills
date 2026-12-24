@@ -20,14 +20,27 @@ Input, a short plan pasted after `/catalyst`:
 Plan: add a settings page with 14 options so users can tune everything. Ship in one release.
 ```
 
-Output, in the shape the agent follows (the wording here is illustrative):
+Output, from one real run on 2026-12-24 with Claude Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and bold and link marks are left out.
 
 ```text
-The ideal: a user changes the one thing they came for in under a minute.
-The gap: "14 options" and "tune everything" put no option ahead of the others.
-Verdict: framing. The substance is right, the scope is not.
-The one move: ship the three options users ask for most, and drop the rest.
-Case against + check: three may miss a need. Drop the move if support tickets name an option left out.
+The ideal
+[...] Each option exists because reasonable users need *different* values. If one value suits
+nearly everyone, it is a default, not a setting. [...]
+
+The gap
+The plan commits to a quantity without a reason for any item in it. [...]
+
+Verdict: structural
+Rewording or phasing the plan would not fix it. [...]
+
+The one move
+Replace the fixed count with an admission rule, and cut every option that fails it. [...]
+"Users like ___ need this set to ___, while users like ___ need it set to ___, and we know
+because ___." [...]
+
+Case against, and the falsifiable check
+It could cut real needs. Demand may be undocumented, especially in a new product [...]
+If 12 or more pass with real evidence, drop this move [...]
 ```
 
 ## How it works

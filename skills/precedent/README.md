@@ -20,12 +20,29 @@ Input, a short plan pasted after `/precedent`:
 Plan: write our own retry logic for the upload client, with a fixed 1 second wait.
 ```
 
-Output, in the shape the agent follows (the wording here is illustrative):
+Output, from one real run on 2026-12-24 with Claude Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and bold and link marks are left out. The full answer links each source it names. Its claims about them have not been checked.
 
 ```text
-Prior art: well-known HTTP clients retry with a growing wait and a random jitter (cited with links).
-The one move: replace the fixed wait with exponential backoff plus jitter.
-Case against + check: it adds a tuning knob. Drop it if the service never throttles.
+The discovered ideal
+[...] the wait between attempts is the small part of retry. The hard part is deciding whether to
+retry at all. [...]
+
+The exemplars
+Primary: Google Cloud Storage retry strategy. This is the closest match because it covers a
+production storage service and its upload clients. [...]
+
+The gap
+[...] The ownership and repeat-safety gaps matter most. Changing the 1-second wait alone would
+leave both open.
+
+The one move
+Replace "write our own" with "configure the retry policy already in our upload stack." [...]
+
+Context-fit case against, and the check
+[...] If this is one internal script uploading a few files, synchronized retries are not a real
+risk, and a fixed 1-second wait with a small limit may be fine. [...]
+Don't import this move if it has no configurable retry policy and adding one would require a new
+dependency for a low-volume, single-client uploader. [...]
 ```
 
 ## How it works
