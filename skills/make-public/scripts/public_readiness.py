@@ -4,7 +4,8 @@
 Scans every commit on every ref in this clone (branches, tags and remote refs):
 its message, its author and committer names, its file names, and every line it
 adds to a file, lines typed while merging included. It also reads the names of
-those refs, and the message and tagger name of each annotated tag. It searches them for:
+those refs, and the message and tagger name of each annotated tag, also of a
+signed tag that a merge commit keeps. It searches them for:
 
   email   an author, committer or tagger address that is not a GitHub noreply one
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
@@ -16,13 +17,16 @@ comments, review bodies and review comments on lines through the GitHub CLI
 (`gh`), because a visibility change publishes those too. It then checks that this
 clone holds the last commit of each pull request, which a normal clone may lack.
 
-The last lines say what the run read. Look at everything else yourself.
+The last lines say what the run read. Look at everything else yourself. A file
+is read as UTF-16 when a line of it, in any commit, has a control character or
+starts with a UTF-16 byte order mark. Each version of such a file is read whole.
 
 The --words file has the format commit_gate.py reads: one term per line, `#`
 lines are comments, and a line that starts with `re:` is a case-sensitive
 regular expression. The output never shows a term, because it can land in a
-log. A `word` finding names the term's line in that file. Any other finding on
-a line that holds a term, and a file name that holds one, is shown as withheld.
+log. A term is found beside an underscore, but not inside a longer word. A
+`word` finding names the term's line in that file. Any other finding on a line
+that holds a term, and a file name that holds one, is shown as withheld.
 
 It does not look for secrets. Run a full-history secret scanner for that, such
 as `gitleaks git --log-opts="--all" .`. The summary says so every time.
@@ -31,7 +35,7 @@ Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
 tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
 needs --words, and the two pull request checks need --github. A shallow clone
-stops the run with 2.
+stops the run with 2, and a ref that leads to no commit makes it end with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
@@ -44,6 +48,7 @@ import argparse
 import codecs
 import fnmatch
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -53,8 +58,15 @@ from pathlib import Path
 from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
+# What may come right before a plain term or a Windows drive letter: no letter or digit,
+# unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
+# commit_gate.py has the same lines.
+START = (
+    r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
+)
 DEFAULT_PATHS = [
-    r"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
+    rf"(?=[A-Za-z]:){START}[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
     r"/Users/[A-Za-z0-9._-]+/",  # macOS home folders
     r"/home/(?!runner/)[A-Za-z0-9._-]+/",  # Linux home folders, CI runner excluded
 ]
@@ -73,11 +85,14 @@ LACKING = 4
 LIMIT = 5000  # `gh` stops at the --limit it is given and does not say so
 PR_TEXT = "PR and issue text review"
 PR_COMMITS = "pull request commits"
+SLASH = re.compile(r"[\\/]")
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True)
+        # Git's old grafts file can hide a commit, so git is told to read none.
+        env = {**os.environ, "GIT_GRAFT_FILE": os.devnull}
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, env=env)
     except FileNotFoundError:
         return 127, ""
     # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
@@ -108,9 +123,24 @@ def split_lines(text: str) -> list[str]:
     return re.split(r"\r\n?|\n", text)
 
 
+def plain_path(path: str) -> str:
+    """A path to compare: in lower case, with single forward slashes and none at the ends.
+
+    An accented letter can be stored as one character or as two, so each pair is joined.
+    """
+    return re.sub(r"[\\/]+", "/", unicodedata.normalize("NFC", path)).strip("/").lower()
+
+
 def stop(message: str) -> NoReturn:
     print(message, file=sys.stderr)
     raise SystemExit(2)
+
+
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds the plain term in any case, but not inside a longer word."""
+    text = re.escape(term)
+    # The term is looked for first: trying each start before it takes several times as long.
+    return re.compile(rf"(?={text}(?![^\W_])){START}{text}", re.I)
 
 
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:
@@ -145,7 +175,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         elif "#" in term:
             stop(f"{bad} has a # after the term. Put comments on their own line")
         else:
-            find = re.compile(r"(?<![^\W_])" + re.escape(term) + r"(?![^\W_])", re.I)
+            find = term_pattern(term)
             hide = re.compile(re.escape(term), re.I)
         words.append((number, find, hide))
     return words
@@ -157,7 +187,22 @@ class Patterns:
     def __init__(self, args: argparse.Namespace, repo: Path) -> None:
         self.shown = [("path", re.compile(p)) for p in DEFAULT_PATHS + args.path_pattern]
         self.shown += [("id", re.compile(p)) for p in args.id_pattern]
+        # Not an empty one, which would allow an empty match, found again and again.
+        self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
+        self.numbers: dict[str, dict[str, int]] = {}
+
+    def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> re.Match[str] | None:
+        """The first match in `texts` that is not a path the user allowed."""
+        for text in texts:
+            m = pat.search(text)
+            while m and kind == "path" and plain_path(m[0]) in self.allowed:
+                # Another path can start at any slash in this one.
+                slash = SLASH.search(text, m.start() + 1, m.end())
+                m = pat.search(text, slash.start() if slash else m.end())
+            if m:
+                return m
+        return None
 
     def private(self, *texts: str) -> bool:
         # Both patterns: ignoring case makes a negated part of a regex match less.
@@ -168,101 +213,176 @@ class Patterns:
             for r in readings(text)
         )
 
+    def number(self, name: str, kind: str) -> str:
+        """Names a file or a tag by a number, so two private names never print as one place."""
+        seen = self.numbers.setdefault(kind, {})
+        return f"{kind} #{seen.setdefault(name, len(seen) + 1)}"
+
     def label(self, name: str, kind: str) -> str:
         """The name to print for a file or a tag."""
         # A name can hold a newline, which would print as a line of its own.
         shown = printable(readings(name)[0])
-        return f"a {kind} (name withheld)" if self.private(name, shown) else shown
+        if self.private(name, shown):
+            return f"{self.number(name, kind)} (name withheld)"
+        return shown
 
 
-def scan_text(text: str, where: str, pats: Patterns, found: dict, *also: str) -> None:
-    """`also` holds other readings of the same text: a term in one of them is not shown."""
+def scan_text(
+    text: str, where: str, pats: Patterns, found: dict, hide: bool = False, name: bool = False
+) -> None:
+    """Search each line of `text`. `name` says it is a file name, which git prints with no slash in
+    front, so a home folder at the top of the repo is looked for with one."""
     for line in split_lines(text):
         texts = readings(line)
+        paths = texts + [f"/{x}" for x in texts if name]
+        name = False  # a line break in a name does not lead back to the top of the repo
         for number, find, _ in pats.words:
             if any(find.search(x) for x in texts):
                 found.setdefault(("word", number, False), []).append((where, ""))
         for kind, pat in pats.shown:
-            m = next(filter(None, map(pat.search, texts)), None)
+            m = pats.find(kind, pat, paths if kind == "path" else texts)
             if not m:
                 continue
             # Check what is printed too: a term with "^" or "$" can match only the cut text.
             match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
             snippet = "\t".join(map(printable, snippet.split("\t")))
-            hidden = pats.private(line, match, snippet, *also)
+            hidden = hide or pats.private(line, match, snippet)
             # The key holds the match even when it is withheld, so each one gets its own line.
             hit = (where, "" if hidden else snippet)
             found.setdefault((kind, match, hidden), []).append(hit)
 
 
-def scan_added(line: str, where: str, pats: Patterns, found: dict) -> None:
-    """Search an added line, also as UTF-16 when it looks like a part of such a file.
+class Added:
+    """Searches the lines commits add, and reads whole each file that UTF-16 text may be in.
 
-    Git splits lines at a byte, so a line can start or end in the middle of a UTF-16 letter.
+    Git splits lines at a byte, which can be one half of a UTF-16 letter, so no line of such a
+    file can be read alone.
     """
-    texts = [line.replace("\x00", "")]
-    if re.search("[\x00-\x08\x0e-\x1f]|^(\udcff\udcfe|\udcfe\udcff)", line):
-        raw = line.encode("utf-8", "surrogateescape")
-        texts += [raw[i:].decode(c, "replace") for c in ("utf-16-le", "utf-16-be") for i in (0, 1)]
-    also = [part for text in texts for part in split_lines(text)]
-    for text in texts:
-        scan_text(text, where, pats, found, *also)
+
+    def __init__(self, pats: Patterns, found: dict) -> None:
+        self.pats, self.found = pats, found
+        # Each path's contents, by ID, and the places that hold them.
+        self.versions: dict[str, dict[str, dict[str, None]]] = {}
+        self.odd: set[str] = set()
+        self.held: dict[str, list[tuple[str, str]]] = {}
+
+    def line(self, line: str, path: str, blob: str, where: str) -> None:
+        # A submodule's ID names a commit, not a file.
+        if blob.strip("0") and line != f"Subproject commit {blob}":
+            self.versions.setdefault(path, {}).setdefault(blob, {})[where] = None
+        # A control character, or the mark that starts a UTF-16 file.
+        if re.search("[\x00-\x08\x0e-\x1f]|^(\udcff\udcfe|\udcfe\udcff)", line):
+            self.odd.add(path)
+            # A stray NUL can stand inside a word, and a built program ends each name with one.
+            texts = dict.fromkeys(line.replace("\x00", x) for x in ("", " "))
+            self.held.setdefault(blob, []).extend((text, where) for text in texts)
+        else:
+            scan_text(line, where, self.pats, self.found)
+
+    def finish(self, repo: Path) -> int:
+        for path in sorted(self.odd):
+            for blob, places in self.versions[path].items():
+                code, text = run([*GIT, "cat-file", "blob", blob], repo)
+                if code:
+                    return code
+                raw = text.encode("utf-8", "surrogateescape")
+                codes = ("utf-16-le", "utf-16-be")
+                texts = [raw[i:].decode(c, "replace") for c in codes for i in (0, 1)]
+                parts = [(text, place) for text in texts for place in places]
+                parts += self.held.pop(blob, [])
+                # A term in one reading would show as odd letters in another.
+                hide = any(self.pats.private(x) for text, _ in parts for x in split_lines(text))
+                for text, place in parts:
+                    scan_text(text, place, self.pats, self.found, hide)
+        return 0
 
 
 # Fixed here, because a user's own git settings can change what git shows.
 GIT = ["git", "--no-replace-objects"]
 LOG = [*GIT, "-c", "log.showRoot=true", "log", "--all"]
 LOG += ["--no-color", "--no-show-signature", "--encoding=UTF-8"]
-REF = "%(objectname)%00%(refname:short)%00%(type)%00%(object)%00%(taggeremail)%00"
-REF += "%(tag)%00%(taggername)%0a%(contents)%00"
+Tags = list[tuple[list[str], str, str]]  # each place it is in, its tagger's address, its text
 
 
-def read_refs(repo: Path) -> tuple[int, list[tuple[str, list[tuple[str, str]]]]]:
-    """Each branch and tag name, with the tagger's address and the text of each tag behind it.
+def read_tag(raw: str) -> tuple[str, tuple[str, str]]:
+    """The ID of what a tag points to, then its tagger's address and its text."""
+    head, _, message = raw.partition("\n\n")
+    field = dict(line.partition(" ")[::2] for line in head.split("\n"))
+    if not {"object", "tag"} <= set(field):
+        stop("error: this repo has a broken tag, so nothing was checked: see `git fsck`")
+    tagger, _, rest = field.get("tagger", "").partition(" <")
+    return field["object"], (rest.partition(">")[0], f"{field['tag']}\n{tagger}\n{message}")
 
-    A tag can point to another tag, which is published with it.
+
+def read_refs(repo: Path, pats: Patterns) -> tuple[int, list[tuple[str, str]], Tags]:
+    """Each branch and tag name with the kind of thing it leads to, then each tag on the way there.
+
+    A tag can point to another tag, which is published with it. Each tag is read once, and
+    goes by the name of every ref that is this tag. If there is none, it goes by its ID and the name
+    of every ref that leads to it.
     """
-    code, out = run([*GIT, "for-each-ref", "--format=" + REF], repo)
-    fields = out.split("\x00")
-    rows = [[x.removeprefix("\n") for x in fields[i : i + 7]] for i in range(0, len(fields) - 1, 7)]
-    seen = {row[0] for row in rows}
+    form = "--format=%(objectname) %(objecttype) %(refname:short)"
+    code, out = run([*GIT, "for-each-ref", form], repo)
+    rows = [row.split(" ", 2) for row in split_lines(out)[:-1]]
+    own: dict[str, list[str]] = {}
+    for target, _, name in rows:
+        own.setdefault(target, []).append(name)
     refs = []
-    for _, name, kind, target, email, own, text in rows:
-        if own != name:  # the name in the tag itself, which can differ
-            text = f"{own}\n{text}"
-        tags = [(email, text)] if kind else []  # only a tag has a kind of thing it points to
-        while kind == "tag" and target not in seen:
-            seen.add(target)
+    tags: dict[str, tuple[list[str], str, str]] = {}
+    for target, kind, name in rows:
+        while kind == "tag":
+            # Git's own formats stop at a NUL in the message, so the tag is read as it is stored.
             bad, raw = run([*GIT, "cat-file", "tag", target], repo)
             if bad:
-                return 2, []
-            head, _, message = raw.partition("\n\n")
-            field = dict(line.partition(" ")[::2] for line in head.split("\n"))
-            kind, target = field["type"], field["object"]
-            tagger, _, rest = field.get("tagger", "").partition(" <")
-            tags.append((rest.partition(">")[0], f"{field['tag']}\n{tagger}\n{message}"))
-        refs.append((name, tags))
-    return code, refs
+                return 2, [], []
+            tag, (target, (email, text)) = target, read_tag(raw)
+            names = own.get(tag, [])
+            inside, _, rest = text.partition("\n")
+            if inside in names:  # the name of a ref is read by itself
+                text = rest
+            places = tags.setdefault(tag, ([pats.label(n, "tag") for n in names], email, text))[0]
+            if not names:
+                places.append(f"tag {tag[:10]} behind {pats.label(name, 'tag')}")
+            bad, kind = run([*GIT, "cat-file", "-t", target], repo)
+            if bad:
+                return 2, [], []
+            kind = kind.strip()
+        refs.append((name, kind))
+    return code, refs, list(tags.values())
+
+
+def read_kept_tags(repo: Path) -> tuple[int, Tags]:
+    """Each signed tag that a commit keeps inside it, as a merge of a signed tag does."""
+    code, out = run([*LOG, "-z", "--format=raw"], repo)
+    kept: Tags = []
+    for commit in filter(None, out.split("\x00")):
+        head = commit.partition("\n\n")[0]
+        found = re.findall(r"^mergetag (.*(?:\n .*)*)", head, re.M)
+        for number, raw in enumerate(found, 1):
+            _, (email, text) = read_tag(raw.replace("\n ", "\n"))
+            kept.append(([f"tag {number} kept in commit {head.split()[1]}"], email, text))
+    return code, kept
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
     code, out = run([*LOG, "--format=%h%x00%ae%x00%ce"], repo)
-    rcode, refs = read_refs(repo)
-    if code != 0 or rcode != 0:
+    rcode, refs, tags = read_refs(repo, pats)
+    kcode, kept = read_kept_tags(repo)
+    if code or rcode or kcode:
         return 2, {}
     found: dict = {}
     places = [line.split("\x00") for line in split_lines(out)]
-    places += [[name, *(email for email, _ in tags)] for name, tags in refs]
+    places += [[place, email] for held, email, _ in tags + kept for place in held]
     for where, *emails in places:
         for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:
                 key = ("email", e.lower(), pats.private(e, e.lower()))
-                found.setdefault(key, []).append((pats.label(where, "tag"), ""))
+                found.setdefault(key, []).append((where, ""))
     return 0, found
 
 
 # -c shows a merge's lines that differ from every parent; plain `git log` shows none.
-DIFF = ["-c", "--no-relative", "--ignore-submodules=none"]
+DIFF = ["-c", "--no-renames", "--no-relative", "--ignore-submodules=none"]
 PATCH = ["-p", "-U0", "--text", "--no-ext-diff", "--no-textconv", "--submodule=short"]
 PATCH += ["--full-index", "--src-prefix=a/", "--dst-prefix=b/"]
 
@@ -276,8 +396,9 @@ def check_history(
         run([*LOG, *DIFF, "-z", "--name-only", "--format=/%h"], repo),
         run([*LOG, *DIFF, *PATCH, "--format=commit %h"], repo),
     ]
-    rcode, refs = read_refs(repo)
-    if rcode or any(code for code, _ in runs):
+    rcode, refs, tags = read_refs(repo, pats)
+    kcode, kept = read_kept_tags(repo)
+    if rcode or kcode or any(code for code, _ in runs):
         return 2, {}
     messages, names, patch = (out for _, out in runs)
     found: dict = {}
@@ -298,9 +419,13 @@ def check_history(
         if name.startswith("/"):
             commit = name[1:]
         else:
-            scan_text(name, f"{commit} a file name", pats, found)
+            # Git puts a line break before the first name of each commit.
+            name = name.removeprefix("\n")
+            place = f"{commit} the name of {pats.number(name, 'file')}"
+            scan_text(name, place, pats, found, name=True)
 
-    for where, blobs in scan_patch(patch, pats, exclude, found):
+    added = Added(pats, found)
+    for path, where, blobs in scan_patch(patch, pats, exclude, added):
         texts = []
         for blob in blobs:
             code, text = run([*GIT, "cat-file", "blob", blob], repo) if blob.strip("0") else (0, "")
@@ -308,20 +433,25 @@ def check_history(
                 return 2, {}
             texts.append(text.split("\n"))
         *parents, merged = texts
+        old = set().union(*parents)
         for line in merged:
-            if not any(line in parent for parent in parents):
-                scan_added(line, where, pats, found)
+            if line not in old:
+                added.line(line, path, blobs[-1], where)
+    if added.finish(repo):
+        return 2, {}
 
-    for number, (name, tags) in enumerate(refs, 1):
+    for number, (name, _) in enumerate(refs, 1):
         # A number, because the name can be private.
         place = f"the name of ref {number} that `git for-each-ref` lists"
         scan_text(name, place, pats, found)
-        for email, text in tags:
-            scan_signed([email], text, f"{pats.label(name, 'tag')} message")
+    for held, email, text in tags + kept:
+        for place in held:
+            scan_signed([email], text, f"{place} message")
     read += [
         f"{len(commits)} commits: messages, names and addresses of authors and committers, "
-        "file names, and added lines (also those typed while merging)",
-        f"{len(refs)} branch and tag names, and {sum(len(t) for _, t in refs)} tag messages with "
+        "file names, and added lines (also those typed while merging), as UTF-8, Windows-1252 or "
+        "UTF-16 text",
+        f"{len(refs)} branch and tag names, and {len(tags + kept)} tag messages with "
         "the name and address of their tagger",
     ]
     return 0, found
@@ -336,16 +466,17 @@ def unquote(path: str) -> str:
 
 
 def scan_patch(
-    patch: str, pats: Patterns, exclude: list[str], found: dict
-) -> list[tuple[str, list[str]]]:
+    patch: str, pats: Patterns, exclude: list[str], added: Added
+) -> list[tuple[str, str, list[str]]]:
     """Search the added lines. Returns the merged files whose lines git does not print.
 
-    Each comes with its place and the IDs of its contents: one for each parent, then the result.
+    Each comes with its path, its place and the IDs of its contents: one for each parent, then
+    the result.
     """
-    unread: list[tuple[str, list[str]]] = []
+    unread: list[tuple[str, str, list[str]]] = []
     blobs: list[str] = []
     in_hunk = skip = False
-    commit = label = ""
+    commit = path = label = ""
     mark = 1  # how many "+" an added line starts with: one for each parent
     for line in patch.split("\n"):
         # Inside a hunk each line starts with "+", "-", " " or "\\", so none looks like these.
@@ -359,8 +490,13 @@ def scan_patch(
                 skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif line.startswith("index ") and not in_hunk:
             blobs = re.split(r",|\.\.", line.split(" ")[1])
+        elif line.startswith("mode ") and not in_hunk:
+            # A submodule's ID names a commit, so it counts as no file.
+            modes = re.split(r",|\.\.", line.split(" ")[1])
+            blobs = ["0" if m == "160000" else b for m, b in zip(modes, blobs, strict=True)]
         elif line == "Binary files differ" and not in_hunk and not skip:
-            unread.append((f"{commit} {label}", blobs))
+            if blobs[-1].strip("0"):  # if not, the merge leaves no file here
+                unread.append((path, f"{commit} {label}", blobs))
         elif line.startswith("@@"):
             in_hunk, mark = True, len(line) - len(line.lstrip("@")) - 1
         elif line.startswith("+++ ") and not in_hunk:
@@ -370,7 +506,7 @@ def scan_patch(
             skip = any(fnmatch.fnmatch(path, g) for g in exclude)
         elif in_hunk and not skip and line.startswith("+" * mark):
             # Only added lines: removed ones were added by an earlier commit.
-            scan_added(line[mark:], f"{commit} {label}", pats, found)
+            added.line(line[mark:], path, blobs[-1], f"{commit} {label}")
     return unread
 
 
@@ -415,6 +551,15 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
         "comments, review summaries and review comments on lines"
     )
     return 0, found
+
+
+def unread_refs(repo: Path, pats: Patterns) -> list[str]:
+    """A line for each ref that leads to no commit, because only commits are read."""
+    return [
+        f"[ref to a {kind}] NOT CHECKED: look at what {pats.label(name, 'ref')} points to yourself"
+        for name, kind in read_refs(repo, pats)[1]
+        if kind != "commit"
+    ]
 
 
 def check_pr_commits(repo: Path, heads: set[str]) -> int:
@@ -483,6 +628,14 @@ def main() -> int:
         help="an address that may appear in commit metadata; repeat for several",
     )
     ap.add_argument(
+        "--allow-path",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="a path finding that is not private, as printed but without the quotes, such as a "
+        "folder named home in your own source tree; repeat for several",
+    )
+    ap.add_argument(
         "--exclude-path",
         action="append",
         default=[],
@@ -527,6 +680,9 @@ def main() -> int:
 
     for name, code, found, needs in results:
         report(name, code, found, needs)
+    unread = unread_refs(repo, pats)
+    for line in unread:
+        print(line)
     print("[secrets] NOT CHECKED by this script: run a full-history secret scanner")
     for what in read:
         print(f"read {what}")
@@ -534,7 +690,7 @@ def main() -> int:
         print("read only the names of files matching --exclude-path")
     print("Nothing else was read. Look at the rest yourself.")
 
-    if any(code for _, code, _, _ in results):
+    if unread or any(code for _, code, _, _ in results):
         return 2
     return 1 if any(found for _, _, found, _ in results) else 0
 
