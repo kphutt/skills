@@ -1091,7 +1091,8 @@ class ReadinessTest(unittest.TestCase):
     def test_a_review_comment_on_a_line_is_read(self) -> None:
         comments = [(7, "fine"), (8, None), (12, "for Zanzibar Widgets")]
         with self.github(comments=comments):
-            code, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+            code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                        "--github", "owner/repo")
         self.assertEqual(code, 1)
         self.assertIn("[PR and issue text review] 1 finding(s)\n", out)
         self.assertIn(" of the --words file at pr #12 comment on a line\n", out)
