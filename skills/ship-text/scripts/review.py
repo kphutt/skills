@@ -208,12 +208,17 @@ def parse_answer(text: str) -> list[dict]:
     return _items(_load(text), "findings", FIELDS, "question", QUESTIONS)
 
 
+def why_no_claims(text: str) -> str:
+    """The reason a checker gave for listing no claims, on one line. Empty when it gave none."""
+    why = _load(text).get("no_claims")
+    why = " ".join(why.split()) if isinstance(why, str) else ""
+    return "" if why == "<why>" else why
+
+
 def parse_claims(text: str) -> list[dict]:
     """The claims in a checker's reply. One called true or false must say how that was checked."""
-    data = _load(text)
-    claims = _items(data, "claims", CLAIM_FIELDS, "result", RESULTS)
-    why = data.get("no_claims")
-    if not claims and not (isinstance(why, str) and why.strip()):
+    claims = _items(_load(text), "claims", CLAIM_FIELDS, "result", RESULTS)
+    if not claims and not why_no_claims(text):
         raise ValueError("the checker listed no claims")
     for claim in claims:
         if claim["result"] != "unproven" and not claim["check"].strip():
@@ -410,11 +415,16 @@ def read_proof(path: Path) -> dict:
         for i, c in enumerate((c for c in claims if c["result"] != "true"), 1)
     ]
     review = {"reviewer": CHECKER, "status": status, "detail": detail, "findings": findings}
+    if status == "ok" and not claims:
+        review["no_claims"] = why_no_claims(_read(path))
     return review | {"claims": claims}
 
 
 def _count(review: dict) -> str:
     checked = f" in {len(review['claims'])} claim(s) checked" if "claims" in review else ""
+    if "no_claims" in review:
+        # The author has to see this: a wrong reason means that nothing was checked.
+        checked = f', no claims to check ("{review["no_claims"]}")'
     return f"{review['status']}, {len(review['findings'])} finding(s){checked}"
 
 

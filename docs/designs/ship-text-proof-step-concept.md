@@ -18,7 +18,7 @@ Three misses from real use started this:
 
 - `review.py prepare --code <folder>` writes a second prompt, `proof-N.md`, for a second fresh helper. It lists every claim a reader could check, runs or opens something for each one, and calls it true, false or unproven.
 - `review.py finish` reads the reply from `proof-N.json`. A claim called true or false with no check named is refused. Each false or unproven claim becomes a finding, and the author's agent decides it like any other.
-- A round without a usable reply is "not fully reviewed", never clean. A reply that lists no claims is usable only if it says why there are none.
+- A round without a usable reply is "not fully reviewed", never clean. A reply that lists no claims is usable only if it says why there are none, and the report shows that reason.
 - Every round checks the whole draft, so a claim that a revision added is checked too. A later round in the same run folder can't leave the check out.
 - Without `--code`, nothing changes. We tried this only on text about code.
 
@@ -36,7 +36,7 @@ We took four passages from this repo's READMEs with six claims that were later s
 
 The new prompt also called some claims false that we had not listed. We checked three of those again, and all three were false. We did not score the rest, so the second half of the bar is met only as far as we checked.
 
-After the trial we added the instructions against publishing, installing, deleting and getting around a refused command, and a way to say that a draft makes no claims. The six claims have not been run again with them. One other case has run with the added instructions, on a live README line. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
+After the trial we added the instructions against publishing, installing, deleting and getting around a refused command, and a way to say that a draft makes no claims. The six claims have not been run again with them. One other case, on a live README line, has run with the instructions against publishing and the rest, but before the checker could say that a draft makes no claims. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
 
 ## Limits
 

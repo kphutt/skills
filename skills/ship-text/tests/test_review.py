@@ -974,6 +974,7 @@ def test_a_round_is_clean_when_every_claim_is_true(run):
         ([], "unparsed", "the checker listed no claims"),
         ('{"claims": [], "no_claims": " "}', "unparsed", "the checker listed no claims"),
         ('{"claims": [], "no_claims": true}', "unparsed", "the checker listed no claims"),
+        ('{"claims": [], "no_claims": "<why>"}', "unparsed", "the checker listed no claims"),
     ],
 )
 def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claims, status, detail):
@@ -990,11 +991,18 @@ def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claim
     assert run.finish() == 0
 
 
-def test_a_checker_can_say_that_a_draft_makes_no_claim(run):
+def test_a_checker_can_say_that_a_draft_makes_no_claim(run, capsys):
     run.with_code("Hello. Thanks for the report.")
     run.answer([])
-    run.prove('{"claims": [], "no_claims": "It only says thanks."}')
+    run.prove('{"claims": [], "no_claims": " It only\\nsays thanks. "}')
+    capsys.readouterr()
     assert run.finish() == 0
+    said = 'reviewer B: ok, 0 finding(s), no claims to check ("It only says thanks.")\n'
+    assert said in capsys.readouterr().out
+    (run.dir / "final.md").write_text("Hello. Thanks for the report.", encoding="utf-8")
+    assert review.main(["report", "--run-dir", str(run.dir)]) == 0
+    said = 'Round 1: reviewer B ok, 0 finding(s), no claims to check ("It only says thanks."), 0'
+    assert said in capsys.readouterr().out
     assert '{"claims": [], "no_claims": "<why>"}' in review.PROOF.format(code="", draft="")
 
 
