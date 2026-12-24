@@ -137,7 +137,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **Applies when:** The agent reads the output, and most of it reports success.
 - **Does not apply when:** You are chasing a hang or a flaky test and need the order of events. Use verbose mode for that run, or send the full log to a file.
 - **Quality it can cost:** Quiet mode may cut a long failure message short, so the agent needs a second run for that test. A test that silently stopped running is easier to miss. Keep the count in the summary line and compare it with the last run.
-- **Measured on:** 2026-12-22.
+- **Measured on:** 2026-12-22 for the verbose count, 2026-12-24 for the other two.
 - **Recheck by:** 2027-06-22.
 
 ## Tried, and not backed by the data
