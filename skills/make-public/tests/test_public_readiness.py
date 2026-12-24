@@ -57,12 +57,45 @@ class ReadinessTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+    def head(self) -> str:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    @contextlib.contextmanager
+    def github(self, prs=(), issues=(), comments=(), fails: str = "", whole=None):
+        """Answers for `gh`, with the clone's last commit as the head of each pull request."""
+        head = self.head()
+        api = "https://api.github.com/repos/owner/repo/pulls/"
+        answers = {
+            "pr": json.dumps([{"headRefOid": head, "headRefName": "fix", **p} for p in prs]),
+            "issue": json.dumps(list(issues)),
+            "api": "".join(json.dumps({"body": body, "path": path, "diff_hunk": hunk,
+                                       "pull_request_url": f"{api}{n}"}) + "\n"
+                           for n, body, hunk, path in comments),
+            "view": json.dumps(whole),
+        }
+        real = pr.run
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+            if cmd[0] == "gh":
+                calls.append(cmd)
+            if fails in cmd:
+                return 1, ""
+            if cmd[0] != "gh":
+                return real(cmd, cwd)
+            return 0, answers["view" if cmd[2] == "view" else cmd[1]]
+
+        with (mock.patch.object(pr.shutil, "which", return_value="gh"),
+              mock.patch.object(pr, "run", side_effect=run)):
+            yield calls
+
     def run_script(self, *args: str, github_clean: bool = False) -> tuple[int, str]:
         out = io.StringIO()
         argv = ["public_readiness.py", "--repo", str(self.repo), *args]
         patches = [mock.patch.object(sys, "argv", argv)]
         if github_clean:
-            patches.append(mock.patch.object(pr, "check_github", return_value=(0, {})))
+            patches.append(self.github())
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
@@ -167,11 +200,8 @@ class ReadinessTest(unittest.TestCase):
         text = f"{HOME}zanzibar/x\n{HOME}zanzibarian/y\nABC-2 QX77\n"
         second = self.commit("more.md", text, "Zanzibar moves")
         self.commit("Zanzibar.md", f"{HOME}someone/x\nQX78\n")
-        gh = json.dumps([{"number": 7, "title": "Zanzibar ABC-3", "body": "QX79"}])
-        real = pr.run
-        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
-            pr, "run", side_effect=lambda c, cwd=None: (0, gh) if c[0] == "gh" else real(c, cwd)
-        ):
+        gh = [{"number": 7, "title": "Zanzibar ABC-3", "body": "QX79"}]
+        with self.github(gh, gh):
             code, out = self.run_script("--words", str(self.words), "--id-pattern", r"\bABC-\d+\b",
                                         "--github", "owner/repo")
         self.assertEqual(code, 1, out)
@@ -233,11 +263,7 @@ class ReadinessTest(unittest.TestCase):
     def test_a_term_at_the_end_of_a_line_is_found_in_github_text(self) -> None:
         self.words.write_text("re:Zanzibar$\n", encoding="utf-8")
         body = f"{HOME}someone/x at Zanzibar\r\nmore\r\n"
-        gh = json.dumps([{"number": 7, "title": "t", "body": body}])
-        real = pr.run
-        with mock.patch.object(pr.shutil, "which", return_value="gh"), mock.patch.object(
-            pr, "run", side_effect=lambda c, cwd=None: (0, gh) if c[0] == "gh" else real(c, cwd)
-        ):
+        with self.github([{"number": 7, "title": "t", "body": body}]):
             _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
         self.assertIn("the term on line 1 of the --words file at pr #7", out)
         self.assertNotIn("Zanzibar", out)
@@ -1050,18 +1076,7 @@ class ReadinessTest(unittest.TestCase):
     def test_the_output_ends_with_what_was_read(self) -> None:
         git(self.repo, "tag", "-a", "v1", "-m", "x")
         self.commit("a.md", "x")
-        answers = iter(['[{"number": 1}, {"number": 2}]', '[{"number": 3}]'])
-        real = pr.run
-        with (
-            mock.patch.object(pr.shutil, "which", return_value="gh"),
-            mock.patch.object(
-                pr,
-                "run",
-                side_effect=lambda c, cwd=None: (
-                    (0, next(answers)) if c[0] == "gh" else real(c, cwd)
-                ),
-            ),
-        ):
+        with self.github([{"number": 1}, {"number": 2}], [{"number": 3}]):
             _, out = self.run_script("--github", "owner/repo")
         self.assertTrue(
             out.endswith(
@@ -1070,12 +1085,145 @@ class ReadinessTest(unittest.TestCase):
                 "or UTF-16 text\n"
                 "read 2 branch and tag names, and 1 tag messages with the name and address of "
                 "their tagger\n"
-                "read 2 pull requests and 1 issues: titles, bodies, conversation comments and review "
-                "summaries\n"
+                "read 2 pull requests and 1 issues: titles, bodies, conversation comments, review "
+                "summaries, pull request branch names, and review comments on lines with the file "
+                "name and code above them\n"
                 "Nothing else was read. Look at the rest yourself.\n"
             ),
             out,
         )
+
+    def test_a_review_comment_on_a_line_is_read(self) -> None:
+        comments = [(7, "fine", "@@ -1 +1 @@", "a.md"), (8, None, None, "a.md"),
+                    (12, "for Zanzibar Widgets", "", "a.md")]
+        with self.github(comments=comments):
+            code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                        "--github", "owner/repo")
+        self.assertEqual(code, 1)
+        self.assertIn("[PR and issue text review] 1 finding(s)\n", out)
+        self.assertIn(" of the --words file at pr #12 comment on a line\n", out)
+
+    def test_the_code_above_a_review_comment_is_read(self) -> None:
+        for words in ("Zanzibar", "re:^Zanzibar"):
+            self.words.write_text(words + "\n", encoding="utf-8")
+            hunk = "@@ -0,0 +1,2 @@\n+a line\n+Zanzibar Widgets"
+            with self.subTest(words), self.github(comments=[(12, "take it out", hunk, "a.md")]):
+                code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                            "--github", "owner/repo")
+                self.assertEqual(code, 1)
+                self.assertIn(" of the --words file at pr #12 code above a comment\n", out)
+
+    def test_the_file_name_above_a_review_comment_is_read(self) -> None:
+        comments = [(12, "take it out", None, "Zanzibar Widgets.md"), (13, "", "", "home/joe/x")]
+        with self.github(comments=comments):
+            _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+        self.assertIn(" of the --words file at pr #12 file name above a comment\n", out)
+        self.assertIn("pr #13 file name above a comment", out)
+
+    def test_the_branch_name_of_a_pull_request_is_read(self) -> None:
+        self.words.write_text("Zanzibar\n", encoding="utf-8")
+        with self.github([{"number": 4, "headRefName": "fix-Zanzibar-page"}]):
+            _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+        self.assertIn(" of the --words file at pr #4 branch name\n", out)
+
+    def test_a_long_thread_is_read_past_its_first_page(self) -> None:
+        fine = [{"body": "fine"}] * 100
+        for kind, part in (("pr", "comments"), ("pr", "reviews"), ("issue", "comments")):
+            given = {kind + "s": [{"number": 3, part: fine}],
+                     "whole": {part: [*fine, {"body": "for Zanzibar Widgets"}]}}
+            with self.subTest(kind=kind, part=part):
+                with self.github(**given) as calls:
+                    _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+                self.assertIn(f" of the --words file at {kind} #3 comment\n", out)
+                self.assertIn(f"gh {kind} view 3 -R owner/repo --json {part}",
+                              [" ".join(c) for c in calls])
+                with self.github(**given, fails="view"):
+                    code, out = self.run_script("--github", "owner/repo")
+                self.assertEqual(code, 2)
+                self.assertIn(
+                    "[PR and issue text review] NOT CHECKED: the check could not run\n", out)
+
+    def test_a_thread_shorter_than_a_page_is_not_fetched_again(self) -> None:
+        with self.github([{"number": 3, "comments": [{"body": "fine"}] * 99}]) as calls:
+            self.run_script("--github", "owner/repo")
+        self.assertNotIn("view", [c[2] for c in calls])
+
+    def test_github_text_that_can_not_be_read_whole_is_not_checked(self) -> None:
+        many = [{"number": n} for n in range(pr.LIMIT)]
+        cases = {"pr": {}, "issue": {}, "api": {}, "too many": {"prs": many},
+                 "too many issues": {"issues": many}}
+        for name, given in cases.items():
+            with self.subTest(name), self.github(**given, fails=name):
+                code, out = self.run_script("--github", "owner/repo")
+                self.assertEqual(code, 2)
+                for check in ("PR and issue text review", "pull request commits"):
+                    self.assertIn(f"[{check}] NOT CHECKED: the check could not run\n", out)
+                self.assertNotIn("pull requests and", out)
+
+    def test_one_item_below_the_limit_is_read(self) -> None:
+        with mock.patch.object(pr, "LIMIT", 2), self.github([{"number": 1}]):
+            _, out = self.run_script("--github", "owner/repo")
+        self.assertIn("[PR and issue text review] clean\n", out)
+
+    def test_what_github_is_asked_for(self) -> None:
+        with self.github() as calls:
+            _, out = self.run_script("--github", "owner/repo")
+        text = "number,title,body,comments"
+        self.assertEqual([" ".join(c) for c in calls], [
+            f"gh pr list -R owner/repo --state all --limit 5000 --json {text},reviews,headRefOid"
+            ",headRefName",
+            f"gh issue list -R owner/repo --state all --limit 5000 --json {text}",
+            "gh api --paginate repos/owner/repo/pulls/comments?per_page=100 "
+            "--jq .[] | {body, path, diff_hunk, pull_request_url}",
+        ])
+        _, out = self.run_script()
+        for check in ("PR and issue text review", "pull request commits"):
+            self.assertIn(
+                f"[{check}] NOT CHECKED: not requested (pass --github OWNER/REPO)\n", out)
+
+    def test_a_clone_whose_commits_can_not_be_listed_is_not_checked(self) -> None:
+        with self.github(fails="rev-list"):
+            code, out = self.run_script("--github", "owner/repo")
+        self.assertEqual(code, 2)
+        self.assertIn("[pull request commits] NOT CHECKED: the check could not run\n", out)
+
+    def test_a_clone_with_only_pull_request_commits_is_checked(self) -> None:
+        heads = subprocess.run(["git", "rev-list", "--all"], cwd=self.repo, check=True,
+                               capture_output=True, text=True).stdout.split()
+        with self.github([{"number": n, "headRefOid": h} for n, h in enumerate(heads)]):
+            _, out = self.run_script("--github", "owner/repo")
+        self.assertIn("[pull request commits] in this clone", out)
+
+    def test_a_pull_request_commit_this_clone_lacks_is_not_checked(self) -> None:
+        with self.github([{"number": 1}, {"number": 2, "headRefOid": "0" * 40}]):
+            code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                        "--github", "owner/repo")
+        self.assertEqual(code, 2)
+        self.assertIn(
+            "[pull request commits] NOT CHECKED: this clone lacks some of them. Run this, then "
+            "scan again:\n"
+            '  git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"\n'
+            "  In a clone of a fork, put the main repo's address in place of the first `origin`.\n",
+            out,
+        )
+
+    def test_the_printed_fetch_command_brings_in_pull_request_commits(self) -> None:
+        clone = Path(self.tmp.name) / "clone"
+        git(self.repo, "clone", "-q", self.repo.as_uri(), str(clone))
+        git(self.repo, "checkout", "-q", "--detach")
+        commit = self.commit("notes.md", "Zanzibar Widgets\n")
+        head = self.head()
+        git(self.repo, "update-ref", "refs/pull/1/head", head)
+        given = ("--repo", str(clone), "--words", str(self.words), "--github", "owner/repo")
+        with self.github([{"number": 1, "headRefOid": head}]):
+            _, out = self.run_script(*given)
+            command = out.partition("then scan again:\n  git ")[2].partition("\n")[0]
+            self.assertNotIn("finding(s)", out)
+            git(clone, *(arg.strip('"') for arg in command.split()))
+            code, out = self.run_script(*given, "--id-pattern", "ABC")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[pull request commits] in this clone, so the checks above read them\n", out)
+        self.assertIn(f" at {commit} notes.md\n", out)
 
     def test_a_shallow_clone_stops_the_run(self) -> None:
         self.commit("a.md", "x")
