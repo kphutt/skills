@@ -156,6 +156,7 @@ def test_config_text_is_a_config_poodle_reads(tmp_path):
     assert "only_lines([3, 5])" in text
     assert shlex.split(namespace["runner_opts"]["command_line"]) == [
         "C:/venv/Scripts/python.exe",
+        "-I",
         mutate.VERDICT.as_posix(),
         *mutate.PYTEST_ARGS,
         "s/t",
@@ -180,7 +181,7 @@ def test_verdict_counts_only_a_failing_or_stopped_test_run_as_caught(code, statu
 
 
 def test_verdict_script_runs_as_a_command(tmp_path):
-    command = [sys.executable, str(mutate.VERDICT), "-q", "-p", "no:cacheprovider", "."]
+    command = [sys.executable, "-I", str(mutate.VERDICT), "-q", "-p", "no:cacheprovider", "."]
     env = {**os.environ, "MUTATE_MODULE": "m.py", "MUTATE_IMPORT_ROOT": "."}
 
     def status():
@@ -795,6 +796,7 @@ def test_run_passes_when_a_test_killed_every_mutant(h, capsys, monkeypatch):
     python = mutate.venv_bin(h.venv, "python")
     assert shlex.split(ns["runner_opts"]["command_line"]) == [
         python.as_posix(),
+        "-I",
         mutate.VERDICT.as_posix(),
         *mutate.PYTEST_ARGS,
         "pkg",
@@ -1340,9 +1342,11 @@ def test_target_python_refuses_an_interpreter_without_pytest(tmp_path, monkeypat
     monkeypatch.setattr(mutate.subprocess, "run", fake)
     env = {"A": "1"}
     assert mutate.target_python(str(python), env) is None
-    assert calls == [([str(python), "-c", "import pytest"], {"env": env, "capture_output": True})]
+    assert calls == [
+        ([str(python), "-I", "-c", "import pytest"], {"env": env, "capture_output": True})
+    ]
     assert capsys.readouterr().out == (
-        f"{python} cannot import pytest; install pytest in that environment\n"
+        f"{python} cannot import pytest; install it there, without pip's --user\n"
     )
 
 
@@ -1360,6 +1364,25 @@ def test_target_python_returns_the_absolute_path_of_one_that_imports_pytest(tmp_
 
 def test_target_python_runs_a_real_interpreter(capsys):
     assert mutate.target_python(sys.executable, dict(os.environ)) == Path(sys.executable)
+
+
+def test_the_commands_import_the_real_pytest_not_a_file_with_its_name(tmp_path, monkeypatch):
+    """A pytest.py beside the verdict script, or in the current folder, would report a kill."""
+    script = tmp_path / "pytest_verdict.py"
+    shutil.copy(mutate.VERDICT, script)
+    (tmp_path / "pytest.py").write_text("raise SystemExit(1)\n", "utf-8")
+    (tmp_path / "test_ok.py").write_text("def test_ok():\n    assert True\n", "utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mutate, "VERDICT", script)
+    python, own = Path(sys.executable), tmp_path / "own"
+    text = mutate.config_text("m.py", "test_ok.py", python, {1}, own / "p.json", own, ".")
+    namespace = {}
+    exec(compile(text, "poodle_config.py", "exec"), namespace)
+    opts = namespace["runner_opts"]
+    env = {**os.environ, **opts["command_line_env"]}
+    done = subprocess.run(shlex.split(opts["command_line"]), env=env, capture_output=True)
+    assert done.returncode == 0
+    assert mutate.target_python(sys.executable, dict(os.environ)) == python
 
 
 def test_run_tests_with_the_interpreter_python_names(h, capsys, monkeypatch):

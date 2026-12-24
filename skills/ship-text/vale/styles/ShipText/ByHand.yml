@@ -1,0 +1,16 @@
+# PROSE-24. Say what was done instead.
+extends: existence
+message: "PROSE-24: never write '%s'. Say what was done, like 'I ran it'."
+level: error
+ignorecase: true
+tokens:
+  - by hand
+tests:
+  - name: fires
+    format: md
+    input: "I checked it by hand."
+    want: "1:14:ShipText.ByHand:PROSE-24: never write 'by hand'. Say what was done, like 'I ran it'."
+  - name: what was done stays quiet
+    format: md
+    input: "I ran the suite and read the output."
+    absent: "ShipText.ByHand"

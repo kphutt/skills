@@ -30,7 +30,7 @@ from skill_version import Unreadable, frontmatter, read
 from skills_ref.validator import validate_metadata
 
 # Folders that hold a backlog but no skill yet. One that gains a SKILL.md must leave this list.
-NOT_YET = ("ship-text",)
+NOT_YET: tuple[str, ...] = ()
 
 
 def wrong_types(data: dict) -> list[str]:
@@ -88,7 +88,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Check every SKILL.md's frontmatter.")
     parser.add_argument("skills", type=Path, help="the folder that holds the skill folders")
     findings = check(parser.parse_args().skills)
-    print("\n".join(findings) or f"all clean; no skill yet in: {', '.join(NOT_YET)}")
+    waiting = f"; no skill yet in: {', '.join(NOT_YET)}" if NOT_YET else ""
+    print("\n".join(findings) or f"all clean{waiting}")
     return 1 if findings else 0
 
 

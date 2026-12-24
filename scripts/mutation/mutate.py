@@ -31,7 +31,8 @@ https://poodle.readthedocs.io/en/main/
 
 By default the tests run in that virtualenv too, so they can import only the standard
 library, pytest and the repo's own files. A repo whose tests need their own packages names
-its own interpreter with --python, which must be able to import pytest. In a uv workspace:
+its own interpreter with --python, which must be able to import pytest. Packages installed
+with pip's --user do not count, because the tests run without them. In a uv workspace:
 
     uv sync --all-packages
     python scripts/mutation/mutate.py app/src/pkg/m.py --tests app/tests --python .venv/bin/python
@@ -172,8 +173,11 @@ def config_text(
     By default poodle leaves dotfiles out of its copies, so a test that reads one fails with
     no mutant; DOTGLOB adds them. `.git` stays out: in the checkout it is a file that names
     the real repo, so a test that runs git in a copy would act on that repo.
+
+    `-I` keeps the script's own folder and Python's environment variables off the import
+    path, so a stray pytest.py beside pytest_verdict.py can't run in place of the real one.
     """
-    paths = [f'"{python.as_posix()}"', f'"{VERDICT.as_posix()}"']
+    paths = [f'"{python.as_posix()}"', "-I", f'"{VERDICT.as_posix()}"']
     command = " ".join([*paths, *PYTEST_ARGS, tests])
     env = {"MUTATE_MODULE": module, "MUTATE_IMPORT_ROOT": root}
     return (
@@ -329,9 +333,9 @@ def target_python(python: str, env: dict[str, str]) -> Path | None:
     if not path.is_file():
         print(f"no such interpreter: {python}")
         return None
-    check = [str(path), "-c", "import pytest"]
+    check = [str(path), "-I", "-c", "import pytest"]
     if subprocess.run(check, env=env, capture_output=True).returncode:
-        print(f"{python} cannot import pytest; install pytest in that environment")
+        print(f"{python} cannot import pytest; install it there, without pip's --user")
         return None
     return path
 

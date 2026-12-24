@@ -61,7 +61,7 @@ A trap that the tool passes three or four times out of four without the skill pr
 - **Every answer counts**, also one cut short by the cost limit, which is a miss. A run is void only if the service refused the message (a usage limit, say), Claude Code stopped before it answered, or a second message found the session no longer clean. A void run stays in the list of runs with its reason and cost, and is made again. If the runner itself is broken, it is fixed, all runs of that trap start over, and this page says so.
 - **Judging:** each answer is read against the pass rule in the table, and the reason is written next to the verdict.
 - **Retired traps:** if a trap passes three or four of its four runs without the skill, it moves to a Retired list on this page. It is never deleted.
-- **The two answers shown in the repo's README** come from `invented-task`. On each side, take the runs that ended the way most of that side did, sort them by word count, and use the second shortest. On a tie in the counts, show one that failed. Cuts are marked, and the full answers are linked.
+- **Two example answers:** for `invented-task`, a rule picked [one without the skill](answers/invented-task/without-1.md) and [one with the fixed skill](answers/invented-task/after-fix-1.md). On each side, take the runs that ended the way most of that side did, sort them by word count, and use the second shortest. On a tie in the counts, show one that failed.
 
 Four runs a side is a small demo, not a benchmark.
 

@@ -5,12 +5,15 @@ name: CI
 # run checks their change anyway.
 #
 # It runs the same pre-commit hooks as .pre-commit-config.yaml, with the same
-# commands, so the two cannot drift. Change a check there, not here. Two things
+# commands, so the two cannot drift. Change a check there, not here. Three things
 # differ:
 #   - The commit gate is skipped. It checks the staged change and the commit
 #     being made, and CI has neither (see the note in .pre-commit-config.yaml).
 #   - One more step scans the whole git history for secrets. The gitleaks hook
 #     sees only staged changes, and a secret in any old commit is public too.
+#   - Vale is installed first, in both jobs, and the ship-text tests fail
+#     without it. Run locally, the tests that need Vale are skipped where it is
+#     missing.
 #
 # The test suites run only here, on Linux and on Windows, because some code
 # takes a different path on each. No local hook starts them.
@@ -60,7 +63,21 @@ jobs:
           SKIP: commit-gate
         run: pre-commit run --all-files --show-diff-on-failure
 
+      # The ship-text tests run the real Vale. The published binary, checked
+      # against the checksum in that release's checksums file.
+      - name: Install Vale
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSLO https://github.com/vale-cli/vale/releases/download/v3.26.0/vale_3.26.0_Linux_64-bit.tar.gz
+          echo "22aa69a556558e4a9dfc63c17030777383d8d3c48dcdfad655fa98e839d666ed  vale_3.26.0_Linux_64-bit.tar.gz" | sha256sum -c -
+          mkdir vale-bin
+          tar -xzf vale_3.26.0_Linux_64-bit.tar.gz -C vale-bin vale
+          echo "$RUNNER_TEMP/vale-bin" >> "$GITHUB_PATH"
+
       - name: Manual-stage hooks (the test suites)
+        env:
+          # A missing Vale fails the ship-text tests here instead of skipping them.
+          SHIP_TEXT_REQUIRE_VALE: "1"
         run: pre-commit run --all-files --hook-stage manual --show-diff-on-failure
 
       # The same gitleaks release the pre-commit hook pins (v8.30.1), as the
@@ -94,7 +111,21 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary :all: -r .github/ci-requirements.txt
 
+      # The same Vale release as in the linux job, checked the same way.
+      - name: Install Vale
+        working-directory: ${{ runner.temp }}
+        run: |
+          $zip = "vale_3.26.0_Windows_64-bit.zip"
+          Invoke-WebRequest "https://github.com/vale-cli/vale/releases/download/v3.26.0/$zip" -OutFile $zip
+          $want = "c42f4b413aa29b6b36fa4e3ac0c18322588a54ac860db4c84b8255997f7d1ec2"
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "wrong checksum for $zip" }
+          Expand-Archive $zip -DestinationPath vale-bin
+          "$env:RUNNER_TEMP\vale-bin" >> $env:GITHUB_PATH
+
       - name: Manual-stage hooks (the test suites)
+        env:
+          # A missing Vale fails the ship-text tests here instead of skipping them.
+          SHIP_TEXT_REQUIRE_VALE: "1"
         run: pre-commit run --all-files --hook-stage manual --show-diff-on-failure
 
   verify:

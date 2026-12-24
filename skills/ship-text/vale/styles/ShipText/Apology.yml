@@ -1,0 +1,18 @@
+# PROSE-35, its apology half: say it once.
+extends: occurrence
+message: "PROSE-35: more than one apology in one text. Say it once."
+level: error
+scope: raw
+max: 1
+# A block scalar, since a secret scanner can read a quoted `token:` value as a credential.
+token: >-
+  (?i)\b(?:sorry|apologies|apologi[sz]e[sd]?)\b
+tests:
+  - name: fires
+    format: md
+    input: "Sorry about that.\n\nThe fix is in. Sorry again."
+    contains: "ShipText.Apology"
+  - name: one apology stays quiet
+    format: md
+    input: "Sorry about that. The fix is in."
+    absent: "ShipText.Apology"
