@@ -224,6 +224,11 @@ class ReadinessTest(unittest.TestCase):
             with self.subTest(before):
                 self.assertEqual(self.paths(f"{before}{HOME}someone"), [f"{HOME}someone"])
 
+    def test_a_home_path_in_a_folder_of_the_system_is_found(self) -> None:
+        for top in (f"/var{HOME}", f"/usr{HOME}", f"/export{HOME}", "/System/Volumes/Data/Users/"):
+            with self.subTest(top):
+                self.assertEqual(len(self.paths(f"cd {top}someone")), 1)
+
     def test_a_home_path_ends_where_the_name_does(self) -> None:
         for name in ("zo\u00eb", "zoe\u0308", "a.b-c_d"):
             for after in ("", ".", "...", "/x", ", then", r"\n", ":/bin", '"'):

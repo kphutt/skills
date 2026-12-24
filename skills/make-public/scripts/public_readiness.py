@@ -70,14 +70,17 @@ START = (
 # What may come right before "/home/": a drive letter, a compiler flag of one letter, or a longer
 # one that GCC has for a folder. More would also fit a part of an app.
 FOLDER_FLAG = r"(?<=[-/][A-Za-z])|(?<=-isystem)|(?<=-iquote)|(?<=-isysroot)|(?<=-idirafter)"
+# The folders that Fedora Silverblue, FreeBSD, Solaris and macOS keep home folders in.
+SYSTEM_FOLDER = r"(?<=/var)|(?<=/usr)|(?<=/export)|(?<=/System/Volumes/Data)"
 # A name in a home path: letters of any alphabet, and an accent stored on its own.
 NAME = r"[\w.\-\u0300-\u036f]"
 # The home folder of a CI runner, which is not private. A full stop can come after it.
 RUNNER = rf"runner(?:/|\.*(?!/|{NAME}))"
 # With no slash after the name, a path under "home" could be a part of an app, as in "../home/".
-# So it counts only where a path can start, or after a flag or a drive letter, as in "/c/Users/".
+# So it counts only where a path can start, or after a flag, a drive letter or a system folder.
+BEFORE = rf"(?<![.~@)}}\-]){START}|{FOLDER_FLAG}|{SYSTEM_FOLDER}"
 HOME_PATHS = [
-    rf"(?:{top}{NAME}+(?=/)|(?:(?<![.~@)}}\-]){START}|{FOLDER_FLAG}){top}{NAME}+(?<!\.))"
+    rf"(?:{top}{NAME}+(?=/)|(?:{BEFORE}){top}{NAME}+(?<!\.))"
     # macOS and Linux home folders, CI runner excluded
     for top in ("/Users/", rf"/home/(?!{RUNNER})")
 ]
