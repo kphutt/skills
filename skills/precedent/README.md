@@ -20,7 +20,7 @@ Input, a short plan pasted after `/precedent`:
 Plan: write our own retry logic for the upload client, with a fixed 1 second wait.
 ```
 
-Output, from one real run on 2026-12-24 with Claude Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and bold and link marks are left out. The full answer links each source it names. Its claims about them have not been checked.
+Output, from one real run on 2026-12-24 with Claude Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and heading, bold and link marks are left out. The full answer links each source it names. Its claims about them have not been checked.
 
 ```text
 The discovered ideal
