@@ -51,7 +51,7 @@ The commits GitHub keeps for each pull request, fetched so the scans can read th
 - Needs: GitHub.
 - Adds: Nothing in the repo. It adds refs to your clone: `git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"`. In a clone of a fork, put the main repo's address in place of the first `origin`.
 - Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[pull request commits] in this clone`.
-- When to use it: Before the scans below, in the same clone. Fetch again if a pull request changed since.
+- When to use it: Before the scans below, in the same clone. Fetch again if a pull request changed since, and after a history rewrite, which changes your copies of these commits but not GitHub's.
 
 ### Full-history secret scan
 
