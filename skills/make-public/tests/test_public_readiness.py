@@ -917,6 +917,11 @@ class ReadinessTest(unittest.TestCase):
             _, out = self.run_script("--path-pattern", "(?:zq8)?", "--allow-path", allowed)
             self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
 
+    def test_a_match_right_after_an_empty_one_is_found(self) -> None:
+        self.commit("a.md", "xzq9\n")
+        _, out = self.run_script("--path-pattern", "(?:zq9)?")
+        self.assertIn("  path: 'zq9' at ", out)
+
     def test_a_home_folder_at_the_top_of_the_repo_is_found(self) -> None:
         (self.repo / "home/someone").mkdir(parents=True)
         commit = self.commit("home/someone/n", "home/other/x\n")  # in a file it is only text
