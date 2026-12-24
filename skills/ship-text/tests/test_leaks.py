@@ -31,6 +31,7 @@ RUNNER = "/" + "home/runner/work"
         ("call 202.555.0143", "a phone number"),
         ("_ana@mail.zorb_ and *more*", "an email address"),
         ("call (202) 555 0143", "a phone number"),
+        ("X7+ana@users.noreply.github.com", "an email address"),
         ("_202-555-0143_", "a phone number"),
         ("_(202) 555-0143_", "a phone number"),
         ("_+442079460958_", "a phone number"),

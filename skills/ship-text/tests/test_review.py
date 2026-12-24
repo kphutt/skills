@@ -426,6 +426,7 @@ def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys
 # Private details.
 
 LEAK = "Take it out unless it is meant to be public."
+HIDDEN = "found something here. The words are left out, since they hold a private detail."
 
 
 def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
@@ -444,22 +445,25 @@ def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys
     assert "zorb" not in out and "0143" not in out
 
 
-def test_a_home_path_is_private_and_the_lint_does_not_print_it(monkeypatch):
+def test_a_lint_finding_never_quotes_a_line_with_a_private_detail(monkeypatch):
     home = "/" + "home/ana"
     seen = [
-        lint.Alert(1, "ShipText.Leaks", home),
-        lint.Alert(2, "ShipText.Bold", "y"),
-        lint.Alert(3, "ShipText.Leaks", "~/work"),
+        lint.Alert(1, "ShipText.Leaks", f"'{home}' is a private path."),
+        lint.Alert(2, "ShipText.Bold", "bold 'Note'."),
+        lint.Alert(3, "ShipText.Punctuation", "';' is banned. Found in '555-0143; ask'."),
+        lint.Alert(4, "ShipText.Bold", "bold 'or 202-555-0143'."),
     ]
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
-    assert review.check(f"{home} a@mail.zorb\n{home}\n~/work b@mail.zorb") == (
+    draft = f"{home}\n**Note**\nCall (202) 555-0143; ask\n**or\n202-555-0143**"
+    assert review.check(draft) == (
         [
-            "line 2: ShipText.Bold y",
-            "line 3: ShipText.Leaks ~/work",
+            f"line 1: ShipText.Leaks {HIDDEN}",
+            "line 2: ShipText.Bold bold 'Note'.",
+            f"line 3: ShipText.Punctuation {HIDDEN}",
+            f"line 4: ShipText.Bold {HIDDEN}",
             f"line 1: PRIVATE a home folder path. {LEAK}",
-            f"line 1: PRIVATE an email address. {LEAK}",
-            f"line 2: PRIVATE a home folder path. {LEAK}",
-            f"line 3: PRIVATE an email address. {LEAK}",
+            f"line 3: PRIVATE a phone number. {LEAK}",
+            f"line 5: PRIVATE a phone number. {LEAK}",
         ],
         False,
     )
@@ -480,15 +484,6 @@ def test_a_round_can_be_prepared_again_until_a_reader_answers(run, capsys):
     (run.dir / "answer-2.json").unlink()
     run.finish(2, "--no-answer", "timeout")
     assert run.prepare("Call me.", 2) == 2
-
-
-def test_a_private_detail_in_bold_is_not_printed(monkeypatch):
-    seen = [lint.Alert(1, "ShipText.Bold", "PROSE-23: bold '202-555-0143'.")]
-    monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
-    assert review.check("Call **202-555-0143** today.")[0] == [
-        "line 1: ShipText.Bold quotes a private detail, left out here.",
-        f"line 1: PRIVATE a phone number. {LEAK}",
-    ]
 
 
 # Exact words, exact files, exact limits.
