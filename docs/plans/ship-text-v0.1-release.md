@@ -29,7 +29,7 @@ Each step names the row it comes from: an `SK-` row in the [root backlog](../../
 
 ## Not in v0.1
 
-- The proof step (ST-5). It goes through its formal design next and ships as v0.2. Code-blind reviewer claims (ST-9) wait for it.
+- Running the proof step on its test drafts (ST-5). The step itself is in v0.1, as the claim check. Code-blind reviewer claims (ST-9) wait for it.
 - Short-and-flowing checks and length budgets (ST-6 and ST-8), and reviewing late edits (ST-7).
 - Merging the playbook rules (ST-10).
 - A published score (ST-11). That needs more test cases first.
@@ -39,7 +39,3 @@ Each step names the row it comes from: an `SK-` row in the [root backlog](../../
 - In each of two AI tools, a clean machine with only that tool and Vale installed can install the skill with one command and get two reviews of a sample draft.
 - The repo's full history passes the secret scan. No file and no past commit names a private path, tracker ID, private person or other product.
 - Every claim in the README can be proven with a command or a file in the repo.
-
-## Open questions
-
-- Should the proof step (ST-5) be in v0.1 instead? It needs a formal design and a build first. Leaving it out means v0.1 can ship sooner and proves the install layout that later skills reuse.

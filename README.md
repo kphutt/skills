@@ -20,7 +20,7 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | [orient](skills/orient/README.md) | playbook | Starts an agent session: reads the project, names the next task from its backlog, says what is missing, and refreshes from what changed |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
-| [ship-text](skills/ship-text/README.md) | playbook | Reviews a draft of public text in up to three rounds, each a prose lint and one fresh reader |
+| [ship-text](skills/ship-text/README.md) | playbook | Reviews a draft of public text in up to three rounds, each a prose lint, one fresh reader and, for a draft about code, a claim check |
 | [work-audit](skills/work-audit/README.md) | playbook | Audits finished work for what review missed, and proposes shorter text with the same facts |
 
 ## Quick start
@@ -49,7 +49,7 @@ Expected output ends with `all clean` and the command exits 0.
 
 - Only three kits have been compared with working without them. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial. Treat each skill as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
-- ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reviewer so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
+- ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
 ## Contributing
