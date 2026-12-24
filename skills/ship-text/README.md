@@ -4,11 +4,12 @@ Kind: playbook
 
 Status: version 0.1.0, a draft. It has not been shown to find more than simply asking an AI tool for a review ([Known limits](#known-limits)). The example below is one real run.
 
-ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has three parts:
+ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has these parts:
 
 - **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
 - **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft.
 - **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
+- **A claim check, when the draft talks about code.** A second fresh helper lists the draft's claims and runs each one, or opens its source. A claim it finds false or can't prove becomes a finding.
 
 Your AI tool weighs each point, revises the draft and shows you the result. Text that is true and clear stays as it is, so a review that changes nothing is a good result. It never posts. The goal is clear text, not text that passes as human.
 
@@ -73,7 +74,7 @@ The lint exits 0 when clean, 1 when it found something and 2 when it could not c
 The two scripts named here are in this folder, and your tool runs them for you.
 
 1. `scripts/review.py prepare` lints the draft, looks for private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
-2. Your tool gives that prompt to a new helper agent and saves the reply.
+2. Your tool gives that prompt to a new helper agent and saves the reply. If you named a code folder, a second prompt goes to a second helper, which runs the claims.
 3. `scripts/review.py finish` checks that the reply is there and in the right shape. If it isn't, the script exits 2, so a failed reader never counts as a clean round.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
