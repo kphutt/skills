@@ -676,7 +676,8 @@ def test_the_context_and_code_blocks_are_worded_exactly(tmp_path):
         "What the reader already knows (background only, not proof of any claim):\n"
         "<<<\nThey know Git.\n>>>\n\n"
         f"The code the draft talks about is in this folder: {tmp_path.as_posix()}\n"
-        "Check claims against it. Read only. Do not run any of its code, and do not change any file.\n\n"
+        "Check claims against it. Read only. Do not run any of its code, "
+        "and do not change any file.\n\n"
         "Answer four questions about the draft."
     ) in both
     neither = review.build_prompt("The draft.", "a user")
