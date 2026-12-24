@@ -30,11 +30,12 @@ has no option to let one through. public_readiness.py reports it.
 The private terms file is named by the PUBLIC_READINESS_WORDS environment
 variable and must live outside the repository. One term per line. A line whose
 first character is `#` is a comment; a `#` after a term is an error, so a
-comment can never quietly become part of a term. Plain terms ignore case. A
-line that starts with `re:` is a case-sensitive regular expression, for
-example a private tracker's ID pattern: `re:\\b(?:ABC|XYZ)-\\d+\\b`. A
-pattern that matches empty text is an error. The file is read as UTF-8, with
-or without a byte order mark.
+comment can never quietly become part of a term. Plain terms ignore case, and
+are not found inside a longer word. An end that is a mark, such as the `@` in
+`@a.example`, can touch a letter. A line that starts with `re:` is a
+case-sensitive regular expression, for example a private tracker's ID pattern:
+`re:\\b(?:ABC|XYZ)-\\d+\\b`. A pattern that matches empty text is an
+error. The file is read as UTF-8, with or without a byte order mark.
 
 While the variable is unset, the gate prints one line saying the private terms
 were not checked, skips only that check, and runs every other one. So a fresh
@@ -56,6 +57,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 ENV = "PUBLIC_READINESS_WORDS"
@@ -112,10 +114,16 @@ def git(*args: str) -> tuple[int, str]:
 
 
 def term_pattern(term: str) -> re.Pattern[str]:
-    """Finds the plain term in any case, but not inside a longer word."""
+    """Finds the plain term in any case, but not inside a longer word.
+
+    An end of the term that is not a letter or a digit, such as the "@" in "@a.example", can
+    stand right beside one.
+    """
     text = re.escape(term)
+    start = START if term[0].isalnum() else ""
+    end = r"(?![^\W_])" if term[-1].isalnum() else ""
     # The term is looked for first: trying each start before it takes several times as long.
-    return re.compile(rf"(?={text}(?![^\W_])){START}{text}", re.I)
+    return re.compile(rf"(?={text}{end}){start}{text}", re.I)
 
 
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
@@ -138,7 +146,7 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
         raise GateError(f"the file {ENV} names cannot be read") from None
     pats = []
     for number, line in enumerate(text.splitlines(), 1):
-        term = line.strip()
+        term = unicodedata.normalize("NFC", line.strip())
         if not term or term.startswith("#"):
             continue
         # Name the line only, never its text: every line is a private term.
@@ -170,6 +178,8 @@ def decodings(raw: bytes) -> list[str]:
 
 def matches(text: str | bytes, pats) -> list[str]:
     texts = decodings(text) if isinstance(text, bytes) else [text]
+    # An accented letter can be stored as one character or as two, so join each pair as well.
+    texts += [unicodedata.normalize("NFC", t) for t in texts]
     return [kind for kind, pat in pats if any(pat.search(t) for t in texts)]
 
 
