@@ -1473,7 +1473,7 @@ class ReadinessTest(unittest.TestCase):
             kind = "040000 tree"
         self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
         _, out = self.run_script()
-        self.assertNotIn(f"{HOME}parts/", out)
+        self.assertIn("[private path scrub] clean", out)
 
     def test_a_file_in_a_folder_named_home_is_not_a_home_folder(self) -> None:
         names = ["home/views.py", "home/my page.md", f"app/[locale]{HOME}page.tsx"]

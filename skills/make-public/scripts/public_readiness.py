@@ -215,9 +215,7 @@ class Patterns:
         self.words = load_words(Path(args.words), repo) if args.words else []
         self.numbers: dict[str, dict[str, int]] = {}
 
-    def find(
-        self, kind: str, pat: re.Pattern[str], texts: list[str], name: bool = False
-    ) -> list[str]:
+    def find(self, kind: str, pat: re.Pattern[str], texts: list[str], name: bool) -> list[str]:
         """Each match in `texts`, once and in lower case, but no path the user allowed.
         `name` says they are file names, whose last part is a file and not a home folder."""
         seen: dict[str, str] = {}
