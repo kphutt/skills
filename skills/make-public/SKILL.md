@@ -6,9 +6,11 @@ license: MIT
 
 A repo going public exposes its whole history, and the scans read only part of it (the README's first section says what). Never call the repo ready on a clean scan alone: say that a person must look at the rest. Never change visibility. Report findings and stop.
 
-1. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Add `--allow-email ADDRESS` only for an address the maintainer chose to publish, and `--allow-path PATH` only for a path finding that is not private. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
-2. Run `gitleaks git --log-opts="--all" .`. The script does not do this scan.
-3. Also need: README, LICENSE, PR and issue text review, and a history decision. A personal email in commits can only be fixed by a rewrite before the switch.
-4. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.
+1. Fetch the commits GitHub keeps for pull requests, which a normal clone lacks: `git -C <path> fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"`.
+2. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Add `--allow-email ADDRESS` only for an address the maintainer chose to publish, and `--allow-path PATH` only for a path finding that is not private. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
+3. Run `gitleaks git --log-opts="--all" <path>`. The script does not do this scan.
+4. Also need: README, LICENSE, PR and issue text review, and a history decision. A personal email in commits can only be fixed by a rewrite before the switch, and a rewrite does not reach a pull request's commits.
+5. Past workflow runs go public with their logs and artifacts. Say that a person must read them or delete the runs.
+6. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.
 
 Playbook: [README.md](README.md).
