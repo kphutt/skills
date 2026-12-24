@@ -30,7 +30,7 @@ PATHS = [
     rf"/home/(?!{RUNNER}){NAME}+",  # Linux homes, CI runner excluded
 ]
 
-EMAIL = re.compile(r"(?<![\w.%+\-])[\w.%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![\w\-])")
+EMAIL = re.compile(r"(?<![\w.%+\-])[\w.%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)")
 # Names set aside for examples, so nobody's address: RFC 2606 and RFC 6761.
 EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localhost)$", re.I)
 # Only shapes that little else has: a country code after "+", or ten digits in the North American
@@ -38,21 +38,22 @@ EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localho
 PHONE = re.compile(
     r"(?<![\w.+\-/=#])(?:"
     r"\+\d{1,3}(?:[ .\-]?\(?\d{1,4}\)?){2,5}"
-    r"|(?:1[ .\-])?(?:\(\d{3}\) ?|\d{3}[.\-])\d{3}[.\-]\d{4}"
-    r")(?![\w\-]|\.\d)"
+    r"|(?:1[ .\-])?(?:\(\d{3}\) ?\d{3}[ .\-]|\d{3}[.\-]\d{3}[.\-])\d{4}"
+    r")(?!(?!x\d)[\w\-]|\.\d)"
 )
 
 
 PATH = "a home folder path"
 
 
+def _is_someones(m: re.Match[str]) -> bool:
+    # `git@host:owner/repo` is where a repo is, not someone's address.
+    remote = m[0].startswith("git@") and m.string[m.end() : m.end() + 1] in (":", "/")
+    return not (remote or NOREPLY.fullmatch(m[0]) or EXAMPLE.search(m[0]))
+
+
 def _has_email(line: str) -> bool:
-    for m in EMAIL.finditer(line):
-        # `git@host:owner/repo` is where a repo is, not someone's address.
-        remote = m[0].startswith("git@") and line[m.end() : m.end() + 1] in (":", "/")
-        if not (remote or NOREPLY.fullmatch(m[0]) or EXAMPLE.search(m[0])):
-            return True
-    return False
+    return any(_is_someones(m) for m in EMAIL.finditer(line))
 
 
 def _has_phone(line: str) -> bool:

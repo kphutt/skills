@@ -29,6 +29,9 @@ RUNNER = "/" + "home/runner/work"
         ("call (202)555-0143", "a phone number"),
         ("call 1-202-555-0143", "a phone number"),
         ("call 202.555.0143", "a phone number"),
+        ("_ana@mail.zorb_ and *more*", "an email address"),
+        ("call (202) 555 0143", "a phone number"),
+        ("call (202) 555-0143x12", "a phone number"),
         ("call +44 20 7946 0958", "a phone number"),
         ("call +1 (202) 555-0143", "a phone number"),
         ("call +442079460958", "a phone number"),
@@ -59,6 +62,19 @@ def test_each_kind_is_found_with_its_line(text, kind):
 )
 def test_what_is_not_private_is_left_alone(text):
     assert leaks.find(text) == []
+
+
+@pytest.mark.parametrize(
+    ("number", "found"),
+    [
+        ("+1234567", False),
+        ("+12345678", True),
+        ("+123 1234 1234 1234", True),
+        ("+123 1234 1234 1234 1", False),
+    ],
+)
+def test_a_phone_number_has_8_to_15_digits(number, found):
+    assert bool(leaks.find(f"call {number}")) == found
 
 
 def test_a_code_block_is_read_and_each_kind_counts_once_a_line():

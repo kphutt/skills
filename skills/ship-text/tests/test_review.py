@@ -229,8 +229,9 @@ def test_rounds_run_in_order_once_and_stop_at_three(run, capsys):
     assert run.prepare(n=2) == 2
     assert run.finish() == 2
     assert run.prepare() == 0
+    run.answer([])
     assert run.prepare() == 2
-    assert "already prepared" in capsys.readouterr().err
+    assert "already went to a reader" in capsys.readouterr().err
 
 
 def test_the_next_round_waits_for_every_decision(run, capsys):
@@ -443,19 +444,41 @@ def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys
     assert "zorb" not in out and "0143" not in out
 
 
-def test_a_home_path_the_lint_reports_is_not_reported_twice(monkeypatch):
+def test_a_home_path_is_private_and_the_lint_does_not_print_it(monkeypatch):
     home = "/" + "home/ana"
-    seen = [lint.Alert(1, "ShipText.Leaks", "x"), lint.Alert(2, "ShipText.Bold", "y")]
+    seen = [
+        lint.Alert(1, "ShipText.Leaks", home),
+        lint.Alert(2, "ShipText.Bold", "y"),
+        lint.Alert(3, "ShipText.Leaks", "~/work"),
+    ]
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
-    assert review.check(f"{home} a@mail.zorb\n{home}") == (
+    assert review.check(f"{home} a@mail.zorb\n{home}\n~/work") == (
         [
-            "line 1: ShipText.Leaks x",
             "line 2: ShipText.Bold y",
+            "line 3: ShipText.Leaks ~/work",
+            f"line 1: PRIVATE a home folder path. {LEAK}",
             f"line 1: PRIVATE an email address. {LEAK}",
             f"line 2: PRIVATE a home folder path. {LEAK}",
         ],
         False,
     )
+
+
+def test_a_round_can_be_prepared_again_until_a_reader_answers(run, capsys):
+    finished_rounds(run, 1)
+    run.prepare("call 202-555-0143", 2)
+    assert run.prepare("Call us.", 2) == 0
+    assert "0143" not in (run.dir / "prompt-2.md").read_text(encoding="utf-8")
+    assert json.loads((run.dir / "prepared-2.json").read_text(encoding="utf-8"))["lint"] == []
+    run.answer([], 2)
+    capsys.readouterr()
+    assert run.prepare("Call me.", 2) == 2
+    assert said(capsys) == (
+        f"CANNOT CHECK: round 2 already went to a reader in {run.dir.resolve()}\n"
+    )
+    (run.dir / "answer-2.json").unlink()
+    run.finish(2, "--no-answer", "timeout")
+    assert run.prepare("Call me.", 2) == 2
 
 
 # Exact words, exact files, exact limits.
@@ -603,7 +626,7 @@ def test_three_rounds_are_allowed_and_a_fourth_is_refused(run, capsys):
     where = run.dir.resolve()
     for call, why in [
         (lambda: run.prepare(n=4), "the round must be 1 to 3. The review stops after that"),
-        (lambda: run.prepare(n=3), f"round 3 was already prepared in {where}"),
+        (lambda: run.prepare(n=3), f"round 3 already went to a reader in {where}"),
         (lambda: run.finish(3), f"round 3 is already finished in {where}"),
     ]:
         assert call() == 2

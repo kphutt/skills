@@ -194,12 +194,16 @@ def decisions(run_dir: Path, record: dict) -> dict[str, dict]:
 def check(text: str) -> tuple[list[str], bool]:
     """What the lint and the leak check say, and whether a code fence was left open."""
     result = lint.lint_text(text)
-    alerts = [f"line {a.line}: {a.check} {a.message}" for a in result.alerts]
-    linted = {a.line for a in result.alerts if a.check == "ShipText.Leaks"}
-    for n, kind in leaks.find(text):
-        # The lint reports a home path too, but not inside code.
-        if not (n in linted and kind == leaks.PATH):
-            alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
+    private = leaks.find(text)
+    homes = {n for n, kind in private if kind == leaks.PATH}
+    # The lint reports a home path too, but it prints the path.
+    alerts = [
+        f"line {a.line}: {a.check} {a.message}"
+        for a in result.alerts
+        if not (a.check == "ShipText.Leaks" and a.line in homes)
+    ]
+    for n, kind in private:
+        alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
     return alerts, result.fence_left_open
 
 
@@ -207,8 +211,9 @@ def prepare(args: argparse.Namespace) -> int:
     n, run_dir = args.round, Path(args.run_dir).resolve()
     if not 1 <= n <= MAX_ROUNDS:
         raise BadInput(f"the round must be 1 to {MAX_ROUNDS}. The review stops after that")
-    if (run_dir / f"prepared-{n}.json").exists():
-        raise BadInput(f"round {n} was already prepared in {run_dir}")
+    # Until a reader has seen it, a round can be prepared again, say to take a private detail out.
+    if any((run_dir / f"{name}-{n}.json").exists() for name in ("answer", "round")):
+        raise BadInput(f"round {n} already went to a reader in {run_dir}")
     if n > 1:
         decisions(run_dir, _read_json(run_dir / f"round-{n - 1}.json"))
     draft = _read(Path(args.draft))
