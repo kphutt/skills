@@ -547,7 +547,7 @@ def main(argv: list[str]) -> int:
         if path in known:
             continue
         if TOOL_DIRS.intersection(path.split("/")):
-            print(f"note: {path} is in an AI tool's folder, so it needs no registry row")
+            print(f"note: {path} is not registered, so not checked; add a row if it is yours")
         else:
             problems.append(f"{path} is not in the registry or the templates list")
     for path in sorted(known):

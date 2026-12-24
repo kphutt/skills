@@ -143,7 +143,8 @@ def test_a_copy_in_an_ai_tools_folder_is_a_note_not_a_finding(tmp_path, folder):
     code, out = run("r", tmp_path)
     assert code == 0, out
     assert findings(out) == [
-        f"note: {folder}/tool-backlog.md is in an AI tool's folder, so it needs no registry row"
+        f"note: {folder}/tool-backlog.md is not registered, so not checked; "
+        "add a row if it is yours"
     ]
 
 
