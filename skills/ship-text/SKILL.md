@@ -17,7 +17,7 @@ Leave good text alone. Text that is true, and that its reader understands, stays
 1. Save the draft as a file. Get the reader in a phrase, such as "a contributor who wrote the PR", and ask for it if you can't tell.
 2. If the reader knows things the draft leaves out, put those in a context file. It describes the reader and is never proof, so keep your own verdict and "already checked" out of it.
 3. Read [references/playbook.md](references/playbook.md). You revise against it.
-4. Make a run folder outside the repo, and use its absolute path.
+4. Make a run folder outside the repo, next to any earlier ones, and use its absolute path.
 
 Keep secrets and other people's personal details out of all of these. The helper agent's model provider receives them.
 
@@ -34,6 +34,8 @@ Keep secrets and other people's personal details out of all of these. The helper
 6. Write the revision to a new file in the run folder. Change only what a finding touches, and nothing inside a code fence.
 
 Stop when a round exits 0, when you applied nothing and every lint finding left is one you keep, or after round 3. Otherwise run the next round on the revision.
+
+A draft gets three rounds in all, however many run folders it has had. If `prepare` says the draft already had its rounds, stop and tell the author. Don't reword the draft, or move or delete a run folder, to get another round. Only the author can decide on more, and then the new run folder goes in a different parent folder.
 
 ## Show the author
 

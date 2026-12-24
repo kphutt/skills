@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import lint
@@ -232,6 +233,130 @@ def test_rounds_run_in_order_once_and_stop_at_three(run, capsys):
     run.answer([])
     assert run.prepare() == 2
     assert "already went to a reader" in capsys.readouterr().err
+
+
+# The limit holds for the draft. A real draft was refused round 4 and got ten more in new folders.
+
+TEXT = (
+    "The export failed when a folder name held a space, because the path was not quoted. "
+    "Now it is quoted, and a test exports from such a folder. Thanks for the clear report."
+)
+REWRITE = (
+    "The export failed when a folder name held a space, since nothing quoted the path. "
+    "It is quoted now. A new test covers it. Thank you for the clear report."
+)
+OTHER = (
+    "Set the timeout in the config file, in seconds. Zero means wait for ever, and a "
+    "negative number stops the program with a message that names the setting."
+)
+
+
+def rounds(run, folder, *texts, answer=()):
+    """Run one answered round for each text, in this folder."""
+    run.dir = run.tmp / folder
+    for n, text in enumerate(texts, 1):
+        assert run.prepare(text, n) == 0
+        run.answer(list(answer), n)
+        run.finish(n)
+        run.decide(
+            {f"A-{i}": {"action": "applied", "reason": "x"} for i in range(1, len(answer) + 1)}, n
+        )
+
+
+@pytest.mark.parametrize("answer", [(), (FINDING,)])
+@pytest.mark.parametrize("text", [TEXT, REWRITE])
+def test_a_new_folder_gives_a_used_up_draft_no_more_rounds(run, capsys, text, answer):
+    rounds(run, "a", TEXT, TEXT, TEXT, answer=answer)
+    run.dir = run.tmp / "b"
+    assert run.prepare(text) == 2
+    said = capsys.readouterr().err
+    assert "already had 3 round(s)" in said and str((run.tmp / "a").resolve()) in said
+    assert not run.dir.exists()
+
+
+def test_another_text_has_its_own_rounds(run):
+    rounds(run, "a", TEXT, TEXT, TEXT)
+    rounds(run, "b", OTHER, OTHER, OTHER)
+
+
+def test_rounds_left_over_can_be_used_in_a_new_folder(run, capsys):
+    rounds(run, "a", TEXT)
+    rounds(run, "b", TEXT, TEXT)
+    assert run.prepare(TEXT, 3) == 2
+    assert "already had 3 round(s)" in capsys.readouterr().err
+
+
+def test_a_folder_opened_on_another_text_does_not_help(run):
+    rounds(run, "a", TEXT, TEXT, TEXT)
+    rounds(run, "b", OTHER)
+    assert run.prepare(TEXT, 2) == 2
+
+
+@pytest.mark.parametrize("drafts", [(TEXT, OTHER, OTHER), (OTHER, OTHER, TEXT)])
+def test_a_folder_counts_whole_when_any_of_its_drafts_matches(run, drafts):
+    rounds(run, "a", *drafts)
+    run.dir = run.tmp / "b"
+    assert run.prepare(TEXT) == 2
+
+
+def test_a_round_with_no_usable_answer_is_not_counted(run):
+    rounds(run, "a", TEXT, TEXT)
+    assert run.prepare(TEXT, 3) == 0
+    run.answer("Looks good.", 3)
+    assert run.finish(3) == 2
+    rounds(run, "b", TEXT)
+
+
+def test_an_answer_counts_even_when_its_round_was_never_finished(run):
+    rounds(run, "a", TEXT, TEXT)
+    run.prepare(TEXT, 3)
+    run.answer([], 3)
+    run.dir = run.tmp / "b"
+    assert run.prepare(TEXT) == 2
+
+
+@pytest.mark.parametrize(("days", "code"), [(6, 2), (8, 0)])
+def test_a_page_can_be_reviewed_again_after_a_week(run, days, code):
+    rounds(run, "a", TEXT, TEXT, TEXT)
+    then = time.time() - days * 24 * 60 * 60
+    for path in run.dir.iterdir():
+        os.utime(path, (then, then))
+    run.dir = run.tmp / "b"
+    assert run.prepare(TEXT) == code
+
+
+def test_a_folder_beside_it_that_is_not_a_run_folder_is_left_alone(run):
+    (run.tmp / "a").mkdir()
+    (run.tmp / "a" / "answer-1.json").write_bytes(b"\xff")
+    assert run.prepare(TEXT) == 0
+
+
+def words(name, n):
+    return " ".join(f"{name}{i}" for i in range(n))
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        # Seven of ten long words shared is the line.
+        (words("subject", 100), words("subject", 70) + " " + words("different", 30), True),
+        (words("subject", 100), words("subject", 69) + " " + words("different", 31), False),
+        # A short text inside a page twice its size or more is its own text.
+        (words("chapter", 20), words("chapter", 40), True),
+        (words("chapter", 20), words("chapter", 41), False),
+        # Seven letters make a long word. With eight of those on each side, short words don't count.
+        (words("longer", 8) + " a b c d e f g h", words("longer", 8) + " i j k l m n o p", True),
+        (words("short", 8) + " aa bb cc dd ee", words("short", 8) + " ff gg hh ii jj", False),
+        (words("longer", 7) + " aa bb cc dd ee", words("longer", 7) + " ff gg hh ii jj", False),
+        ("The fix is in and the test runs.", "the fix is in, and the test runs!", True),
+        ("The fix is in and the test runs.", "Please add a log line for each user.", False),
+        ("один два", "три пять", False),
+        ("?", "...", False),
+    ],
+)
+def test_two_drafts_are_one_when_most_of_their_long_words_are_shared(a, b, same):
+    assert review.same_draft(a, b) is same
+    assert review.same_draft(b, a) is same
 
 
 def test_the_next_round_waits_for_every_decision(run, capsys):

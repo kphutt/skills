@@ -78,7 +78,7 @@ The two scripts named here are in this folder, and your tool runs them for you.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
 
-The review stops after three rounds at most.
+The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one.
 
 ## Turn a rule off
 
@@ -91,6 +91,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
 - We can't say how many problems it catches, or how often it raises a false one.
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
+- The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
 - One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
 - The check for private details reads only the draft. The helper also gets the context file, the reader phrase and the full path of the code folder, and nothing checks those.
