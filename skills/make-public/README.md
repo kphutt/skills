@@ -59,16 +59,16 @@ A search for secrets in the lines that ordinary commits add to the text files `g
 
 ```sh
 gitleaks git --log-opts="--all" .
-(git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin
+(set -o pipefail; (git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin)
 ```
 
-Run both in Git Bash on Windows. The second one also exits 0 when `git` fails and there is nothing to read, so check that its `scanned` line gives more than 0 bytes.
+On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too, so a damaged clone can't pass.
 
 To see which message holds a secret, save the text to a file outside the repo and run `gitleaks stdin --redact -f json -r - < FILE`. Each finding's `StartLine` is its line in that file, and the commit hash or tag name is on a line above it.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: both commands exit 0, and the second read more than 0 bytes (another scanner will do if it reads at least as much).
+- Check: both commands exit 0 (another scanner will do if it reads at least as much).
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
