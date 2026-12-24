@@ -7,7 +7,6 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import lint
@@ -284,6 +283,10 @@ def test_rounds_left_over_can_be_used_in_a_new_folder(run, capsys):
     rounds(run, "b", TEXT, TEXT)
     assert run.prepare(TEXT, 3) == 2
     assert "already had 3 round(s)" in capsys.readouterr().err
+    run.dir = run.tmp / "c"
+    assert run.prepare(TEXT) == 2
+    folders = ", ".join(str((run.tmp / name).resolve()) for name in "ab")
+    assert f"Earlier rounds: {folders}. Stop" in capsys.readouterr().err
 
 
 def test_a_folder_opened_on_another_text_does_not_help(run):
@@ -315,14 +318,23 @@ def test_an_answer_counts_even_when_its_round_was_never_finished(run):
     assert run.prepare(TEXT) == 2
 
 
-@pytest.mark.parametrize(("days", "code"), [(6, 2), (8, 0)])
-def test_a_page_can_be_reviewed_again_after_a_week(run, days, code):
+@pytest.mark.parametrize(("seconds", "code"), [(0, 2), (1, 0)])
+def test_a_page_can_be_reviewed_again_after_a_week(run, monkeypatch, seconds, code):
     rounds(run, "a", TEXT, TEXT, TEXT)
-    then = time.time() - days * 24 * 60 * 60
+    then = 1_700_000_000
     for path in run.dir.iterdir():
         os.utime(path, (then, then))
+    monkeypatch.setattr(review.time, "time", lambda: then + 7 * 24 * 60 * 60 + seconds)
     run.dir = run.tmp / "b"
     assert run.prepare(TEXT) == code
+
+
+def test_an_answer_nobody_can_read_does_not_stop_other_drafts(run):
+    rounds(run, "a", OTHER, OTHER)
+    # What `>` writes in Windows PowerShell 5.1.
+    (run.dir / "answer-2.json").write_bytes('{"findings": []}'.encode("utf-16"))
+    run.dir = run.tmp / "b"
+    assert run.prepare(TEXT) == 0
 
 
 def test_a_folder_beside_it_that_is_not_a_run_folder_is_left_alone(run):
@@ -345,12 +357,13 @@ def words(name, n):
         (words("chapter", 20), words("chapter", 40), True),
         (words("chapter", 20), words("chapter", 41), False),
         # Seven letters make a long word. With eight of those on each side, short words don't count.
-        (words("longer", 8) + " a b c d e f g h", words("longer", 8) + " i j k l m n o p", True),
+        (words("longer", 8) + " aa bb cc dd ee", words("longer", 8) + " ff gg hh ii jj", True),
         (words("short", 8) + " aa bb cc dd ee", words("short", 8) + " ff gg hh ii jj", False),
         (words("longer", 7) + " aa bb cc dd ee", words("longer", 7) + " ff gg hh ii jj", False),
         ("The fix is in and the test runs.", "the fix is in, and the test runs!", True),
         ("The fix is in and the test runs.", "Please add a log line for each user.", False),
         ("один два", "три пять", False),
+        ("Fixed.", "fixed", True),
         ("?", "...", False),
     ],
 )

@@ -233,14 +233,15 @@ def answered(folder: Path) -> list[str]:
     drafts = []
     for n in range(1, MAX_ROUNDS + 1):
         draft, answer = folder / f"draft-{n}.md", folder / f"answer-{n}.json"
-        if (
-            draft.exists()
-            and answer.exists()
-            and time.time() - answer.stat().st_mtime <= CAP_DAYS * 24 * 60 * 60
-            and read_review(answer, None)["status"] == "ok"
-        ):
-            drafts.append(_read(draft))
-    return drafts
+        if not (draft.exists() and answer.exists()):
+            continue
+        if time.time() - answer.stat().st_mtime > CAP_DAYS * 24 * 60 * 60:
+            continue
+        # An answer in another encoding can't be read. It is no usable answer, so it isn't counted.
+        with contextlib.suppress(BadInput):
+            if read_review(answer, None)["status"] == "ok":
+                drafts.append(draft)
+    return [_read(draft) for draft in drafts]
 
 
 def check_rounds_left(run_dir: Path, draft: str) -> None:

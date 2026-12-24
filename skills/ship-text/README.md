@@ -78,7 +78,7 @@ The two scripts named here are in this folder, and your tool runs them for you.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
 
-The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one.
+The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one. A text less than half the size of the other counts as a different draft.
 
 ## Turn a rule off
 
