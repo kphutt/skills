@@ -972,6 +972,8 @@ def test_a_round_is_clean_when_every_claim_is_true(run):
         ([TRUE | {"check": " "}], "unparsed", "no check behind a true claim: 'It exits 0.'"),
         ([FALSE | {"check": ""}], "unparsed", "no check behind a false claim: 'It reads all.'"),
         ([], "unparsed", "the checker listed no claims"),
+        ('{"claims": [], "no_claims": " "}', "unparsed", "the checker listed no claims"),
+        ('{"claims": [], "no_claims": true}', "unparsed", "the checker listed no claims"),
     ],
 )
 def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claims, status, detail):
@@ -986,6 +988,14 @@ def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claim
     assert run.record()["reviews"][1]["detail"].startswith(detail)
     run.prove([TRUE])  # asked again
     assert run.finish() == 0
+
+
+def test_a_checker_can_say_that_a_draft_makes_no_claim(run):
+    run.with_code("Hello. Thanks for the report.")
+    run.answer([])
+    run.prove('{"claims": [], "no_claims": "It only says thanks."}')
+    assert run.finish() == 0
+    assert '{"claims": [], "no_claims": "<why>"}' in review.PROOF.format(code="", draft="")
 
 
 def test_a_long_quote_is_cut_in_the_reason():
