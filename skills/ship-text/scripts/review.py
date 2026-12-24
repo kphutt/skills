@@ -233,6 +233,8 @@ def prepare(args: argparse.Namespace) -> int:
     for alert in alerts:
         print(alert)
     print(f"round {n}: lint {f'{len(alerts)} finding(s)' if alerts else 'clean'}")
+    if leaks.find(draft):
+        print("before you start the helper, ask the author about each PRIVATE line not yet settled")
     print(f"give this prompt to a new helper agent: {run_dir / f'prompt-{n}.md'}")
     print(f"save its reply, unchanged, as: {run_dir / f'answer-{n}.json'}")
     return 0

@@ -93,7 +93,8 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
-- The check for private details finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check for private details reads only the draft. The helper also gets the context file, the reader phrase and the full path of the code folder, and nothing checks those.
+- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
 - The draft, the context you give and any code the reader opens go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 
