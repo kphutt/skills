@@ -13,6 +13,17 @@ GATE = Path(__file__).resolve().parent.parent / "scripts" / "commit_gate.py"
 NOREPLY = "1+someone@users.noreply.github.com"
 
 
+# Home folder paths, cut in two so this file holds none.
+WIN = "\\Us" + "ers\\someone"
+HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
+HOMES += [flag + drive + WIN for drive in ("C:", "c:")
+          for flag in ("/Fo", "-isystem", "/external:I", "-external:I", "hi")]
+HOMES += [flag + "C:" + WIN.replace(chr(92), "/") for flag in ("-I", "/external:I")]
+HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
+          for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
+                       "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
+# Web addresses, not a drive and a home folder.
+PAGES = ["https:/" + "/users/list", "GET:" + "/users/list"]
 # A private term with a mark at one end, and text that holds it beside a letter.
 MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
 # The other end of such a term is a letter, so there it must be a whole word.
@@ -235,10 +246,8 @@ class CommitGateTest(unittest.TestCase):
         for number in range(1, len(CODES) + 1):
             self.assertRegex(err, rf"path at notes\.md:{number}\b")
 
-    def test_a_longer_word_before_a_windows_path_passes(self) -> None:
-        path = "C:" + chr(92).join(["", "Users", "someone", "notes"])
-        text = "".join(f'print("hi{c}{path}")\n' for c in NOT_CODES)
-        self.stage(text)
+    def test_a_web_address_is_not_a_windows_path(self) -> None:
+        self.stage("\n".join(PAGES) + "\n")
         self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_regex_term_is_refused(self) -> None:
@@ -454,9 +463,17 @@ class CommitGateTest(unittest.TestCase):
                 self.stage(text)
                 self.assertEqual(self.gate("staged")[0], 1)
 
+    def test_a_home_path_is_refused_however_it_is_written(self) -> None:
+        self.stage("".join(f"see {path}\n" for path in HOMES))
+        _, err = self.gate("staged")
+        for number, path in enumerate(HOMES, 1):
+            with self.subTest(ascii(path)):
+                self.assertRegex(err, rf"path at notes\.md:{number}\b")
+
     def test_ci_runner_home_passes(self) -> None:
-        self.stage("Checked out at /home/runner/work\n")
-        self.assertEqual(self.gate("staged"), (0, ""))
+        for after in ("/work", "", ", then", "."):
+            self.stage(f"Checked out at /home/runner{after}\n")
+            self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_every_file_and_hunk_is_scanned_with_its_own_name(self) -> None:
         (self.repo / "a.md").write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")

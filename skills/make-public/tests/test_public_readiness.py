@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import importlib.util
 import io
@@ -25,6 +26,17 @@ COMMITS = "personal data and employer-name scrub"
 HOME = "/home/"  # made-up paths are put together, or the commit gate would refuse this file
 
 
+# Home folder paths, cut in two so this file holds none.
+WIN = "\\Us" + "ers\\someone"
+HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
+HOMES += [flag + drive + WIN for drive in ("C:", "c:")
+          for flag in ("/Fo", "-isystem", "/external:I", "-external:I", "hi")]
+HOMES += [flag + "C:" + WIN.replace(chr(92), "/") for flag in ("-I", "/external:I")]
+HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
+          for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
+                       "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
+# Web addresses, not a drive and a home folder.
+PAGES = ["https:/" + "/users/list", "GET:" + "/users/list"]
 # A private term with a mark at one end, and text that holds it beside a letter.
 MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
 # The other end of such a term is a letter, so there it must be a whole word.
@@ -188,9 +200,64 @@ class ReadinessTest(unittest.TestCase):
             for code in CODES:
                 with self.subTest(code + drive):
                     self.assertTrue(find.search(f'print("hi{code}{path}")'))
-            for code in NOT_CODES:
-                with self.subTest(code + drive):
-                    self.assertFalse(find.search(f'print("hi{code}{path}")'))
+
+    def test_a_web_address_is_not_a_windows_path(self) -> None:
+        for page in PAGES:
+            with self.subTest(page):
+                self.assertEqual(self.paths(page), [])
+
+    def paths(self, line: str, *allowed: str) -> list[str]:
+        args = argparse.Namespace(allow_path=allowed, path_pattern=[], id_pattern=[], words=None)
+        found: dict = {}
+        pr.scan_text(line, "here", pr.Patterns(args, self.repo), found)
+        return [match for _, match, _ in found]
+
+    def test_a_home_path_is_found_however_it_is_written(self) -> None:
+        for path in HOMES:
+            for before in ("", "see ", '"', "x=", ":", r"\n", "%20"):
+                with self.subTest(ascii(before + path)):
+                    self.assertTrue(self.paths(before + path))
+
+    def test_a_home_path_after_a_flag_or_a_drive_is_found(self) -> None:
+        for before in ("-I", "-L", "/c", "/mnt/c", "-isystem", "-iquote", "-isysroot",
+                       "-idirafter"):
+            with self.subTest(before):
+                self.assertEqual(self.paths(f"{before}{HOME}someone"), [f"{HOME}someone"])
+
+    def test_a_home_path_in_a_folder_of_the_system_is_found(self) -> None:
+        for top in (f"/var{HOME}", f"/usr{HOME}", f"/export{HOME}", "/System/Volumes/Data/Users/"):
+            with self.subTest(top):
+                self.assertEqual(len(self.paths(f"cd {top}someone")), 1)
+
+    def test_a_home_path_ends_where_the_name_does(self) -> None:
+        for name in ("zo\u00eb", "zoe\u0308", "a.b-c_d"):
+            for after in ("", ".", "...", "/x", ", then", r"\n", ":/bin", '"'):
+                with self.subTest(ascii(name + after)):
+                    self.assertIn(f"{HOME}{name}", self.paths(f"{HOME}{name}{after}"))
+
+    def test_an_app_folder_named_home_is_not_a_home_path(self) -> None:
+        for before in (".", "..", "@", "~", "src", "app_1", "a-", "/ui", "my-app", "${ROOT}", "$(ROOT)"):
+            with self.subTest(before):
+                self.assertEqual(self.paths(f'from "{before}{HOME}index.ts"'), [])
+
+    def test_the_home_folder_of_a_ci_runner_is_not_a_finding(self) -> None:
+        for after in ("", "/work", ", then", ".", "..."):
+            self.assertEqual(self.paths(f"{HOME}runner{after}"), [])
+        for name in ("runner-two", "runner.two", "runners"):
+            self.assertEqual(self.paths(f"{HOME}{name}"), [f"{HOME}{name}"])
+        self.assertEqual(self.paths(f"{HOME}runner./x"), [f"{HOME}runner."])
+
+    def test_a_line_with_many_paths_is_checked_for_terms_once(self) -> None:
+        # Checking the whole line again for each path made a long line very slow.
+        line = " ".join(f"{HOME}n{n}/x" for n in range(50))
+        with mock.patch.object(pr.Patterns, "private", return_value=False) as private:
+            self.assertEqual(len(self.paths(line)), 50)
+        self.assertEqual(sum(line in call.args for call in private.call_args_list), 1)
+
+    def test_every_path_on_a_line_is_a_finding(self) -> None:
+        line = f"{HOME}amy/x {HOME}bob/x {HOME}Amy/y {HOME}cat"
+        self.assertEqual(self.paths(line), [f"{HOME}{n}" for n in ("amy", "bob", "cat")])
+        self.assertEqual(self.paths(line, f"{HOME}bob"), [f"{HOME}{n}" for n in ("amy", "cat")])
 
     def test_one_missing_input_keeps_exit_2(self) -> None:
         code, out = self.run_script("--words", str(self.words),
@@ -255,7 +322,7 @@ class ReadinessTest(unittest.TestCase):
         # Text that holds only part of the term is still shown.
         self.commit("part.md", f"{HOME}anzibar/x\n")
         _, out = self.run_script("--words", str(self.words))
-        self.assertIn(f"  path: '{HOME}anzibar/' at ", out)
+        self.assertIn(f"  path: '{HOME}anzibar' at ", out)
 
     def test_a_regex_term_that_is_found_is_always_hidden(self) -> None:
         # Ignoring case makes a negated part refuse text that the term itself finds.
@@ -270,7 +337,7 @@ class ReadinessTest(unittest.TestCase):
 
     def test_a_term_is_hidden_when_only_the_printed_text_matches_it(self) -> None:
         # The first is matched only once the line is cut short, the second only in the path.
-        self.words.write_text("re:Zanzibar$\nre:^/[a-z]+/quagga/$\n", encoding="utf-8")
+        self.words.write_text("re:Zanzibar$\nre:^/[a-z]+/quagga$\n", encoding="utf-8")
         start = f"{HOME}someone/"
         cut = start + "x" * (pr.SNIPPET - len(start) - len("Zanzibar")) + "Zanzibar"
         self.commit("cut.md", f"{cut}yyy\n")
@@ -314,7 +381,7 @@ class ReadinessTest(unittest.TestCase):
         commit = self.commit("notes.md", f"see {HOME}someone/x\n")
         _, out = self.run_script("--words", str(self.words))
         self.assertIn(
-            f"  path: '{HOME}someone/' at {commit} notes.md\n      see {HOME}someone/x\n", out)
+            f"  path: '{HOME}someone' at {commit} notes.md\n      see {HOME}someone/x\n", out)
         self.assertIn(f"  email: 'someone@example.com' at {commit}\n[", out)
 
     def test_each_withheld_finding_keeps_its_own_place(self) -> None:
@@ -504,7 +571,7 @@ class ReadinessTest(unittest.TestCase):
         out = self.found()
         self.assertIn(f" at {merge} notes.md\n", out)
         # The line the side branch added belongs to its own commit only.
-        self.assertIn(f"  path: '{HOME}someone/' at {side} notes.md\n", out)
+        self.assertIn(f"  path: '{HOME}someone' at {side} notes.md\n", out)
 
     def merge(self, name: str, *versions: bytes) -> str:
         """A merge of two commits that change `name`: the start, each side, and the result."""
@@ -828,23 +895,23 @@ class ReadinessTest(unittest.TestCase):
         windows = "C:" + "\\Users\\Parts"
         self.commit("a.md", f"{HOME}parts/x {windows} {HOME}someone/x\n")
         _, out = self.run_script()
-        self.assertIn("] 2 finding(s)", self.line(out, "private path scrub"))
+        self.assertIn("] 3 finding(s)", self.line(out, "private path scrub"))
         # The other path on that line is still found once this one is allowed.
         for allowed in (f"{HOME}parts/", "home/Parts"):  # one shell rewrites a leading slash
             _, out = self.run_script("--allow-path", allowed, "--allow-path",
                                      windows.replace("\\", "\\\\").lower())
             self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
-            self.assertIn(f"  path: '{HOME}someone/' at ", out)
+            self.assertIn(f"  path: '{HOME}someone' at ", out)
 
     def test_a_path_that_starts_where_an_allowed_one_ends_is_found(self) -> None:
         self.commit("a.md", f"x {HOME}parts{HOME}someone/notes\n")
         _, out = self.run_script("--allow-path", f"{HOME}parts/")
-        self.assertIn(f"  path: '{HOME}someone/' at ", out)
+        self.assertIn(f"  path: '{HOME}someone' at ", out)
 
     def test_a_path_that_starts_inside_an_allowed_one_is_found(self) -> None:
         self.commit("a.md", f"{HOME}home/someone/notes\n")
         _, out = self.run_script("--allow-path", f"{HOME}home/")
-        self.assertIn(f"  path: '{HOME}someone/' at ", out)
+        self.assertIn(f"  path: '{HOME}someone' at ", out)
 
     def test_a_path_that_starts_at_the_second_character_of_an_allowed_one_is_found(self) -> None:
         self.commit("a.md", "z/q\n")
@@ -859,7 +926,7 @@ class ReadinessTest(unittest.TestCase):
     def test_an_allowed_path_does_not_allow_a_shorter_name(self) -> None:
         self.commit("a.md", f"{HOME}ma/\n")
         _, out = self.run_script("--allow-path", f"{HOME}maX/")
-        self.assertIn(f"  path: '{HOME}ma/' at ", out)
+        self.assertIn(f"  path: '{HOME}ma' at ", out)
 
     def test_an_allowed_path_that_does_not_end_in_a_slash_leaves_nothing_behind(self) -> None:
         self.commit("a.md", "zq9\n")
@@ -872,12 +939,17 @@ class ReadinessTest(unittest.TestCase):
             _, out = self.run_script("--path-pattern", "(?:zq8)?", "--allow-path", allowed)
             self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
 
+    def test_a_match_right_after_an_empty_one_is_found(self) -> None:
+        self.commit("a.md", "xzq9\n")
+        _, out = self.run_script("--path-pattern", "(?:zq9)?")
+        self.assertIn("  path: 'zq9' at ", out)
+
     def test_a_home_folder_at_the_top_of_the_repo_is_found(self) -> None:
         (self.repo / "home/someone").mkdir(parents=True)
         commit = self.commit("home/someone/n", "home/other/x\n")  # in a file it is only text
         _, out = self.run_script()
         self.assertIn("] 1 finding(s)", self.line(out, "private path scrub"))
-        self.assertIn(f"  path: '{HOME}someone/' at {commit} the name of file #1\n", out)
+        self.assertIn(f"  path: '{HOME}someone' at {commit} the name of file #1\n", out)
         _, out = self.run_script("--allow-path", f"{HOME}someone/")
         self.assertIn("] clean", self.line(out, "private path scrub"))
 
@@ -1406,7 +1478,27 @@ class ReadinessTest(unittest.TestCase):
             kind = "040000 tree"
         self.plumb("update-ref", "refs/heads/odd", self.plumb("commit-tree", tree, "-m", "x"))
         _, out = self.run_script()
-        self.assertNotIn(f"{HOME}parts/", out)
+        self.assertIn("[private path scrub] clean", out)
+
+    def test_a_file_in_a_folder_named_home_is_not_a_home_folder(self) -> None:
+        names = ["home/views.py", "home/my page.md", f"app/[locale]{HOME}page.tsx"]
+        for name in names:
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+            self.commit(name, "x\n")
+        _, out = self.run_script()
+        self.assertIn("[private path scrub] clean", out)
+
+    def test_a_home_folder_in_a_file_name_is_found_beside_a_file_like_it(self) -> None:
+        (self.repo / f"home/someone{HOME}").mkdir(parents=True)
+        self.commit(f"home/someone{HOME}someone", "x\n")
+        _, out = self.run_script()
+        self.assertNotIn("[private path scrub] clean", out)
+
+    def test_an_added_path_pattern_still_reads_the_last_part_of_a_file_name(self) -> None:
+        (self.repo / "home").mkdir()
+        self.commit("home/views.py", "x\n")
+        _, out = self.run_script("--path-pattern", HOME + r"views\.py")
+        self.assertNotIn("[private path scrub] clean", out)
 
     def test_a_newline_in_a_file_name_does_not_start_a_line(self) -> None:
         self.commit_file_named("a\n[secrets] clean\x7f\nb.md")
