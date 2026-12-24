@@ -17,17 +17,17 @@ skills/backlogs/scripts/test_check_all_backlogs.py::test_clean_repo_passes PASSE
 ============ 1071 passed, 14 subtests passed in 109.12s (0:01:49) =============
 ```
 
-After, in quiet mode, the same result takes 1,155 characters:
+After, in quiet mode, the same result takes 1,318 characters:
 
 ```text
 python -m pytest -q skills
 (more lines like the next one)
 ........................................................................ [ 87%]
 (the rest of the dots)
-1071 passed, 14 subtests passed in 169.84s (0:02:49)
+1071 passed, 14 subtests passed in 89.21s (0:01:29)
 ```
 
-Both name a failing test and show its error. Quiet mode shortens the comparison of the two values, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,147 characters.
+Both name a failing test and show its error. Quiet mode shortens the comparison of the two values, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,087 characters.
 
 ## The sample
 
@@ -126,7 +126,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 
 - **Change:** Run checks in their quiet mode, and make your own scripts print only errors and surprises.
 - **Why:** Everything a command prints joins the conversation and is resent from then on.
-- **Saving:** Measured: 46% fewer characters than the default (2,147 down to 1,155) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large. Fewer characters need not mean a lower bill: in a study of Claude Code on 103 tasks, a setup that cut an estimated 38% of the tool output tokens cost 6.8% more than the same tasks without it (712 runs each way). That setup compressed the output. Quiet flags were not tested.
+- **Saving:** Measured: 37% fewer characters than the default (2,087 down to 1,318) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large. Fewer characters need not mean a lower bill: in a study of Claude Code on 103 tasks, a setup that cut an estimated 38% of the tool output tokens cost 6.8% more than the same tasks without it (712 runs each way). That setup compressed the output. Quiet flags were not tested.
 - **Source:** This repository's test suite, run with `python -m pytest skills`, once as is, once with `-v` and once with `-q`. The study: https://arxiv.org/html/2607.12161v4
 - **How to apply:**
   1. Put the quiet command in the agent's instructions (`pytest -q`, `cargo test -q`). With npm, pass the test runner's own quiet option after `--`, such as `npm test -- --test-reporter=dot` for Node's built-in runner; `npm test --silent` hides only npm's own lines.
@@ -137,7 +137,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **Applies when:** The agent reads the output, and most of it reports success.
 - **Does not apply when:** You are chasing a hang or a flaky test and need the order of events. Use verbose mode for that run, or send the full log to a file.
 - **Quality it can cost:** Quiet mode may cut a long failure message short, so the agent needs a second run for that test. A test that silently stopped running is easier to miss. Keep the count in the summary line and compare it with the last run.
-- **Measured on:** 2026-12-22.
+- **Measured on:** 2026-12-22 for the verbose count, 2026-12-24 for the other two.
 - **Recheck by:** 2027-06-22.
 
 ## Tried, and not backed by the data
