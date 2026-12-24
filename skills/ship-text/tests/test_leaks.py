@@ -9,6 +9,7 @@ import pytest
 HOME = "/" + "home/ana/notes"
 MAC = "/" + "Users/ana"
 WINDOWS = "C:" + r"\Users\ana"
+GIT_BASH = "/" + "c/users/ana"
 RUNNER = "/" + "home/runner/work"
 
 
@@ -18,6 +19,9 @@ RUNNER = "/" + "home/runner/work"
         (f"see {HOME}.", "a home folder path"),
         (f"see {MAC}", "a home folder path"),
         (f"see {WINDOWS}", "a home folder path"),
+        (f"see {GIT_BASH}", "a home folder path"),
+        (f"see /mnt{GIT_BASH}", "a home folder path"),
+        (f"see /cygdrive{GIT_BASH}", "a home folder path"),
         ("mail ana.b+x@mail.zorb now", "an email address"),
         ("<ana@a.mail-host.zorb>", "an email address"),
         ("mailto:ana@mail.zorb.", "an email address"),
@@ -31,6 +35,9 @@ RUNNER = "/" + "home/runner/work"
         ("call 202.555.0143", "a phone number"),
         ("_ana@mail.zorb_ and *more*", "an email address"),
         ("call (202) 555 0143", "a phone number"),
+        ("call (202)-555-0143", "a phone number"),
+        ("call 202 555-0143", "a phone number"),
+        ("see a@2xl.zorb", "an email address"),
         ("X7+ana@users.noreply.github.com", "an email address"),
         ("_202-555-0143_", "a phone number"),
         ("_(202) 555-0143_", "a phone number"),
@@ -58,6 +65,8 @@ def test_each_kind_is_found_with_its_line(text, kind):
         "uses actions/checkout@v4 and pytest@9.2.0 and @types/node",
         "on 2026-12-24 at 10:30:00+0200, build 5043838829",
         "_7+ana@users.noreply.github.com_ and _git@github.com:owner/repo_",
+        "see ~/work, GET /users/octocat, logo@2x.png and icon@3x.webp",
+        f"see docs{GIT_BASH}",
         "range 100-2000-3000, version 2.202.555.0143 and id=202-555-0143",
         "202-555-01434, 202-555-0143-9 and 202-555-0143.5",
         "+12 34 56 lines, +1 234 567",

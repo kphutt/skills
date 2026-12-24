@@ -30,7 +30,12 @@ PATHS = [
     rf"/home/(?!{RUNNER}){NAME}+",  # Linux homes, CI runner excluded
 ]
 
-EMAIL = re.compile(r"(?<![\w.%+\-])[\w.%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)")
+# A Windows home as Git Bash, WSL and Cygwin write it, in any case. The lint has this one too.
+GIT_BASH = r"(?i)(?<![\w.])(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z]"
+EMAIL = re.compile(
+    # `logo@2x.png` is a picture for a sharper screen, not an address.
+    r"(?<![\w.%+\-])[\w.%+\-]+@(?!\dx\.)(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)"
+)
 # Names set aside for examples, so nobody's address: RFC 2606 and RFC 6761.
 EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localhost)$", re.I)
 # Only shapes that little else has: a country code after "+", or ten digits in the North American
@@ -38,7 +43,7 @@ EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localho
 PHONE = re.compile(
     r"(?<![^\W_])(?<![.+\-/=#])(?:"
     r"\+\d{1,3}(?:[ .\-]?\(?\d{1,4}\)?){2,5}"
-    r"|(?:1[ .\-])?(?:\(\d{3}\) ?\d{3}[ .\-]|\d{3}[.\-]\d{3}[.\-])\d{4}"
+    r"|(?:1[ .\-])?(?:\(\d{3}\)[ .\-]?\d{3}[ .\-]|\d{3}[.\-]\d{3}[.\-]|\d{3} \d{3}-)\d{4}"
     r")(?!(?!x\d)[^\W_]|-|\.\d)"
 )
 
@@ -65,7 +70,7 @@ def find(text: str) -> list[tuple[int, str]]:
     """The line and the kind of each private detail, one finding a line for each kind."""
     found = []
     for n, line in enumerate(text.split("\n"), 1):
-        if any(re.search(p, line) for p in PATHS):
+        if any(re.search(p, line) for p in (*PATHS, GIT_BASH)):
             found.append((n, PATH))
         if _has_email(line):
             found.append((n, "an email address"))
