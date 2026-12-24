@@ -90,10 +90,12 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 ## Known limits
 
 - It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
+- The claim check costs a second helper in every round. On six false claims from this repo's READMEs, with one run each, it found all six and the reader found three. We picked those claims because they were known to be false, so expect less on other text. It also flags claims that fail only in a rare case, and you decide those. [The design page](../../docs/designs/ship-text-proof-step-concept.md) has the details.
+- The claim check runs commands with the permissions your AI tool gives its helpers. Its prompt forbids publishing, installing and deleting, but nothing enforces that. Name a code folder only if you would run that code yourself.
 - We can't say how many problems it catches, or how often it raises a false one.
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
-- One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
+- The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
 - The check for private details reads only the draft. The helper also gets the context file, the reader phrase and the full path of the code folder, and nothing checks those.
 - The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.

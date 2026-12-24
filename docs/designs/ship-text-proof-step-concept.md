@@ -1,45 +1,44 @@
-# Concept: a proof step for ship-text
+# The proof step in ship-text
 
-This is the starting brief for ST-5 in [ship-text-backlog.md](../../skills/ship-text/ship-text-backlog.md). It gives the problem, the evidence and the limits, so a design can start from facts.
+This is the design for ST-5 in [ship-text-backlog.md](../../skills/ship-text/ship-text-backlog.md): how ship-text checks that what a draft says is true.
 
 ## The problem
 
-ship-text asks two AI reviewers whether a draft claims more than the code does. Reviewers read the text and the code, but they never run anything. A claim about behavior, such as "the script flags an empty file", is only proven by running the script on a file that shows it.
+ship-text asked one fresh reader whether a draft claims more than the code does. That reader is not told to run anything. A claim about behavior, such as "the script flags an empty file", is only proven by running the script on an empty file.
 
-Wording passes make this worse. Each rewrite can turn a safe sentence into a stronger claim, and nothing checks the new claim.
+Wording passes make this worse. Each rewrite can turn a safe sentence into a stronger claim.
 
-## The evidence
-
-Three misses from real use, all in short public text:
+Three misses from real use started this:
 
 - A pull request body said that turning a rule off "breaks 5 tests". It breaks 1 test with 5 subtests. Three rounds of review passed the wrong count.
-- A wording pass added "the script and the agent apply the same exemption". Running real files through the script showed two cases where they differ. No reviewer had run it.
-- In a separate session, a proof pass found a false statement that both reviewers had passed. It mapped each claim to code, live data or a primary source.
+- A wording pass added "the script and the agent apply the same exemption". Running real files through the script showed two cases where they differ.
+- In a separate session, both reviewers passed a false statement. A pass that mapped each claim to code, live data or a primary source found it.
 
-In each case the fix came from running something, not from reading more carefully.
+## The design
 
-## What the step must do
+- `review.py prepare --code <folder>` writes a second prompt, `proof-N.md`, for a second fresh helper. It lists every claim a reader could check, runs or opens something for each one, and calls it true, false or unproven.
+- `review.py finish` reads the reply from `proof-N.json`. A claim called true or false with no check named is refused. Each false or unproven claim becomes a finding, and the author's agent decides it like any other.
+- A round without a usable reply is "not fully reviewed", never clean.
+- Every round checks the whole draft, so a claim that a revision added is checked too.
+- Without `--code`, nothing changes. We tried this only on text about code.
 
-1. List every claim in the draft that a reader could check: what code does, counts, comparisons, and history.
-2. Prove each claim with a command and its output, a file and line, or a primary source. A person who saw it happen counts for history.
-3. Mark each claim proven, false or unproven.
-4. Run before round 1, and again on every sentence a revision changed.
-5. Block a clean stop while any claim is false or unproven, and show the table to the person who decides.
+The prompt tells the helper not to use secrets, publish, install or delete anything, and not to work around a refused command. Those are instructions, not a sandbox. The helper has whatever permissions the user's AI tool gives it.
+
+## What we tried
+
+We took four passages from this repo's READMEs with six claims that were later shown to be false. Each went once to the existing reader and once to a helper with the new prompt, on the same model with the same code. Before any run we set the bar: build it only if the new prompt finds at least two more of the six, and calls no true claim false.
+
+| | Existing reader | New prompt |
+|---|---|---|
+| False claims found, of 6 | 3, and doubt about a fourth | 6 |
+| Tokens for each run | about 91,000 to 114,000 | about 91,000 to 114,000 |
+| Time for each run | 0.5 to 6 minutes | 1 to 8 minutes |
+
+The new prompt also raised claims we had not listed. One case ran after we added the safety instructions, on a live README line. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
 
 ## Limits
 
-- It must work in any AI tool, so it cannot depend on one tool's features.
-- The round script uses only the Python standard library.
-- The reviewers' questions are fixed. Nothing in the step may hint at the answer it wants.
-- A behavior claim is proven only by running the code. A file and line shows what the code says, which is weaker.
-
-## Open questions
-
-- Who proves the claims? The author holds the context, but the misses above were the author's own beliefs. A fresh-context verifier may be better.
-- How much can the script check? It can confirm every row has evidence and a result. It cannot confirm the evidence is right.
-- How are claims found? A tripwire rule already flags some claim words, but a clean tripwire does not mean the text makes no claim.
-- What does it cost? Each run adds time before round 1 and after each revision.
-
-## How to tell it works
-
-The test set already has cases marked with false claims. The step works when each of those claims shows up as a failing row. The three misses above should be added as cases first, so the test covers the failures that started this.
+- This is one run for each passage, on one repo, with claims chosen because a run had already shown them false. It does not say how many false claims the step finds in other text.
+- The reply says what was run, and the script checks only that it says something. It cannot tell whether the check was a good one.
+- It costs a second helper in every round.
+- The cases in the private test set that ST-5 names have not been run.
