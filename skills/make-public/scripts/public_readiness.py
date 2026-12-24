@@ -67,10 +67,20 @@ START = (
     r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
+# A compiler flag such as "-I" can stand right before a path.
+FLAG = r"(?<=[-/][A-Za-z])"
+# A name in a home path: letters of any alphabet, and an accent stored on its own.
+NAME = r"[\w.\-\u0300-\u036f]"
+# With no slash after the name, a path under "home" could be a part of an app, as in "../home/".
+# So it counts only where a path can start, or after a flag or a drive letter, as in "/c/Users/".
 DEFAULT_PATHS = [
-    rf"(?=[A-Za-z]:){START}[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows home folders
-    r"/Users/[A-Za-z0-9._-]+/",  # macOS home folders
-    r"/home/(?!runner/)[A-Za-z0-9._-]+/",  # Linux home folders, CI runner excluded
+    # Windows home folders
+    rf"(?i)(?=[A-Z]:)(?:{START}|{FLAG})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
+    *(
+        rf"(?:{top}{NAME}+(?=/)|(?:(?<![.~@)}}\-]){START}|{FLAG}){top}{NAME}+)"
+        # macOS and Linux home folders, CI runner excluded
+        for top in ("/Users/", rf"/home/(?!runner(?!{NAME}))")
+    ),
 ]
 SNIPPET = 120
 WITHHELD = "a match (withheld, because a private term is beside it)"
@@ -201,17 +211,21 @@ class Patterns:
         self.words = load_words(Path(args.words), repo) if args.words else []
         self.numbers: dict[str, dict[str, int]] = {}
 
-    def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> re.Match[str] | None:
-        """The first match in `texts` that is not a path the user allowed."""
+    def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> list[str]:
+        """Each match in `texts`, once and in lower case, but no path the user allowed."""
+        seen: dict[str, str] = {}
         for text in texts:
-            m = pat.search(text)
-            while m and kind == "path" and plain_path(m[0]) in self.allowed:
-                # Another path can start at any slash in this one.
-                slash = SLASH.search(text, m.start() + 1, m.end())
-                m = pat.search(text, slash.start() if slash else m.end())
-            if m:
-                return m
-        return None
+            at = 0
+            while at <= len(text) and (m := pat.search(text, at)):
+                at = max(m.end(), m.start() + 1)  # a match can be empty
+                if kind == "path" and plain_path(m[0]) in self.allowed:
+                    # Another path can start at any slash in this one.
+                    slash = SLASH.search(text, m.start() + 1, m.end())
+                    at = slash.start() if slash else at
+                else:
+                    match = m[0].lower()
+                    seen.setdefault(unicodedata.normalize("NFC", match), match)
+        return list(seen.values())
 
     def private(self, *texts: str) -> bool:
         # Both patterns: ignoring case makes a negated part of a regex match less.
@@ -249,16 +263,13 @@ def scan_text(
             if any(find.search(x) for x in texts):
                 found.setdefault(("word", number, False), []).append((where, ""))
         for kind, pat in pats.shown:
-            m = pats.find(kind, pat, paths if kind == "path" else texts)
-            if not m:
-                continue
-            # Check what is printed too: a term with "^" or "$" can match only the cut text.
-            match, snippet = m.group(0).lower(), texts[0].strip()[:SNIPPET]
-            snippet = "\t".join(map(printable, snippet.split("\t")))
-            hidden = hide or pats.private(line, match, snippet)
-            # The key holds the match even when it is withheld, so each one gets its own line.
-            hit = (where, "" if hidden else snippet)
-            found.setdefault((kind, match, hidden), []).append(hit)
+            for match in pats.find(kind, pat, paths if kind == "path" else texts):
+                snippet = "\t".join(map(printable, texts[0].strip()[:SNIPPET].split("\t")))
+                # Check what is printed too: a term with "^" or "$" can match only the cut text.
+                hidden = hide or pats.private(line, match, snippet)
+                # The key holds the match even when it is withheld, so each one gets its own line.
+                hit = (where, "" if hidden else snippet)
+                found.setdefault((kind, match, hidden), []).append(hit)
 
 
 class Added:

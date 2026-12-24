@@ -70,12 +70,15 @@ START = (
     r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
-# A POSIX home path ends at a separator, a quote, a bracket, a space or the end.
-END = r"(?=[/\s\"'`)>\]]|$)"
+# A compiler flag such as "-I" can stand right before a path.
+FLAG = r"(?<=[-/][A-Za-z])"
+# A name in a home path: letters of any alphabet, and an accent stored on its own.
+NAME = r"[\w.\-\u0300-\u036f]"
 PATHS = [
-    rf"(?i)(?=[A-Z]:){START}[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",  # Windows homes, any case
-    r"/Users/[A-Za-z0-9._-]+" + END,  # macOS home folders
-    r"/home/(?!runner" + END + r")[A-Za-z0-9._-]+" + END,  # Linux homes, CI runner excluded
+    # Windows homes, any case
+    rf"(?i)(?=[A-Z]:)(?:{START}|{FLAG})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
+    rf"/Users/{NAME}+",  # macOS home folders
+    rf"/home/(?!runner(?!{NAME})){NAME}+",  # Linux homes, CI runner excluded
 ]
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
