@@ -48,8 +48,8 @@ class Run:
         text = text if isinstance(text, str) else json.dumps({"findings": text})
         (self.dir / f"answer-{n}.json").write_text(text, encoding="utf-8")
 
-    def with_code(self, text="A draft.", n=1):
-        return self.prepare(text, n, "--code", str(self.tmp))
+    def with_code(self, text="A draft.", n=1, *extra):
+        return self.prepare(text, n, "--code", str(self.tmp), *extra)
 
     def prove(self, claims, n=1):
         text = claims if isinstance(claims, str) else json.dumps({"claims": claims})
@@ -971,6 +971,10 @@ def test_a_round_is_clean_when_every_claim_is_true(run):
         ([TRUE | {"result": "yes"}], "unparsed", "a claim in the wrong shape"),
         ([TRUE | {"check": " "}], "unparsed", "no check behind a true claim: 'It exits 0.'"),
         ([FALSE | {"check": ""}], "unparsed", "no check behind a false claim: 'It reads all.'"),
+        ([TRUE | {"quote": " "}], "unparsed", "a claim with no quote"),
+        ([UNPROVEN | {"quote": ""}], "unparsed", "a claim with no quote"),
+        ([TRUE | {"saw": " "}], "unparsed", "nothing seen for a true claim: 'It exits 0.'"),
+        ([FALSE | {"saw": ""}], "unparsed", "nothing seen for a false claim: 'It reads all.'"),
         ([], "unparsed", "the checker listed no claims"),
         ('{"claims": [], "no_claims": " "}', "unparsed", "the checker listed no claims"),
         ('{"claims": [], "no_claims": true}', "unparsed", "the checker listed no claims"),
@@ -1006,9 +1010,10 @@ def test_a_checker_can_say_that_a_draft_makes_no_claim(run, capsys):
     assert '{"claims": [], "no_claims": "<why>"}' in review.PROOF.format(code="", draft="")
 
 
-def test_a_long_quote_is_cut_in_the_reason():
+@pytest.mark.parametrize("field", ["check", "saw"])
+def test_a_long_quote_is_cut_in_the_reason(field):
     with pytest.raises(ValueError) as caught:
-        review.parse_claims(json.dumps({"claims": [TRUE | {"check": "", "quote": "x" * 400}]}))
+        review.parse_claims(json.dumps({"claims": [TRUE | {field: "", "quote": "x" * 400}]}))
     assert len(str(caught.value)) == 300
 
 
@@ -1033,8 +1038,37 @@ def test_a_later_round_cannot_drop_the_claim_check(run, capsys):
     run.finish()
     capsys.readouterr()
     assert run.prepare("A new claim.", 2) == 2
-    assert said(capsys) == "CANNOT CHECK: round 1 checked the claims, so pass --code again\n"
+    why = "CANNOT CHECK: round 1 checked the claims, so pass --code again, without --read-only\n"
+    assert said(capsys) == why
+    assert run.with_code("A new claim.", 2, "--read-only") == 2
+    assert said(capsys) == why
     assert run.with_code("A new claim.", 2) == 0
+
+
+def test_a_round_prepared_again_without_code_leaves_no_second_prompt(run):
+    run.with_code("Write to an old address.")
+    assert run.prepare("No address.") == 0
+    assert not (run.dir / "proof-1.md").exists()
+
+
+def test_code_nobody_should_run_is_still_shown_to_the_reader(run, capsys):
+    run.with_code()
+    capsys.readouterr()
+    assert run.with_code("A draft.", 1, "--read-only") == 0
+    assert "second" not in capsys.readouterr().out
+    assert not (run.dir / "proof-1.md").exists()
+    prompt = (run.dir / "prompt-1.md").read_text(encoding="utf-8")
+    assert f"{run.tmp.resolve().as_posix()}\n" in prompt
+    run.answer([])
+    assert run.finish() == 0
+    assert [r["reviewer"] for r in run.record()["reviews"]] == ["A"]
+    assert run.with_code("A draft.", 2, "--read-only") == 0
+
+
+def test_read_only_needs_a_code_folder(run, capsys):
+    assert run.prepare("A draft.", 1, "--read-only") == 2
+    assert said(capsys) == "CANNOT CHECK: --read-only needs --code\n"
+    assert not run.dir.exists()
 
 
 def test_a_round_whose_claims_were_checked_is_not_prepared_again(run):
@@ -1157,6 +1191,7 @@ def test_the_help_says_what_each_command_and_option_does(capsys, monkeypatch):
         "--reader READER who reads the text, in a phrase",
         "--context CONTEXT a file saying what the reader already knows",
         "--code CODE the folder of code the draft talks about. A second helper runs its claims",
+        "--read-only with --code: the reader may open the code, and nothing runs it",
     ):
         assert line in help_of("prepare")
     assert "--no-answer {timeout,failed} why there is no answer" in help_of("finish")

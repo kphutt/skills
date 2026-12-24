@@ -1,7 +1,7 @@
 """The mechanics of a ship-text review: one lint and one or two fresh helpers each round.
 
     python scripts/review.py prepare --draft FILE --reader TEXT --run-dir DIR --round N
-                                     [--context FILE] [--code DIR]
+                                     [--context FILE] [--code DIR [--read-only]]
     python scripts/review.py finish  --run-dir DIR --round N [--no-answer timeout|failed]
     python scripts/review.py report  --run-dir DIR
 
@@ -216,13 +216,16 @@ def why_no_claims(text: str) -> str:
 
 
 def parse_claims(text: str) -> list[dict]:
-    """The claims in a checker's reply. One called true or false must say how that was checked."""
+    """The claims in a checker's reply. One called true or false must show its check."""
     claims = _items(_load(text), "claims", CLAIM_FIELDS, "result", RESULTS)
     if not claims and not why_no_claims(text):
         raise ValueError("the checker listed no claims")
     for claim in claims:
-        if claim["result"] != "unproven" and not claim["check"].strip():
-            raise ValueError(f"no check behind a {claim['result']} claim: {claim['quote']!r}"[:300])
+        if not claim["quote"].strip():
+            raise ValueError("a claim with no quote")
+        for field, gap in (("check", "no check behind"), ("saw", "nothing seen for")):
+            if claim["result"] != "unproven" and not claim[field].strip():
+                raise ValueError(f"{gap} a {claim['result']} claim: {claim['quote']!r}"[:300])
     return claims
 
 
@@ -348,11 +351,16 @@ def prepare(args: argparse.Namespace) -> int:
     # Until a reader has seen it, a round can be prepared again, say to take a private detail out.
     if any((run_dir / f"{name}-{n}.json").exists() for name in ("answer", "proof", "round")):
         raise BadInput(f"round {n} already went to a reader in {run_dir}")
+    if args.read_only and not args.code:
+        raise BadInput("--read-only needs --code")
+    runs_claims = args.code and not args.read_only
     if n > 1:
         last = _read_json(run_dir / f"round-{n - 1}.json")
         decisions(run_dir, last)
-        if last.get("proof") and not args.code:
-            raise BadInput(f"round {n - 1} checked the claims, so pass --code again")
+        if last.get("proof") and not runs_claims:
+            raise BadInput(
+                f"round {n - 1} checked the claims, so pass --code again, without --read-only"
+            )
     draft = _read(Path(args.draft))
     check_rounds_left(run_dir, draft)
     code = Path(args.code).resolve() if args.code else None
@@ -360,7 +368,7 @@ def prepare(args: argparse.Namespace) -> int:
         raise BadInput(f"no such folder: {code}")
     context = _read(Path(args.context)) if args.context else ""
     prompt = build_prompt(draft, args.reader, context, code)
-    proof = PROOF.format(code=code.as_posix(), draft=draft.strip()) if code else ""
+    proof = PROOF.format(code=code.as_posix(), draft=draft.strip()) if runs_claims else ""
     _within_limit(proof)
     alerts, fence_left_open = check(draft)
     if fence_left_open:
@@ -369,6 +377,8 @@ def prepare(args: argparse.Namespace) -> int:
     _write(run_dir / f"draft-{n}.md", draft)
     _write(run_dir / f"prompt-{n}.md", prompt)
     prepared = {"round": n, "reader": args.reader, "lint": alerts}
+    # One left from an earlier try could hold a detail that has been taken out since.
+    (run_dir / f"proof-{n}.md").unlink(missing_ok=True)
     if proof:
         _write(run_dir / f"proof-{n}.md", proof)
         prepared["proof"] = True
@@ -380,7 +390,7 @@ def prepare(args: argparse.Namespace) -> int:
         print("before you start the helper, ask the author about each PRIVATE line not yet settled")
     print(f"give this prompt to a new helper agent: {run_dir / f'prompt-{n}.md'}")
     print(f"save its reply, unchanged, as: {run_dir / f'answer-{n}.json'}")
-    if code:
+    if proof:
         print(f"give this prompt to a second new helper agent: {run_dir / f'proof-{n}.md'}")
         print(f"save its reply, unchanged, as: {run_dir / f'proof-{n}.json'}")
     return 0
@@ -541,6 +551,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--code",
         help="the folder of code the draft talks about. A second helper runs its claims",
+    )
+    p.add_argument(
+        "--read-only",
+        action="store_true",
+        help="with --code: the reader may open the code, and nothing runs it",
     )
     p.set_defaults(run=prepare)
     p = commands.add_parser("finish", help="check the reader's answer")

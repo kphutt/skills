@@ -74,7 +74,7 @@ The lint exits 0 when clean, 1 when it found something and 2 when it could not c
 The two scripts named here are in this folder, and your tool runs them for you.
 
 1. `scripts/review.py prepare` lints the draft, looks for private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
-2. Your tool gives that prompt to a new helper agent and saves the reply. If you named a code folder, a second prompt goes to a second helper, which runs the claims.
+2. Your tool gives that prompt to a new helper agent and saves the reply. If you named a code folder and did not ask for a read-only review, a second prompt goes to a second helper, which runs the claims.
 3. `scripts/review.py finish` checks that the reply is there and in the right shape. If it isn't, the script exits 2, so a failed reader never counts as a clean round.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
@@ -91,15 +91,15 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 
 - It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
 - The claim check costs a second helper in every round. On six false claims from this repo's READMEs, with one run each, it found all six. The reader found three and doubted a fourth. After that trial its prompt gained the rules against publishing, installing, deleting and getting around a refused command. We picked those claims because they were known to be false, so expect less on other text. It also flags claims that fail only in a rare case, and you decide those. [The design page](../../docs/designs/ship-text-proof-step-concept.md) has the details.
-- The claim check runs commands with the permissions your AI tool gives its helpers. Its prompt forbids publishing, installing and deleting, but nothing enforces that. Name a code folder only if you would run that code yourself.
+- The claim check runs commands with the permissions your AI tool gives its helpers. Its prompt forbids publishing, installing and deleting, but nothing enforces that. For code you would not run yourself, such as a stranger's pull request, ask for a read-only review. The first reader can then still open the code, and there is no claim check.
 - We can't say how many problems it catches, or how often it raises a false one.
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
 - The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
-- The check for private details reads only the draft. The helper also gets the context file, the reader phrase and the full path of the code folder, and nothing checks those.
+- The check for private details reads only the draft. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Nothing checks those.
 - The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
-- The draft, the context you give and any code the reader opens go to your AI tool's model provider.
+- The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 
 ## Prior art
