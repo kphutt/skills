@@ -1,0 +1,54 @@
+# PROSE-39, the countable part: private local paths. Raw scope, so a path inside inline code is
+# caught too, since a leak in code font is still a leak. A code block is blanked before Vale sees
+# the text, so read those blocks yourself.
+#
+# Your private tracker's IDs are not here, because the rule can't know your keys. Add them as one
+# more token, such as '\b(?:ABC|XYZ)-\d+\b'. A pattern for any key would also hit UTF-8.
+extends: existence
+message: "PROSE-39: '%s' is a private path. Use a repo-relative one."
+level: error
+scope: raw
+nonword: true
+tokens:
+  - '~/(?!\.)[\w.-]*\w'
+  # With each backslash doubled too, as JSON and most code show it.
+  - '(?i:\b[a-z]:[\\/]{1,2}Users[\\/])'
+  # After a drive letter, as Git Bash, WSL and Cygwin write it, in any case.
+  - '(?<![\w.])(?i:(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z][\w.-]*)'
+  # On its own, as on a Mac. Capital U only, since `/users/<name>` is a common web route.
+  - '(?<![\w.])/Users/[A-Za-z][\w.-]*'
+  - '(?<![\w.])/home/[A-Za-z][\w.-]*'
+# The cases for home folders are in tests/test_lint.py, because the commit gate refuses the paths.
+tests:
+  - name: a home path in code fires
+    format: md
+    input: "It lives in `~/code/project`."
+    want: "1:14:ShipText.Leaks:PROSE-39: '~/code' is a private path. Use a repo-relative one."
+  - name: a file in the home folder fires
+    format: md
+    input: "Notes are in ~/notes.md. Read them."
+    want: "1:14:ShipText.Leaks:PROSE-39: '~/notes.md' is a private path. Use a repo-relative one."
+  - name: a folder in the home folder fires with no slash after it
+    format: md
+    input: "Run `cd ~/work` first."
+    want: "1:9:ShipText.Leaks:PROSE-39: '~/work' is a private path. Use a repo-relative one."
+  - name: a Windows user path with doubled backslashes fires
+    format: md
+    input: "Set `\"C:\\\\Users\\\\<name>\"` in it."
+    contains: "ShipText.Leaks"
+  - name: a dot folder every reader has stays quiet
+    format: md
+    input: "Settings live in `~/.config/tool`."
+    absent: "ShipText.Leaks"
+  - name: a Windows user path fires
+    format: md
+    input: "Read C:\\Users\\<name>\\notes.txt first."
+    contains: "ShipText.Leaks"
+  - name: rule IDs and repo paths stay quiet
+    format: md
+    input: "PROSE-22 applies to `scripts/lint.py`, see #334."
+    absent: "ShipText.Leaks"
+  - name: a web route in lowercase stays quiet
+    format: md
+    input: "Call `GET /users/octocat` for one account."
+    absent: "ShipText.Leaks"

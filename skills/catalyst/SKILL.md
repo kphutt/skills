@@ -1,9 +1,7 @@
 ---
 name: catalyst
 description: Run the Catalyst method on an artifact (a plan, idea, or doc) — backcast the ideal, measure the gap, commit to the single best move (or honest silence). Better without worse.
-user-invocable: true
-allowed-tools: [Read, Glob, Grep, Agent]
-argument-hint: "<a plan/idea, a file path, or 'this' for the current context>"
+allowed-tools: Read Glob Grep Agent
 license: MIT
 metadata:
   version: "0.1.0"

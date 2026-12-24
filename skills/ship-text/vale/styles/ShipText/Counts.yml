@@ -1,0 +1,361 @@
+# The list-item caps of PROSE-29 (about 60 words) and PROSE-31 (two code identifiers, a list of bare
+# names exempt). The two rules also cap a sentence, and only a reader checks that. One script, because
+# both need the same list items, and Tengo cannot share code between scripts. Vale's own `list` scope
+# silently drops any item that holds inline code or bold, so the script reads raw text. A code block
+# is NOT handled in the script: callers blank it first (`scripts/lint.py`), so one function decides
+# what code is. It also decides what is a comment, and tests/test_lint.py holds the cases for that.
+# Each alert carries its own PROSE ID and count.
+extends: script
+message: "PROSE-29 or PROSE-31"
+level: error
+scope: raw
+script: ShipTextCounts.tengo
+tests:
+  - name: a paragraph outside a list stays quiet
+    format: md
+    input: "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\nand `a` then `b` and `c`."
+    absent: "ShipText.Counts"
+  - name: a long list item fires
+    format: md
+    input: "- a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j k."
+    want: "1:1:ShipText.Counts:PROSE-29: a list item of 61 words. The cap is about 60. Split it or rewrite it for purpose, never trim words to pass."
+  - name: a list item of sixty words stays quiet
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a list item holding code still counts
+    format: md
+    input: "- `x` a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j. a b c d e f g h i j k."
+    contains: "a list item of 61 words"
+  - name: three identifiers in a list item fire
+    format: md
+    input: "- Call `a` then `b` and finally `c` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: flags in a list item do not count as identifiers
+    format: md
+    input: "- Use `--runner gdunit4` or `--runner gut`, and `--godot` with a path."
+    absent: "ShipText.Counts"
+  - name: flags beside two names in a list item stay quiet
+    format: md
+    input: "- Call `a` before `b`, with `--one` and `--two value` set."
+    absent: "ShipText.Counts"
+  - name: flags do not hide a third name in a list item
+    format: md
+    input: "- Call `a` before `b` and `c`, with `--one` and `--two value` set."
+    want: "1:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item. The cap is 2. Move exact names to a list or table."
+  - name: short flags do not count either
+    format: md
+    input: "- Pass `-v` and `-Q` then `-j 4` to `run` for the next build."
+    absent: "ShipText.Counts"
+  - name: uppercase flags do not count either
+    format: md
+    input: "- Pass `-Q` and `-X` then `-P` to `run` for the next build."
+    absent: "ShipText.Counts"
+  - name: flags do not shrink the plain-word test for a list of names
+    format: md
+    input: "- Run `a`, `b`, `c` with `--x` and `--y` now."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a dash span that is not a flag still counts
+    format: md
+    input: "- Call `-1` before `-` and `x`, with a few plain words after to pass."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a span with a dash inside, not first, still counts
+    format: md
+    input: "- Call `a-b` before `c` and `d` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a list of names, a heading and a table stay quiet
+    format: md
+    input: "# word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\n\n- `a`, `b`, `c`\n- `d`\n\n| word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word |\n|---|\n\n- Call `a` then `b`."
+    absent: "ShipText.Counts"
+  - name: a list item that opens with bold is counted
+    format: md
+    input: "- **word** word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "a list item of 61 words"
+  - name: names in a list item that opens with bold are counted
+    format: md
+    input: "- **Lead.** Call `a` then `b` and finally `c` to finish the run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a wrapped line that only starts with rule marks is counted
+    format: md
+    input: "- word\n  --- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "a list item of 61 words"
+  - name: an issue number does not make a heading
+    format: md
+    input: "- word\n  #334 word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "a list item of 61 words"
+  - name: rules and an underlined heading stay quiet
+    format: md
+    input: "Title\n===\n\n***\n\n- - -\n\n_ _ _"
+    absent: "ShipText.Counts"
+  - name: a quote inside a list item stays quiet
+    format: md
+    input: "- Item.\n\n    > word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: text after two comments is counted
+    format: md
+    input: "- <!-- a --><!-- b --> word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "a list item of 61 words"
+  - name: text after the end of a long comment is counted
+    format: md
+    input: "- <!-- a\n\n  b --> word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "a list item of 61 words"
+  - name: a comment inside a list item stays quiet
+    format: md
+    input: "- Item.\n\n    <!--\n    word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word.\n    -->"
+    absent: "ShipText.Counts"
+  - name: a code span on two lines is one name
+    format: md
+    input: "- Call `foo\n  bar` before `b` and `c` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: words in a code span on two lines are not counted
+    format: md
+    input: "- Run `word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\n  last` now."
+    absent: "ShipText.Counts"
+  - name: a code span in double backticks is one name
+    format: md
+    input: "- Call ``a `b` c`` before `d` and `e` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: one code span that holds backticks is one name
+    format: md
+    input: "- Call ``a `b` and `c` d`` now."
+    absent: "ShipText.Counts"
+  - name: a flag in double backticks is still a flag
+    format: md
+    input: "- Call `a` before `b`, with `` --one `` set."
+    absent: "ShipText.Counts"
+  - name: a lone backtick hides nothing
+    format: md
+    input: "- A \\` word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ` word."
+    contains: "a list item of 61 words"
+  - name: words between two comparison signs are counted
+    format: md
+    input: "- If a < b word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word > d."
+    contains: "a list item of 61 words"
+  - name: an attribute on its own line is not counted
+    format: md
+    input: "- <img src='a.png'\n  alt='word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word'>"
+    absent: "ShipText.Counts"
+  - name: a comment in a nested item stays quiet
+    format: md
+    input: "- One.\n  - Two.\n\n       <!--\n    word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word.\n    -->"
+    absent: "ShipText.Counts"
+  - name: a comment in an item that wraps to column one stays quiet
+    format: md
+    input: "- Item\nwraps.\n\n     <!--\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word.\n  -->"
+    absent: "ShipText.Counts"
+  - name: a comment under a marker with a tab stays quiet
+    format: md
+    input: "-\tItem.\n\n\t<!--\n\tword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word.\n\t-->"
+    absent: "ShipText.Counts"
+  - name: the paragraphs of a list item count together
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word.\n\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    contains: "PROSE-29: a list item of 80 words"
+  - name: a second paragraph in a list item belongs to it
+    format: md
+    input: "- Call `a`.\n\n  Then `b` before `c` in this run."
+    want: "1:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item. The cap is 2. Move exact names to a list or table."
+  - name: a second paragraph in a numbered item belongs to it
+    format: md
+    input: "1. Call `a`.\n\n   Then `b` before `c` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph less indented than its item is not in it
+    format: md
+    input: "1. Call `a`.\n\n  Then `b` before `c` in this run."
+    absent: "ShipText.Counts"
+  - name: a paragraph after a list is not in it
+    format: md
+    input: "- Call `a`.\n\nThen `b` before `c` in this run."
+    absent: "ShipText.Counts"
+  - name: a paragraph after a nested item belongs to the outer one
+    format: md
+    input: "- Call `a` before `b` runs.\n  - Two.\n\n  Then `c` runs at the very end of it."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph after a quote in a list item belongs to it
+    format: md
+    input: "- Call `a`.\n\n  > A quote.\n\n  Then `b` before `c` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a heading ends a list item
+    format: md
+    input: "- Call `a`.\n\n# Two\n\n  Then `b` before `c` in this run."
+    absent: "ShipText.Counts"
+  - name: a paragraph under a marker with a tab belongs to the item
+    format: md
+    input: "-\tCall `a`.\n\n\tThen `b` before `c` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a code span does not cross paragraphs in a list item
+    format: md
+    input: "- word ` word.\n\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ` word."
+    contains: "a list item of 61 words"
+  - name: a character reference is not a word
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word&nbsp;&#160;&#xA0;."
+    absent: "ShipText.Counts"
+  - name: a character reference parts two words
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word&nbsp;word word."
+    contains: "a list item of 61 words"
+  - name: a link counts its text only
+    format: md
+    input: "- word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word [word](docs/a.md) [word][c d] word[^1] word[2] https://example.com/a.b"
+    absent: "ShipText.Counts"
+  - name: the number of an item is not a word
+    format: md
+    input: "12. word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word."
+    absent: "ShipText.Counts"
+  - name: a marker with many spaces after it ends one column on
+    format: md
+    input: "-      Call `a`.\n\n  Then `b` before `c` in this run."
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: as many words as names is not a list of names
+    format: md
+    input: "- `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a version number is one word
+    format: md
+    input: "- `a` `b` `c` one v1.2.3"
+    absent: "ShipText.Counts"
+  - name: a word with an apostrophe is one word
+    format: md
+    input: "- `a` `b` `c` one don't"
+    absent: "ShipText.Counts"
+  - name: a word with a curly apostrophe is one word
+    format: md
+    input: "- `a` `b` `c` one don’t"
+    absent: "ShipText.Counts"
+  - name: a word with an underscore is one word
+    format: md
+    input: "- `a` `b` `c` one a_b"
+    absent: "ShipText.Counts"
+  - name: a word with a hyphen is one word
+    format: md
+    input: "- `a` `b` `c` one a-b"
+    absent: "ShipText.Counts"
+  - name: a word in another alphabet is counted
+    format: md
+    input: "- `a` `b` `c` one two да"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a nested item is marked on its own line
+    format: md
+    input: "- One.\n  - Call `a` then `b` and finally `c` now."
+    contains: "2:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item"
+  - name: an item with a star is counted
+    format: md
+    input: "* `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: an item with a plus is counted
+    format: md
+    input: "+ `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a number with a bracket starts an item
+    format: md
+    input: "1) `a` `b` `c` one two three"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a heading right after an item is not in it
+    format: md
+    input: "- One two `a` `b`\n# Three `c`"
+    absent: "ShipText.Counts"
+  - name: a comment right after an item ends it
+    format: md
+    input: "- One two `a` `b`\n<!-- x -->\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a table right after an item is not in it
+    format: md
+    input: "- One two `a` `b`\n| `c` | three |\n|---|---|"
+    absent: "ShipText.Counts"
+  - name: a rule of stars ends an item
+    format: md
+    input: "- One two `a` `b`\n***\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule of dashes ends an item
+    format: md
+    input: "- One two `a` `b`\n---\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule of underscores ends an item
+    format: md
+    input: "- One two `a` `b`\n___\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: a rule before a Windows line end ends an item
+    format: md
+    input: "- One two `a` `b`\r\n***\r\nthree `c`"
+    absent: "ShipText.Counts"
+  - name: two stars are not a rule
+    format: md
+    input: "- One two `a` `b`\n**\nthree `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a code span does not cross an underlined heading
+    format: md
+    input: "- `a` `b` `c` one ` two\n  ===\n  three ` four"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a closing tag is not a word
+    format: md
+    input: "- `a` `b` `c` one two </b>"
+    absent: "ShipText.Counts"
+  - name: a tag with a quoted attribute is not counted
+    format: md
+    input: "- `a` `b` `c` one two <a t=\"b\">"
+    absent: "ShipText.Counts"
+  - name: a tag that closes itself is not a word
+    format: md
+    input: "- `a` `b` `c` one two <br/>"
+    absent: "ShipText.Counts"
+  - name: an address in angle brackets is not counted
+    format: md
+    input: "- `a` `b` `c` one two <a@b.co>"
+    absent: "ShipText.Counts"
+  - name: a link with no s in its scheme is not counted
+    format: md
+    input: "- `a` `b` `c` one two http://a.b/c"
+    absent: "ShipText.Counts"
+  - name: a letter after a backslash is a word
+    format: md
+    input: "- `a` `b` `c` one two \\x"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: two backticks do not close a span that one opened
+    format: md
+    input: "- `a` `b` `x `` y` one two"
+    absent: "ShipText.Counts"
+  - name: a lone backtick is not a name
+    format: md
+    input: "- One two three `a` `b` then ` alone"
+    absent: "ShipText.Counts"
+  - name: text right after the shortest comment is counted
+    format: md
+    input: "- One two `a` `b`\n  <!--> three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a line of spaces ends a paragraph
+    format: md
+    input: "- One two `a` `b`\n  \nthree `c`"
+    absent: "ShipText.Counts"
+  - name: the next item is not in this one
+    format: md
+    input: "- One two `a` `b`\n- three `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph after nested items is in none of them
+    format: md
+    input: "- One\n  - Two `a` `b` x\n    - Three\n\nfour `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph left of a tab stop is not in the item
+    format: md
+    input: "-\tOne two `a` `b`\n\n  three `c`"
+    absent: "ShipText.Counts"
+  - name: a paragraph left of an item's text four spaces in is not in it
+    format: md
+    input: "-    One two `a` `b`\n\n  three `c`"
+    absent: "ShipText.Counts"
+  - name: an item that starts with indented code begins one space in
+    format: md
+    input: "-     One two `a` `b`\n\n  three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: the same with two tabs
+    format: md
+    input: "-\t\tOne two `a` `b`\n\n  three `c`"
+    contains: "PROSE-31: 3 code identifiers in one list item"
+  - name: a paragraph under a nested item belongs to it
+    format: md
+    input: "- One\n  - Two `a` `b`\n\n    three four `c`"
+    contains: "2:1:ShipText.Counts:PROSE-31: 3 code identifiers in one list item"
+  - name: a code span parts the words beside it
+    format: md
+    input: "- `b` `c` `d` x y one`a`two"
+    contains: "PROSE-31: 4 code identifiers in one list item"

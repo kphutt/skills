@@ -1,4 +1,4 @@
-"""Tests for check_skill.py. The push checks run the script itself on this repo.
+"""Tests for check_skill.py. CI runs the script itself on this repo.
 
 Run: python -m pytest scripts/skill_version
 """

@@ -8,18 +8,23 @@ Take a repository from private to public, built from standalone components. Each
 
 Changing a repository to public publishes its whole history, not just today's files. That covers every commit and its author address, every branch and tag, every pull request and issue with its comments, releases, and the logs of past workflow runs. GitHub's page on changing visibility says anyone can then fork the repository, and that "Actions history and logs will be visible to everyone" ([docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). Once someone has a clone or a fork, a later fix does not reach their copy.
 
-So every scan in the going-public set runs over all of history and all refs, and the Visibility switch waits for the maintainer's explicit go-ahead.
+The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
+
+- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files. It does not read commit or tag messages, so the [Full-history secret scan](#full-history-secret-scan) has a second command for them.
+- `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, the summary text of each review, the branch name of each pull request, and review comments on lines with the file name and code GitHub shows above them. It says whether your clone holds the last commit of each pull request.
+
+A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
 ## Components
 
 Every component has the same fields:
 
-- Needs: other components it depends on. Real dependencies only. "none" means it stands alone.
+- Needs: other components it depends on. Real dependencies only. It names GitHub if a step uses a GitHub file, setting, page or API, so that step won't work as written on another host. "none" means it stands alone.
 - Adds: the files or settings it creates.
 - Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
 - When to use it: a plain trigger.
 
-There are 26 components.
+There are 27 components.
 
 ### README
 
@@ -34,18 +39,36 @@ A project README in the standard format.
 
 A license chosen on purpose, so others may legally reuse the work.
 
-- Needs: none.
-- Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. The choice is still open (MIT or Apache-2.0); this kit does not pick one. See [Choosing the license](#choosing-the-license).
+- Needs: GitHub, for the check only.
+- Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. Pick a license, such as MIT or Apache-2.0. See [Choosing the license](#choosing-the-license).
 - Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID, and the README's License section (if there is a README) names the same ID.
 - When to use it: The repo is public or about to be. Without a license nobody may reuse the code.
 
+### Pull request commits in your clone
+
+The commits GitHub keeps for each pull request, fetched so the scans can read them. A normal clone holds only branches and tags. GitHub still shows a pull request's commits after its branch is deleted.
+
+- Needs: GitHub.
+- Adds: Nothing in the repo. It adds refs to your clone: `git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"`. In a clone of a fork, put the main repo's address in place of the first `origin`.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[pull request commits] in this clone`.
+- When to use it: Before the scans below, in the same clone. Fetch again if a pull request changed since, and after a history rewrite, which changes your copies of these commits but not GitHub's.
+
 ### Full-history secret scan
 
-Proof that no secret was ever committed, on any ref.
+A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, and in every commit and tag message, on every ref in your clone.
+
+```sh
+gitleaks git --log-opts="--all" .
+(set -o pipefail; (git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin)
+```
+
+On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too, so a damaged clone can't pass.
+
+To see which message holds a secret, save the text to a file outside the repo and run `gitleaks stdin --redact -f json -r - < FILE`. Each finding's `StartLine` is its line in that file, and the commit hash or tag name is on a line above it.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (any scanner that covers every commit on every ref will do).
+- Check: both commands exit 0 (another scanner will do if it reads at least as much).
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
@@ -53,8 +76,8 @@ Proof that no secret was ever committed, on any ref.
 No personal address in commit metadata.
 
 - Needs: none.
-- Adds: Nothing in the repo. Fixing a finding means a history rewrite, which is only possible before the switch. A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish.
+- Adds: Nothing in the repo. Fixing a finding in a commit on a branch or tag means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub
@@ -81,7 +104,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -97,9 +120,9 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 Pull requests, issues, comments and releases are safe to publish.
 
-- Needs: none.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read.
+- Needs: GitHub.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -107,7 +130,7 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch.
+- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not change the commits GitHub keeps for pull requests, because their refs are [read-only](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). If one of those holds something you can't make harmless, such as by replacing a leaked key, choose a new repository.
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 
@@ -115,7 +138,7 @@ A recorded choice: keep history as it is, rewrite it, or start a new repository 
 
 The flip to public, with its guards on the same day.
 
-- Needs: the going-public set below, all done, and the maintainer's explicit go-ahead.
+- Needs: GitHub, the going-public set below (all done), and the maintainer's explicit go-ahead.
 - Adds: Visibility public, secret scanning and push protection on, fork pull request workflows set to need approval.
 - Check: The repo is public and each of the three settings reads back as set. Read each one after changing it.
 - When to use it: Only when the maintainer says go. This kit never flips visibility itself.
@@ -133,7 +156,7 @@ How to work on the project.
 
 The same checks as the local ones, run on GitHub.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: A workflow that triggers on `pull_request` (never `pull_request_target`), sets `permissions: contents: read`, pins actions to a commit SHA, and includes the full-history secret scan.
 - Check: A test PR runs every check, and the workflow file passes a workflow linter (for example zizmor).
 - When to use it: The repo is public (Actions is free there), or a merge publishes a package or deploys.
@@ -142,7 +165,7 @@ The same checks as the local ones, run on GitHub.
 
 Automatic dependency update PRs.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `.github/dependabot.yml` with an entry for every ecosystem in the repo, GitHub Actions included, each with a 7-day cooldown.
 - Check: Every ecosystem in the repo has an entry with `cooldown: default-days: 7`.
 - When to use it: The repo has any dependencies, including its own workflows.
@@ -151,7 +174,7 @@ Automatic dependency update PRs.
 
 A private way to report a vulnerability.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `SECURITY.md` that sends reports to GitHub's private vulnerability reporting, never a public issue, and says which versions are supported. The private reporting setting turned on.
 - Check: The Security tab offers "Report a vulnerability" to a signed-in user who is not the owner.
 - When to use it: The repo is public, or runs code other people depend on.
@@ -160,7 +183,7 @@ A private way to report a vulnerability.
 
 Forms that tell newcomers what to send.
 
-- Needs: none.
+- Needs: GitHub.
 - Adds: `.github/ISSUE_TEMPLATE/` with a bug form, a request form and a `config.yml` that points security reports to `SECURITY.md` (drop that link if the repo has no SECURITY.md). A PR template with the `Closes:` line.
 - Check: The new-issue page lists both forms, and a new PR starts from the template.
 - When to use it: The repo takes outside issues or PRs.
@@ -187,7 +210,7 @@ Public work tracking in three Markdown files.
 
 Branch protection that blocks a merge until named checks pass.
 
-- Needs: CI, with at least one run already reported.
+- Needs: GitHub, and CI with at least one run already reported.
 - Adds: A branch protection rule that requires the CI checks. Set it in the same change as the workflow, after a first run has reported: a required check that never reports blocks every PR.
 - Check: `gh api repos/OWNER/REPO/branches/main/protection --jq .required_status_checks.contexts` lists the CI check names.
 - When to use it: A merge publishes a package or deploys, or you want no merge without a green run.
@@ -196,7 +219,7 @@ Branch protection that blocks a merge until named checks pass.
 
 GitHub's score for the community files a public repo has.
 
-- Needs: README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts exactly these files).
+- Needs: GitHub, README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts exactly these files).
 - Adds: Nothing new. It shows the gaps in the files above.
 - Check: `gh api repos/OWNER/REPO/community/profile --jq .health_percentage` prints 100.
 - When to use it: You want GitHub to show the repo as complete.
@@ -225,7 +248,7 @@ Review comments, replies and PR text that a contributor can act on.
 
 - Needs: none.
 - Adds: A link to [comments](../comments/README.md) from CONTRIBUTING if the repo has one, or from the README if not.
-- Check: The next review comment follows the norms (one way to check: the `ship-text` skill).
+- Check: The next review comment follows the norms (one way to check: a prose linter, then a model that did not write the draft).
 - When to use it: Anyone but the maintainer reviews or replies in the repo.
 
 ### First reply within 48 hours
@@ -261,6 +284,7 @@ Before the Visibility switch, a repo needs these components:
 
 - README
 - LICENSE
+- Pull request commits in your clone
 - Full-history secret scan
 - Personal email scrub
 - Personal data scrub
@@ -274,7 +298,7 @@ Then the Visibility switch, which needs all of them and the maintainer's go-ahea
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
+[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
 ## Example recipes
 
@@ -289,8 +313,7 @@ These are examples. Anyone can compose their own list from the catalog. A recipe
 
 ## Choosing the license
 
-- The choice is still open. The candidates are MIT and Apache-2.0. This kit does not pick one.
-- Pick it on purpose and record why, in a decision record, before the switch.
+- Pick a license, such as MIT or Apache-2.0, before the switch, and record why in a decision record. This kit does not pick for you.
 - Use the project's default license unless the ecosystem norm or a dependency says otherwise. Examples of a norm: Rust crates are usually dual-licensed `MIT OR Apache-2.0` ([Rust API guidelines](https://rust-lang.github.io/api-guidelines/necessities.html#crate-and-its-dependencies-have-a-permissive-license-c-permissive)), and a plugin linked into a GPL program must be GPL-compatible ([GPL FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLPlugins)).
 - Prose and code may differ, for example a content license such as CC BY 4.0 for a site's writing.
 - Vendored third-party files keep their own license.
@@ -301,7 +324,7 @@ Examples from one maintainer's public repositories:
 
 - A site went public with no license, so nothing in it could legally be reused. The license came later ([kphutt.github.io #38](https://github.com/kphutt/kphutt.github.io/pull/38)).
 - Three manual sweeps each missed a leak. A test that matches the leak pattern found all three ([gdmutant #190](https://github.com/kphutt/gdmutant/pull/190)).
-- `.mailmap` does not change the address GitHub shows, so a personal address in commit metadata can only be removed by a history rewrite before the switch ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)).
+- `.mailmap` does not change the address GitHub shows, so a personal address in the commits of a branch or tag can only be removed by a history rewrite before the switch ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)).
 - Files that ship in a package go public twice: once on GitHub and once on the package index ([gdmutant #167](https://github.com/kphutt/gdmutant/pull/167)).
 
 ## Sources
@@ -309,8 +332,8 @@ Examples from one maintainer's public repositories:
 - GitHub Docs, setting repository visibility: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
 - GitHub Docs, private vulnerability reporting: https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository
 - GitHub Docs, community profiles: https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories
-- GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/approving-workflow-runs-from-forks
+- GitHub Docs, approving workflow runs from forks: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks
 - GitHub Docs, keeping your email address private: https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address
 - CHAOSS, time to first response (First reply within 48 hours): https://chaoss.community/kb/metric-time-to-first-response/
-- gitleaks, full-history scan (Full-history secret scan): https://github.com/gitleaks/gitleaks
+- gitleaks, full-history scan (Full-history secret scan): https://github.com/gitleaks/gitleaks. What it reads was checked in its source at v8.30.1: https://github.com/gitleaks/gitleaks/blob/v8.30.1/sources/git.go
 - Maintainer decisions: all text is written as if public (2026-11-11); no employer names outside named places (2026-11-14); a 7-day release-age delay on every dependency update; a public repo runs its checks on GitHub and locally, with the same commands; outside contributors get a first reply within 48 hours and credit in the release (2026-11-10).

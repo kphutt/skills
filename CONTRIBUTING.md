@@ -14,11 +14,11 @@ You need Python 3.13, the version CI uses, and [pre-commit](https://pre-commit.c
 pre-commit install
 ```
 
-From then on the file checks run on each commit, and the tests run on each push. To run them all by hand:
+From then on the file checks run on each commit. The tests take a few minutes, so they run on GitHub, on your pull request. To run the file checks and then the tests by hand:
 
 ```
 pre-commit run --all-files
-pre-commit run --all-files --hook-stage pre-push
+pre-commit run --all-files --hook-stage manual
 ```
 
 One check refuses a commit made with a personal email address, because the address would be public for good. Use your [GitHub noreply address](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address) in this clone:

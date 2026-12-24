@@ -1,0 +1,32 @@
+# PROSE-16. Boilerplate labels read as a template. Case-sensitive on purpose: a conventional
+# commit subject (`fix: ...`) or a field like `user-sees:` is lowercase and read by a machine.
+# `nit:` is the one lowercase label banned: ask for the change, or drop the point.
+extends: existence
+message: "PROSE-16: '%s' is a boilerplate label. Say the thing in a sentence."
+level: error
+nonword: true
+tokens:
+  - '\b(?:To merge|Next|Not your fault|Gap|Fix):'
+  - '(?i:\(required\))'
+  - '(?i:\bnit:)'
+tests:
+  - name: fires
+    format: md
+    input: "Next: rebase onto main."
+    want: "1:1:ShipText.Labels:PROSE-16: 'Next:' is a boilerplate label. Say the thing in a sentence."
+  - name: required fires
+    format: md
+    input: "The token (required) goes in the file."
+    contains: "ShipText.Labels"
+  - name: nit fires
+    format: md
+    input: "1. nit: a typo in the help text."
+    contains: "ShipText.Labels"
+  - name: a word ending in nit stays quiet
+    format: md
+    input: "Set the unit: field to seconds."
+    absent: "ShipText.Labels"
+  - name: machine fields stay quiet
+    format: md
+    input: "fix: a lost line\n\n- category: fixed\n- user-sees: `--seed`"
+    absent: "ShipText.Labels"

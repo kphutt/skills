@@ -1,0 +1,116 @@
+# PROSE-38. Adapted from the Exclamation rule in Vale's Google style (MIT). The notice is in
+# vale/LICENSE-Google. The mark in a GitHub alert, such as [!NOTE], is markup and is left alone.
+# So are the marks in the subject of a commit, which release tools and git read: `feat(api)!:`, and
+# git's own `fixup!`, `squash!` and `amend!`. A type in capitals reads as prose and is not one.
+# A script, because Vale searches the source for the text of a match, and drops the alert when it
+# can't place it. That happens to a bare mark in a block that starts with inline code. So all the
+# marks of a block are also listed in one alert with no text, which Vale never drops.
+# `scripts/lint.py` takes out of that list what was placed.
+extends: script
+message: "PROSE-38"
+level: error
+script: |
+  text := import("text")
+  matches := []
+  list := ""
+  found := text.re_find(`(?i)\[!(?:note|tip|important|warning|caution)\]|!`, scope, -1)
+  if is_undefined(found) { found = [] }
+  subject := text.re_find(`^\s*(?:(?:fixup|squash|amend)! |(?:Revert|Reapply) ")*(?:[a-z][\w-]*(?:\([^()\n]*\))?!: )?`, scope, 1)[0][0].end
+  for m in found {
+    if m[0].text != "!" || m[0].begin < subject { continue }
+    mark := m[0]
+    near := text.re_find(`\S*\s*$`, scope[:mark.begin], 1)[0][0].text + mark.text
+    near += text.re_find(`^\s*\S*`, scope[mark.end:], 1)[0][0].text
+    near = text.replace(text.join(text.fields(near), " "), "%", "%%", -1)
+    said := "PROSE-38: no exclamation marks. Found in '" + near + "'."
+    matches = append(matches, {begin: mark.begin, end: mark.end, message: said})
+    list += "\x1e" + said
+  }
+  if list != "" {
+    matches = append(matches, {begin: 0, end: 0, message: list})
+  }
+tests:
+  - name: fires
+    format: md
+    input: "It works!"
+    contains: "1:9:ShipText.Exclamation:PROSE-38: no exclamation marks. Found in 'works!'."
+  - name: a mark Vale can't place still fires
+    format: md
+    input: "- `-v` prints more. Use it\n  once! It grows.\n- `**/*.md` matches."
+    contains: "Found in 'once! It'"
+  - name: code stays quiet
+    format: md
+    input: "Use `a != b` here."
+    absent: "ShipText.Exclamation"
+  - name: a GitHub alert stays quiet
+    format: md
+    input: "> [!NOTE]\n> Read this.\n\n> [!warning]\n> And this."
+    absent: "ShipText.Exclamation"
+  - name: an exclamation mark after an alert still fires
+    format: md
+    input: "> [!TIP]\n> It works!"
+    contains: "PROSE-38"
+  - name: a mark before a word an alert uses fires
+    format: md
+    input: "Read this !NOTE first."
+    contains: "PROSE-38"
+  - name: a breaking-change mark in a commit subject stays quiet
+    format: md
+    input: "feat(api)!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: a breaking-change mark with no scope stays quiet
+    format: md
+    input: "feat!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: the subjects git writes for a fixup stay quiet
+    format: md
+    input: "fixup! fixup! feat!: drop the flag\n\nsquash! amend! fix the flag"
+    absent: "ShipText.Exclamation"
+  - name: a revert of a breaking change stays quiet
+    format: md
+    input: "Revert \"feat!: drop the flag\""
+    absent: "ShipText.Exclamation"
+  - name: a mark later in a commit subject fires once
+    format: md
+    input: "feat!: it works!"
+    contains: "1:16:ShipText.Exclamation:PROSE-38: no exclamation marks. Found in 'works!'."
+  - name: a commit mark in the middle of a sentence fires
+    format: md
+    input: "This is a feat!: read it."
+    contains: "Found in 'feat!:'"
+  - name: a GitHub TIP alert stays quiet
+    format: md
+    input: "> [!TIP]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a GitHub IMPORTANT alert stays quiet
+    format: md
+    input: "> [!IMPORTANT]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a GitHub CAUTION alert stays quiet
+    format: md
+    input: "> [!CAUTION]\n> Read this."
+    absent: "ShipText.Exclamation"
+  - name: a revert taken back stays quiet
+    format: md
+    input: "Reapply \"feat!: drop the flag\""
+    absent: "ShipText.Exclamation"
+  - name: a commit type with a hyphen stays quiet
+    format: md
+    input: "my-type!: drop the flag"
+    absent: "ShipText.Exclamation"
+  - name: a mark with no space after its colon fires
+    format: md
+    input: "feat!:drop the flag"
+    contains: "1:5:ShipText.Exclamation:PROSE-38"
+  - name: a mark that opens the text fires
+    format: md
+    input: "!Stop here."
+    contains: "1:1:ShipText.Exclamation:PROSE-38"
+  - name: two spaces beside a mark are shown as one
+    format: md
+    input: "It works  ! Yes"
+    contains: "Found in 'works ! Yes'"
+  - name: a percent sign beside a mark is shown as written
+    format: md
+    input: "It is 100%! Yes"
+    contains: "Found in '100%! Yes'"

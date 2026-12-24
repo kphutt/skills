@@ -39,12 +39,26 @@ names the `Deferred line of <date>` it is parked under, and the notes file has a
 are open rows for every other check, and a file without it passes. An optional `## Features`
 section, after the Next ID line and before In progress, must hold one table
 `Feature | Outcome | Done when | Rows`, every cell filled in and each name once. A Rows cell lists
-only open rows, and every open row is listed under exactly one feature. A file without the
+only open rows, and every open row is listed under exactly one feature. Ready to build rows follow
+the table's order, unless a Blocks or Blocked by link explains the move. A file without the
 section passes. An optional `## Needs the maintainer` section, after the Next ID line and
 before In progress, holds `- <ID>: <what to do>` lines or one `- none`: every listed ID is an
 open row whose Who is `maintainer`, and every such row is listed. A file without the section
 passes unless it has an index line anywhere, which is an index under the wrong heading.
-`#` headings are read as Markdown renders them. `--help` prints the kit version.
+A row with Who `maintainer` outside On hold names its ask: its Next step starts `Ask: ` or
+`Missing: ` and text, and an index line copies the ask or its start, word for word. Any other
+row whose Next step waits on the maintainer, such as "get the maintainer's yes", names an open
+maintainer row's ID. It matches set phrases, so it can miss a wait or flag a rule. These three
+print `check:` notes for now and never change the exit code. A block that matches
+RULES_SHA256_PREVIOUS, the kit's block before it last changed, is a note too, until the repo's
+next sync copies the new one.
+`#` headings are read as Markdown renders them. The `## How this file works` rules block holds
+one `Rules block from <owner>/<repo> backlogs at <commit>.` line, and its sha256 and this
+script's own sha256 match the kit's (RULES_SHA256, CHECKER_SHA256), or a `Local edit: rules
+sha256 <hash>.` or `Local edit: checker sha256 <hash>.` line in the block declares the edit.
+`--help` prints the kit version and this script's kit sha256.
+When every ID in the backlog and the archive, and the Next ID line, share one prefix that is not
+the prefix argument, that is the only finding, because each check would repeat it for every row.
 
 Every structural assumption the checks rely on is itself checked, so a missing, renamed or
 misshapen part is a finding, never a silent skip: section names and counts, table headers and
@@ -62,6 +76,8 @@ SIM, UP and I, and `ruff format --check`, all at 100 columns, so a repo can past
 """
 
 import contextlib
+import hashlib
+import itertools
 import os
 import re
 import sys
@@ -89,7 +105,45 @@ UPGRADE_STEPS = {
         "check_backlog.py, copy the kit's tests at the same commit."
     ),
 }
-KIT_VERSION = f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}"
+# The rules block a repo copies from the kit's template, and the line that names the kit commit
+# it was copied from. The commit is where the copy came from, never the commit that holds it, so
+# no file has to hold its own hash. What the copy must match is checked by content: the sha256 of
+# the block, and the sha256 of this script, are written below. A repo that edits either one on
+# purpose declares the edit with a Local edit line in the block, holding the edited sha256.
+RULES = "How this file works"
+SOURCE_LINE = re.compile(r"Rules block from [\w.-]+/[\w.-]+ backlogs at ([0-9a-f]{7,40})\.")
+SOURCE_LIKE = re.compile(r"\s*rules\s+block\s+from\b", re.I)
+LOCAL_EDIT = re.compile(r"Local edit: (rules|checker) sha256 ([0-9a-f]{64})\.")
+LOCAL_LIKE = re.compile(r"\s*local\s+edits?\b", re.I)
+NEXT_ID_LIKE = re.compile(
+    r"[\W_]*next[\W_]*id\b", re.I
+)  # it changes at every sync, so it is never hashed
+OPTIONAL_RULE = re.compile(r"- [^.]* \(optional\)\.")  # a bullet a repo may leave out
+# sha256 of the template's block as rules_text reads it, once for each way of leaving out its
+# optional bullets. The kit's tests recompute it from the template.
+RULES_SHA256 = frozenset(
+    {
+        "6dd380e9018011e52d6501e4efbdc1c6274eb45acbf4aca5b021e8e1ad8858db",
+        "fddd2f6e747a55ffd3471905e73b1ede430646221ce8feae46cb9c474955fefe",
+    }
+)
+# The kit's previous block, as RULES_SHA256 held it before the block last changed. A block that
+# matches it is only a note, so a repo's gate stays green until its next sync copies the new one.
+RULES_SHA256_PREVIOUS = frozenset(
+    {
+        "0ec595ec9b2a09077638385dfb1ca8044798fcd8e5a230c1f12836d5ab40c247",
+        "fcf4d48be4d3638cefb86eb212e53e2cab85616af4a0e60cb13b46c592015d4a",
+    }
+)
+# sha256 of this file as checker_text reads it: the value on the next line counts as 64 zeros,
+# the way an IP header checksum is computed with its own field set to zero. It is pinned by the
+# kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
+# that pins it would fail for every mutant and so blind the mutation run.
+CHECKER_SHA256 = "f0dd7540b6be9f1c72df66f2ad510e06ee70c55a893459657504c489c11df2a7"
+CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
+KIT_VERSION = (
+    f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"
+)
 FORMAT_MARKER = re.compile(rf"<!-- backlog-format: ({ID_NUMBER}) -->")
 FORMAT_LIKE = re.compile(r"<!--.*backlog[\s_-]*format", re.I)
 FORMAT_WINDOW = 5  # the marker must sit within this many lines, counted after any frontmatter
@@ -150,6 +204,33 @@ ON_HOLD_STEPS = ("Ready", "Needs definition")  # a Next step starts with one of 
 # The optional Needs the maintainer index, between the Next ID line and In progress.
 NEEDS = "Needs the maintainer"
 NEEDS_WHO = "maintainer"
+# A row with Who maintainer is its gate's one home: its Next step starts with the ask, the one
+# thing the maintainer must decide or do. `Missing: ` is a decision row's ask. A row that waits
+# on the maintainer points to such a row by ID instead of restating the ask.
+ASK = re.compile(r"(?:Ask|Missing): +(\S.*)")
+# A Next step that waits on an act of the maintainer: their yes, answer or choice, or a clause
+# that holds the row until they act. An act already given, such as "the maintainer's yes of
+# 2026-12-17", does not match. A step that states a rule about the maintainer still can.
+_WHO = r"(?:the|a)\s+maintainer"
+_ACT = (
+    r"(?:yes|ok|okay|go|approval|answer|pick|choice|decision|review|confirm(?:ation)?|"
+    r"sign-off|reply|acceptance)\b"
+)
+_NEEDS = r"(?<!not\s)(?<!longer\s)needs?"
+_MARK = r"(?:missing|definition|on|left):"
+WAITS_ON_MAINTAINER = re.compile(
+    rf"\b(?:(?:{_NEEDS}|gets?|on|for|after|without|is|stays)|{_MARK})"
+    rf"\s+{_WHO}'s\s+(?:own\s+|explicit\s+)?{_ACT}(?!\s+of\s+[0-9])"
+    rf"|\bwait(?:s|ing)?\s+(?:on|for)\s[^.;]*\band\s+{_WHO}'s\s+{_ACT}"
+    rf"|\b(?:{_NEEDS}|gets?|on|for|{_MARK})\s+(?:an?\s+)?(?:explicit\s+)?{_ACT}\s+from\s+{_WHO}\b"
+    rf"|\b(?:(?:{_NEEDS}|on|for)|{_MARK})\s+{_WHO}\s+to\s"
+    rf"|\b(?:ask|once|until|before|unless)\s+{_WHO}\b"
+    # A wait on them with no act named, but only as the step's own wait and not in passing.
+    rf"|(?:^(?:waiting|blocked)\s+(?:on|for)|\bwaiting\s+on:)\s+{_WHO}\b(?!')"
+    rf"|(?<!\breopens\swhen\s)\b{_WHO}\s+(?:says?|approves?|accepts?|agrees?|confirms?|picks?|chooses?|"
+    r"decides?|answers?|supplies|gives?|provides?|sends?|publishes|merges)\b",
+    re.I,
+)
 # A heading, read the CommonMark way: up to three leading spaces, one to six `#`, a space or a
 # tab, then the name, with any closing run of `#` (after a space or a tab) not part of it.
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t](.*)")
@@ -442,8 +523,13 @@ def check_rows(table: dict, where: str, prefix: str, placeholder, need_anchor, p
     return good
 
 
-def check_features(table: dict, prefix: str, board: list, known: set, problems: list[str]) -> None:
+def check_features(
+    table: dict, prefix: str, board: list, known: set, problems: list[str]
+) -> dict[str, tuple[int, str]]:
     """Check the Features table: columns, filled cells, listed IDs, and names used once.
+
+    Returns each row ID's place: its feature's position in the table, from the top, and name. An
+    ID listed more than once has no one place, so it is left out.
 
     `board` is every open row's ID, in the order the rows appear in the backlog. A Rows cell
     lists only open rows of this backlog, in any order, and every open row is listed under exactly
@@ -455,21 +541,22 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
             f"section '{FEATURES}' uses the old column '{OLD_OUTCOME}'; rename it to 'Outcome', "
             "so the header is Feature | Outcome | Done when | Rows"
         )
-        return
+        return {}
     if table["header"] != FEATURE_COLUMNS:
         problems.append(
             f"section '{FEATURES}' has columns {table['header']}, expected {FEATURE_COLUMNS}"
         )
-        return
+        return {}
     if not table["rows"]:
         problems.append(f"section '{FEATURES}' has no rows; delete the section")
-        return
+        return {}
     open_rows = set(board)
     first_name: dict[str, str] = {}
     repeated: list[str] = []
     listed: dict[str, int] = {}
+    place: dict[str, tuple[int, str]] = {}
     unread = False  # a row whose Rows cell could not be read, so coverage is not judged
-    for line_no, cells in table["rows"]:
+    for position, (line_no, cells) in enumerate(table["rows"]):
         name = cells[0]
         who = f"feature {name!r}" if re.search(r"\w", name) else f"the feature at line {line_no}"
         if len(cells) != len(FEATURE_COLUMNS):
@@ -486,8 +573,8 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
             first_name.setdefault(key, name)
         if not re.search(r"\w", cells[3]):
             problems.append(
-                f"{who} has an empty Rows cell: archive the feature once the maintainer confirms "
-                "its Done when held, or list its open rows"
+                f"{who} has an empty Rows cell: archive the feature in the same PR on proof of its "
+                "Done when, or list its open rows"
             )
             continue
         tokens = [t.strip() for t in cells[3].split(",")]
@@ -499,6 +586,7 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
                 unread = True
                 continue
             listed[token] = listed.get(token, 0) + 1
+            place[token] = (position, name)
             if token in open_rows:
                 continue
             if token in known:
@@ -518,11 +606,57 @@ def check_features(table: dict, prefix: str, board: list, known: set, problems: 
                 f"{rid} is listed {count} times, but each open row belongs to exactly one "
                 "feature, once"
             )
-    if unread:
-        return
     for rid in board:
-        if rid not in listed:
+        if rid not in listed and not unread:
             problems.append(f"{rid} is an open row that no feature lists: add it to one feature")
+    return {rid: where for rid, where in place.items() if listed[rid] == 1}
+
+
+def reach(start: str, step: dict[str, set[str]]) -> set[str]:
+    """Every row reached from `start` by following `step`, `start` left out unless in a loop."""
+    seen: set[str] = set()
+    ahead = [start]
+    while ahead:
+        new = step.get(ahead.pop(), set()) - seen
+        seen |= new
+        ahead += new
+    return seen
+
+
+def check_ready_order(
+    ready: list[str], place: dict[str, tuple[int, str]], links: dict, problems: list[str]
+) -> None:
+    """Check that Ready to build rows follow the Features table, apart from linked dependencies.
+
+    `ready` is the section's readable row IDs from the top, `place` is what `check_features`
+    returned, and `links` what `check_links` returned. A row may sit above one of a higher feature
+    in two cases: it blocks a row of that feature or a higher one, or the other row waits on a row
+    that is not above the first one in `ready`, which a row in another section never is. Links
+    through other rows count. One finding per row, naming the first
+    row it should come before.
+    """
+    blocks: dict[str, set[str]] = {}
+    waits: dict[str, set[str]] = {}
+    for rid, found in links.items():
+        for blocker, blocked in [(rid, t) for t in found["Blocks"]] + [
+            (s, rid) for s in found["Blocked by"]
+        ]:
+            blocks.setdefault(blocker, set()).add(blocked)
+            waits.setdefault(blocked, set()).add(blocker)
+    ready = [rid for rid in ready if rid in place]
+    for i, rid in enumerate(ready):
+        mine, name = place[rid]
+        for j, above in enumerate(ready[:i]):
+            theirs, other = place[above]
+            pulled_up = any(place[r][0] <= mine for r in reach(above, blocks) if r in place)
+            held_back = not reach(rid, waits) <= set(ready[:j])
+            if theirs > mine and not pulled_up and not held_back:
+                problems.append(
+                    f"{rid} in Ready to build serves feature {name!r}, but sits below {above}, "
+                    f"which serves {other!r}, a feature lower in the Features table: move {rid} "
+                    f"above {above}, or show the dependency with a Blocks and Blocked by link"
+                )
+                break
 
 
 def check_top_rows(top: dict, problems: list[str]) -> None:
@@ -701,6 +835,72 @@ def check_needs(
             )
 
 
+def plain(text: str) -> str:
+    """Text as it renders: runs of whitespace as one space, `\\|` as `|`, and no final `.`."""
+    return " ".join(text.replace("\\|", "|").split()).removesuffix(".")
+
+
+def copies_start(line: str, ask: str) -> bool:
+    """Whether `line` is the whole of `ask` or its start, word for word, ending at a word's end.
+
+    No sentence is parsed: an abbreviation, a decimal or a question mark can't cut it wrong.
+    """
+    return re.match(re.escape(plain(line)) + r"(?!\w)", plain(ask)) is not None
+
+
+def check_asks(rows: list, section_of: dict, index: dict, prefix: str, notes: list[str]) -> None:
+    """Note each maintainer row with no ask, and each other row that waits on the maintainer.
+
+    `index` maps each ID the Needs the maintainer index lists to its text, which must copy the
+    row's ask or its start, such as its first sentence. An On hold row's ask is fixed by its
+    section, so it has none to check. A row whose cells could not be read is already reported
+    and is skipped.
+    """
+    holders = {rid for rid, cells in rows if cells and cells.get("Who") == NEEDS_WHO}
+    for rid, cells in rows:
+        if cells is None:
+            continue
+        step = cells.get("Next step", "")
+        if cells.get("Who") != NEEDS_WHO:
+            named = set(re.findall(rf"(?<![\w-]){prefix}-{ID_NUMBER}(?!\w)", step))
+            waits = WAITS_ON_MAINTAINER.search(CODE_SPAN.sub("`", step))
+            if waits and not named & holders:
+                notes.append(
+                    f"check: {rid} has Who {cells.get('Who')!r} but its Next step waits on the "
+                    "maintainer; name the ID of the maintainer row that holds the ask, or set "
+                    f"Who to {NEEDS_WHO!r}"
+                )
+            continue
+        if section_of.get(rid) == ON_HOLD:
+            continue
+        m = ASK.fullmatch(step)
+        if m is None:
+            notes.append(
+                f"check: {rid} has Who {NEEDS_WHO!r} but its Next step names no ask; start it "
+                "'Ask: <the one thing the maintainer must decide or do>', or set Who to 'agent'"
+            )
+        elif rid in index and not copies_start(index[rid], m.group(1)):
+            notes.append(
+                f"check: {rid}'s line in '{NEEDS}' differs from its row's ask; copy the ask or "
+                f"its first sentence, word for word: {plain(m.group(1))!r}"
+            )
+
+
+def other_prefix(texts: list[str], prefix: str) -> str | None:
+    """The one prefix all IDs share, if it isn't `prefix`. With several, each needs its finding."""
+    row_id = re.compile(r"(?:Next ID: |[ \t]*\|[ \t]*(?:<a id=\"[^\"]*\"></a>)?)([A-Z]+)-[0-9]")
+    found = set()
+    for text in texts:
+        heading = None
+        for line in strip_comments(text).split("\n"):
+            if (h := read_heading(line)) and h[0] == 2:  # as main reads sections
+                heading = h[1]
+            # A feature's name can look like an ID, as "UTF-8" does.
+            if heading != FEATURES and (m := row_id.match(line)):
+                found.add(m.group(1))
+    return found.pop() if len(found) == 1 and prefix not in found else None
+
+
 def is_date(text: str) -> bool:
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         return False
@@ -713,8 +913,8 @@ def is_date(text: str) -> bool:
 
 def check_links(
     rows: dict, open_ids: set, prefix: str, problems: list[str], sections: dict | None = None
-) -> None:
-    """Check every `Blocks <ID>, <ID>` and `Blocked by <ID>, <ID>` both ways.
+) -> dict[str, dict[str, list[str]]]:
+    """Check every `Blocks <ID>, <ID>` and `Blocked by <ID>, <ID>` both ways, and return them.
 
     A clause ends its cell, its sentence or its brackets (a period or `)` follows it). A link-like
     word followed by an ID in any other spelling, such as lowercase, a colon, "and", `Blocked-by`,
@@ -767,6 +967,7 @@ def check_links(
                 problems.append(
                     f"{rid} says it is blocked by {source}, which has no matching 'Blocks {rid}'"
                 )
+    return links
 
 
 def host_problem(host: str) -> str | None:
@@ -936,6 +1137,119 @@ def load_private_file(path: str, label: str, opts: dict, root: Path) -> str | No
     if len(opts["file_id"]) + len(opts["file_host"]) == before:
         return f"{label} has no rules, so it would check nothing; add id: or host: lines"
     return None
+
+
+def rules_text(lines: list[str], shown: list[str], prefix: str) -> str:
+    """The block as it is hashed: no blank lines, no source or Local edit line, the prefix generic.
+
+    `lines` are the block as written and `shown` the same lines without comments. Trailing spaces
+    are dropped, and every ID's prefix reads `<PREFIX>-`, as in the template. A Next ID line is
+    dropped too, for a block that sits above it. Which lines are dropped is read from `shown`,
+    what renders, so a comment can never hide a rule behind a line that looks skipped.
+    """
+    skip = (SOURCE_LIKE, LOCAL_LIKE, NEXT_ID_LIKE)
+    kept = [
+        line.rstrip()
+        for line, seen in zip(lines, shown, strict=True)
+        if line.strip() and not any(p.match(seen) for p in skip)
+    ]
+    return re.sub(rf"\b{re.escape(prefix)}-", "<PREFIX>-", "\n".join(kept))
+
+
+def rules_digests(lines: list[str], prefix: str) -> set[str]:
+    """The sha256 of the block once for each subset of its optional bullets left out."""
+    shown = strip_comments("\n".join(lines)).split("\n")
+    optional = [i for i, line in enumerate(lines) if OPTIONAL_RULE.match(line)]
+    found = set()
+    for n in range(len(optional) + 1):
+        for gone in itertools.combinations(optional, n):
+            keep = [i for i in range(len(lines)) if i not in gone]
+            text = rules_text([lines[i] for i in keep], [shown[i] for i in keep], prefix)
+            found.add(hashlib.sha256(text.encode("utf-8")).hexdigest())
+    return found
+
+
+def checker_text(text: str) -> str:
+    """This script's text as it is hashed: LF line ends, and the CHECKER_SHA256 value zeroed."""
+    return CHECKER_FIELD.sub(r"\g<1>" + "0" * 64 + r"\g<2>", text.replace("\r\n", "\n"))
+
+
+def check_rules(
+    raw: str, stripped: str, prefix: str, own: str, problems: list[str], notes: list[str]
+) -> None:
+    """The rules block names its kit commit and matches the kit, or declares its edit.
+
+    `raw` is the backlog as written and `stripped` the same text without comments, line for line.
+    The block runs from its `## How this file works` heading to the next heading of any level.
+    `own` is this script's text.
+    """
+    lines, shown = raw.split("\n"), stripped.split("\n")
+    starts = [i for i, line in enumerate(shown) if read_heading(line) == (2, RULES)]
+    if not starts:
+        problems.append(
+            f"section '{RULES}' is missing or renamed; copy the kit's rules block with its "
+            "source line"
+        )
+        return
+    start = starts[0]
+    end = next(
+        (i for i in range(start + 1, len(shown)) if read_heading(shown[i]) is not None),
+        len(shown),
+    )
+    sources, edits, seen = [], {}, False
+    for n in range(start, end):
+        text = shown[n].strip()
+        if SOURCE_LIKE.match(text):
+            seen = True
+            if SOURCE_LINE.fullmatch(text):
+                sources.append(n)
+            else:
+                problems.append(
+                    f"line {n + 1} is a malformed source line: write 'Rules block from "
+                    "<owner>/<repo> backlogs at <commit>.', with the kit commit in 7 to 40 "
+                    "lowercase hex characters"
+                )
+        elif LOCAL_LIKE.match(text):
+            m = LOCAL_EDIT.fullmatch(text)
+            if m is None:
+                problems.append(
+                    f"line {n + 1} is a malformed Local edit line: write 'Local edit: rules "
+                    "sha256 <64 hex>.' or 'Local edit: checker sha256 <64 hex>.'"
+                )
+            elif m.group(1) in edits:
+                problems.append(f"line {n + 1} declares a second Local edit of the {m.group(1)}")
+            else:
+                edits[m.group(1)] = m.group(2)
+    if not seen:
+        problems.append(
+            f"section '{RULES}' has no source line; add 'Rules block from <owner>/<repo> "
+            "backlogs at <commit>.', naming the kit commit the block and this script were "
+            "copied from"
+        )
+    if len(sources) > 1:
+        problems.append(f"section '{RULES}' has {len(sources)} source lines, expected 1")
+    text = rules_text(lines[start:end], shown[start:end], prefix)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if digest in RULES_SHA256 or digest == edits.get("rules"):
+        pass
+    elif digest in RULES_SHA256_PREVIOUS:
+        notes.append(
+            f"check: the rules block is the kit's previous one (sha256 {digest}); copy the kit's "
+            "current block and script at the next sync"
+        )
+    else:
+        problems.append(
+            f"the rules block differs from the kit's (sha256 {digest}); copy the kit's block, "
+            f"or declare the edit in it with 'Local edit: rules sha256 {digest}.'"
+        )
+    digest = hashlib.sha256(checker_text(own).encode("utf-8")).hexdigest()
+    if digest not in (CHECKER_SHA256, edits.get("checker")):
+        problems.append(
+            f"check_backlog.py differs from the kit's copy (sha256 {digest}, the kit's is "
+            f"{CHECKER_SHA256}); copy the kit's script, or declare the edit in the rules block "
+            f"with 'Local edit: checker sha256 {digest}.' (in the kit itself, set "
+            "CHECKER_SHA256 to the new hash instead)"
+        )
 
 
 HELP = f"""{KIT_VERSION}
@@ -1113,6 +1427,10 @@ def main(argv: list[str]) -> int:
             print(f"{where} {EMPTY_MATCH} (it does at {spot})")
             return 2
 
+    if other := other_prefix([raw["backlog"], raw["archive"]], prefix):
+        print(f"prefix mismatch: expected {prefix}, found {other}\n1 finding(s)")
+        return 1
+
     problems: list[str] = []
     notes: list[str] = []
     for k, p in files.items():
@@ -1216,10 +1534,14 @@ def main(argv: list[str]) -> int:
         if required in names and required not in by_section:
             problems.append(f"section '{required}' has 0 tables, expected 1")
     check_top_rows(top, problems)
+    own = Path(__file__).read_bytes().decode("utf-8")
+    check_rules(raw["backlog"], backlog, prefix, own, problems, notes)
     board = [rid for rid, _ in rows]  # every open row, in the order it appears in the backlog
     open_ids = set(board)
     open_cells = dict(rows)  # every open row's cells by column name, None when unreadable
-    check_links({r: c for r, c in rows if c is not None}, open_ids, prefix, problems, section_of)
+    links = check_links(
+        {r: c for r, c in rows if c is not None}, open_ids, prefix, problems, section_of
+    )
 
     # The archive: one table with the template's header (Release is optional), every row dated.
     archive_tables = parse_tables(archive, files["archive"].name, problems)
@@ -1239,11 +1561,14 @@ def main(argv: list[str]) -> int:
 
     ids = [rid for rid, _ in rows]
     if len(feature_tables) == 1:
-        check_features(feature_tables[0], prefix, board, set(ids), problems)
+        place = check_features(feature_tables[0], prefix, board, set(ids), problems)
+        ready = [r for r in board if section_of[r] == "Ready to build" and r in links]
+        check_ready_order(ready, place, links, problems)
     # Without the index section, an index line anywhere is a renamed or broken index heading,
     # which would turn the check off unseen. A heading typed `#Needs ...` is not one, so its lines
     # fall under Links or Overview: no section is exempt. `- none` alone does not count, since a
     # `## Known issues` section over `- none` is ordinary content. One finding per section.
+    index: dict[str, str] = {}
     if NEEDS not in names:
         heading, seen = (0, "no heading"), set()
         for n, text in enumerate(backlog_lines, start=1):
@@ -1264,6 +1589,10 @@ def main(argv: list[str]) -> int:
             if n > start and (end is None or n < end)
         ]
         check_needs(body, open_cells, set(ids), prefix, problems)
+        for _, text in body:  # a well-formed line; for an ID listed twice, its first line
+            if (m := index_entry(text, prefix)) and re.search(r"\w", m.group(2)):
+                index.setdefault(m.group(1), m.group(2))
+    check_asks([r for r in rows if r[0] in open_ids], section_of, index, prefix, notes)
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         problems.append(f"an ID is used twice: {dupes}")

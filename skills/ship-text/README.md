@@ -1,0 +1,108 @@
+# ship-text
+
+Kind: playbook
+
+Status: version 0.1.0, a draft. It has not been shown to find more than simply asking an AI tool for a review ([Known limits](#known-limits)). The example below is one real run.
+
+ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has three parts:
+
+- **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
+- **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft.
+- **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
+
+Your AI tool weighs each point, revises the draft and shows you the result. Text that is true and clear stays as it is, so a review that changes nothing is a good result. It never posts. The goal is clear text, not text that passes as human.
+
+This folder is a kit: a skill your AI tool can follow, the scripts it runs, and [the playbook](references/playbook.md), which is the list of writing rules it revises by.
+
+## Before and after
+
+Two lines from [the make-public kit](../make-public/README.md) here, which tell a maintainer what each scan reads before a repo goes public. This is the text as it first stood in [a pull request](https://github.com/kphutt/skills/pull/131):
+
+```text
+- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
+- `scripts/public_readiness.py` reads those lines too, plus commit messages and author and
+  committer addresses. With `--github`, it also reads the titles, bodies, comments and review
+  summaries of pull requests and issues.
+```
+
+After two rounds of ship-text on 2026-12-22, on the passage they come from:
+
+```text
+- `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
+- `scripts/public_readiness.py` searches the lines each commit adds, and the commit messages,
+  for private paths. With `--words` it also searches for terms from your private list, and with
+  `--id-pattern` for tracker IDs. It flags author and committer addresses that are not GitHub
+  noreply addresses. With `--github` it searches the titles, bodies, comments and review
+  summaries of pull requests and issues, but not inline review comments. It does not look for
+  secrets.
+```
+
+We picked this text because a separate automated review of that pull request had already found two false claims in it. The two readers were not told, so we can say what they caught and what they missed:
+
+- Caught: the script [doesn't read inline review comments](https://github.com/kphutt/skills/pull/131#discussion_r5026410316), which also go public. A maintainer who trusted the first version would not have known to read them.
+- Missed: neither scan [reads the lines a merge commit adds](https://github.com/kphutt/skills/pull/131#discussion_r5026410294), and `gitleaks` skips some files too. So "the lines each commit adds" is still wrong after both rounds.
+
+The make-public kit's own page has since been corrected on both points.
+
+The readers raised ten points in all, and all ten were applied. The lint found nothing in either round. In the final text it flags the second bullet as too long, and we kept that. We stopped after two rounds, so no reader has seen the last changes.
+
+## What you need
+
+- Python 3.10 or later. The scripts use its standard library only.
+- [Vale](https://vale.sh/docs/install) 3.26.0 or later on your PATH. Without it the skill stops and says so. There is no switch to skip the lint.
+- An AI coding tool that reads `SKILL.md` files and can start a helper agent with a fresh context: one that sees only its own prompt and none of your conversation.
+
+## Use it
+
+Copy this folder into your tool's skills folder, as the [repo's quick start](../../README.md#quick-start) shows. Then ask: "ship-text this draft, the reader is a new contributor."
+
+The lint also works alone. Run it from your project's root, with the path to the folder you copied. For Claude Code that is `.claude/skills/ship-text`, and for Codex CLI `.agents/skills/ship-text`:
+
+```sh
+python .claude/skills/ship-text/scripts/lint.py draft.md              # a file
+python .claude/skills/ship-text/scripts/lint.py --commit-msg FILE     # a commit message
+python .claude/skills/ship-text/scripts/lint.py --stdin < draft.md
+```
+
+`--commit-msg` is made for a commit-msg hook, a script that git runs on each new commit message.
+
+The lint exits 0 when clean, 1 when it found something and 2 when it could not check.
+
+## How it works
+
+The two scripts named here are in this folder, and your tool runs them for you.
+
+1. `scripts/review.py prepare` lints the draft, looks for private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
+2. Your tool gives that prompt to a new helper agent and saves the reply.
+3. `scripts/review.py finish` checks that the reply is there and in the right shape. If it isn't, the script exits 2, so a failed reader never counts as a clean round.
+4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
+5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
+
+The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one. A text less than half the size of the other counts as a different draft.
+
+## Turn a rule off
+
+Some lint rules are style choices, not mistakes in your text: no bold, no semicolons, and the caps on list items. On the description of one [pull request here](https://github.com/kphutt/skills/pull/130), 9 of the lint's 15 findings were bold or semicolons. Three more were false alarms, and those are now fixed.
+
+To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's name from the finding, such as `ShipText.Bold = NO`. To change one, see [vale/README.md](vale/README.md).
+
+## Known limits
+
+- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
+- We can't say how many problems it catches, or how often it raises a false one.
+- A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
+- The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
+- One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
+- The rules are English only, and they are one maintainer's taste.
+- The check for private details reads only the draft. The helper also gets the context file, the reader phrase and the full path of the code folder, and nothing checks those.
+- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The draft, the context you give and any code the reader opens go to your AI tool's model provider.
+- The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
+
+## Prior art
+
+The round limit of three comes from [compound-review](https://github.com/houshuang/compound-review), a review loop for code. Vale's community styles showed that a style guide can be split into rules that a program can check. Two of the lint rules are adapted from one of them, [Vale's Google style](https://github.com/vale-cli/Google).
+
+## License
+
+MIT, in the repo's [LICENSE](../../LICENSE). The two adapted lint rules carry their own MIT notice, in [vale/LICENSE-Google](vale/LICENSE-Google).

@@ -1,0 +1,16 @@
+# PROSE-11, its one countable phrase. "Right" can read as "correct".
+extends: existence
+message: "PROSE-11: '%s' can read as 'correct'. Say 'good' for an opinion, or give the reason."
+level: error
+ignorecase: true
+tokens:
+  - the right call
+tests:
+  - name: fires
+    format: md
+    input: "Dropping it was the right call."
+    want: "1:17:ShipText.RightCall:PROSE-11: 'the right call' can read as 'correct'. Say 'good' for an opinion, or give the reason."
+  - name: right as a direction stays quiet
+    format: md
+    input: "The right column holds the reason."
+    absent: "ShipText.RightCall"

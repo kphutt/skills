@@ -1,5 +1,6 @@
 """Tests for check_backlog.py. Run: python -m pytest scripts/test_check_backlog.py"""
 
+import hashlib
 import importlib.util
 import io
 import os
@@ -42,8 +43,42 @@ def backlog(next_id="XY-3", ready="", blocked="", extra="", features="", on_hold
     return text if on_hold is None else text + "\n## On hold\n\n" + on_hold
 
 
-def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
-    (tmp_path / "p-backlog.md").write_text(text, encoding="utf-8")
+SOURCE = "Rules block from o/r backlogs at 1234567.\n"
+RULE = "- A test rule for XY-12.\n"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def checker_digest(path=SCRIPT):
+    """The script's sha256 as its self-check reads it, worked out here without the script."""
+    text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    zeros = r"\g<1>" + "0" * 64 + r"\g<2>"
+    return sha(re.sub(r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', zeros, text))
+
+
+# The test rule as the script hashes it: heading and bullet, no blank line, prefix generic.
+RULE_DIGEST = sha("## How this file works\n- A test rule for <PREFIX>-12.")
+
+
+def rules_block(body=RULE, source=SOURCE, rules=RULE_DIGEST, checker="script"):
+    """A rules block that is not the kit's, so it declares its edits, as a repo with edits would.
+
+    The checker's hash is worked out at test time, so a mutant of the script still passes here
+    and only a test of the self-check itself can catch it.
+    """
+    edits = f"Local edit: rules sha256 {rules}.\n" if rules else ""
+    if checker == "script":
+        checker = checker_digest()
+    edits += f"Local edit: checker sha256 {checker}.\n" if checker else ""
+    return f"## How this file works\n\n{source}{edits}\n{body}"
+
+
+def write_files(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n", rules=None):
+    if rules is None:
+        rules = "\n" + rules_block()
+    (tmp_path / "p-backlog.md").write_text(text + rules, encoding="utf-8")
     (tmp_path / "p-archive.md").write_text(archive, encoding="utf-8")
     (tmp_path / "p-notes.md").write_text(notes, encoding="utf-8")
 
@@ -117,8 +152,8 @@ def run_process(*args, env=None, cwd=None):
     return r.returncode, r.stdout
 
 
-def run(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n"):
-    write_files(tmp_path, text, archive, notes)
+def run(tmp_path, text, archive=ARCHIVE, notes=MARKER + "# p notes\n", rules=None):
+    write_files(tmp_path, text, archive, notes, rules)
     return run_script("p", "XY", tmp_path)
 
 
@@ -214,6 +249,64 @@ def test_bad_prefix_is_rejected_for_the_prefix(tmp_path):
         code, out = run_script("p", bad, tmp_path)
         assert code == 2 and "prefix must be two or three capital letters" in out
         assert "missing:" not in out
+
+
+def test_a_wrong_prefix_is_one_finding(tmp_path):
+    rows = "".join(f"| XY-{n} | a | agent | d | n | `run.py` works |\n" for n in range(2, 22))
+    write_files(tmp_path, backlog(next_id="XY-22", ready=rows))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+    assert run_script("p", "ZZ", tmp_path) == want
+    # The archive alone, and the Next ID line alone, are enough to tell.
+    write_files(tmp_path, backlog(next_id="").replace("Next ID: \n", ""))
+    assert run_script("p", "ZZ", tmp_path) == want
+    write_files(tmp_path, backlog(next_id="XY-1"), archive=MARKER + ARCHIVE_HEAD)
+    assert run_script("p", "ZZ", tmp_path) == want
+
+
+@pytest.mark.parametrize("name", ["UTF-8 output", "UTF-8"])
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Features",
+        "## Features ##",
+        "## Features ",
+        "   ## Features",
+        "##\tFeatures",
+        "## Features\n\n### All",
+        "## Features\n\n# Note",
+    ],
+)
+def test_a_feature_named_like_an_id_does_not_hide_a_wrong_prefix(tmp_path, name, heading):
+    section = features(f"| {name} | o | d | XY-2 |\n").replace("## Features", heading)
+    write_files(tmp_path, backlog(ready=ROW_TWO, features=section))
+    assert run_script("p", "XY", tmp_path)[0] == 0
+    want = (1, "prefix mismatch: expected ZZ, found XY\n1 finding(s)\n")
+    assert run_script("p", "ZZ", tmp_path) == want
+
+
+def test_a_comment_left_open_does_not_blame_the_prefix(tmp_path):
+    text = backlog(next_id="ZZ-3", ready="<!-- note\n" + ROW_TWO)
+    write_files(tmp_path, text, archive=MARKER + ARCHIVE_HEAD)
+    code, out = run_script("p", "XY", tmp_path)
+    assert code == 1 and "prefix mismatch" not in out
+
+
+def test_a_file_with_two_prefixes_gets_its_own_findings(tmp_path):
+    other = "  | ZZ-2 | b | agent | d | n | ok |\n"
+    sample = "\n<!-- sample\n| ZZ-9 | b | agent | d | n | ok |\n-->\n"
+    for text, archive in (
+        (backlog(ready=ROW_TWO + other), ARCHIVE),
+        (backlog(next_id="ZZ-3", ready=ROW_TWO), ARCHIVE),
+        (backlog(ready=ROW_TWO), ARCHIVE.replace("XY", "ZZ").replace("xy", "zz")),
+    ):
+        write_files(tmp_path, text, archive=archive)
+        for prefix in ("XY", "ZZ", "QQ"):
+            code, out = run_script("p", prefix, tmp_path)
+            assert code == 1 and "prefix mismatch" not in out
+    # A sample row in a comment is not one of the file's IDs.
+    write_files(tmp_path, backlog(ready=ROW_TWO) + sample)
+    assert "expected ZZ, found XY\n1 finding(s)" in run_script("p", "ZZ", tmp_path)[1]
 
 
 def test_comment_touching_a_table_row(tmp_path):
@@ -441,9 +534,9 @@ def test_unclosed_comment_is_a_finding(tmp_path):
 def test_empty_file_is_a_finding(tmp_path, kind):
     files = {"text": backlog(ready=ROW_TWO), "archive": ARCHIVE, "notes": MARKER + "# p notes\n"}
     files["text" if kind == "backlog" else kind] = " \n"
-    code, out = run(tmp_path, **files)
+    code, out = run(tmp_path, **files, rules="" if kind == "backlog" else None)
     # An empty file also lacks everything the other checks look for, so more findings follow.
-    extra = {"backlog": 6, "archive": 3, "notes": 1}[kind]
+    extra = {"backlog": 7, "archive": 3, "notes": 1}[kind]
     assert code == 1 and findings(out)[0] == f"p-{kind}.md is empty"
     assert len(findings(out)) == 1 + extra, out
 
@@ -1344,7 +1437,8 @@ def test_project_name_outside_the_allowed_form_exits_two(tmp_path, project):
 
 @pytest.mark.parametrize("project", ["gdmutant", "example-kit", "my_project.v2", "P2"])
 def test_project_name_in_the_allowed_form_is_read(tmp_path, project):
-    (tmp_path / f"{project}-backlog.md").write_text(backlog(ready=ROW_TWO), encoding="utf-8")
+    text = backlog(ready=ROW_TWO) + "\n" + rules_block()
+    (tmp_path / f"{project}-backlog.md").write_text(text, encoding="utf-8")
     (tmp_path / f"{project}-archive.md").write_text(ARCHIVE, encoding="utf-8")
     (tmp_path / f"{project}-notes.md").write_text(MARKER + "# notes\n", encoding="utf-8")
     assert run_script(project, "XY", tmp_path)[0] == 0
@@ -1564,18 +1658,21 @@ def test_an_effort_cell_in_a_row_of_the_new_layout_is_a_finding(tmp_path):
 
 # --- Where the rules block sits -------------------------------------------------------------
 
-RULES = "## How this file works\n\n- IDs come from the Next ID line.\n- Order is position.\n\n"
+TWO_RULES = "- IDs come from the Next ID line.\n- Order is position.\n"
+RULES = (
+    rules_block(TWO_RULES, rules=sha("## How this file works\n" + TWO_RULES.rstrip("\n"))) + "\n"
+)
 
 
 def test_rules_block_at_the_bottom_is_clean(tmp_path):
     text = backlog(ready=ROW_TWO).rstrip("\n") + "\n\n" + RULES
-    assert run(tmp_path, text)[0] == 0
+    assert run(tmp_path, text, rules="")[0] == 0
 
 
 def test_rules_block_at_the_top_is_clean(tmp_path):
     text = backlog(ready=ROW_TWO).replace(MARKER, MARKER + "\n" + RULES, 1)
     assert text.index("How this file works") < text.index("## In progress")
-    assert run(tmp_path, text)[0] == 0
+    assert run(tmp_path, text, rules="")[0] == 0
 
 
 # --- The format marker ----------------------------------------------------------------------
@@ -1960,12 +2057,11 @@ def test_feature_with_every_row_open_is_clean(tmp_path):
 def test_feature_with_an_empty_rows_cell_says_to_archive_it(tmp_path):
     rows = "| Done | An outcome | A check | |\n| Rest | An outcome | A check | XY-2, XY-3 |\n"
     code, out = with_features(tmp_path, features(rows))
-    assert_only(
-        code,
-        out,
-        "feature 'Done' has an empty Rows cell: archive the feature once the maintainer "
-        "confirms its Done when held, or list its open rows",
-    )
+    assert code == 1, out
+    assert findings(out) == [
+        "feature 'Done' has an empty Rows cell: archive the feature in the same "
+        "PR on proof of its Done when, or list its open rows"
+    ], out
 
 
 def test_open_row_that_no_feature_lists_is_a_finding(tmp_path):
@@ -1996,8 +2092,6 @@ def test_every_open_section_needs_its_rows_in_a_feature(tmp_path, section):
 def test_rows_cell_order_is_free(tmp_path):
     reversed_rows = FEATURE_ONE.replace("XY-2, XY-3", "XY-3, XY-2")
     assert with_features(tmp_path, features(reversed_rows))[0] == 0
-    rows = "| Search | An outcome | A check | XY-3 |\n| Export | Another | Another check | XY-2 |\n"
-    assert with_features(tmp_path, features(rows))[0] == 0
 
 
 def test_research_row_that_no_feature_lists_is_a_finding(tmp_path):
@@ -2316,6 +2410,160 @@ def test_on_hold_description_cap_applies(tmp_path):
     assert_only(code, out, "XY-3 in On hold has a Description of more than 2 sentences")
 
 
+def ordered(tmp_path, ready, table, blocked="", extra=""):
+    """Run a backlog whose Ready rows and Features table are given as short lists.
+
+    `ready` holds an ID number, or an ID number and its link text. `table` holds each feature's
+    ID numbers, top feature first.
+    """
+    rows = ""
+    for item in ready:
+        number, link = item if isinstance(item, tuple) else (item, "")
+        rows += f"| XY-{number} | i | agent | d | n {link} | `run.py` works |\n"
+    names = "ABCDEF"
+    lines = "".join(
+        f"| {names[i]} | o | d | {', '.join(f'XY-{n}' for n in ids)} |\n"
+        for i, ids in enumerate(table)
+    )
+    top = max(n for ids in table for n in ids)
+    archived = "".join(
+        f'| <a id="xy-{n}"></a>XY-{n} | 2026-01-01 | done | d | #1 | Unreleased |\n'
+        for n in range(1, top)
+        if not any(n in ids for ids in table)
+    )
+    text = backlog(
+        next_id=f"XY-{top + 1}",
+        ready=rows,
+        blocked=blocked,
+        extra=extra,
+        features=features(lines),
+    )
+    return run(tmp_path, text, archive=MARKER + ARCHIVE_HEAD + archived)
+
+
+def out_of_order(row, name, above, other):
+    return (
+        f"{row} in Ready to build serves feature {name!r}, but sits below {above}, which serves "
+        f"{other!r}, a feature lower in the Features table: move {row} above {above}, or show "
+        "the dependency with a Blocks and Blocked by link"
+    )
+
+
+def test_ready_rows_in_features_order_are_clean(tmp_path):
+    assert ordered(tmp_path, [3, 2, 5, 4], [[3, 2], [5], [4]])[0] == 0
+
+
+def test_ready_row_below_a_row_of_a_lower_feature_is_a_finding(tmp_path):
+    code, out = ordered(tmp_path, [2, 3], [[3], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-2", "B"))
+
+
+def test_a_ready_row_is_compared_with_every_row_above_it(tmp_path):
+    # XY-3 drops below XY-2 though the row just above it, XY-4, serves the same feature as XY-3.
+    code, out = ordered(tmp_path, [4, 2, 3], [[4, 3], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-2", "B"))
+
+
+def test_each_misplaced_ready_row_is_named_once_with_the_first_row_to_pass(tmp_path):
+    code, out = ordered(tmp_path, [2, 3, 4, 5], [[4, 5], [2], [3]])
+    assert code == 1
+    assert out.count("lower in the Features table") == 2
+    assert out_of_order("XY-4", "A", "XY-2", "B") in out
+    assert out_of_order("XY-5", "A", "XY-2", "B") in out
+
+
+def test_a_ready_row_that_waits_on_the_row_above_it_may_sit_below_it(tmp_path):
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2")]
+    assert ordered(tmp_path, ready, [[3], [2]])[0] == 0
+
+
+def test_a_link_through_another_row_explains_the_order_too(tmp_path):
+    # XY-4 waits on XY-3, which waits on XY-2, so XY-2 comes first though its feature is lowest.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2. Blocks XY-4"), (4, "Blocked by XY-3")]
+    assert ordered(tmp_path, ready, [[4], [3], [2]])[0] == 0
+
+
+def test_a_row_pulled_up_by_what_it_blocks_may_pass_a_feature_between(tmp_path):
+    # XY-2 serves the lowest feature but blocks XY-3 in the top one, so it also passes XY-4.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2"), 4]
+    assert ordered(tmp_path, ready, [[3], [4], [2]])[0] == 0
+
+
+def test_a_row_pulled_up_passes_the_other_rows_of_that_feature(tmp_path):
+    # XY-2 blocks XY-3, so it may also pass XY-4, which serves the same feature as XY-3.
+    ready = [(2, "Blocks XY-3"), (3, "Blocked by XY-2"), 4]
+    assert ordered(tmp_path, ready, [[3, 4], [2]])[0] == 0
+
+
+def test_every_branch_of_what_a_row_blocks_is_followed(tmp_path):
+    # XY-2 blocks XY-3 and XY-4, which block XY-5 and XY-6. Either end can be the urgent one.
+    row = {
+        3: (3, "Blocked by XY-2. Blocks XY-5"),
+        4: (4, "Blocked by XY-2. Blocks XY-6"),
+        5: (5, "Blocked by XY-3"),
+        6: (6, "Blocked by XY-4"),
+    }
+    for via, urgent, other, last in ((3, 5, 4, 6), (4, 6, 3, 5)):
+        ready = [(2, "Blocks XY-3, XY-4"), 7, row[via], row[urgent], row[other], row[last]]
+        code, out = ordered(tmp_path, ready, [[urgent], [7], [2, via, other, last]])
+        assert (code, "lower in the Features table" in out) == (0, False), out
+
+
+def test_a_row_below_its_blocker_still_comes_before_a_lower_feature(tmp_path):
+    # XY-2 explains why XY-3 is not first. Nothing explains why XY-4 comes before XY-3.
+    ready = [(2, "Blocks XY-3"), 4, (3, "Blocked by XY-2")]
+    code, out = ordered(tmp_path, ready, [[3], [4], [2]])
+    assert_only(code, out, out_of_order("XY-3", "A", "XY-4", "B"))
+
+
+def test_a_row_that_waits_on_a_row_lower_down_may_sit_below_too(tmp_path):
+    # XY-3 can't pass XY-4 while the row it waits on, XY-2, is itself below XY-4.
+    ready = [4, (2, "Blocks XY-3"), (3, "Blocked by XY-2")]
+    code, out = ordered(tmp_path, ready, [[3], [4], [2]])
+    assert (code, "lower in the Features table" in out) == (0, False)
+
+
+def test_a_row_that_waits_on_a_blocked_row_may_sit_below(tmp_path):
+    blocked = "| XY-2 | i | agent | d | n Blocks XY-3 | ok | 2026-01-01 |\n"
+    assert ordered(tmp_path, [4, (3, "Blocked by XY-2")], [[3], [4], [2]], blocked)[0] == 0
+
+
+def test_a_link_to_another_row_does_not_explain_the_order(tmp_path):
+    # XY-3 blocks XY-5, which says nothing about XY-2 coming first.
+    ready = [2, (3, "Blocks XY-5"), (5, "Blocked by XY-3")]
+    code, out = ordered(tmp_path, ready, [[3, 5], [2]])
+    assert code == 1
+    assert out_of_order("XY-3", "A", "XY-2", "B") in out
+
+
+def test_two_ready_rows_that_block_each_other_end_the_order_check(tmp_path):
+    ready = [(2, "Blocks XY-3. Blocked by XY-3"), (3, "Blocks XY-2. Blocked by XY-2")]
+    assert ordered(tmp_path, ready, [[3], [2]])[0] == 0
+
+
+def test_only_ready_rows_are_held_to_features_order(tmp_path):
+    extra = "| XY-3 | i | agent | d | n | ok |\n| XY-4 | i | agent | d | n | ok |\n"
+    assert ordered(tmp_path, [2], [[4], [3], [2]], extra=extra)[0] == 0
+
+
+def test_a_ready_row_in_no_feature_or_in_two_has_no_place_to_check(tmp_path):
+    rows = ROW_TWO + ROW_THREE + "| XY-4 | c | agent | d | n | ok |\n"
+    table = "| A | o | d | XY-4, XY-3 |\n| B | o | d | XY-3 |\n"
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=rows, features=features(table)))
+    assert code == 1
+    assert "XY-2 is an open row that no feature lists" in out
+    assert "XY-3 is listed 2 times" in out
+    assert "lower in the Features table" not in out
+
+
+def test_a_ready_row_that_cannot_be_read_is_not_judged_on_order(tmp_path):
+    rows = ROW_TWO + "| XY-3 | too | few |\n"
+    table = "| A | o | d | XY-3 |\n| B | o | d | XY-2 |\n"
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=rows, features=features(table)))
+    assert code == 1
+    assert "lower in the Features table" not in out
+
+
 def test_held_feature_is_not_flagged(tmp_path):
     rows = ONLY_TWO + "| Parked | Nothing for now | A check | XY-3 |\n"
     code, out = with_on_hold(tmp_path, ON_HOLD_HEAD + HELD, features(rows))
@@ -2395,7 +2643,7 @@ def test_script_source_names_no_repo():
 
 
 NEED_HEAD = "## Needs the maintainer\n\n"
-MROW = "| XY-2 | a | maintainer | d | n | `run.py` works |\n"
+MROW = "| XY-2 | a | maintainer | d | Ask: a | `run.py` works |\n"
 
 
 def with_needs(tmp_path, section, ready=MROW, next_id="XY-3", **kw):
@@ -2433,10 +2681,14 @@ def test_needs_covers_blocked_on_hold_and_needs_definition_rows(tmp_path):
 
 @pytest.mark.parametrize("drop", ["XY-3", "XY-4", "XY-5"])
 def test_needs_each_section_must_be_listed(tmp_path, drop):
-    blocked = "| XY-3 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    blocked = "| XY-3 | b | maintainer | d | Ask: x | ok | 2026-11-01 |\n"
     held = ON_HOLD_HEAD + held_row(id="XY-4")
-    extra = "| XY-5 | e | maintainer | d | Missing: a call | ok |\n"
-    lines = "".join(f"- {i}: x\n" for i in ("XY-2", "XY-3", "XY-4", "XY-5") if i != drop)
+    extra = "| XY-5 | e | maintainer | d | Missing: x | ok |\n"
+    lines = "".join(
+        f"- {i}: {'a' if i == 'XY-2' else 'x'}\n"
+        for i in ("XY-2", "XY-3", "XY-4", "XY-5")
+        if i != drop
+    )
     code, out = with_needs(
         tmp_path,
         NEED_HEAD + lines + "\n",
@@ -2546,7 +2798,15 @@ NO_SECTION = (
     ],
 )
 def test_renamed_index_with_an_entry_fails(tmp_path, heading):
-    code, out = with_needs(tmp_path, heading + "\n\n- XY-2: pick\n\n")
+    section = heading + "\n\n- XY-2: pick\n\n"
+    if heading == "## How this file works":
+        # The index sits inside the rules block, so the block declares it, and is the only one.
+        edits = rules_block("", source="", rules=sha(heading + "\n- <PREFIX>-2: pick"))
+        section += SOURCE + edits.split("\n", 2)[2] + "\n"
+        text = backlog(next_id="XY-3", ready=MROW, needs=section)
+        code, out = run(tmp_path, text, rules="")
+    else:
+        code, out = with_needs(tmp_path, section)
     assert_only(
         code, out, f"line 6 is a 'Needs the maintainer' {RENAMED} {heading!r}, {NO_SECTION}"
     )
@@ -3093,3 +3353,612 @@ def test_only_the_first_table_of_a_section_gives_its_top_row(tmp_path):
     second = f"\n{HEAD}| XY-3 | b | agent | d | n | ok |\n"
     text = backlog(next_id="XY-4", ready=ROW_TWO + second)
     assert_only(*run(tmp_path, text), "section 'Ready to build' has 2 tables, expected 1")
+
+
+# --- The rules block names its kit commit and matches the kit -------------------------------
+
+DIFFERS = "the rules block differs from the kit's"
+
+
+def rules_case(tmp_path, block, kit=None, monkeypatch=None):
+    """Run a backlog whose rules block is `block`; `kit` stands in for the kit's own hashes."""
+    if kit is not None:
+        monkeypatch.setattr(_script_module(), "RULES_SHA256", frozenset(kit))
+    return run(tmp_path, backlog(ready=ROW_TWO), rules="\n" + block)
+
+
+def test_block_that_matches_the_kit_passes_with_no_declaration(tmp_path, monkeypatch):
+    block = rules_block(rules=None)
+    assert rules_case(tmp_path, block, {RULE_DIGEST}, monkeypatch) == (0, "clean\n")
+
+
+def test_block_that_differs_from_the_kit_fails_and_names_its_hash(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(rules=None))
+    assert_only(code, out, f"{DIFFERS} (sha256 {RULE_DIGEST})")
+    assert f"'Local edit: rules sha256 {RULE_DIGEST}.'" in out
+
+
+def test_declared_rules_edit_passes(tmp_path):
+    assert rules_case(tmp_path, rules_block()) == (0, "clean\n")
+
+
+def test_declaration_of_another_hash_does_not_pass(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(rules="0" * 64))
+    assert_only(code, out, f"{DIFFERS} (sha256 {RULE_DIGEST})")
+
+
+def test_one_kit_hash_of_several_is_enough(tmp_path, monkeypatch):
+    block = rules_block(rules=None)
+    assert rules_case(tmp_path, block, {"0" * 64, RULE_DIGEST}, monkeypatch)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda b: b.replace("XY-12", "XY-13"),
+        lambda b: b.replace("test rule", "test  rule"),
+        lambda b: b + "- One more rule.\n",
+        lambda b: b.replace("- A test", "<!-- c -->\n- A test"),
+        lambda b: b.replace("XY-12", "AXY-12"),
+    ],
+)
+def test_any_change_to_the_text_of_the_block_is_caught(tmp_path, change):
+    code, out = rules_case(tmp_path, change(rules_block()))
+    assert_only(code, out, DIFFERS)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda b: b.replace("\n\n", "\n\n\n"),
+        lambda b: b.replace("rule for XY-12.", "rule for XY-12.   "),
+        lambda b: b.replace("\n- A test", "Next ID: XY-3\n\n- A test"),
+    ],
+)
+def test_blank_lines_trailing_spaces_and_next_id_do_not_count(tmp_path, change):
+    assert rules_case(tmp_path, change(rules_block()))[0] == 0
+
+
+def test_block_ends_at_the_next_heading_of_any_level(tmp_path):
+    block = rules_block() + "\n### Later\n\n- Not part of the block.\n"
+    assert rules_case(tmp_path, block)[0] == 0
+
+
+def test_lines_under_a_later_heading_do_not_name_the_source(tmp_path):
+    block = rules_block(source="") + "\n### Later\n\n" + SOURCE
+    assert_only(*rules_case(tmp_path, block), "section 'How this file works' has no source line")
+
+
+def test_heading_inside_a_comment_does_not_end_the_block(tmp_path):
+    block = rules_block().replace("- A test", "<!--\n## Hidden\n-->\n- A test")
+    assert_only(*rules_case(tmp_path, block), DIFFERS)
+
+
+def test_block_with_no_source_line_fails_with_the_adoption_step(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source=""))
+    assert_only(code, out, "section 'How this file works' has no source line")
+    assert "Rules block from <owner>/<repo> backlogs at <commit>." in out
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Rules block from o/r backlogs at 12345.",
+        "Rules block from o/r backlogs at 1234567",
+        "Rules block from o/r backlogs at 123456G.",
+        "Rules block from o/r backlogs at ABCDEF1.",
+        "Rules block from backlogs at 1234567.",
+        "Rules block from o/r at 1234567.",
+        "rules block from o/r backlogs at 1234567.",
+        "Rules  block from o/r backlogs at 1234567.",
+        "Rules block from o/r backlogs at " + "1" * 41 + ".",
+        "Rules block from o/r backlogs at 1234567. Extra.",
+    ],
+)
+def test_malformed_source_line_fails(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block(source=line + "\n"))
+    assert_only(code, out, "is a malformed source line")
+
+
+@pytest.mark.parametrize("sha", ["1234567", "1" * 40, "0123456789abcdef"])
+def test_source_line_takes_a_short_or_full_commit_and_any_repo(tmp_path, sha):
+    line = f"Rules block from some-owner/my.repo_2 backlogs at {sha}.\n"
+    assert rules_case(tmp_path, rules_block(source=line))[0] == 0
+
+
+def test_source_line_names_its_line_number(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source="Rules block from x backlogs.\n"))
+    line = (
+        (tmp_path / "p-backlog.md")
+        .read_text(encoding="utf-8")
+        .split("\n")
+        .index("Rules block from x backlogs.")
+    )
+    assert_only(code, out, f"line {line + 1} is a malformed source line")
+
+
+def test_two_source_lines_fail(tmp_path):
+    code, out = rules_case(tmp_path, rules_block(source=SOURCE + SOURCE))
+    assert_only(code, out, "section 'How this file works' has 2 source lines, expected 1")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Local edit: rules sha256 abc.",
+        "Local edit: rules sha256 " + "A" * 64 + ".",
+        "Local edit: rule sha256 " + "a" * 64 + ".",
+        "Local edit: rules sha256 " + "a" * 64,
+        "Local edits: rules sha256 " + "a" * 64 + ".",
+        "local edit: checker sha256 " + "a" * 64 + ".",
+    ],
+)
+def test_malformed_local_edit_line_fails(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block().replace(SOURCE, SOURCE + line + "\n"))
+    assert_only(code, out, "is a malformed Local edit line")
+
+
+@pytest.mark.parametrize("kind", ["rules", "checker"])
+def test_second_local_edit_of_the_same_part_fails(tmp_path, kind):
+    block = rules_block()
+    line = next(x for x in block.split("\n") if x.startswith(f"Local edit: {kind} "))
+    code, out = rules_case(tmp_path, block.replace(SOURCE, SOURCE + line + "\n"))
+    assert_only(code, out, f"declares a second Local edit of the {kind}")
+
+
+@pytest.mark.parametrize("heading", ["## How this files works", "### How this file works", ""])
+def test_missing_or_renamed_rules_section_fails(tmp_path, heading):
+    block = rules_block().replace("## How this file works", heading)
+    code, out = rules_case(tmp_path, block)
+    assert_only(code, out, "section 'How this file works' is missing or renamed")
+
+
+def test_only_the_first_rules_section_is_read(tmp_path):
+    block = rules_block() + "\n## How this file works\n\n- Other.\n"
+    code, out = rules_case(tmp_path, block)
+    assert "How this file works" in out and DIFFERS not in out, out
+
+
+def copied_checker(tmp_path, edit=""):
+    """A copy of the script whose kit hash is its own, worked out here; `edit` is then added."""
+    path = tmp_path / "kit" / "check_backlog.py"
+    path.parent.mkdir()
+    path.write_bytes(SCRIPT.read_bytes())
+    own = re.sub(
+        r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$',
+        r"\g<1>" + checker_digest(path) + r"\g<2>",
+        path.read_text(encoding="utf-8"),
+    )
+    path.write_text(own + edit, encoding="utf-8", newline="\n")
+    return path
+
+
+def run_copy(path, tmp_path, checker):
+    write_files(tmp_path, backlog(ready=ROW_TWO), rules="\n" + rules_block(checker=checker))
+    r = subprocess.run(
+        [sys.executable, str(path), "p", "XY", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=_private_free_env(None),
+    )
+    return r.returncode, r.stdout
+
+
+def test_checker_that_matches_its_kit_hash_passes_with_no_declaration(tmp_path):
+    assert run_copy(copied_checker(tmp_path), tmp_path, checker="") == (0, "clean\n")
+
+
+def test_checker_read_with_crlf_line_ends_matches_the_same_hash(tmp_path):
+    path = copied_checker(tmp_path)
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert run_copy(path, tmp_path, checker="") == (0, "clean\n")
+
+
+def test_edited_checker_fails_and_names_its_hash(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    code, out = run_copy(path, tmp_path, checker="")
+    assert_only(
+        code, out, f"check_backlog.py differs from the kit's copy (sha256 {checker_digest(path)}"
+    )
+    assert f"'Local edit: checker sha256 {checker_digest(path)}.'" in out
+
+
+def test_declared_checker_edit_passes(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    assert run_copy(path, tmp_path, checker=checker_digest(path)) == (0, "clean\n")
+
+
+def test_checker_declaration_of_another_hash_does_not_pass(tmp_path):
+    path = copied_checker(tmp_path, edit="# a local edit\n")
+    code, out = run_copy(path, tmp_path, checker="a" * 64)
+    assert_only(code, out, "check_backlog.py differs from the kit's copy")
+
+
+def test_changing_only_the_kit_hash_value_does_not_change_the_hash(tmp_path):
+    path = copied_checker(tmp_path)
+    before = checker_digest(path)
+    text = re.sub(
+        r'(?m)^(CHECKER_SHA256 = ")[0-9a-f]{64}',
+        r"\g<1>" + "e" * 64,
+        path.read_text(encoding="utf-8"),
+    )
+    path.write_text(text, encoding="utf-8", newline="\n")
+    assert checker_digest(path) == before
+    code, out = run_copy(path, tmp_path, checker="")
+    assert_only(code, out, f"(sha256 {before}, the kit's is {'e' * 64})")
+
+
+def test_help_names_the_checker_hash():
+    code, out = run_script("--help")
+    assert code == 0 and f"checker sha256 {_script_module().CHECKER_SHA256}" in out
+
+
+def test_heading_right_below_the_rules_heading_ends_the_block(tmp_path):
+    # The block holds only its heading, so it also differs from the kit and declares nothing.
+    block = "## How this file works\n### Later\n\n" + rules_block().split("\n", 2)[2]
+    code, out = rules_case(tmp_path, block)
+    assert code == 1 and "section 'How this file works' has no source line" in out, out
+
+
+def local_edit_line_number(tmp_path, line):
+    code, out = rules_case(tmp_path, rules_block().replace(SOURCE, SOURCE + line + "\n"))
+    lines = (tmp_path / "p-backlog.md").read_text(encoding="utf-8").split("\n")
+    return code, out, [i for i, x in enumerate(lines, start=1) if x == line][-1]
+
+
+def test_malformed_local_edit_names_its_line_number(tmp_path):
+    code, out, n = local_edit_line_number(tmp_path, "Local edit: rules sha256 abc.")
+    assert_only(code, out, f"line {n} is a malformed Local edit line")
+
+
+def test_second_local_edit_names_its_line_number(tmp_path):
+    line = f"Local edit: rules sha256 {RULE_DIGEST}."
+    code, out, n = local_edit_line_number(tmp_path, line)
+    # The added line comes first, so the second one is the block's own, the last of the two.
+    assert_only(code, out, f"line {n} declares a second Local edit of the rules")
+
+
+def test_comment_on_a_skipped_next_id_line_stays_out_of_the_hash(tmp_path):
+    # The Next ID line is skipped whole, so a comment on it is neither hashed nor rendered.
+    block = rules_block().replace("\n- A test", "Next ID: XY-3 <!-- extra -->\n\n- A test")
+    assert rules_case(tmp_path, block)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<!-- next id --> - A rule nobody declared.",
+        "<!-- rules block from --> - A rule nobody declared.",
+        "<!-- local edit --> - A rule nobody declared.",
+    ],
+)
+def test_rendered_rule_behind_a_skipped_line_comment_is_hashed(tmp_path, hidden):
+    # A line is left out of the hash only by what renders, never by its raw text.
+    code, out = rules_case(tmp_path, rules_block() + hidden + "\n")
+    assert code == 1 and DIFFERS in out, out
+
+
+def test_kit_previous_hashes_are_two_real_digests_apart_from_the_current_ones():
+    mod = _script_module()
+    previous = mod.RULES_SHA256_PREVIOUS
+    assert len(previous) == len(mod.RULES_SHA256) == 2
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in previous)
+    assert not previous & mod.RULES_SHA256
+
+
+def test_block_that_matches_the_kits_previous_block_is_only_a_note(tmp_path, monkeypatch):
+    # Between a change to the template's block and a repo's next sync, the old block still
+    # passes, with a note that says to copy the new one.
+    monkeypatch.setattr(_script_module(), "RULES_SHA256_PREVIOUS", frozenset({RULE_DIGEST}))
+    code, out = rules_case(tmp_path, rules_block(rules=None))
+    assert code == 0, out
+    assert check_notes(out) == [
+        f"check: the rules block is the kit's previous one (sha256 {RULE_DIGEST}); copy the "
+        "kit's current block and script at the next sync"
+    ]
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_current_or_declared_block_gets_no_previous_note(tmp_path, monkeypatch, declared):
+    monkeypatch.setattr(_script_module(), "RULES_SHA256_PREVIOUS", frozenset({RULE_DIGEST}))
+    kit = None if declared else {RULE_DIGEST}
+    block = rules_block() if declared else rules_block(rules=None)
+    assert rules_case(tmp_path, block, kit, monkeypatch) == (0, "clean\n")
+
+
+# --- One home for each human gate -----------------------------------------------------------
+# A row with Who maintainer names its ask in its own Next step. Any other row that waits on it
+# points to it by ID. The checks are notes for now, so they never change the exit code.
+
+NO_ASK = (
+    "check: XY-2 has Who 'maintainer' but its Next step names no ask; start it 'Ask: <the one "
+    "thing the maintainer must decide or do>', or set Who to 'agent'"
+)
+
+
+def restated(rid):
+    return (
+        f"check: {rid} has Who 'agent' but its Next step waits on the maintainer; name the ID "
+        "of the maintainer row that holds the ask, or set Who to 'maintainer'"
+    )
+
+
+def ask_row(step, rid="XY-2", who="maintainer"):
+    return f"| {rid} | a | {who} | d | {step} | `run.py` works |\n"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Ask: say yes or no to the licence",
+        "Missing: which licence to use",
+        "Ask:  pick one. Recommended: MIT, because the kit uses it",
+    ],
+)
+def test_maintainer_row_with_an_ask_is_clean(tmp_path, step):
+    assert run(tmp_path, backlog(ready=ask_row(step))) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Open the PR that adds the cache",  # agent work under Who maintainer
+        "Waiting on: the maintainer's yes or no to the guide",  # a wait, not an ask
+        "Ask:",
+        "ask: pick one",
+        "Ask:pick one",
+        "Asks: pick one",
+        "Missing:",
+        "Then Ask: pick one",
+        "n",
+    ],
+)
+def test_maintainer_row_without_an_ask_is_a_note(tmp_path, step):
+    code, out = run(tmp_path, backlog(ready=ask_row(step)))
+    assert code == 0 and out.endswith("clean\n"), out
+    assert check_notes(out) == [NO_ASK]
+
+
+def test_maintainer_row_in_blocked_needs_an_ask_too(tmp_path):
+    blocked = "| XY-2 | b | maintainer | d | Waiting on: a login | ok | 2026-11-01 |\n"
+    code, out = run(tmp_path, backlog(blocked=blocked))
+    assert code == 0 and check_notes(out) == [NO_ASK], out
+
+
+def test_on_hold_maintainer_row_needs_no_ask(tmp_path):
+    # Its ask is fixed by the section: say go, or keep holding.
+    assert with_on_hold(tmp_path, ON_HOLD_HEAD + HELD) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "Get the maintainer's yes for a run of about 2 hours, then run it",
+        "Merge it once the maintainer's machine setup sets the variable",
+        "Ask the Maintainer to confirm the name, then rename it",
+        "Publishing it still needs the maintainer's own yes",
+        "Publishing it needs a maintainer's explicit OK",
+        "Post it only on the maintainer's go, since it is public",
+        "Run it for the maintainer's review",
+        "Post it after the maintainer's answer",
+        "Add no cost without the maintainer's yes",
+        "Publishing it stays the maintainer's decision",
+        "The cost is the maintainer's choice",
+        "Missing: the maintainer's pick",
+        "Needs definition: the maintainer's answer",
+        "Waiting on: the maintainer's sign-off",
+        "Left: the maintainer's acceptance",
+        "A paid run waits for a budget line and the maintainer's go",
+        "Get an OK from the maintainer, then run it",
+        "It needs an explicit yes from the maintainer",
+        "Waiting on: a yes from the maintainer",
+        "Missing: a decision from the maintainer",
+        "Needs definition: an answer from the maintainer",
+        "What is left: approval from the maintainer",
+        "What is left: the maintainer to pick a name",
+        "It waits for the maintainer to approve the wording",
+        "Fix `run.py`;`x`ask the maintainer",
+        "Waiting on: the maintainer to read the setting",
+        "Merge it once the maintainer has said yes",
+        "Hold the draft until the maintainer reads it",
+        "Show it before the maintainer's go",
+        "Add no cost unless the maintainer agrees",
+        "Run both, and the maintainer picks the next step",
+        "The maintainer supplies the file",
+        "Say when the rule applies, then ask the maintainer",
+        "Waiting on: the maintainer",
+        "Build it. Waiting on: the maintainer",
+        "Waiting on the maintainer",
+        "Waiting for the maintainer",
+        "Blocked on the maintainer",
+        "Merge it when the maintainer approves",
+    ],
+)
+def test_agent_row_that_waits_on_the_maintainer_is_a_note(tmp_path, step):
+    code, out = run(tmp_path, backlog(ready=ask_row(step, who="agent")))
+    assert code == 0 and check_notes(out) == [restated("XY-2")], out
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        # The three rows this repo's own backlogs had flagged by mistake.
+        "The row carries a pointer, which the maintainer's own setup turns into the path",
+        "Say Blocked, with the branch named, for a branch waiting on the maintainer",
+        "Missing: the count of `maintainer` rows from which the section is required",
+        "Rename it once the MAINTAINERS file names a second reviewer",
+        "Set Who to maintainer and list the row in Needs the maintainer",
+        "Quote `get the maintainer's yes` in the rule",
+        "Run it under the maintainer's yes of 2026-11-01",
+        "Run it on the maintainer's yes of 2026-11-01",
+        "It does not need the maintainer's yes",
+        "It no longer needs the maintainer's yes",
+        "It needs no yes from the maintainer",
+        "Settle the look from the maintainer's review of the sketch",
+        "The maintainer approved it, so build it",
+        "Alert the maintainer when it fails",
+        "Compare the agent's pick and the maintainer's pick",
+        "Wait for the run. Compare the agent's pick and the maintainer's pick",
+        "Parked under a Deferred line: reopens when the maintainer picks it up",
+        "Read the key on the maintainer's machine",
+        "Waiting on the maintainer's machine to restart",
+    ],
+)
+def test_agent_row_that_only_mentions_the_maintainer_is_clean(tmp_path, step):
+    assert run(tmp_path, backlog(ready=ask_row(step, who="agent"))) == (0, "clean\n")
+
+
+def test_agent_row_that_names_the_maintainer_rows_id_is_clean(tmp_path):
+    ready = ask_row("Ask: confirm the name") + ask_row(
+        "Rename it after XY-2, the maintainer's call", rid="XY-3", who="agent"
+    )
+    assert run(tmp_path, backlog(next_id="XY-4", ready=ready)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize("named", ["XY-1", "XY-3", "AB-2", "XY-22"])
+def test_agent_row_naming_no_open_maintainer_row_is_a_note(tmp_path, named):
+    # XY-1 is archived and XY-3 is an agent row, so neither holds the ask; AB-2 and XY-22 are
+    # not this backlog's XY-2.
+    ready = ask_row(f"Rename it after {named}, once the maintainer says", who="agent") + ask_row(
+        "n", rid="XY-3", who="agent"
+    )
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
+    assert code == 0 and check_notes(out) == [restated("XY-2")], out
+
+
+def test_agent_row_with_no_word_for_the_maintainer_is_clean(tmp_path):
+    assert run(tmp_path, backlog(ready=ask_row("Run it once CI is green", who="agent")))[0] == 0
+    assert check_notes(run(tmp_path, backlog(ready=ROW_TWO))[1]) == []
+
+
+GUIDE = "Ask: say yes or no to the public guide. Recommended: yes, because each claim is cited"
+
+
+def test_one_gate_with_one_home_and_pointers_is_clean(tmp_path):
+    # One confirm, written once: the maintainer row holds it, the index copies it, and the
+    # rows that wait on it name its ID.
+    ready = (
+        ask_row(GUIDE)
+        + ask_row("Publish the guide after XY-2", rid="XY-3", who="agent")
+        + ask_row("Update the links once XY-2 is settled", rid="XY-4", who="agent")
+    )
+    needs = NEED_HEAD + "- XY-2: say yes or no to the public guide\n\n"
+    assert run(tmp_path, backlog(next_id="XY-5", ready=ready, needs=needs)) == (0, "clean\n")
+
+
+def test_one_gate_restated_in_other_rows_is_a_note_for_each(tmp_path):
+    ready = (
+        ask_row(GUIDE)
+        + ask_row("Publish it once the maintainer says yes to the guide", rid="XY-3", who="agent")
+        + ask_row("Update the links after the maintainer's yes", rid="XY-4", who="agent")
+    )
+    code, out = run(tmp_path, backlog(next_id="XY-5", ready=ready))
+    assert code == 0 and check_notes(out) == [restated("XY-3"), restated("XY-4")], out
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "say yes or no to the public guide",
+        "say yes or no to the public guide.",
+        "say  yes or no to the  public guide",
+    ],
+)
+def test_index_line_that_copies_the_ask_is_clean(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    assert run(tmp_path, backlog(ready=ask_row(GUIDE), needs=needs)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Say yes or no to the public guide", "say yes or n", "say yes or no to the public guide x"],
+)
+def test_index_line_that_differs_from_the_ask_is_a_note(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    code, out = run(tmp_path, backlog(ready=ask_row(GUIDE), needs=needs))
+    assert code == 0, out
+    assert check_notes(out) == [
+        "check: XY-2's line in 'Needs the maintainer' differs from its row's ask; copy the "
+        "ask or its first sentence, word for word: 'say yes or no to the public guide. "
+        "Recommended: yes, because each claim is cited'"
+    ]
+
+
+def test_index_line_is_compared_with_a_missing_ask_too(tmp_path):
+    needs = NEED_HEAD + "- XY-2: pick a format\n\n"
+    row = ask_row("Missing: which format to use")
+    code, out = run(tmp_path, backlog(ready=row, needs=needs))
+    assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out
+
+
+def test_index_line_of_a_row_with_no_ask_gets_only_the_no_ask_note(tmp_path):
+    needs = NEED_HEAD + "- XY-2: pick a format\n\n"
+    code, out = run(tmp_path, backlog(ready=ask_row("Waiting on: a format"), needs=needs))
+    assert code == 0 and check_notes(out) == [NO_ASK], out
+
+
+def test_index_line_of_an_on_hold_row_is_free_text(tmp_path):
+    needs = NEED_HEAD + "- XY-3: say go or keep holding\n\n"
+    text = backlog(next_id="XY-4", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD, needs=needs)
+    assert run(tmp_path, text) == (0, "clean\n")
+
+
+def test_maintainer_rows_with_no_index_section_are_not_a_finding(tmp_path):
+    # The ask lives in the row, so a backlog may leave the index out.
+    assert run(tmp_path, backlog(ready=ask_row(GUIDE))) == (0, "clean\n")
+
+
+def test_a_row_with_the_wrong_cell_count_does_not_stop_the_ask_check(tmp_path):
+    ready = "| XY-2 | a | agent | d | n |\n" + ask_row("n", rid="XY-3")
+    code, out = run(tmp_path, backlog(next_id="XY-4", ready=ready))
+    assert code == 1 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-3")], out
+
+
+def test_an_on_hold_row_does_not_stop_the_ask_check(tmp_path):
+    # Research comes after On hold, so its rows are read after the On hold rows.
+    research = "\n## Research\n\n" + HEAD + ask_row("n", rid="XY-4")
+    text = backlog(next_id="XY-5", ready=ROW_TWO, on_hold=ON_HOLD_HEAD + HELD + research)
+    code, out = run(tmp_path, text)
+    assert code == 0 and check_notes(out) == [NO_ASK.replace("XY-2", "XY-4")], out
+
+
+def test_a_malformed_index_line_is_not_compared_with_the_ask(tmp_path):
+    code, out = with_needs(tmp_path, NEED_HEAD + "- XY-2: ...\n\n")
+    assert code == 1 and check_notes(out) == [], out
+
+
+@pytest.mark.parametrize(
+    "step, line",
+    [
+        ("Ask: Publish the guide? It is ready.", "Publish the guide?"),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide? It is ready."),
+        ("Ask: Publish the guide? It is ready.", "Publish the guide"),
+        ("Ask: Pick a or b. Then c.", "Pick a or b."),
+        ("Ask: Pick a or b", "Pick a or b."),
+        ("Ask: Pick a   or b. Then c.", "Pick a or  b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a | b"),
+        ("Ask: Pick a \\| b. It is ready.", "Pick a \\| b"),
+        ("Ask: Pick a host, e.g. Fly or Render. It is ready.", "Pick a host, e.g. Fly or Render"),
+        ("Ask: Set the retries to the max. Then merge.", "Set the retries to the max"),
+        (
+            "Ask: Name the branch to use as the ref. Then merge.",
+            "Name the branch to use as the ref",
+        ),
+        ("Ask: Bump to 1.5 now. It is ready.", "Bump to 1.5 now"),
+        ("Missing: which format to use", "which format"),
+    ],
+)
+def test_index_line_that_copies_the_ask_or_its_start_is_clean(tmp_path, step, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    assert with_needs(tmp_path, needs, ready=ask_row(step)) == (0, "clean\n")
+
+
+@pytest.mark.parametrize(
+    "line", ["Publish the gui", "Publish the guide? It was", "Publish a guide", "Bump to 1"]
+)
+def test_index_line_that_is_not_the_start_of_the_ask_word_for_word_is_a_note(tmp_path, line):
+    needs = NEED_HEAD + f"- XY-2: {line}\n\n"
+    step = "Ask: Publish the guide? It is ready. Bump to 1.5 now."
+    code, out = with_needs(tmp_path, needs, ready=ask_row(step))
+    assert code == 0 and len(check_notes(out)) == 1 and "differs" in out, out

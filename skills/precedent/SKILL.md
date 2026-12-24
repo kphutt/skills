@@ -1,9 +1,7 @@
 ---
 name: precedent
 description: Run the Precedent method on an artifact (a plan, idea, or doc) — discover the ideal from real exemplars, cite the closest prior art, commit to the single best move to pull in (or honest silence). Stop reinventing without cargo-culting.
-user-invocable: true
-allowed-tools: [Read, Glob, Grep, Agent]
-argument-hint: "<a plan/idea, a file path, or 'this' for the current context>"
+allowed-tools: Read Glob Grep Agent
 license: MIT
 metadata:
   version: "0.1.0"

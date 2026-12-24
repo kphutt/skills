@@ -1,0 +1,24 @@
+# PROSE-32, the countable part: adjectives that showed up with nothing behind them. A word list,
+# so it catches these and judges nothing else.
+extends: existence
+message: "PROSE-32: '%s' has no number or condition behind it. Say what changed and by how much."
+level: error
+ignorecase: true
+tokens:
+  - more robust
+  - cleaner
+  - more efficient
+  - more maintainable
+  - more readable
+  - more elegant
+  - seamless(?:ly)?
+  - streamlined
+tests:
+  - name: fires
+    format: md
+    input: "The loop is more robust now."
+    want: "1:13:ShipText.BareAdjectives:PROSE-32: 'more robust' has no number or condition behind it. Say what changed and by how much."
+  - name: a measured change stays quiet
+    format: md
+    input: "The loop now survives a killed worker, and the run takes 4 s instead of 9 s."
+    absent: "ShipText.BareAdjectives"

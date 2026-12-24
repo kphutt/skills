@@ -1,0 +1,18 @@
+# PROSE-35, its thanks half: say it once.
+extends: occurrence
+message: "PROSE-35: more than one thank-you in one text. Say it once."
+level: error
+scope: raw
+max: 1
+# A block scalar, since a secret scanner can read a quoted `token:` value as a credential.
+token: >-
+  (?i)\b(?:thanks|thank you)\b
+tests:
+  - name: fires
+    format: md
+    input: "Thanks for this.\n\nThank you for the test too."
+    contains: "ShipText.Thanks"
+  - name: one thanks stays quiet
+    format: md
+    input: "Thanks for the test."
+    absent: "ShipText.Thanks"

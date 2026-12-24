@@ -13,6 +13,29 @@ GATE = Path(__file__).resolve().parent.parent / "scripts" / "commit_gate.py"
 NOREPLY = "1+someone@users.noreply.github.com"
 
 
+# Home folder paths, cut in two so this file holds none.
+WIN = "\\Us" + "ers\\someone"
+HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
+HOMES += [flag + drive + WIN for drive in ("C:", "c:")
+          for flag in ("/Fo", "-isystem", "/external:I", "-external:I", "hi")]
+HOMES += [flag + "C:" + WIN.replace(chr(92), "/") for flag in ("-I", "/external:I")]
+HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
+          for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
+                       "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
+# Web addresses, not a drive and a home folder.
+PAGES = ["https:/" + "/users/list", "GET:" + "/users/list"]
+# A private term with a mark at one end, and text that holds it beside a letter.
+MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
+# The other end of such a term is a letter, so there it must be a whole word.
+PART_OF_A_WORD = [("@zorb", "bob@zorbing"), ("zorb-", "bezorb-widgets")]
+# Written-out codes that end in a letter or a digit, each straight before a private term.
+CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
+         r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
+# Not a whole code, or the term is only part of a longer word after it.
+NOT_CODES = ["n", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x"]
+
+
 class CommitGateTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -55,6 +78,17 @@ class CommitGateTest(unittest.TestCase):
     def test_clean_change_passes(self) -> None:
         self.stage("Nothing private here.\n")
         self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_a_term_beside_an_underscore_stops_the_commit(self) -> None:
+        self.terms.write_text("Zanzibar\n", encoding="utf-8")
+        for text in ("a zanzibar_x\n", "a_zanzibar\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertIn("term at notes.md:1", self.gate("staged")[1])
+        for text in ("zanzibars\n", "1zanzibar\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_unset_variable_skips_only_the_terms_check(self) -> None:
         del self.env["PUBLIC_READINESS_WORDS"]
@@ -161,6 +195,60 @@ class CommitGateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("term at notes.md:1", err)
         self.assertNotIn("Zanzibar", err)
+
+    def test_a_term_after_a_written_out_code_is_refused(self) -> None:
+        for code in CODES:
+            with self.subTest(code):
+                self.stage(f'print("hi{code}Zanzibar Widgets")\n')
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_a_term_that_starts_or_ends_with_a_mark_is_refused_beside_a_letter(self) -> None:
+        for term, text in MARKED:
+            with self.subTest(term):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(text + "\n")
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_a_marked_term_still_needs_a_whole_word_at_its_other_end(self) -> None:
+        for term, text in PART_OF_A_WORD:
+            with self.subTest(term):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(text + "\n")
+                self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_a_term_is_refused_with_either_kind_of_accent(self) -> None:
+        # An accented letter can be stored as one character or as two.
+        one, two = "Zorb\u00e9 Labs", "Zorbe\u0301 Labs"
+        for term, text in [(one, two), (two, one)]:
+            with self.subTest(ascii(term)):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(f"Made at {text}.\n")
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_a_regex_for_a_two_part_accent_still_matches(self) -> None:
+        self.terms.write_text(r"re:Zorbe\u0301 Labs" + "\n", encoding="utf-8")
+        self.stage("Made at Zorbe\u0301 Labs.\n")
+        self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_an_ordinary_word_beside_a_code_passes(self) -> None:
+        for text in [f"{c}Zanzibar Widgets" for c in NOT_CODES] + [
+            f"{c}Zanzibar Widgetsmith" for c in CODES
+        ]:
+            with self.subTest(text):
+                self.stage(f'print("hi{text}")\n')
+                self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_a_windows_path_after_a_written_out_code_is_refused(self) -> None:
+        path = "C:" + chr(92).join(["", "Users", "someone", "notes"])
+        self.stage("".join(f'print("hi{code}{path}")\n' for code in CODES))
+        code, err = self.gate("staged")
+        self.assertEqual(code, 1)
+        for number in range(1, len(CODES) + 1):
+            self.assertRegex(err, rf"path at notes\.md:{number}\b")
+
+    def test_a_web_address_is_not_a_windows_path(self) -> None:
+        self.stage("\n".join(PAGES) + "\n")
+        self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_regex_term_is_refused(self) -> None:
         self.stage("Fixes QQX-12.\n")
@@ -375,9 +463,17 @@ class CommitGateTest(unittest.TestCase):
                 self.stage(text)
                 self.assertEqual(self.gate("staged")[0], 1)
 
+    def test_a_home_path_is_refused_however_it_is_written(self) -> None:
+        self.stage("".join(f"see {path}\n" for path in HOMES))
+        _, err = self.gate("staged")
+        for number, path in enumerate(HOMES, 1):
+            with self.subTest(ascii(path)):
+                self.assertRegex(err, rf"path at notes\.md:{number}\b")
+
     def test_ci_runner_home_passes(self) -> None:
-        self.stage("Checked out at /home/runner/work\n")
-        self.assertEqual(self.gate("staged"), (0, ""))
+        for after in ("/work", "", ", then", "."):
+            self.stage(f"Checked out at /home/runner{after}\n")
+            self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_every_file_and_hunk_is_scanned_with_its_own_name(self) -> None:
         (self.repo / "a.md").write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")

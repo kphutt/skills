@@ -9,16 +9,15 @@ Each round checks the draft text before any reviewer sees it. Two of the checks 
 - private paths, such as a home folder or a user profile, with the gate's path patterns;
 - private terms, from the file the gate reads.
 
-Two are new in ST-4, because the gate has no pattern that finds them in text:
+One is new in ST-4, because the gate has no pattern that finds it in text: email addresses. A GitHub noreply address, an address at a domain set aside for examples, and the `git@host:` in a repo address are not flagged.
 
-- email addresses: any address except a GitHub noreply one;
-- phone numbers.
+Phone numbers were in this spec until 2026-12-24 and are not checked. Two versions that looked for them kept missing ways to write a number, and found none in 886 real texts. The README says they are not checked.
 
 A finding gives the line number and the kind of leak, never the matched text, since round output may be logged. Personal data no pattern can catch, such as a street address, goes on the reviewers' list of questions instead.
 
 ## Tracker patterns and names
 
-The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. ST-4 changes the commit gate to read an `id:` line like a `re:` line, so one file still serves both. make-public's `public_readiness.py --words` reads every line as plain text today, `re:` lines included, and teaching it either prefix is out of scope here. Every other line, plain or `re:`, counts as a name.
+The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. ST-4 changes the commit gate to read an `id:` line like a `re:` line, so one file still serves both. make-public's `public_readiness.py --words` reads a `re:` line as the commit gate does, but reads an `id:` line as plain text, and teaching it that prefix is out of scope here. Every other line, plain or `re:`, counts as a name.
 
 ## Shipping the patterns
 
@@ -26,7 +25,7 @@ An installed ship-text folder cannot import from another kit. It keeps its own c
 
 ## The exception
 
-The maintainer's own content, in a repo marked private by design (an operator runbook, say), may name the maintainer's own paths and trackers. The repo marks itself with a committed marker file, and only there do private paths and `id:` patterns pass. Email addresses, phone numbers and names never pass.
+The maintainer's own content, in a repo marked private by design (an operator runbook, say), may name the maintainer's own paths and trackers. The repo marks itself with a committed marker file, and only there do private paths and `id:` patterns pass. Email addresses and names never pass.
 
 ## When the terms file is missing
 
