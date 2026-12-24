@@ -302,7 +302,7 @@ Some repos hold several projects that each have their own work, such as a repo o
   - a project, prefix, backlog or template that appears twice, and a path listed both as a backlog and as a template;
   - no registry row for the root project;
   - a template outside an `assets/` folder;
-  - any file under the root whose name ends in `-backlog.md` (in any case) that is in neither the registry nor the templates list, and any listed file that does not exist;
+  - any file under the root whose name ends in `-backlog.md` (in any case) that is in neither the registry nor the templates list, and any listed file that does not exist. In a `.claude` or `.agents` folder, where an AI tool keeps copied skills, an unlisted one gets a note instead;
   - any finding from `check_backlog.py` in any registered backlog, run with that row's project and prefix.
 
   Exit 2 means a missing notes file, `check_backlog.py` or root folder, a notes file that is not UTF-8, a bad argument, or any `check_backlog.py` run that itself exits 2. A missing registry is a finding, never a skip.

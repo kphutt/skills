@@ -127,6 +127,49 @@ def test_git_folder_is_skipped(tmp_path):
     assert code == 0, out
 
 
+@pytest.mark.parametrize(
+    "folder",
+    [
+        ".claude/skills/tool",
+        ".agents/skills/tool",
+        "app/.claude/skills/tool",
+        ".claude/worktrees/x",
+    ],
+)
+def test_a_copy_in_an_ai_tools_folder_is_a_note_not_a_finding(tmp_path, folder):
+    clean_repo(tmp_path)
+    (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / folder / "tool-backlog.md").write_text("x", encoding="utf-8")
+    code, out = run("r", tmp_path)
+    assert code == 0, out
+    assert findings(out) == [
+        f"note: {folder}/tool-backlog.md is in an AI tool's folder, so it needs no registry row"
+    ]
+
+
+def test_a_registered_backlog_in_an_ai_tools_folder_is_still_checked(tmp_path):
+    path = ".claude/skills/two/two-backlog.md"
+    clean_repo(tmp_path, notes=registry(ROOT_ROW, SKILL_ROW, ("two", "TW", path)))
+    project(tmp_path / ".claude" / "skills" / "two", "two", "TW")
+    (tmp_path / ".claude" / "skills" / "two" / "two-notes.md").unlink()
+    code, out = run("r", tmp_path)
+    assert code != 0
+    assert findings(out) == []
+    assert f"== two (TW): {path}" in out
+
+
+@pytest.mark.parametrize("folder", [".claude-old", "claude", "docs/x.agents"])
+def test_a_folder_named_almost_like_an_ai_tools_folder_is_not_left_out(tmp_path, folder):
+    clean_repo(tmp_path)
+    (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / folder / "tool-backlog.md").write_text("x", encoding="utf-8")
+    code, out = run("r", tmp_path)
+    assert code == 1
+    assert findings(out) == [
+        f"{folder}/tool-backlog.md is not in the registry or the templates list"
+    ]
+
+
 def test_registered_backlog_that_is_missing_fails(tmp_path):
     notes = registry(ROOT_ROW, SKILL_ROW, ("gone", "GO", "skills/gone/gone-backlog.md"))
     clean_repo(tmp_path, notes=notes)
