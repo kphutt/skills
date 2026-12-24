@@ -7,7 +7,7 @@ Status: version 0.1.0, a draft. It has not been shown to find more than simply a
 ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has three parts:
 
 - **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
-- **A check for private details.** It flags home folder paths, email addresses and phone numbers, in code blocks too, and your tool asks you about each before a reader sees the draft.
+- **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft.
 - **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
 
 Your AI tool weighs each point, revises the draft and shows you the result. Text that is true and clear stays as it is, so a review that changes nothing is a good result. It never posts. The goal is clear text, not text that passes as human.
@@ -93,7 +93,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
 - One reader per round, on the same model provider as your tool, may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
-- The check for private details looks for shapes, so it misses an email address written as "name at site", a phone number with only spaces in it, such as `202 555 0143`, one split over two lines, and any other number that has no `+` and isn't grouped as in North America. A path that starts with `~/` gets an ordinary lint finding, since it names nobody. The check does not look for names, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check for private details finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
 - The draft, the context you give and any code the reader opens go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 

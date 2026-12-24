@@ -1,8 +1,8 @@
-"""Find private details in a draft: home folder paths, email addresses and phone numbers.
+"""Find private details in a draft: home folder paths and email addresses.
 
 `review.py` runs this on every draft, code blocks included, since a pasted log is where such a
 detail hides. A finding gives the line and the kind, never the text, because output gets logged.
-It does not look for names, street addresses, secrets or tracker IDs.
+It does not look for names, phone numbers, street addresses, secrets or tracker IDs.
 
 Standard library only.
 """
@@ -35,18 +35,10 @@ GIT_BASH = r"(?i)(?<![^\W_])(?<!\.)(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z]"
 EMAIL = re.compile(
     # `logo@2x.png` is a picture for a sharper screen, not an address.
     r"(?<![\w.%+\-])[\w.%+\-]+@(?!\dx\.(?:png|jpe?g|gif|webp|avif|svg)\b)"
-    r"(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)"
+    r"(?:(?:[^\W_]|-)+\.)+[^\W\d_]{2,}(?![^\W_]|-(?!-))"
 )
 # Names set aside for examples, so nobody's address: RFC 2606 and RFC 6761.
 EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localhost)$", re.I)
-# Only shapes that little else has: a country code after "+", or ten digits in the North American
-# grouping. A plain run of digits could be any number.
-PHONE = re.compile(
-    r"(?<![^\W_])(?<![.+\-/=#])(?:"
-    r"\+\d{1,3}(?:[ .\-]?\(?\d{1,4}\)?){2,5}"
-    r"|(?:1[ .\-])?(?:\(\d{3}\)[ .\-]?\d{3}[ .\-]|\d{3}[.\-]\d{3}[.\-]|\d{3} \d{3}-)\d{4}"
-    r")(?!(?!x\d)[^\W_]|-|\.\d)"
-)
 
 
 PATH = "a home folder path"
@@ -63,10 +55,6 @@ def _has_email(line: str) -> bool:
     return any(_is_someones(m) for m in EMAIL.finditer(line))
 
 
-def _has_phone(line: str) -> bool:
-    return any(8 <= sum(c.isdigit() for c in m[0]) <= 15 for m in PHONE.finditer(line))
-
-
 def find(text: str) -> list[tuple[int, str]]:
     """The line and the kind of each private detail, one finding a line for each kind."""
     found = []
@@ -75,6 +63,4 @@ def find(text: str) -> list[tuple[int, str]]:
             found.append((n, PATH))
         if _has_email(line):
             found.append((n, "an email address"))
-        if _has_phone(line):
-            found.append((n, "a phone number"))
     return found

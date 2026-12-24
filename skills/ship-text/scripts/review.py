@@ -196,7 +196,7 @@ def check(text: str) -> tuple[list[str], bool]:
     result = lint.lint_text(text)
     private = leaks.find(text)
     # Many rules quote the words around what they found, from the line before or after too.
-    near = {n + d for n, _ in private for d in (-1, 0, 1)}
+    near = {i for n, _ in private for i in range(n - 1, n + 2)}
     alerts = []
     for a in result.alerts:
         said = a.message

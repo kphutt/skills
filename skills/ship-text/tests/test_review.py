@@ -430,11 +430,11 @@ HIDDEN = "found something here. The words are left out: a private detail is clos
 
 
 def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
-    assert run.prepare("Mail ana@mail.zorb.\n```\ncall 202-555-0143\n```\n") == 0
+    assert run.prepare("Mail ana@mail.zorb.\n```\n/" + "home/ana\n```\n") == 0
     out = capsys.readouterr().out
     assert out.splitlines()[:3] == [
         f"line 1: PRIVATE an email address. {LEAK}",
-        f"line 3: PRIVATE a phone number. {LEAK}",
+        f"line 3: PRIVATE a home folder path. {LEAK}",
         "round 1: lint 2 finding(s)",
     ]
     run.answer([])
@@ -442,7 +442,7 @@ def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys
     assert run.report("Mail ana@mail.zorb.") == 0
     out += capsys.readouterr().out
     assert f"Final text: lint 1 finding(s).\n- line 1: PRIVATE an email address. {LEAK}\n" in out
-    assert "zorb" not in out and "0143" not in out
+    assert "zorb" not in out and "home/ana" not in out
 
 
 def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
@@ -450,25 +450,29 @@ def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
     seen = [
         lint.Alert(1, "ShipText.Leaks", f"'{home}' is a private path."),
         lint.Alert(3, "ShipText.Bold", "bold 'Note'."),
-        lint.Alert(5, "ShipText.Punctuation", "';' is banned. Found in '555-0143; ask'."),
-        lint.Alert(6, "ShipText.Punctuation", "'!' is banned. Found in '555-0143 ! or'."),
-        lint.Alert(8, "ShipText.Bold", "bold 'or 202-555-0143'."),
+        lint.Alert(4, "ShipText.Bold", "bold 'So'."),
+        lint.Alert(5, "ShipText.Punctuation", "';' is banned. Found in 'us; ana'."),
+        lint.Alert(6, "ShipText.Punctuation", "';' is banned. Found in 'zorb; ask'."),
+        lint.Alert(7, "ShipText.Punctuation", "'!' is banned. Found in 'zorb ! or'."),
+        lint.Alert(9, "ShipText.Bold", "bold 'or ana@mail.zorb'."),
     ]
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
     draft = (
-        f"{home}\n\n**Note**\n\nor (202) 555-0143; ask, or (202) 555-0143\n! or\n\n"
-        "**or\nthen\n202-555-0143**"
+        f"{home}\n\n**Note**\n**So**\nwrite to us;\nana@mail.zorb; ask or ana@mail.zorb\n! or\n\n"
+        "**or\nthen\nana@mail.zorb**"
     )
     assert review.check(draft) == (
         [
             f"line 1: ShipText.Leaks {HIDDEN}",
             "line 3: ShipText.Bold bold 'Note'.",
+            "line 4: ShipText.Bold bold 'So'.",
             f"line 5: ShipText.Punctuation {HIDDEN}",
             f"line 6: ShipText.Punctuation {HIDDEN}",
-            f"line 8: ShipText.Bold {HIDDEN}",
+            f"line 7: ShipText.Punctuation {HIDDEN}",
+            f"line 9: ShipText.Bold {HIDDEN}",
             f"line 1: PRIVATE a home folder path. {LEAK}",
-            f"line 5: PRIVATE a phone number. {LEAK}",
-            f"line 10: PRIVATE a phone number. {LEAK}",
+            f"line 6: PRIVATE an email address. {LEAK}",
+            f"line 11: PRIVATE an email address. {LEAK}",
         ],
         False,
     )
@@ -476,9 +480,9 @@ def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
 
 def test_a_round_can_be_prepared_again_until_a_reader_answers(run, capsys):
     finished_rounds(run, 1)
-    run.prepare("call 202-555-0143", 2)
+    run.prepare("Mail ana@mail.zorb.", 2)
     assert run.prepare("Call us.", 2) == 0
-    assert "0143" not in (run.dir / "prompt-2.md").read_text(encoding="utf-8")
+    assert "zorb" not in (run.dir / "prompt-2.md").read_text(encoding="utf-8")
     assert json.loads((run.dir / "prepared-2.json").read_text(encoding="utf-8"))["lint"] == []
     run.answer([], 2)
     capsys.readouterr()
