@@ -18,8 +18,8 @@ Three misses from real use started this:
 
 - `review.py prepare --code <folder>` writes a second prompt, `proof-N.md`, for a second fresh helper. It lists every claim a reader could check, runs or opens something for each one, and calls it true, false or unproven.
 - `review.py finish` reads the reply from `proof-N.json`. A claim called true or false with no check named is refused. Each false or unproven claim becomes a finding, and the author's agent decides it like any other.
-- A round without a usable reply is "not fully reviewed", never clean.
-- Every round checks the whole draft, so a claim that a revision added is checked too.
+- A round without a usable reply is "not fully reviewed", never clean. A reply that lists no claims is not usable.
+- Every round checks the whole draft, so a claim that a revision added is checked too. A later round can't leave the check out.
 - Without `--code`, nothing changes. We tried this only on text about code.
 
 The prompt tells the helper not to use secrets, publish, install or delete anything, and not to work around a refused command. Those are instructions, not a sandbox. The helper has whatever permissions the user's AI tool gives it.
@@ -34,7 +34,9 @@ We took four passages from this repo's READMEs with six claims that were later s
 | Tokens for each run | about 91,000 to 114,000 | about 91,000 to 114,000 |
 | Time for each run | 0.5 to 6 minutes | 1 to 8 minutes |
 
-The new prompt also raised claims we had not listed. One case ran after we added the safety instructions, on a live README line. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
+The new prompt also called some claims false that we had not listed. We checked three of those again, and all three were false. We did not score the rest, so the second half of the bar is met only as far as we checked.
+
+After the trial we added the instructions against publishing, installing, deleting and getting around a refused command. The six claims have not been run again with them. One other case has, on a live README line. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
 
 ## Limits
 

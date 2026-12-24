@@ -129,8 +129,8 @@ it. Leave out a check that would break one of these limits, and mark that claim 
 
 Reply with JSON only, in this shape. `quote` is the exact words of the claim, `check` is the \
 command you ran or the file, line or page you opened, `saw` is what it showed, and `result` is \
-true, false or unproven. A claim that holds only in some of the cases a reader would expect is \
-false.
+"true", "false" or "unproven", in quotes. A claim that holds only in some of the cases a reader \
+would expect is false.
 
 {{"claims": [{{"quote": "", "check": "", "saw": "", "result": ""}}]}}
 
@@ -158,6 +158,10 @@ def build_prompt(draft: str, reader: str, context: str = "", code: Path | None =
         code=WITH_CODE.format(code=code.as_posix()) if code else WITHOUT_CODE,
         draft=draft.strip(),
     )
+    return _within_limit(prompt)
+
+
+def _within_limit(prompt: str) -> str:
     if len(prompt) > MAX_PROMPT_CHARS:
         raise BadInput(
             f"the prompt is {len(prompt)} characters, over the {MAX_PROMPT_CHARS} limit. "
@@ -198,6 +202,8 @@ def parse_answer(text: str) -> list[dict]:
 def parse_claims(text: str) -> list[dict]:
     """The claims in a checker's reply. One called true or false must say how that was checked."""
     claims = _items(text, "claims", CLAIM_FIELDS, "result", RESULTS)
+    if not claims:
+        raise ValueError("the checker listed no claims")
     for claim in claims:
         if claim["result"] != "unproven" and not claim["check"].strip():
             raise ValueError(f"no check behind a {claim['result']} claim: {claim['quote']!r}"[:300])
@@ -327,7 +333,10 @@ def prepare(args: argparse.Namespace) -> int:
     if any((run_dir / f"{name}-{n}.json").exists() for name in ("answer", "proof", "round")):
         raise BadInput(f"round {n} already went to a reader in {run_dir}")
     if n > 1:
-        decisions(run_dir, _read_json(run_dir / f"round-{n - 1}.json"))
+        last = _read_json(run_dir / f"round-{n - 1}.json")
+        decisions(run_dir, last)
+        if last.get("proof") and not args.code:
+            raise BadInput(f"round {n - 1} checked the claims, so pass --code again")
     draft = _read(Path(args.draft))
     check_rounds_left(run_dir, draft)
     code = Path(args.code).resolve() if args.code else None
@@ -335,6 +344,8 @@ def prepare(args: argparse.Namespace) -> int:
         raise BadInput(f"no such folder: {code}")
     context = _read(Path(args.context)) if args.context else ""
     prompt = build_prompt(draft, args.reader, context, code)
+    proof = PROOF.format(code=code.as_posix(), draft=draft.strip()) if code else ""
+    _within_limit(proof)
     alerts, fence_left_open = check(draft)
     if fence_left_open:
         raise lint.CannotCheck("the draft opens a code fence that never closes")
@@ -343,7 +354,6 @@ def prepare(args: argparse.Namespace) -> int:
     _write(run_dir / f"prompt-{n}.md", prompt)
     prepared = {"round": n, "reader": args.reader, "lint": alerts}
     if code:
-        proof = PROOF.format(code=code.as_posix(), draft=draft.strip())
         _write(run_dir / f"proof-{n}.md", proof)
         prepared["proof"] = True
     _write_json(run_dir / f"prepared-{n}.json", prepared)

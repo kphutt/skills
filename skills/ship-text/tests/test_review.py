@@ -968,9 +968,10 @@ def test_a_round_is_clean_when_every_claim_is_true(run):
         (None, "missing", "no proof-1.json"),
         (" ", "empty", "proof-1.json is empty"),
         ('{"findings": []}', "unparsed", "no claims list"),
-        ([TRUE | {"result": "yes"}], "unparsed", "wrong shape"),
-        ([TRUE | {"check": " "}], "unparsed", "no check"),
-        ([FALSE | {"check": ""}], "unparsed", "no check"),
+        ([TRUE | {"result": "yes"}], "unparsed", "a claim in the wrong shape"),
+        ([TRUE | {"check": " "}], "unparsed", "no check behind a true claim: 'It exits 0.'"),
+        ([FALSE | {"check": ""}], "unparsed", "no check behind a false claim: 'It reads all.'"),
+        ([], "unparsed", "the checker listed no claims"),
     ],
 )
 def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claims, status, detail):
@@ -982,9 +983,40 @@ def test_a_round_whose_claims_were_not_checked_is_never_clean(run, capsys, claim
     assert run.finish() == 2
     first = capsys.readouterr().out.splitlines()[0]
     assert first == f"round 1: NOT FULLY REVIEWED: reviewer B {status}; lint clean, exit 2"
-    assert detail in run.record()["reviews"][1]["detail"]
-    run.prove([])  # asked again
+    assert run.record()["reviews"][1]["detail"].startswith(detail)
+    run.prove([TRUE])  # asked again
     assert run.finish() == 0
+
+
+def test_a_long_quote_is_cut_in_the_reason():
+    with pytest.raises(ValueError) as caught:
+        review.parse_claims(json.dumps({"claims": [TRUE | {"check": "", "quote": "x" * 400}]}))
+    assert len(str(caught.value)) == 300
+
+
+def test_the_proof_prompt_quotes_each_result_it_asks_for():
+    assert '`result` is "true", "false" or "unproven", in quotes.' in " ".join(review.PROOF.split())
+
+
+def test_the_second_prompt_has_the_same_size_limit(run, capsys):
+    room = len(review.PROOF.format(code=run.tmp.resolve().as_posix(), draft=""))
+    first = len(review.build_prompt("x", "a reader", "", run.tmp.resolve())) - 1
+    assert room > first, "the first prompt is the longer one, so this test checks nothing"
+    assert run.with_code("x" * (review.MAX_PROMPT_CHARS - room + 1)) == 2
+    assert f"the prompt is {review.MAX_PROMPT_CHARS + 1} characters" in capsys.readouterr().err
+    assert not run.dir.exists()
+    assert run.with_code("x" * (review.MAX_PROMPT_CHARS - room)) == 0
+
+
+def test_a_later_round_cannot_drop_the_claim_check(run, capsys):
+    run.with_code()
+    run.answer([])
+    run.prove([TRUE])
+    run.finish()
+    capsys.readouterr()
+    assert run.prepare("A new claim.", 2) == 2
+    assert said(capsys) == "CANNOT CHECK: round 1 checked the claims, so pass --code again\n"
+    assert run.with_code("A new claim.", 2) == 0
 
 
 def test_a_round_whose_claims_were_checked_is_not_prepared_again(run):
@@ -1003,11 +1035,11 @@ def test_the_next_round_waits_for_a_decision_on_each_claim(run, capsys):
     assert run.with_code(n=2) == 2
     assert "finding B-1 needs an action" in capsys.readouterr().err
     run.decide({"A-1": ok, "B-1": {"action": "declined", "reason": "x is out of scope"}})
-    assert run.with_code(n=2) == 0
+    assert run.with_code("Another draft.", 2) == 0
     run.answer([], 2)
     run.finish(2)
     capsys.readouterr()
-    assert run.report("A draft.") == 0
+    assert run.report("Another draft.") == 0
     assert capsys.readouterr().out.splitlines() == [
         "Not fully reviewed: reviewer B missing in round 2.",
         "Round 1: reviewer A ok, 1 finding(s), 1 applied. Lint: 0 finding(s).",
