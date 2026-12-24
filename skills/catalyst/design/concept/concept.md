@@ -1,5 +1,7 @@
 # The Catalyst: Complete Concept Document
 
+> This is a design note from March 2026, kept as a record. What it says about other tools comes from one search at that time and has not been checked since.
+
 ## Document Purpose
 
 This document captures the full state of thinking, research, design decisions, and open
@@ -887,8 +889,8 @@ architecture that scales.
 
 ### 8.2 Possible Implementations
 
-**Google Apps Script + Gemini API.** The user is already building inbox-shepherd with Apps
-Script. The same infrastructure could watch a Google Drive folder. When a doc lands in a
+**Google Apps Script + Gemini API.** Apps Script can call the Gemini
+API, so a script could watch a Google Drive folder. When a doc lands in a
 specific folder, a script triggers an API call with Step 1. If the response indicates a gap,
 it either triggers Step 2 automatically or sends a notification.
 

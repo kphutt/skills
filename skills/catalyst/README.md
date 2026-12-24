@@ -10,7 +10,7 @@ Runs the Catalyst method on a plan, idea or doc: it pictures the ideal version, 
 - Check: The reply names one move with its reason, or says that no move clears the bar.
 - When to use it: Before you build from a plan or ship a doc, to make it better without making it worse.
 
-Status: works today in Claude Code, installed as described in Needs. It has not been measured against reviewing without it.
+Status: works today in Claude Code, installed as described in Needs. Not compared with plain AI yet: nothing here shows it finds more than simply asking an AI tool to improve your plan.
 
 ## Before and after
 

@@ -1,5 +1,7 @@
 # Meta-Prompt: Revise The Catalyst
 
+> This is a design note from March 2026, kept as a record. What it says about other tools comes from one search at that time and has not been checked since.
+
 You are revising a standalone prompt called "The Catalyst." The current version and research
 findings are attached. Your job is to produce a revised version that incorporates the strongest
 research insights without compromising what already works.

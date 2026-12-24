@@ -1,5 +1,7 @@
 # The Catalyst — Initiative Brainstorm
 
+> This is a design note from March 2026, kept as a record. What it says about other tools comes from one search at that time and has not been checked since.
+
 **Author**: Karsten Huttelmaier — co-authored with Claude
 
 A three-stage pipeline prompt that produces exactly one transformative idea for any artifact, or says nothing at all.

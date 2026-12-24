@@ -22,9 +22,8 @@ decided by the model at run time and is not fixed or guaranteed by this prompt. 
 anything you would not want leaving your machine.
 
 ## Research tooling: Exa when it is set up, built-in search otherwise
-In our testing, Exa's search and fetch grounded this method better than the built-in tools. Use it
-when it is actually available to you. Exa is optional. Most people running this plugin will not
-have it installed, so its absence is the ordinary case, not an error.
+Exa's search and fetch are the first choice here. Use them when they are actually available to you.
+Exa is optional, so if it is missing, that is not an error.
 
 - **Look for these exact tool names.** Check your own available tools for these six, and no others:
   `mcp__exa__web_search_exa`, `mcp__exa__web_fetch_exa`, `mcp__exa__agent_run`,

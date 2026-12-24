@@ -1,5 +1,7 @@
 # The Catalyst: Research Landscape for Commitment-Forcing Generative Ideation Prompts
 
+> This is a design note from March 2026, kept as a record. What it says about other tools comes from one search at that time and has not been checked since.
+
 ## Section 1: The Landscape (What Exists)
 
 ### 1.1 Commitment-Forcing Prompts & Frameworks
