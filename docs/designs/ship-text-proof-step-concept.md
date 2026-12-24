@@ -39,6 +39,8 @@ The new prompt also called some claims false that we had not listed. We checked 
 
 After the trial we added the instructions against publishing, installing, deleting and getting around a refused command, and a way to say that a draft makes no claims. The six claims have not been run again with them. One other case, on a live README line, has run with the instructions against publishing and the rest, but before the checker could say that a draft makes no claims. It checked 10 claims and called 2 false. Both fail only in a rare case, and we left the line as it is.
 
+The first reader's prompt has also changed since the trial. When a code folder is named, it now says not to run any of the code. So the reader's result, 3 of 6, comes from the older prompt.
+
 ## Limits
 
 - This is one run for each passage, on one repo, with claims chosen because a run had already shown them false. It does not say how many false claims the step finds in other text.
