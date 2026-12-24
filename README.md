@@ -1,8 +1,8 @@
 # skills
 
-Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, and in auditing finished work.
+Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, in reviewing plans, and in auditing finished work.
 
-Status: pre-1.0. Ten kits are here. Three have been compared with working without them: orient, readme-format, and ship-text in one small trial that did not show a gain.
+Status: pre-1.0. Twelve kits are here. Three have been compared with working without them: orient, readme-format, and ship-text in one small trial that did not show a gain.
 
 ## What it is
 
@@ -15,9 +15,11 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | [act-by-default](skills/act-by-default/README.md) | guide | Says when an AI agent acts on its own, how it records a choice, and what proof a merge needs |
 | [agent-spend](skills/agent-spend/README.md) | guide | Cuts what an AI coding agent spends in tokens and credits, with a measured or estimated saving for each change |
 | [backlogs](skills/backlogs/README.md) | template | Tracks a repo's work in three Markdown files, with a script that checks them |
+| [catalyst](skills/catalyst/README.md) | agent | Finds the single best move to improve a plan or doc, or says there is none. Not compared with plain AI yet |
 | [comments](skills/comments/README.md) | guide | Writes review comments, replies to contributors and PR descriptions where every claim is proven |
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
 | [orient](skills/orient/README.md) | playbook | Starts an agent session: reads the project, names the next task from its backlog, says what is missing, and refreshes from what changed |
+| [precedent](skills/precedent/README.md) | agent | Finds cited prior art for a plan or doc and the single best idea to pull in from it. Not compared with plain AI yet |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
 | [ship-text](skills/ship-text/README.md) | playbook | Reviews a draft of public text in up to three rounds, each a prose lint, one fresh reader and, for a draft about code, a claim check |
@@ -49,6 +51,8 @@ Expected output ends with `all clean` and the command exits 0.
 
 - Only three kits have been compared with working without them. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial. Treat each skill as a draft.
 - Install is tested in two tools only, Claude Code 2.1.345 and Codex CLI 0.174.0, on 2026-12-10, with the readme-format folder copied into a project. A user-wide skills folder, the other skills and other tools are untested.
+- catalyst and precedent have not been compared with plain AI yet, so nothing here shows they find more than simply asking an AI tool to improve your plan.
+- catalyst and precedent need two copies: the skill folder into `.claude/skills/` and the agent file in its `agents/` folder into `.claude/agents/`. The Quick start above copies only the skill folder. Both dispatch by the bare agent names, tested in Claude Code 2.1.355 only.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
