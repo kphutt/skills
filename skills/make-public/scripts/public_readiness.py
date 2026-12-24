@@ -76,14 +76,15 @@ NAME = r"[\w.\-\u0300-\u036f]"
 RUNNER = rf"runner(?:/|\.*(?!/|{NAME}))"
 # With no slash after the name, a path under "home" could be a part of an app, as in "../home/".
 # So it counts only where a path can start, or after a flag or a drive letter, as in "/c/Users/".
+HOME_PATHS = [
+    rf"(?:{top}{NAME}+(?=/)|(?:(?<![.~@)}}\-]){START}|{FOLDER_FLAG}){top}{NAME}+(?<!\.))"
+    # macOS and Linux home folders, CI runner excluded
+    for top in ("/Users/", rf"/home/(?!{RUNNER})")
+]
 DEFAULT_PATHS = [
     # Windows home folders. With a "/" after the drive, "https://users/x" looks much the same.
     rf"(?i)(?=[A-Z]:)(?:(?=.:\\)|{START})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
-    *(
-        rf"(?:{top}{NAME}+(?=/)|(?:(?<![.~@)}}\-]){START}|{FOLDER_FLAG}){top}{NAME}+(?<!\.))"
-        # macOS and Linux home folders, CI runner excluded
-        for top in ("/Users/", rf"/home/(?!{RUNNER})")
-    ),
+    *HOME_PATHS,
 ]
 SNIPPET = 120
 WITHHELD = "a match (withheld, because a private term is beside it)"
@@ -214,9 +215,13 @@ class Patterns:
         self.words = load_words(Path(args.words), repo) if args.words else []
         self.numbers: dict[str, dict[str, int]] = {}
 
-    def find(self, kind: str, pat: re.Pattern[str], texts: list[str]) -> list[str]:
-        """Each match in `texts`, once and in lower case, but no path the user allowed."""
+    def find(
+        self, kind: str, pat: re.Pattern[str], texts: list[str], name: bool = False
+    ) -> list[str]:
+        """Each match in `texts`, once and in lower case, but no path the user allowed.
+        `name` says they are file names, whose last part is a file and not a home folder."""
         seen: dict[str, str] = {}
+        folders_only = name and pat.pattern in HOME_PATHS
         for text in texts:
             at = 0
             while at <= len(text) and (m := pat.search(text, at)):
@@ -225,7 +230,7 @@ class Patterns:
                     # Another path can start at any slash in this one.
                     slash = SLASH.search(text, m.start() + 1, m.end())
                     at = slash.start() if slash else at
-                else:
+                elif not folders_only or "/" in text[m.end() :]:
                     match = m[0].lower()
                     seen.setdefault(unicodedata.normalize("NFC", match), match)
         return list(seen.values())
@@ -260,15 +265,15 @@ def scan_text(
     front, so a home folder at the top of the repo is looked for with one."""
     for line in split_lines(text):
         texts = readings(line)
-        paths = texts + [f"/{x}" for x in texts if name]
-        name = False  # a line break in a name does not lead back to the top of the repo
+        is_name, name = name, False  # after a line break, a name is not at the top of the repo
+        paths = texts + [f"/{x}" for x in texts if is_name]
         for number, find, _ in pats.words:
             if any(find.search(x) for x in texts):
                 found.setdefault(("word", number, False), []).append((where, ""))
         snippet = "\t".join(map(printable, texts[0].strip()[:SNIPPET].split("\t")))
         line_hidden = None  # the same for every match, and slow to work out on a long line
         for kind, pat in pats.shown:
-            for match in pats.find(kind, pat, paths if kind == "path" else texts):
+            for match in pats.find(kind, pat, paths if kind == "path" else texts, is_name):
                 # Check what is printed too: a term with "^" or "$" can match only the cut text.
                 if line_hidden is None:
                     line_hidden = hide or pats.private(line, snippet)

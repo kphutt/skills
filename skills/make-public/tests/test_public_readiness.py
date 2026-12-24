@@ -1475,6 +1475,26 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script()
         self.assertNotIn(f"{HOME}parts/", out)
 
+    def test_a_file_in_a_folder_named_home_is_not_a_home_folder(self) -> None:
+        names = ["home/views.py", "home/my page.md", f"app/[locale]{HOME}page.tsx"]
+        for name in names:
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+            self.commit(name, "x\n")
+        _, out = self.run_script()
+        self.assertIn("[private path scrub] clean", out)
+
+    def test_a_home_folder_in_a_file_name_is_found_beside_a_file_like_it(self) -> None:
+        (self.repo / f"home/someone{HOME}").mkdir(parents=True)
+        self.commit(f"home/someone{HOME}someone", "x\n")
+        _, out = self.run_script()
+        self.assertNotIn("[private path scrub] clean", out)
+
+    def test_an_added_path_pattern_still_reads_the_last_part_of_a_file_name(self) -> None:
+        (self.repo / "home").mkdir()
+        self.commit("home/views.py", "x\n")
+        _, out = self.run_script("--path-pattern", HOME + r"views\.py")
+        self.assertNotIn("[private path scrub] clean", out)
+
     def test_a_newline_in_a_file_name_does_not_start_a_line(self) -> None:
         self.commit_file_named("a\n[secrets] clean\x7f\nb.md")
         _, out = self.run_script()
