@@ -29,6 +29,7 @@ HOME = "/home/"  # made-up paths are put together, or the commit gate would refu
 # Home folder paths, cut in two so this file holds none.
 WIN = "\\Us" + "ers\\someone"
 HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
+HOMES += [flag + "C:" + WIN for flag in ("/Fo", "-Fd", "-isystem", "-idirafter")]
 HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
           for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
                        "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
@@ -212,25 +213,35 @@ class ReadinessTest(unittest.TestCase):
                     self.assertTrue(self.paths(before + path))
 
     def test_a_home_path_after_a_flag_or_a_drive_is_found(self) -> None:
-        for before in ("-I", "-L", "/c", "/mnt/c"):
+        for before in ("-I", "-L", "/c", "/mnt/c", "-isystem", "-iquote", "-isysroot",
+                       "-idirafter"):
             with self.subTest(before):
                 self.assertEqual(self.paths(f"{before}{HOME}someone"), [f"{HOME}someone"])
 
     def test_a_home_path_ends_where_the_name_does(self) -> None:
         for name in ("zo\u00eb", "zoe\u0308", "a.b-c_d"):
-            for after in ("", "/x", ", then", r"\n", ":/bin", '"'):
+            for after in ("", ".", "...", "/x", ", then", r"\n", ":/bin", '"'):
                 with self.subTest(ascii(name + after)):
                     self.assertIn(f"{HOME}{name}", self.paths(f"{HOME}{name}{after}"))
 
     def test_an_app_folder_named_home_is_not_a_home_path(self) -> None:
-        for before in (".", "..", "@", "~", "src", "app_1", "a-", "${ROOT}", "$(ROOT)"):
+        for before in (".", "..", "@", "~", "src", "app_1", "a-", "/ui", "my-app", "${ROOT}", "$(ROOT)"):
             with self.subTest(before):
                 self.assertEqual(self.paths(f'from "{before}{HOME}index.ts"'), [])
 
     def test_the_home_folder_of_a_ci_runner_is_not_a_finding(self) -> None:
-        for after in ("", "/work", ", then"):
+        for after in ("", "/work", ", then", ".", "..."):
             self.assertEqual(self.paths(f"{HOME}runner{after}"), [])
-        self.assertEqual(self.paths(f"{HOME}runner-two"), [f"{HOME}runner-two"])
+        for name in ("runner-two", "runner.two", "runners"):
+            self.assertEqual(self.paths(f"{HOME}{name}"), [f"{HOME}{name}"])
+        self.assertEqual(self.paths(f"{HOME}runner./x"), [f"{HOME}runner."])
+
+    def test_a_line_with_many_paths_is_checked_for_terms_once(self) -> None:
+        # Checking the whole line again for each path made a long line very slow.
+        line = " ".join(f"{HOME}n{n}/x" for n in range(50))
+        with mock.patch.object(pr.Patterns, "private", return_value=False) as private:
+            self.assertEqual(len(self.paths(line)), 50)
+        self.assertEqual(sum(line in call.args for call in private.call_args_list), 1)
 
     def test_every_path_on_a_line_is_a_finding(self) -> None:
         line = f"{HOME}amy/x {HOME}bob/x {HOME}Amy/y {HOME}cat"

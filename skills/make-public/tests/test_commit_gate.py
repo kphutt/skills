@@ -16,6 +16,7 @@ NOREPLY = "1+someone@users.noreply.github.com"
 # Home folder paths, cut in two so this file holds none.
 WIN = "\\Us" + "ers\\someone"
 HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
+HOMES += [flag + "C:" + WIN for flag in ("/Fo", "-Fd", "-isystem", "-idirafter")]
 HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
           for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
                        "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
@@ -468,7 +469,7 @@ class CommitGateTest(unittest.TestCase):
                 self.assertRegex(err, rf"path at notes\.md:{number}\b")
 
     def test_ci_runner_home_passes(self) -> None:
-        for after in ("/work", "", ", then"):
+        for after in ("/work", "", ", then", "."):
             self.stage(f"Checked out at /home/runner{after}\n")
             self.assertEqual(self.gate("staged"), (0, ""))
 

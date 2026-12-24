@@ -70,15 +70,17 @@ START = (
     r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
-# A compiler flag such as "-I" can stand right before a path.
-FLAG = r"(?<=[-/][A-Za-z])"
+# A compiler flag can stand right before a path: "-I", "/Fo" or "-isystem" before a drive.
+FLAG = "|".join(rf"(?<=[-/][A-Z]{{{n}}})" for n in range(1, 10))
 # A name in a home path: letters of any alphabet, and an accent stored on its own.
 NAME = r"[\w.\-\u0300-\u036f]"
+# The home folder of a CI runner, which is not private. A full stop can come after it.
+RUNNER = rf"runner(?:/|\.*(?!/|{NAME}))"
 PATHS = [
     # Windows homes, any case
     rf"(?i)(?=[A-Z]:)(?:{START}|{FLAG})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
     rf"/Users/{NAME}+",  # macOS home folders
-    rf"/home/(?!runner(?!{NAME})){NAME}+",  # Linux homes, CI runner excluded
+    rf"/home/(?!{RUNNER}){NAME}+",  # Linux homes, CI runner excluded
 ]
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
