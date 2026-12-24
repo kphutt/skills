@@ -21,7 +21,9 @@ must sit under an `assets/` folder. A real board under `assets/` can still be li
 its check; the script can't tell, so review catches it.
 
 The script walks `[root]`, skipping only `.git`, and finds every file whose name ends in
-`-backlog.md` in any case. Each one must be in the registry or in the templates list. Each
+`-backlog.md` in any case. Each one must be in the registry or in the templates list. One in a
+`.claude` or `.agents` folder, where an AI tool keeps copied skills and worktrees, gets a note
+instead of a finding when it is in neither, and is still checked when it is registered. Each
 registry row must name a backlog that exists, each template row a file that exists, and no
 prefix, project or path may appear twice. Then it runs `check_backlog.py`, from this script's
 folder, on each registered backlog's folder with that row's project and prefix. Everything after
@@ -109,6 +111,8 @@ LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 DELIMITER_CELL = re.compile(r":?-+:?")
 SUFFIX = "-backlog.md"
 SKIP_DIRS = {".git"}
+# Where an AI tool keeps copied skills and worktrees, each with backlogs of its own.
+TOOL_DIRS = {".claude", ".agents"}
 CHECKER = Path(__file__).with_name("check_backlog.py")
 USAGE = (
     "usage: check_all_backlogs.py <project> [root] [--merged] [--due] [--today DATE] "
@@ -540,7 +544,11 @@ def main(argv: list[str]) -> int:
     found = find_backlogs(root)
     known = {r[2] for r in registry} | set(templates)
     for path in found:
-        if path not in known:
+        if path in known:
+            continue
+        if TOOL_DIRS.intersection(path.split("/")):
+            print(f"note: {path} is not registered, so not checked; add a row if it is yours")
+        else:
             problems.append(f"{path} is not in the registry or the templates list")
     for path in sorted(known):
         if not (root / path).is_file():
