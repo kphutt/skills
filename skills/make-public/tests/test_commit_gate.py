@@ -13,6 +13,10 @@ GATE = Path(__file__).resolve().parent.parent / "scripts" / "commit_gate.py"
 NOREPLY = "1+someone@users.noreply.github.com"
 
 
+# A private term with a mark at one end, and text that holds it beside a letter.
+MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
+# The other end of such a term is a letter, so there it must be a whole word.
+PART_OF_A_WORD = [("@zorb", "bob@zorbing"), ("zorb-", "bezorb-widgets")]
 # Written-out codes that end in a letter or a digit, each straight before a private term.
 CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
          r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
@@ -185,6 +189,29 @@ class CommitGateTest(unittest.TestCase):
         for code in CODES:
             with self.subTest(code):
                 self.stage(f'print("hi{code}Zanzibar Widgets")\n')
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_a_term_that_starts_or_ends_with_a_mark_is_refused_beside_a_letter(self) -> None:
+        for term, text in MARKED:
+            with self.subTest(term):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(text + "\n")
+                self.assertEqual(self.gate("staged")[0], 1)
+
+    def test_a_marked_term_still_needs_a_whole_word_at_its_other_end(self) -> None:
+        for term, text in PART_OF_A_WORD:
+            with self.subTest(term):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(text + "\n")
+                self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_a_term_is_refused_with_either_kind_of_accent(self) -> None:
+        # An accented letter can be stored as one character or as two.
+        one, two = "Zorb\u00e9 Labs", "Zorbe\u0301 Labs"
+        for term, text in [(one, two), (two, one)]:
+            with self.subTest(ascii(term)):
+                self.terms.write_text(term + "\n", encoding="utf-8")
+                self.stage(f"Made at {text}.\n")
                 self.assertEqual(self.gate("staged")[0], 1)
 
     def test_an_ordinary_word_beside_a_code_passes(self) -> None:

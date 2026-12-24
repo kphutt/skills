@@ -25,7 +25,8 @@ starts with a UTF-16 byte order mark. Each version of such a file is read whole.
 The --words file has the format commit_gate.py reads: one term per line, `#`
 lines are comments, and a line that starts with `re:` is a case-sensitive
 regular expression. The output never shows a term, because it can land in a
-log. A term is found beside an underscore, but not inside a longer word. A
+log. A term is found beside an underscore, but not inside a longer word. An
+end that is a mark, such as the `@` in `@a.example`, can touch a letter. A
 `word` finding names the term's line in that file. Any other finding on a line
 that holds a term, and a file name that holds one, is shown as withheld.
 
@@ -139,10 +140,16 @@ def stop(message: str) -> NoReturn:
 
 
 def term_pattern(term: str) -> re.Pattern[str]:
-    """Finds the plain term in any case, but not inside a longer word."""
+    """Finds the plain term in any case, but not inside a longer word.
+
+    An end of the term that is not a letter or a digit, such as the "@" in "@a.example", can
+    stand right beside one.
+    """
     text = re.escape(term)
+    start = START if term[0].isalnum() else ""
+    end = r"(?![^\W_])" if term[-1].isalnum() else ""
     # The term is looked for first: trying each start before it takes several times as long.
-    return re.compile(rf"(?={text}(?![^\W_])){START}{text}", re.I)
+    return re.compile(rf"(?={text}{end}){start}{text}", re.I)
 
 
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:

@@ -25,6 +25,10 @@ COMMITS = "personal data and employer-name scrub"
 HOME = "/home/"  # made-up paths are put together, or the commit gate would refuse this file
 
 
+# A private term with a mark at one end, and text that holds it beside a letter.
+MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
+# The other end of such a term is a letter, so there it must be a whole word.
+PART_OF_A_WORD = [("@zorb", "bob@zorbing"), ("zorb-", "bezorb-widgets")]
 # Written-out codes that end in a letter or a digit, each straight before a private term.
 CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
          r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
@@ -152,6 +156,22 @@ class ReadinessTest(unittest.TestCase):
         for line in text.splitlines():
             with self.subTest(line):
                 self.assertTrue(find.search(line))
+
+    def test_a_term_that_starts_or_ends_with_a_mark_is_found_beside_a_letter(self) -> None:
+        for term, text in MARKED:
+            with self.subTest(term):
+                self.assertTrue(pr.term_pattern(term).search(text))
+
+    def test_a_marked_term_still_needs_a_whole_word_at_its_other_end(self) -> None:
+        for term, text in PART_OF_A_WORD:
+            with self.subTest(term):
+                self.assertFalse(pr.term_pattern(term).search(text))
+
+    def test_an_address_at_a_private_domain_is_a_finding(self) -> None:
+        self.words.write_text("@zorb.example\n", encoding="utf-8")
+        self.commit("notes.md", "Write to bob@zorb.example for a key.\n")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
 
     def test_an_ordinary_word_beside_a_code_is_clean(self) -> None:
         [(_, find, _)] = pr.load_words(self.words, self.repo)
