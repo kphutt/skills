@@ -14,6 +14,10 @@ the reply and writes `round-N.json`. You decide each finding in `decisions-N.jso
 
 `report` prints what happened in each round and refuses while a finding has no decision.
 
+A draft gets three answered rounds in all, not three for each run folder. `prepare` also counts
+the rounds in the folders next to the run folder from the last week, and refuses once this draft, or
+one that shares most of its long words, has had three.
+
 This script starts no agent, calls no service and writes only in the run folder.
 
 Exit codes:
@@ -33,6 +37,7 @@ import contextlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,6 +45,8 @@ import leaks  # noqa: E402
 import lint  # noqa: E402
 
 MAX_ROUNDS = 3
+SAME_DRAFT = 0.7  # the share of long words two drafts have in common when they are one draft
+CAP_DAYS = 7  # an older round no longer counts, so a page can be reviewed again later. A guess.
 MAX_PROMPT_CHARS = 30000  # about 5,000 words a reader. A guess, not measured.
 REVIEWER = "A"
 QUESTIONS = ("plain", "first-read", "flow", "claim")
@@ -208,6 +215,52 @@ def check(text: str) -> tuple[list[str], bool]:
     return alerts, result.fence_left_open
 
 
+def same_draft(a: str, b: str) -> bool:
+    """Whether two texts are versions of one draft.
+
+    Long words carry the subject, so they are compared when each text has eight or more. A text less
+    than half the size of the other is its own draft, such as a comment about a page.
+    """
+    words = [set(re.findall(r"\w[\w./#-]*\w", text.lower())) for text in (a, b)]
+    long_words = [{word for word in found if len(word) >= 7} for found in words]
+    small, large = sorted(long_words if min(map(len, long_words)) >= 8 else words, key=len)
+    shared = len(small & large)
+    return shared > 0 and len(small) >= len(large) / 2 and shared >= SAME_DRAFT * len(small)
+
+
+def answered(folder: Path) -> list[str]:
+    """The draft of each round in this folder that a reader answered in the last CAP_DAYS."""
+    drafts = []
+    for n in range(1, MAX_ROUNDS + 1):
+        draft, answer = folder / f"draft-{n}.md", folder / f"answer-{n}.json"
+        if not (draft.exists() and answer.exists()):
+            continue
+        if time.time() - answer.stat().st_mtime > CAP_DAYS * 24 * 60 * 60:
+            continue
+        # An answer in another encoding can't be read. It is no usable answer, so it isn't counted.
+        with contextlib.suppress(BadInput):
+            if read_review(answer, None)["status"] == "ok":
+                drafts.append(draft)
+    return [_read(draft) for draft in drafts]
+
+
+def check_rounds_left(run_dir: Path, draft: str) -> None:
+    """BadInput when this draft has used up its rounds, counting the folders next to this one."""
+    others = {}
+    for folder in {path.parent for path in run_dir.parent.glob("*/draft-*.md")} - {run_dir}:
+        drafts = answered(folder)
+        # The whole folder counts, because a draft can change a lot between rounds.
+        if any(same_draft(draft, other) for other in drafts):
+            others[folder] = len(drafts)
+    used = sum(others.values()) + len(answered(run_dir))
+    if others and used >= MAX_ROUNDS:
+        raise BadInput(
+            f"this draft already had {used} round(s), and a new run folder does not add more. "
+            f"Earlier rounds: {', '.join(sorted(map(str, others)))}. Stop, and tell the author. If "
+            "those folders hold a different text, tell the author that this one was not reviewed"
+        )
+
+
 def prepare(args: argparse.Namespace) -> int:
     n, run_dir = args.round, Path(args.run_dir).resolve()
     if not 1 <= n <= MAX_ROUNDS:
@@ -218,6 +271,7 @@ def prepare(args: argparse.Namespace) -> int:
     if n > 1:
         decisions(run_dir, _read_json(run_dir / f"round-{n - 1}.json"))
     draft = _read(Path(args.draft))
+    check_rounds_left(run_dir, draft)
     code = Path(args.code).resolve() if args.code else None
     if code and not code.is_dir():
         raise BadInput(f"no such folder: {code}")
