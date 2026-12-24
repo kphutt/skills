@@ -229,8 +229,9 @@ def test_rounds_run_in_order_once_and_stop_at_three(run, capsys):
     assert run.prepare(n=2) == 2
     assert run.finish() == 2
     assert run.prepare() == 0
+    run.answer([])
     assert run.prepare() == 2
-    assert "already prepared" in capsys.readouterr().err
+    assert "already went to a reader" in capsys.readouterr().err
 
 
 def test_the_next_round_waits_for_every_decision(run, capsys):
@@ -422,6 +423,81 @@ def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys
     )
 
 
+# Private details.
+
+LEAK = "Take it out unless it is meant to be public."
+HIDDEN = "found something here. The words are left out: a private detail is close by."
+
+
+def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
+    assert run.prepare("Mail ana@mail.zorb.\n```\n/" + "home/ana\n```\n") == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[:4] == [
+        f"line 1: PRIVATE an email address. {LEAK}",
+        f"line 3: PRIVATE a home folder path. {LEAK}",
+        "round 1: lint 2 finding(s)",
+        "before you start the helper, ask the author about each PRIVATE line not yet settled",
+    ]
+    run.answer([])
+    assert run.finish() == 1
+    assert run.report("Mail ana@mail.zorb.") == 0
+    out += capsys.readouterr().out
+    assert f"Final text: lint 1 finding(s).\n- line 1: PRIVATE an email address. {LEAK}\n" in out
+    assert "zorb" not in out and "home/ana" not in out
+
+
+def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
+    home = "/" + "home/ana"
+    seen = [
+        lint.Alert(1, "ShipText.Leaks", f"'{home}' is a private path."),
+        lint.Alert(3, "ShipText.Bold", "bold 'Note'."),
+        lint.Alert(4, "ShipText.Bold", "bold 'So'."),
+        lint.Alert(5, "ShipText.Punctuation", "';' is banned. Found in 'us; ana'."),
+        lint.Alert(6, "ShipText.Punctuation", "';' is banned. Found in 'zorb; ask'."),
+        lint.Alert(7, "ShipText.Punctuation", "'!' is banned. Found in 'zorb ! or'."),
+        lint.Alert(8, "ShipText.Bold", "bold 'Then'."),
+        lint.Alert(9, "ShipText.Bold", "bold 'or ana@mail.zorb'."),
+    ]
+    monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
+    draft = (
+        f"{home}\n\n**Note**\n**So**\nwrite to us;\nana@mail.zorb; ask or ana@mail.zorb\n! or\n"
+        "**Then**\n**or\nthen\nana@mail.zorb**"
+    )
+    assert review.check(draft) == (
+        [
+            f"line 1: ShipText.Leaks {HIDDEN}",
+            "line 3: ShipText.Bold bold 'Note'.",
+            "line 4: ShipText.Bold bold 'So'.",
+            f"line 5: ShipText.Punctuation {HIDDEN}",
+            f"line 6: ShipText.Punctuation {HIDDEN}",
+            f"line 7: ShipText.Punctuation {HIDDEN}",
+            "line 8: ShipText.Bold bold 'Then'.",
+            f"line 9: ShipText.Bold {HIDDEN}",
+            f"line 1: PRIVATE a home folder path. {LEAK}",
+            f"line 6: PRIVATE an email address. {LEAK}",
+            f"line 11: PRIVATE an email address. {LEAK}",
+        ],
+        False,
+    )
+
+
+def test_a_round_can_be_prepared_again_until_a_reader_answers(run, capsys):
+    finished_rounds(run, 1)
+    run.prepare("Mail ana@mail.zorb.", 2)
+    assert run.prepare("Call us.", 2) == 0
+    assert "zorb" not in (run.dir / "prompt-2.md").read_text(encoding="utf-8")
+    assert json.loads((run.dir / "prepared-2.json").read_text(encoding="utf-8"))["lint"] == []
+    run.answer([], 2)
+    capsys.readouterr()
+    assert run.prepare("Call me.", 2) == 2
+    assert said(capsys) == (
+        f"CANNOT CHECK: round 2 already went to a reader in {run.dir.resolve()}\n"
+    )
+    (run.dir / "answer-2.json").unlink()
+    run.finish(2, "--no-answer", "timeout")
+    assert run.prepare("Call me.", 2) == 2
+
+
 # Exact words, exact files, exact limits.
 
 NO_LINT = "line 1: ShipText.Exclamation PROSE-38: no exclamation marks."
@@ -567,7 +643,7 @@ def test_three_rounds_are_allowed_and_a_fourth_is_refused(run, capsys):
     where = run.dir.resolve()
     for call, why in [
         (lambda: run.prepare(n=4), "the round must be 1 to 3. The review stops after that"),
-        (lambda: run.prepare(n=3), f"round 3 was already prepared in {where}"),
+        (lambda: run.prepare(n=3), f"round 3 already went to a reader in {where}"),
         (lambda: run.finish(3), f"round 3 is already finished in {where}"),
     ]:
         assert call() == 2

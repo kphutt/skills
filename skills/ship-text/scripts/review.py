@@ -5,9 +5,9 @@
     python scripts/review.py finish  --run-dir DIR --round N [--no-answer timeout|failed]
     python scripts/review.py report  --run-dir DIR
 
-`prepare` lints the draft and writes `prompt-N.md`. You give that prompt to one new helper agent
-and save its reply, unchanged, as `answer-N.json`. `finish` checks the reply and writes
-`round-N.json`. You decide each finding in `decisions-N.json`:
+`prepare` lints the draft, looks for private details in it and writes `prompt-N.md`. You give that
+prompt to one new helper agent and save its reply, unchanged, as `answer-N.json`. `finish` checks
+the reply and writes `round-N.json`. You decide each finding in `decisions-N.json`:
 
     {"A-1": {"action": "applied", "reason": "true, nothing calls it"},
      "A-2": {"action": "declined", "reason": "adds a second compliment (PROSE-19)"}}
@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import leaks  # noqa: E402
 import lint  # noqa: E402
 
 MAX_ROUNDS = 3
@@ -190,12 +191,30 @@ def decisions(run_dir: Path, record: dict) -> dict[str, dict]:
     return found
 
 
+def check(text: str) -> tuple[list[str], bool]:
+    """What the lint and the leak check say, and whether a code fence was left open."""
+    result = lint.lint_text(text)
+    private = leaks.find(text)
+    # Many rules quote the words around what they found, from the line before or after too.
+    near = {i for n, _ in private for i in range(n - 1, n + 2)}
+    alerts = []
+    for a in result.alerts:
+        said = a.message
+        if a.line in near or leaks.find(said):
+            said = "found something here. The words are left out: a private detail is close by."
+        alerts.append(f"line {a.line}: {a.check} {said}")
+    for n, kind in private:
+        alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
+    return alerts, result.fence_left_open
+
+
 def prepare(args: argparse.Namespace) -> int:
     n, run_dir = args.round, Path(args.run_dir).resolve()
     if not 1 <= n <= MAX_ROUNDS:
         raise BadInput(f"the round must be 1 to {MAX_ROUNDS}. The review stops after that")
-    if (run_dir / f"prepared-{n}.json").exists():
-        raise BadInput(f"round {n} was already prepared in {run_dir}")
+    # Until a reader has seen it, a round can be prepared again, say to take a private detail out.
+    if any((run_dir / f"{name}-{n}.json").exists() for name in ("answer", "round")):
+        raise BadInput(f"round {n} already went to a reader in {run_dir}")
     if n > 1:
         decisions(run_dir, _read_json(run_dir / f"round-{n - 1}.json"))
     draft = _read(Path(args.draft))
@@ -204,10 +223,9 @@ def prepare(args: argparse.Namespace) -> int:
         raise BadInput(f"no such folder: {code}")
     context = _read(Path(args.context)) if args.context else ""
     prompt = build_prompt(draft, args.reader, context, code)
-    result = lint.lint_text(draft)
-    if result.fence_left_open:
+    alerts, fence_left_open = check(draft)
+    if fence_left_open:
         raise lint.CannotCheck("the draft opens a code fence that never closes")
-    alerts = [f"line {a.line}: {a.check} {a.message}" for a in result.alerts]
     run_dir.mkdir(parents=True, exist_ok=True)
     _write(run_dir / f"draft-{n}.md", draft)
     _write(run_dir / f"prompt-{n}.md", prompt)
@@ -215,6 +233,8 @@ def prepare(args: argparse.Namespace) -> int:
     for alert in alerts:
         print(alert)
     print(f"round {n}: lint {f'{len(alerts)} finding(s)' if alerts else 'clean'}")
+    if leaks.find(draft):
+        print("before you start the helper, ask the author about each PRIVATE line not yet settled")
     print(f"give this prompt to a new helper agent: {run_dir / f'prompt-{n}.md'}")
     print(f"save its reply, unchanged, as: {run_dir / f'answer-{n}.json'}")
     return 0
@@ -319,10 +339,10 @@ def report(args: argparse.Namespace) -> int:
     final = _read(run_dir / "final.md")
     if not final.strip():
         raise BadInput("final.md is empty")
-    result = lint.lint_text(final)
-    lines.append(f"Final text: lint {len(result.alerts)} finding(s).")
-    lines += [f"- line {a.line}: {a.check} {a.message}" for a in result.alerts]
-    if result.fence_left_open:
+    alerts, fence_left_open = check(final)
+    lines.append(f"Final text: lint {len(alerts)} finding(s).")
+    lines += [f"- {alert}" for alert in alerts]
+    if fence_left_open:
         gaps.append("part of the final text not linted")
         lines.append("The final text opens a code fence that never closes, so part was not linted.")
     if not answered:
