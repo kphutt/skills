@@ -30,8 +30,9 @@ end that is a mark, such as the `@` in `@a.example`, can touch a letter. A
 `word` finding names the term's line in that file. Any other finding on a line
 that holds a term, and a file name that holds one, is shown as withheld.
 
-It does not look for secrets. Run a full-history secret scanner for that, such
-as `gitleaks git --log-opts="--all" .`. The summary says so every time.
+It does not look for secrets. Run a full-history secret scanner for that, with
+the two commands in the README's Full-history secret scan. The summary says so
+every time.
 
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the

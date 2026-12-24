@@ -10,7 +10,7 @@ Changing a repository to public publishes its whole history, not just today's fi
 
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
-- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files.
+- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files. It does not read commit or tag messages, so the [Full-history secret scan](#full-history-secret-scan) has a second command for them.
 - `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, the summary text of each review, the branch name of each pull request, and review comments on lines with the file name and code GitHub shows above them. It says whether your clone holds the last commit of each pull request.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
@@ -55,11 +55,20 @@ The commits GitHub keeps for each pull request, fetched so the scans can read th
 
 ### Full-history secret scan
 
-A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, on every ref in your clone.
+A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, and in every commit and tag message, on every ref in your clone.
+
+```sh
+gitleaks git --log-opts="--all" .
+(set -o pipefail; (git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin)
+```
+
+On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too, so a damaged clone can't pass.
+
+To see which message holds a secret, save the text to a file outside the repo and run `gitleaks stdin --redact -f json -r - < FILE`. Each finding's `StartLine` is its line in that file, and the commit hash or tag name is on a line above it.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: `gitleaks git --log-opts="--all" .` exits 0 (another scanner will do if it reads at least as much).
+- Check: both commands exit 0 (another scanner will do if it reads at least as much).
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
