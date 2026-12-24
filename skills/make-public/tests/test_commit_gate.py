@@ -214,6 +214,11 @@ class CommitGateTest(unittest.TestCase):
                 self.stage(f"Made at {text}.\n")
                 self.assertEqual(self.gate("staged")[0], 1)
 
+    def test_a_regex_for_a_two_part_accent_still_matches(self) -> None:
+        self.terms.write_text(r"re:Zorbe\u0301 Labs" + "\n", encoding="utf-8")
+        self.stage("Made at Zorbe\u0301 Labs.\n")
+        self.assertEqual(self.gate("staged")[0], 1)
+
     def test_an_ordinary_word_beside_a_code_passes(self) -> None:
         for text in [f"{c}Zanzibar Widgets" for c in NOT_CODES] + [
             f"{c}Zanzibar Widgetsmith" for c in CODES
