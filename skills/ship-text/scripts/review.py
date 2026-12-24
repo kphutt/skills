@@ -195,13 +195,13 @@ def check(text: str) -> tuple[list[str], bool]:
     """What the lint and the leak check say, and whether a code fence was left open."""
     result = lint.lint_text(text)
     private = leaks.find(text)
-    lines = {n for n, _ in private}
+    # Many rules quote the words around what they found, from the line before or after too.
+    near = {n + d for n, _ in private for d in (-1, 0, 1)}
     alerts = []
     for a in result.alerts:
         said = a.message
-        # Many rules quote the words around what they found.
-        if a.line in lines or leaks.find(said):
-            said = "found something here. The words are left out, since they hold a private detail."
+        if a.line in near or leaks.find(said):
+            said = "found something here. The words are left out: a private detail is close by."
         alerts.append(f"line {a.line}: {a.check} {said}")
     for n, kind in private:
         alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")

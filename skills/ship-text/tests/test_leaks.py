@@ -38,6 +38,8 @@ RUNNER = "/" + "home/runner/work"
         ("call (202)-555-0143", "a phone number"),
         ("call 202 555-0143", "a phone number"),
         ("see a@2xl.zorb", "an email address"),
+        ("mail ana@2x.zorb", "an email address"),
+        (f"see _{GIT_BASH}_", "a home folder path"),
         ("X7+ana@users.noreply.github.com", "an email address"),
         ("_202-555-0143_", "a phone number"),
         ("_(202) 555-0143_", "a phone number"),

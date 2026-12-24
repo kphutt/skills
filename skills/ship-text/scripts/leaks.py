@@ -31,10 +31,11 @@ PATHS = [
 ]
 
 # A Windows home as Git Bash, WSL and Cygwin write it, in any case. The lint has this one too.
-GIT_BASH = r"(?i)(?<![\w.])(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z]"
+GIT_BASH = r"(?i)(?<![^\W_])(?<!\.)(?:/mnt|/cygdrive)?/[a-z]/Users/[a-z]"
 EMAIL = re.compile(
     # `logo@2x.png` is a picture for a sharper screen, not an address.
-    r"(?<![\w.%+\-])[\w.%+\-]+@(?!\dx\.)(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)"
+    r"(?<![\w.%+\-])[\w.%+\-]+@(?!\dx\.(?:png|jpe?g|gif|webp|avif|svg)\b)"
+    r"(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![^\W_]|-)"
 )
 # Names set aside for examples, so nobody's address: RFC 2606 and RFC 6761.
 EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localhost)$", re.I)

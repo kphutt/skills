@@ -426,7 +426,7 @@ def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys
 # Private details.
 
 LEAK = "Take it out unless it is meant to be public."
-HIDDEN = "found something here. The words are left out, since they hold a private detail."
+HIDDEN = "found something here. The words are left out: a private detail is close by."
 
 
 def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
@@ -445,25 +445,30 @@ def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys
     assert "zorb" not in out and "0143" not in out
 
 
-def test_a_lint_finding_never_quotes_a_line_with_a_private_detail(monkeypatch):
+def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
     home = "/" + "home/ana"
     seen = [
         lint.Alert(1, "ShipText.Leaks", f"'{home}' is a private path."),
-        lint.Alert(2, "ShipText.Bold", "bold 'Note'."),
-        lint.Alert(3, "ShipText.Punctuation", "';' is banned. Found in '555-0143; ask'."),
-        lint.Alert(4, "ShipText.Bold", "bold 'or 202-555-0143'."),
+        lint.Alert(3, "ShipText.Bold", "bold 'Note'."),
+        lint.Alert(5, "ShipText.Punctuation", "';' is banned. Found in '555-0143; ask'."),
+        lint.Alert(6, "ShipText.Punctuation", "'!' is banned. Found in '555-0143 ! or'."),
+        lint.Alert(8, "ShipText.Bold", "bold 'or 202-555-0143'."),
     ]
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
-    draft = f"{home}\n**Note**\nCall (202) 555-0143; ask\n**or\n202-555-0143**"
+    draft = (
+        f"{home}\n\n**Note**\n\nor (202) 555-0143; ask, or (202) 555-0143\n! or\n\n"
+        "**or\nthen\n202-555-0143**"
+    )
     assert review.check(draft) == (
         [
             f"line 1: ShipText.Leaks {HIDDEN}",
-            "line 2: ShipText.Bold bold 'Note'.",
-            f"line 3: ShipText.Punctuation {HIDDEN}",
-            f"line 4: ShipText.Bold {HIDDEN}",
+            "line 3: ShipText.Bold bold 'Note'.",
+            f"line 5: ShipText.Punctuation {HIDDEN}",
+            f"line 6: ShipText.Punctuation {HIDDEN}",
+            f"line 8: ShipText.Bold {HIDDEN}",
             f"line 1: PRIVATE a home folder path. {LEAK}",
-            f"line 3: PRIVATE a phone number. {LEAK}",
             f"line 5: PRIVATE a phone number. {LEAK}",
+            f"line 10: PRIVATE a phone number. {LEAK}",
         ],
         False,
     )
