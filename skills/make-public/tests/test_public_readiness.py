@@ -40,9 +40,9 @@ PART_OF_A_WORD = [("@zorb", "bob@zorbing"), ("zorb-", "bezorb-widgets")]
 # Written-out codes that end in a letter or a digit, each straight before a private term.
 CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
          r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
-# Not a whole code, or the term is only part of a longer word after it.
+# Not a whole code or flag, or the term is only part of a longer word after it.
 NOT_CODES = ["n", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
-             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x"]
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x", "-tenletters"]
 
 
 def git(repo: Path, *args: str) -> None:
