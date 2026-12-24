@@ -381,6 +381,14 @@ def test_a_round_without_a_reader_says_so_on_the_first_line(run, capsys, status,
     assert out[1].startswith("Round 1: reviewer A ")
 
 
+def test_a_round_names_every_reader_that_gave_no_answer():
+    record = {"round": 1, "lint": [], "exit": 2, "reviews": []}
+    for name, status in (("A", "timeout"), ("B", "failed")):
+        record["reviews"].append({"reviewer": name, "status": status, "detail": "", "findings": []})
+    first = "round 1: NOT FULLY REVIEWED: reviewer A timeout, reviewer B failed; lint clean, exit 2"
+    assert review.summarize(record).splitlines()[0] == first
+
+
 def test_the_report_names_every_round_without_a_reader_and_no_other(run, capsys):
     for n, extra in ((1, ("--no-answer", "timeout")), (2, ()), (3, ("--no-answer", "failed"))):
         run.prepare("A draft.", n)
