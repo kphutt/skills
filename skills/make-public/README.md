@@ -24,7 +24,7 @@ Every component has the same fields:
 - Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
 - When to use it: a plain trigger.
 
-There are 26 components.
+There are 27 components.
 
 ### README
 
@@ -44,6 +44,15 @@ A license chosen on purpose, so others may legally reuse the work.
 - Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID, and the README's License section (if there is a README) names the same ID.
 - When to use it: The repo is public or about to be. Without a license nobody may reuse the code.
 
+### Pull request commits in your clone
+
+The commits GitHub keeps for each pull request, fetched so the scans can read them. A normal clone holds only branches and tags. GitHub still shows a pull request's commits after its branch is deleted.
+
+- Needs: GitHub.
+- Adds: Nothing in the repo. It adds refs to your clone: `git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"`. In a clone of a fork, put the main repo's address in place of the first `origin`.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[pull request commits] in this clone`.
+- When to use it: Before the scans below, in the same clone. Fetch again if a pull request changed since, and after a history rewrite, which changes your copies of these commits but not GitHub's.
+
 ### Full-history secret scan
 
 A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, on every ref in your clone.
@@ -58,7 +67,7 @@ A search for secrets in the lines that ordinary commits add to the text files `g
 No personal address in commit metadata.
 
 - Needs: none.
-- Adds: Nothing in the repo. Fixing a finding in a commit means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
+- Adds: Nothing in the repo. Fixing a finding in a commit on a branch or tag means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
 - Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
@@ -103,8 +112,8 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: GitHub.
-- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself.
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and the release notes and wiki have been read.
+- Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -112,7 +121,7 @@ Pull requests, issues, comments and releases are safe to publish.
 A recorded choice: keep history as it is, rewrite it, or start a new repository with fresh history.
 
 - Needs: none.
-- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch.
+- Adds: A decision record that states the choice and why. Rewriting is only possible before the switch. A rewrite does not change the commits GitHub keeps for pull requests, because their refs are [read-only](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). If one of those holds something you can't make harmless, such as by replacing a leaked key, choose a new repository.
 - Check: The decision record exists and names one of the three options.
 - When to use it: Before any visibility change, once the scans have shown what history holds.
 
@@ -266,6 +275,7 @@ Before the Visibility switch, a repo needs these components:
 
 - README
 - LICENSE
+- Pull request commits in your clone
 - Full-history secret scan
 - Personal email scrub
 - Personal data scrub
@@ -305,7 +315,7 @@ Examples from one maintainer's public repositories:
 
 - A site went public with no license, so nothing in it could legally be reused. The license came later ([kphutt.github.io #38](https://github.com/kphutt/kphutt.github.io/pull/38)).
 - Three manual sweeps each missed a leak. A test that matches the leak pattern found all three ([gdmutant #190](https://github.com/kphutt/gdmutant/pull/190)).
-- `.mailmap` does not change the address GitHub shows, so a personal address in commit metadata can only be removed by a history rewrite before the switch ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)).
+- `.mailmap` does not change the address GitHub shows, so a personal address in the commits of a branch or tag can only be removed by a history rewrite before the switch ([gdmutant #132](https://github.com/kphutt/gdmutant/pull/132)).
 - Files that ship in a package go public twice: once on GitHub and once on the package index ([gdmutant #167](https://github.com/kphutt/gdmutant/pull/167)).
 
 ## Sources
