@@ -329,6 +329,19 @@ def test_a_page_can_be_reviewed_again_after_a_week(run, monkeypatch, seconds, co
     assert run.prepare(TEXT) == code
 
 
+@pytest.mark.parametrize("first", ["too old", "not answered"])
+def test_later_rounds_count_when_the_first_does_not(run, first):
+    rounds(run, "a", TEXT, TEXT, TEXT)
+    answer = run.dir / "answer-1.json"
+    if first == "too old":
+        os.utime(answer, (1_700_000_000, 1_700_000_000))
+    else:
+        answer.unlink()
+    rounds(run, "b", TEXT)
+    run.dir = run.tmp / "c"
+    assert run.prepare(TEXT) == 2
+
+
 def test_an_answer_nobody_can_read_does_not_stop_other_drafts(run):
     rounds(run, "a", OTHER, OTHER)
     # What `>` writes in Windows PowerShell 5.1.
@@ -360,6 +373,7 @@ def words(name, n):
         (words("longer", 8) + " aa bb cc dd ee", words("longer", 8) + " ff gg hh ii jj", True),
         (words("short", 8) + " aa bb cc dd ee", words("short", 8) + " ff gg hh ii jj", False),
         (words("longer", 7) + " aa bb cc dd ee", words("longer", 7) + " ff gg hh ii jj", False),
+        (words("longer", 8) + " aa bb cc dd ee", words("longer", 7) + " ff gg hh ii jj", False),
         ("The fix is in and the test runs.", "the fix is in, and the test runs!", True),
         ("The fix is in and the test runs.", "Please add a log line for each user.", False),
         ("один два", "три пять", False),
