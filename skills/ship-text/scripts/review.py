@@ -198,7 +198,8 @@ def check(text: str) -> tuple[list[str], bool]:
     homes = {n for n, kind in private if kind == leaks.PATH}
     # The lint reports a home path too, but it prints the path.
     alerts = [
-        f"line {a.line}: {a.check} {a.message}"
+        f"line {a.line}: {a.check} "
+        + ("quotes a private detail, left out here." if leaks.find(a.message) else a.message)
         for a in result.alerts
         if not (a.check == "ShipText.Leaks" and a.line in homes)
     ]

@@ -36,10 +36,10 @@ EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localho
 # Only shapes that little else has: a country code after "+", or ten digits in the North American
 # grouping. A plain run of digits could be any number.
 PHONE = re.compile(
-    r"(?<![\w.+\-/=#])(?:"
+    r"(?<![^\W_])(?<![.+\-/=#])(?:"
     r"\+\d{1,3}(?:[ .\-]?\(?\d{1,4}\)?){2,5}"
     r"|(?:1[ .\-])?(?:\(\d{3}\) ?\d{3}[ .\-]|\d{3}[.\-]\d{3}[.\-])\d{4}"
-    r")(?!(?!x\d)[\w\-]|\.\d)"
+    r")(?!(?!x\d)[^\W_]|-|\.\d)"
 )
 
 
@@ -48,8 +48,9 @@ PATH = "a home folder path"
 
 def _is_someones(m: re.Match[str]) -> bool:
     # `git@host:owner/repo` is where a repo is, not someone's address.
-    remote = m[0].startswith("git@") and m.string[m.end() : m.end() + 1] in (":", "/")
-    return not (remote or NOREPLY.fullmatch(m[0]) or EXAMPLE.search(m[0]))
+    address = m[0].lstrip("_")  # Markdown italics
+    remote = address.startswith("git@") and m.string[m.end() : m.end() + 1] in (":", "/")
+    return not (remote or NOREPLY.fullmatch(address) or EXAMPLE.search(address))
 
 
 def _has_email(line: str) -> bool:
