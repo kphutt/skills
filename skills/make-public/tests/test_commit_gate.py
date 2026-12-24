@@ -17,8 +17,8 @@ NOREPLY = "1+someone@users.noreply.github.com"
 CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
          r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
 # Not a whole code, or the term is only part of a longer word after it.
-NOT_CODES = ["n", "_", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
-             "%2", "%g0", "x20", "u0020", "20", r"\nx", r"\n_", "%20x"]
+NOT_CODES = ["n", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x"]
 
 
 class CommitGateTest(unittest.TestCase):
@@ -63,6 +63,17 @@ class CommitGateTest(unittest.TestCase):
     def test_clean_change_passes(self) -> None:
         self.stage("Nothing private here.\n")
         self.assertEqual(self.gate("staged"), (0, ""))
+
+    def test_a_term_beside_an_underscore_stops_the_commit(self) -> None:
+        self.terms.write_text("Zanzibar\n", encoding="utf-8")
+        for text in ("a zanzibar_x\n", "a_zanzibar\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertIn("term at notes.md:1", self.gate("staged")[1])
+        for text in ("zanzibars\n", "1zanzibar\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_unset_variable_skips_only_the_terms_check(self) -> None:
         del self.env["PUBLIC_READINESS_WORDS"]

@@ -23,6 +23,10 @@ with a Git LFS filter, whose content goes to the LFS store, not into the diff.
 A line, message or file name that is not valid UTF-8 is scanned as UTF-8 and
 again as cp1252.
 
+A file name such as `home/NAME/x`, at the top of the repository, is not taken for
+a home folder: some projects keep an app in a `home` folder there, and this gate
+has no option to let one through. public_readiness.py reports it.
+
 The private terms file is named by the PUBLIC_READINESS_WORDS environment
 variable and must live outside the repository. One term per line. A line whose
 first character is `#` is a comment; a `#` after a term is an error, so a
@@ -57,11 +61,11 @@ from pathlib import Path
 ENV = "PUBLIC_READINESS_WORDS"
 UNSET_NOTICE = f"private terms not checked: {ENV} unset"
 NOREPLY = re.compile(r"(?:\d+\+)?[^@+\s]+@users\.noreply\.github\.com|noreply@github\.com", re.I)
-# What may come right before a plain term or a Windows drive letter: no letter, digit or
-# underscore, unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
+# What may come right before a plain term or a Windows drive letter: no letter or digit,
+# unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
 # public_readiness.py has the same lines.
 START = (
-    r"(?i:(?<!\w)|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
+    r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
 # A POSIX home path ends at a separator, a quote, a bracket, a space or the end.
@@ -111,7 +115,7 @@ def term_pattern(term: str) -> re.Pattern[str]:
     """Finds the plain term in any case, but not inside a longer word."""
     text = re.escape(term)
     # The term is looked for first: trying each start before it takes several times as long.
-    return re.compile(rf"(?={text}(?!\w)){START}{text}", re.I)
+    return re.compile(rf"(?={text}(?![^\W_])){START}{text}", re.I)
 
 
 def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:

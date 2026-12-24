@@ -11,7 +11,7 @@ Changing a repository to public publishes its whole history, not just today's fi
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
 - `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files.
-- `scripts/public_readiness.py` reads the lines that ordinary commits (not merge commits) add to text files, plus commit messages and author and committer addresses. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
+- `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, and the summary text of each review, but not inline review comments.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
 
@@ -58,8 +58,8 @@ A search for secrets in the lines that ordinary commits add to the text files `g
 No personal address in commit metadata.
 
 - Needs: none.
-- Adds: Nothing in the repo. Fixing a finding means a history rewrite, which is only possible before the switch. A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each author and committer address is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
+- Adds: Nothing in the repo. Fixing a finding in a commit means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub
@@ -86,7 +86,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
