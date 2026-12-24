@@ -354,6 +354,66 @@ def test_there_is_no_report_without_a_finished_round_and_a_final_text(run, capsy
     assert run.report() == 2
 
 
+# A round that nobody reviewed never opens with a clean line.
+
+NO_READER = [
+    ("timeout", None),
+    ("failed", None),
+    ("missing", None),
+    ("empty", " \n"),
+    ("unparsed", "Looks good."),
+]
+
+
+@pytest.mark.parametrize(("status", "answer"), NO_READER)
+def test_a_round_without_a_reader_says_so_on_the_first_line(run, capsys, status, answer):
+    run.prepare()
+    if answer is not None:
+        run.answer(answer)
+    capsys.readouterr()
+    extra = ("--no-answer", status) if status in ("timeout", "failed") else ()
+    assert run.finish(1, *extra) == 2
+    first = f"round 1: NOT FULLY REVIEWED: reviewer A {status}; lint clean, exit 2"
+    assert capsys.readouterr().out.splitlines()[0] == first
+    assert run.report("A draft.") == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == f"Not fully reviewed: reviewer A {status} in round 1."
+    assert out[1].startswith("Round 1: reviewer A ")
+
+
+def test_the_report_names_every_round_without_a_reader_and_no_other(run, capsys):
+    for n, extra in ((1, ("--no-answer", "timeout")), (2, ()), (3, ("--no-answer", "failed"))):
+        run.prepare("A draft.", n)
+        if n == 2:
+            run.answer([], n)
+        run.finish(n, *extra)
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    first = "Not fully reviewed: reviewer A timeout in round 1, reviewer A failed in round 3."
+    assert capsys.readouterr().out.splitlines()[0] == first
+
+
+def test_a_reader_who_answers_the_second_time_leaves_a_clean_first_line(run, capsys):
+    run.prepare()
+    run.finish(1, "--no-answer", "timeout")
+    run.answer([])
+    capsys.readouterr()
+    assert run.finish() == 0
+    assert capsys.readouterr().out.splitlines()[0] == "round 1: lint clean, exit 0"
+    run.report("A draft.")
+    assert capsys.readouterr().out.startswith("Round 1:")
+
+
+def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys):
+    run.prepare()
+    run.finish(1, "--no-answer", "timeout")
+    capsys.readouterr()
+    run.report("```\nx")
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "Not fully reviewed: reviewer A timeout in round 1, part of the final text not linted."
+    )
+
+
 # Exact words, exact files, exact limits.
 
 NO_LINT = "line 1: ShipText.Exclamation PROSE-38: no exclamation marks."
@@ -520,7 +580,6 @@ def test_a_decisions_file_for_a_round_with_no_findings_must_name_none(run, capsy
 
 def test_each_kind_of_missing_answer_is_stored_and_summed_up(run, capsys):
     run.prepare("Bad!")
-    lint_lines = f"round 1: lint findings, exit 2\n  lint {NO_LINT}\n"
     reader = {"reviewer": "A", "findings": []}
     steps = [
         ((), None, "missing", "no answer-1.json"),
@@ -536,7 +595,10 @@ def test_each_kind_of_missing_answer_is_stored_and_summed_up(run, capsys):
         capsys.readouterr()
         assert run.finish(1, *extra) == 2
         assert run.record()["reviews"] == [reader | {"status": status, "detail": detail}]
-        text = lint_lines + f"  reviewer A: {status}, 0 finding(s)\n"
+        text = (
+            f"round 1: NOT FULLY REVIEWED: reviewer A {status}; lint findings, exit 2\n"
+            f"  lint {NO_LINT}\n  reviewer A: {status}, 0 finding(s)\n"
+        )
         assert capsys.readouterr().out == text + (f"    {detail}\n" if detail else "")
 
 
@@ -577,6 +639,7 @@ def test_the_report_in_full(run, capsys):
     capsys.readouterr()
     assert run.report("```\nx!\n") == 0
     assert capsys.readouterr().out.splitlines() == [
+        "Not fully reviewed: part of the final text not linted.",
         "Round 1: reviewer A ok, 3 finding(s), 2 applied. Lint: 0 finding(s).",
         "Round 2: reviewer A ok, 1 finding(s), 0 applied. Lint: 1 finding(s).",
         "Final text: lint 1 finding(s).",
@@ -712,7 +775,10 @@ def test_the_script_runs_as_a_command_and_exits_with_its_code(run):
         cwd=run.tmp,
     )
     assert done.returncode == 2
-    assert done.stdout == ("round 1: lint clean, exit 2\n  reviewer A: timeout, 0 finding(s)\n")
+    assert done.stdout == (
+        "round 1: NOT FULLY REVIEWED: reviewer A timeout; lint clean, exit 2\n"
+        "  reviewer A: timeout, 0 finding(s)\n"
+    )
 
 
 def test_the_script_finds_the_lint_module_beside_it_from_any_folder(tmp_path):

@@ -239,9 +239,18 @@ def read_review(path: Path, no_answer: str | None) -> dict:
     }
 
 
+def without_answer(record: dict) -> list[str]:
+    """Each reviewer that gave this round no usable answer, with why."""
+    return [
+        f"reviewer {r['reviewer']} {r['status']}" for r in record["reviews"] if r["status"] != "ok"
+    ]
+
+
 def summarize(record: dict) -> str:
     lint_said = "findings" if record["lint"] else "clean"
-    lines = [f"round {record['round']}: lint {lint_said}, exit {record['exit']}"]
+    gaps = without_answer(record)
+    warning = f"NOT FULLY REVIEWED: {', '.join(gaps)}; " if gaps else ""
+    lines = [f"round {record['round']}: {warning}lint {lint_said}, exit {record['exit']}"]
     lines += [f"  lint {alert}" for alert in record["lint"]]
     for review in record["reviews"]:
         lines.append(
@@ -279,7 +288,7 @@ def _cell(text: str) -> str:
 
 def report(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir).resolve()
-    lines, declined, last, answered = [], [], 0, 0
+    lines, declined, gaps, last, answered = [], [], [], 0, 0
     for n in range(1, MAX_ROUNDS + 1):
         path = run_dir / f"round-{n}.json"
         if not path.exists():
@@ -289,7 +298,9 @@ def report(args: argparse.Namespace) -> int:
         last, record = n, _read_json(path)
         made = decisions(run_dir, record)
         applied = sum(entry["action"] == "applied" for entry in made.values())
-        if all(review["status"] == "ok" for review in record["reviews"]):
+        missed = without_answer(record)
+        gaps += [f"{who} in round {n}" for who in missed]
+        if not missed:
             answered = n
         for review in record["reviews"]:
             lines.append(
@@ -312,6 +323,7 @@ def report(args: argparse.Namespace) -> int:
     lines.append(f"Final text: lint {len(result.alerts)} finding(s).")
     lines += [f"- line {a.line}: {a.check} {a.message}" for a in result.alerts]
     if result.fence_left_open:
+        gaps.append("part of the final text not linted")
         lines.append("The final text opens a code fence that never closes, so part was not linted.")
     if not answered:
         lines.append("No reader answered in any round, so nobody reviewed this text.")
@@ -320,6 +332,8 @@ def report(args: argparse.Namespace) -> int:
     if declined:
         lines += ["", "| Round | Quote | Problem | Why it was declined |", "|---|---|---|---|"]
         lines += declined
+    if gaps:
+        lines.insert(0, f"Not fully reviewed: {', '.join(gaps)}.")
     print("\n".join(lines))
     return 0
 
