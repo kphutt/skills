@@ -78,7 +78,7 @@ class ReadinessTest(unittest.TestCase):
         def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
             if cmd[0] == "gh":
                 calls.append(cmd)
-            if cmd[1] == fails:
+            if fails in cmd:
                 return 1, ""
             return (0, answers[cmd[1]]) if cmd[0] == "gh" else real(cmd, cwd)
 
