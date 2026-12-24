@@ -60,17 +60,15 @@ from pathlib import Path
 from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
-# What may come right before a plain term or a Windows drive letter: no letter or digit,
+# What may come right before a plain term or a Windows drive: no letter or digit,
 # unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
 # commit_gate.py has the same lines.
 START = (
     r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
-# A compiler flag can stand right before a path: "-I", "/Fo" or "-isystem" before a drive.
-FLAG = "|".join(rf"(?<=[-/][A-Z]{{{n}}})" for n in range(1, 10))
-# Before "/home/" that would also fit a part of an app, so there only a drive letter or a flag
-# of one letter, or a longer one that GCC has for a folder.
+# What may come right before "/home/": a drive letter, a compiler flag of one letter, or a longer
+# one that GCC has for a folder. More would also fit a part of an app.
 FOLDER_FLAG = r"(?<=[-/][A-Za-z])|(?<=-isystem)|(?<=-iquote)|(?<=-isysroot)|(?<=-idirafter)"
 # A name in a home path: letters of any alphabet, and an accent stored on its own.
 NAME = r"[\w.\-\u0300-\u036f]"
@@ -79,8 +77,8 @@ RUNNER = rf"runner(?:/|\.*(?!/|{NAME}))"
 # With no slash after the name, a path under "home" could be a part of an app, as in "../home/".
 # So it counts only where a path can start, or after a flag or a drive letter, as in "/c/Users/".
 DEFAULT_PATHS = [
-    # Windows home folders
-    rf"(?i)(?=[A-Z]:)(?:{START}|{FLAG})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
+    # Windows home folders. With a "/" after the drive, "https://users/x" looks much the same.
+    rf"(?i)(?=[A-Z]:)(?:(?=.:\\)|{START})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
     *(
         rf"(?:{top}{NAME}+(?=/)|(?:(?<![.~@)}}\-]){START}|{FOLDER_FLAG}){top}{NAME}+(?<!\.))"
         # macOS and Linux home folders, CI runner excluded

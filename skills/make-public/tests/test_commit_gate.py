@@ -16,10 +16,14 @@ NOREPLY = "1+someone@users.noreply.github.com"
 # Home folder paths, cut in two so this file holds none.
 WIN = "\\Us" + "ers\\someone"
 HOMES = ["c:" + WIN, "C:" + WIN.lower(), "C:" + WIN.upper(), "-IC:" + WIN, "/IC:" + WIN]
-HOMES += [flag + "C:" + WIN for flag in ("/Fo", "-Fd", "-isystem", "-idirafter")]
+HOMES += [flag + drive + WIN for drive in ("C:", "c:")
+          for flag in ("/Fo", "-isystem", "/external:I", "-external:I", "hi")]
+HOMES += [flag + "C:" + WIN.replace(chr(92), "/") for flag in ("-I", "/external:I")]
 HOMES += [f"{top}{name}" for top in ("/ho" + "me/", "/Us" + "ers/")
           for name in ("someone", "someone, then", "someone.", r"someone\n", "someone:/bin",
                        "Zo\u00eb/x", "Zoe\u0308/x", "J\u00f8rn")]
+# Web addresses, not a drive and a home folder.
+PAGES = ["https:/" + "/users/list", "GET:" + "/users/list"]
 # A private term with a mark at one end, and text that holds it beside a letter.
 MARKED = [("@zorb.example", "bob@zorb.example"), ("zorb-", "zorb-widgets"), ("_zorb_", "a_zorb_b")]
 # The other end of such a term is a letter, so there it must be a whole word.
@@ -27,9 +31,9 @@ PART_OF_A_WORD = [("@zorb", "bob@zorbing"), ("zorb-", "bezorb-widgets")]
 # Written-out codes that end in a letter or a digit, each straight before a private term.
 CODES = [r"\a", r"\b", r"\f", r"\n", r"\r", r"\t", r"\v", r"\x20", r"\xA0", r"\u0020",
          r"\u00A0", r"\U0001F4A9", r"\U0001f4a9", "%20", "%2F", "%c3%a9"]
-# Not a whole code or flag, or the term is only part of a longer word after it.
+# Not a whole code, or the term is only part of a longer word after it.
 NOT_CODES = ["n", r"\q", r"\x2", r"\xg0", r"\u002", r"\u00g0", r"\U0001F4A", r"\U0001F4Ag",
-             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x", "-tenletters"]
+             "%2", "%g0", "x20", "u0020", "20", r"\nx", "%20x"]
 
 
 class CommitGateTest(unittest.TestCase):
@@ -242,10 +246,8 @@ class CommitGateTest(unittest.TestCase):
         for number in range(1, len(CODES) + 1):
             self.assertRegex(err, rf"path at notes\.md:{number}\b")
 
-    def test_a_longer_word_before_a_windows_path_passes(self) -> None:
-        path = "C:" + chr(92).join(["", "Users", "someone", "notes"])
-        text = "".join(f'print("hi{c}{path}")\n' for c in NOT_CODES)
-        self.stage(text)
+    def test_a_web_address_is_not_a_windows_path(self) -> None:
+        self.stage("\n".join(PAGES) + "\n")
         self.assertEqual(self.gate("staged"), (0, ""))
 
     def test_regex_term_is_refused(self) -> None:

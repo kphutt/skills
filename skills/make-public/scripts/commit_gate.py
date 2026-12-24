@@ -63,22 +63,20 @@ from pathlib import Path
 ENV = "PUBLIC_READINESS_WORDS"
 UNSET_NOTICE = f"private terms not checked: {ENV} unset"
 NOREPLY = re.compile(r"(?:\d+\+)?[^@+\s]+@users\.noreply\.github\.com|noreply@github\.com", re.I)
-# What may come right before a plain term or a Windows drive letter: no letter or digit,
+# What may come right before a plain term or a Windows drive: no letter or digit,
 # unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
 # public_readiness.py has the same lines.
 START = (
     r"(?i:(?<![^\W_])|(?<=\\[abfnrtv])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})"
     r"|(?<=\\U[0-9a-f]{8})|(?<=%[0-9a-f]{2}))"
 )
-# A compiler flag can stand right before a path: "-I", "/Fo" or "-isystem" before a drive.
-FLAG = "|".join(rf"(?<=[-/][A-Z]{{{n}}})" for n in range(1, 10))
 # A name in a home path: letters of any alphabet, and an accent stored on its own.
 NAME = r"[\w.\-\u0300-\u036f]"
 # The home folder of a CI runner, which is not private. A full stop can come after it.
 RUNNER = rf"runner(?:/|\.*(?!/|{NAME}))"
 PATHS = [
-    # Windows homes, any case
-    rf"(?i)(?=[A-Z]:)(?:{START}|{FLAG})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
+    # Windows homes, any case. With a "/" after the drive, "https://users/x" looks much the same.
+    rf"(?i)(?=[A-Z]:)(?:(?=.:\\)|{START})[A-Z]:[\\/]+Users[\\/]+[^\\/\s\"'`<>]+",
     rf"/Users/{NAME}+",  # macOS home folders
     rf"/home/(?!{RUNNER}){NAME}+",  # Linux homes, CI runner excluded
 ]
