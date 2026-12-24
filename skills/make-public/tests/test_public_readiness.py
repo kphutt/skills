@@ -62,15 +62,17 @@ class ReadinessTest(unittest.TestCase):
                               capture_output=True, text=True).stdout.strip()
 
     @contextlib.contextmanager
-    def github(self, prs=(), issues=(), comments=(), fails: str = ""):
+    def github(self, prs=(), issues=(), comments=(), fails: str = "", whole=None):
         """Answers for `gh`, with the clone's last commit as the head of each pull request."""
         head = self.head()
         api = "https://api.github.com/repos/owner/repo/pulls/"
         answers = {
             "pr": json.dumps([{"headRefOid": head, **p} for p in prs]),
             "issue": json.dumps(list(issues)),
-            "api": "".join(json.dumps({"body": body, "pull_request_url": f"{api}{n}"}) + "\n"
-                           for n, body in comments),
+            "api": "".join(json.dumps({"body": body, "diff_hunk": hunk,
+                                       "pull_request_url": f"{api}{n}"}) + "\n"
+                           for n, body, hunk in comments),
+            "view": json.dumps(whole),
         }
         real = pr.run
         calls: list[list[str]] = []
@@ -80,7 +82,9 @@ class ReadinessTest(unittest.TestCase):
                 calls.append(cmd)
             if fails in cmd:
                 return 1, ""
-            return (0, answers[cmd[1]]) if cmd[0] == "gh" else real(cmd, cwd)
+            if cmd[0] != "gh":
+                return real(cmd, cwd)
+            return 0, answers["view" if cmd[2] == "view" else cmd[1]]
 
         with (mock.patch.object(pr.shutil, "which", return_value="gh"),
               mock.patch.object(pr, "run", side_effect=run)):
@@ -1082,20 +1086,50 @@ class ReadinessTest(unittest.TestCase):
                 "read 2 branch and tag names, and 1 tag messages with the name and address of "
                 "their tagger\n"
                 "read 2 pull requests and 1 issues: titles, bodies, conversation comments, review "
-                "summaries and review comments on lines\n"
+                "summaries, and review comments on lines with the code above them\n"
                 "Nothing else was read. Look at the rest yourself.\n"
             ),
             out,
         )
 
     def test_a_review_comment_on_a_line_is_read(self) -> None:
-        comments = [(7, "fine"), (8, None), (12, "for Zanzibar Widgets")]
+        comments = [(7, "fine", "@@ -1 +1 @@"), (8, None, None),
+                    (12, "for Zanzibar Widgets", "")]
         with self.github(comments=comments):
             code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
                                         "--github", "owner/repo")
         self.assertEqual(code, 1)
         self.assertIn("[PR and issue text review] 1 finding(s)\n", out)
         self.assertIn(" of the --words file at pr #12 comment on a line\n", out)
+
+    def test_the_code_above_a_review_comment_is_read(self) -> None:
+        with self.github(comments=[(12, "take this out", "@@ -0,0 +1 @@\n+Zanzibar Widgets")]):
+            code, out = self.run_script("--words", str(self.words), "--id-pattern", "ABC",
+                                        "--github", "owner/repo")
+        self.assertEqual(code, 1)
+        self.assertIn(" of the --words file at pr #12 code above a comment\n", out)
+
+    def test_a_long_thread_is_read_past_its_first_page(self) -> None:
+        fine = [{"body": "fine"}] * 100
+        for kind, part in (("pr", "comments"), ("pr", "reviews"), ("issue", "comments")):
+            given = {kind + "s": [{"number": 3, part: fine}],
+                     "whole": {part: [*fine, {"body": "for Zanzibar Widgets"}]}}
+            with self.subTest(kind=kind, part=part):
+                with self.github(**given) as calls:
+                    _, out = self.run_script("--words", str(self.words), "--github", "owner/repo")
+                self.assertIn(f" of the --words file at {kind} #3 comment\n", out)
+                self.assertIn(f"gh {kind} view 3 -R owner/repo --json {part}",
+                              [" ".join(c) for c in calls])
+                with self.github(**given, fails="view"):
+                    code, out = self.run_script("--github", "owner/repo")
+                self.assertEqual(code, 2)
+                self.assertIn(
+                    "[PR and issue text review] NOT CHECKED: the check could not run\n", out)
+
+    def test_a_thread_shorter_than_a_page_is_not_fetched_again(self) -> None:
+        with self.github([{"number": 3, "comments": [{"body": "fine"}] * 99}]) as calls:
+            self.run_script("--github", "owner/repo")
+        self.assertNotIn("view", [c[2] for c in calls])
 
     def test_github_text_that_can_not_be_read_whole_is_not_checked(self) -> None:
         many = [{"number": n} for n in range(pr.LIMIT)]
@@ -1122,7 +1156,7 @@ class ReadinessTest(unittest.TestCase):
             f"gh pr list -R owner/repo --state all --limit 5000 --json {text},reviews,headRefOid",
             f"gh issue list -R owner/repo --state all --limit 5000 --json {text}",
             "gh api --paginate repos/owner/repo/pulls/comments?per_page=100 "
-            "--jq .[] | {body, pull_request_url}",
+            "--jq .[] | {body, diff_hunk, pull_request_url}",
         ])
         _, out = self.run_script()
         for check in ("PR and issue text review", "pull request commits"):
@@ -1150,7 +1184,8 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(
             "[pull request commits] NOT CHECKED: this clone lacks some of them. Run this, then "
             "scan again:\n"
-            '  git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"\n',
+            '  git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"\n'
+            "  In a clone of a fork, put the main repo's address in place of the first `origin`.\n",
             out,
         )
 

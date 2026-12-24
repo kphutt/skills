@@ -13,9 +13,10 @@ signed tag that a merge commit keeps. It searches them for:
   word    a term from a word list you keep outside the repository (--words)
 
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
-comments, review bodies and review comments on lines through the GitHub CLI
-(`gh`), because a visibility change publishes those too. It then checks that this
-clone holds the last commit of each pull request, which a normal clone may lack.
+comments, review bodies, and review comments on lines with the code above them,
+through the GitHub CLI (`gh`), because a visibility change publishes those too. It
+then checks that this clone holds the last commit of each pull request, which a
+normal clone may lack.
 
 The last lines say what the run read. Look at everything else yourself. A file
 is read as UTF-16 when a line of it, in any commit, has a control character or
@@ -83,6 +84,7 @@ COMPONENTS = [
 NOT_REQUESTED = 3
 LACKING = 4
 LIMIT = 5000  # `gh` stops at the --limit it is given and does not say so
+PAGE = 100  # `gh pr list` and `gh issue list` give at most this many comments or reviews of each
 PR_TEXT = "PR and issue text review"
 PR_COMMITS = "pull request commits"
 SLASH = re.compile(r"[\\/]")
@@ -534,21 +536,33 @@ def check_github(slug: str, pats: Patterns, read: list[str], heads: set[str]) ->
                 heads.add(item["headRefOid"])
             scan_text(item.get("title") or "", where, pats, found)
             scan_text(item.get("body") or "", where, pats, found)
-            for c in (item.get("comments") or []) + (item.get("reviews") or []):
-                scan_text(c.get("body") or "", where + " comment", pats, found)
+            for part in ("comments", "reviews"):
+                texts = item.get(part) or []
+                if len(texts) >= PAGE:
+                    # Unlike `list`, `view` fetches every page.
+                    code, out = run(
+                        ["gh", kind, "view", str(item["number"]), "-R", slug, "--json", part]
+                    )
+                    if code != 0:
+                        return 2, {}
+                    texts = json.loads(out)[part]
+                for c in texts:
+                    scan_text(c.get("body") or "", where + " comment", pats, found)
     code, out = run(
         ["gh", "api", "--paginate", f"repos/{slug}/pulls/comments?per_page=100"]
-        + ["--jq", ".[] | {body, pull_request_url}"]
+        + ["--jq", ".[] | {body, diff_hunk, pull_request_url}"]
     )
     if code != 0:
         return 2, {}
     for line in filter(None, out.split("\n")):
         comment = json.loads(line)
-        where = f"pr #{comment['pull_request_url'].rpartition('/')[2]} comment on a line"
-        scan_text(comment["body"] or "", where, pats, found)
+        where = f"pr #{comment['pull_request_url'].rpartition('/')[2]}"
+        scan_text(comment["body"] or "", f"{where} comment on a line", pats, found)
+        # GitHub keeps showing this code after a force-push takes its commit away.
+        scan_text(comment["diff_hunk"] or "", f"{where} code above a comment", pats, found)
     read.append(
         f"{counts[0]} pull requests and {counts[1]} issues: titles, bodies, conversation "
-        "comments, review summaries and review comments on lines"
+        "comments, review summaries, and review comments on lines with the code above them"
     )
     return 0, found
 
@@ -579,6 +593,7 @@ def report(name: str, code: int, found: dict, needs: str | None = None) -> None:
     if code == LACKING:
         print(f"[{name}] NOT CHECKED: this clone lacks some of them. Run this, then scan again:")
         print('  git fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"')
+        print("  In a clone of a fork, put the main repo's address in place of the first `origin`.")
         return
     if name == PR_COMMITS:
         print(f"[{name}] in this clone, so the checks above read them")
