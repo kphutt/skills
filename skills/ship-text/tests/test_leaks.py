@@ -126,11 +126,19 @@ def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
         leaks.load_terms()
 
 
-def test_the_list_is_read_where_git_is_missing(monkeypatch):
+def test_the_list_is_read_where_git_is_missing(monkeypatch, private_list):
+    monkeypatch.chdir(private_list.parent)
+
     def no_git(*args, **kwargs):
         raise FileNotFoundError
 
     monkeypatch.setattr(subprocess, "run", no_git)
+    assert len(leaks.load_terms()) == 2
+
+
+def test_a_folder_name_git_prints_in_another_encoding_does_not_stop_the_check(monkeypatch):
+    done = subprocess.CompletedProcess([], 0, b"/caf\xe9\n")
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: done)
     assert len(leaks.load_terms()) == 2
 
 

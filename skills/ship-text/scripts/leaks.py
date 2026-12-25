@@ -150,7 +150,9 @@ def find(text: str, terms: Terms = ()) -> list[tuple[int, str]]:
         if _has_email(line):
             found.append((n, "an email address"))
         # A name of two words can be split over a line end. It counts for the line it starts on.
-        after = lines[n].strip() if n < len(lines) and not has_term[n] else ""
-        if has_term[n - 1] or (after and _has_term(f"{line.rstrip()} {after}", terms)):
+        look_on = n < len(lines) and not has_term[n]
+        if has_term[n - 1] or (
+            look_on and _has_term(f"{line.rstrip()} {lines[n].lstrip()}", terms)
+        ):
             found.append((n, TERM))
     return found
