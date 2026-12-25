@@ -281,21 +281,25 @@ def decisions(run_dir: Path, record: dict) -> dict[str, dict]:
     return found
 
 
-def check(text: str) -> tuple[list[str], bool]:
+def check(text: str, terms: leaks.Terms = ()) -> tuple[list[str], bool]:
     """What the lint and the leak check say, and whether a code fence was left open."""
     result = lint.lint_text(text)
-    private = leaks.find(text)
+    private = leaks.find(text, terms)
     # Many rules quote the words around what they found, from the line before or after too.
     near = {i for n, _ in private for i in range(n - 1, n + 2)}
     alerts = []
     for a in result.alerts:
         said = a.message
-        if a.line in near or leaks.find(said):
+        if a.line in near or leaks.find(said, terms):
             said = "found something here. The words are left out: a private detail is close by."
         alerts.append(f"line {a.line}: {a.check} {said}")
     for n, kind in private:
         alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
     return alerts, result.fence_left_open
+
+
+def not_checked(where: list[str]) -> str:
+    return f"Private terms not checked in {', '.join(where)}: {leaks.ENV} was not set"
 
 
 def same_draft(a: str, b: str) -> bool:
@@ -361,6 +365,7 @@ def prepare(args: argparse.Namespace) -> int:
             raise BadInput(
                 f"round {n - 1} checked the claims, so pass --code again, without --read-only"
             )
+    terms = leaks.load_terms()
     draft = _read(Path(args.draft))
     check_rounds_left(run_dir, draft)
     code = Path(args.code).resolve() if args.code else None
@@ -370,13 +375,16 @@ def prepare(args: argparse.Namespace) -> int:
     prompt = build_prompt(draft, args.reader, context, code)
     proof = PROOF.format(code=code.as_posix(), draft=draft.strip()) if runs_claims else ""
     _within_limit(proof)
-    alerts, fence_left_open = check(draft)
+    alerts, fence_left_open = check(draft, terms or ())
     if fence_left_open:
         raise lint.CannotCheck("the draft opens a code fence that never closes")
     run_dir.mkdir(parents=True, exist_ok=True)
     _write(run_dir / f"draft-{n}.md", draft)
     _write(run_dir / f"prompt-{n}.md", prompt)
     prepared = {"round": n, "reader": args.reader, "lint": alerts}
+    if terms is None:
+        prepared["terms_not_checked"] = True
+        print(not_checked([f"round {n}"]))
     # One left from an earlier try could hold a detail that has been taken out since.
     (run_dir / f"proof-{n}.md").unlink(missing_ok=True)
     if proof:
@@ -386,7 +394,7 @@ def prepare(args: argparse.Namespace) -> int:
     for alert in alerts:
         print(alert)
     print(f"round {n}: lint {f'{len(alerts)} finding(s)' if alerts else 'clean'}")
-    if leaks.find(draft):
+    if leaks.find(draft, terms or ()):
         print("before you start the helper, ask the author about each PRIVATE line not yet settled")
     print(f"give this prompt to a new helper agent: {run_dir / f'prompt-{n}.md'}")
     print(f"save its reply, unchanged, as: {run_dir / f'answer-{n}.json'}")
@@ -449,7 +457,10 @@ def summarize(record: dict) -> str:
     lint_said = "findings" if record["lint"] else "clean"
     gaps = without_answer(record)
     warning = f"NOT FULLY REVIEWED: {', '.join(gaps)}; " if gaps else ""
-    lines = [f"round {record['round']}: {warning}lint {lint_said}, exit {record['exit']}"]
+    unchecked = ", private terms not checked" if record.get("terms_not_checked") else ""
+    lines = [
+        f"round {record['round']}: {warning}lint {lint_said}{unchecked}, exit {record['exit']}"
+    ]
     lines += [f"  lint {alert}" for alert in record["lint"]]
     for review in record["reviews"]:
         lines.append(f"  reviewer {review['reviewer']}: {_count(review)}")
@@ -487,7 +498,8 @@ def _cell(text: str) -> str:
 
 def report(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir).resolve()
-    lines, declined, gaps, last, answered = [], [], [], 0, 0
+    terms = leaks.load_terms()
+    lines, declined, gaps, unchecked, last, answered = [], [], [], [], 0, 0
     for n in range(1, MAX_ROUNDS + 1):
         path = run_dir / f"round-{n}.json"
         if not path.exists():
@@ -497,6 +509,8 @@ def report(args: argparse.Namespace) -> int:
         last, record = n, _read_json(path)
         made = decisions(run_dir, record)
         gaps += [f"{who} in round {n}" for who in without_answer(record)]
+        if record.get("terms_not_checked"):
+            unchecked.append(f"round {n}")
         if record["reviews"][0]["status"] == "ok":
             answered = n
         for review in record["reviews"]:
@@ -516,7 +530,9 @@ def report(args: argparse.Namespace) -> int:
     final = _read(run_dir / "final.md")
     if not final.strip():
         raise BadInput("final.md is empty")
-    alerts, fence_left_open = check(final)
+    alerts, fence_left_open = check(final, terms or ())
+    if terms is None:
+        unchecked.append("the final text")
     lines.append(f"Final text: lint {len(alerts)} finding(s).")
     lines += [f"- {alert}" for alert in alerts]
     if fence_left_open:
@@ -529,8 +545,11 @@ def report(args: argparse.Namespace) -> int:
     if declined:
         lines += ["", "| Round | Quote | Problem | Why it was declined |", "|---|---|---|---|"]
         lines += declined
-    if gaps:
-        lines.insert(0, f"Not fully reviewed: {', '.join(gaps)}.")
+    first = [f"Not fully reviewed: {', '.join(gaps)}."] if gaps else []
+    if unchecked:
+        first.append(f"{not_checked(unchecked)}.")
+    if first:
+        lines.insert(0, " ".join(first))
     print("\n".join(lines))
     return 0
 
@@ -569,7 +588,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.run(args)
-    except (BadInput, lint.CannotCheck, OSError) as exc:
+    except (BadInput, lint.CannotCheck, leaks.GateError, OSError) as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:  # A crash must not exit 1, which means the reader found something.

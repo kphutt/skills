@@ -7,7 +7,7 @@ Status: version 0.1.0, a draft. It has not been shown to find more than simply a
 ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has these parts:
 
 - **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
-- **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft.
+- **A check for private details.** It flags home folder paths, email addresses and the terms on your own private list, in code blocks too, and your tool asks you about each before a reader sees the draft.
 - **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
 - **A claim check, when the draft talks about code.** A second fresh helper lists the draft's claims and runs each one, or opens its source. A claim it finds false or can't prove becomes a finding.
 
@@ -98,7 +98,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
 - The check for private details reads only the draft. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Nothing checks those.
-- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check finds home folder paths and email addresses in their usual form, and the terms in the file that the environment variable `PUBLIC_READINESS_WORDS` names. That is the same file [make-public](../make-public/README.md) reads, with one name or term on each line. If the variable is not set, the round says on its first line that your terms were not checked. A term counts only as you wrote it, in upper or lower case, so "Ana Diaz" on your list does not find "Ana". It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for phone numbers, street addresses or secrets, or for any name or tracker ID that is not on your list. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
 - The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 

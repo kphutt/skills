@@ -608,6 +608,70 @@ def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys
     assert "zorb" not in out and "home/ana" not in out
 
 
+def test_a_term_from_the_private_list_is_a_finding_and_never_printed(run, capsys, monkeypatch):
+    seen = [lint.Alert(9, "ShipText.Bold", "bold 'Zed Quill'.")]
+    monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
+    assert run.prepare("Hello.\nAsk Zed Quill.") == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[:4] == [
+        f"line 9: ShipText.Bold {HIDDEN}",
+        f"line 2: PRIVATE a term from the user's private list. {LEAK}",
+        "round 1: lint 2 finding(s)",
+        "before you start the helper, ask the author about each PRIVATE line not yet settled",
+    ]
+    run.answer([])
+    assert run.finish() == 1
+    assert run.report("Ask Zed Quill.") == 0
+    out += capsys.readouterr().out
+    assert f"- line 1: PRIVATE a term from the user's private list. {LEAK}\n" in out
+    assert "Zed" not in out and "not checked" not in out
+
+
+def test_without_a_list_the_first_line_says_so_and_the_rest_is_checked(run, capsys, monkeypatch):
+    monkeypatch.delenv("PUBLIC_READINESS_WORDS")
+    assert run.prepare("Mail ana@mail.zorb or Zed Quill.") == 0
+    why = "PUBLIC_READINESS_WORDS was not set"
+    assert capsys.readouterr().out.splitlines()[:3] == [
+        f"Private terms not checked in round 1: {why}",
+        f"line 1: PRIVATE an email address. {LEAK}",
+        "round 1: lint 1 finding(s)",
+    ]
+    assert run.finish(1, "--no-answer", "timeout") == 2
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "round 1: NOT FULLY REVIEWED: reviewer A timeout; "
+        "lint findings, private terms not checked, exit 2"
+    )
+    assert run.report("Call us.") == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "Not fully reviewed: reviewer A timeout in round 1. "
+        f"Private terms not checked in round 1, the final text: {why}."
+    )
+
+
+def test_a_list_set_after_the_round_still_leaves_the_round_unchecked(
+    run, capsys, monkeypatch, private_list
+):
+    monkeypatch.delenv("PUBLIC_READINESS_WORDS")
+    finished_rounds(run, 1)
+    monkeypatch.setenv("PUBLIC_READINESS_WORDS", str(private_list))
+    capsys.readouterr()
+    assert run.report("A draft.") == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "Private terms not checked in round 1: PUBLIC_READINESS_WORDS was not set."
+    )
+
+
+def test_a_list_that_cannot_be_used_stops_the_round(run, capsys, private_list):
+    finished_rounds(run, 1)
+    private_list.write_text("zorb # mine", encoding="utf-8")
+    capsys.readouterr()
+    assert run.prepare("Call us.", 2) == 2
+    assert run.report("Call us.") == 2
+    why = "line 1 of the terms file has a # after the term. Put comments on their own line"
+    assert capsys.readouterr().err == f"CANNOT CHECK: {why}\n" * 2
+    assert not (run.dir / "prompt-2.md").exists()
+
+
 def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
     home = "/" + "home/ana"
     seen = [

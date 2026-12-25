@@ -1,6 +1,8 @@
 """Tests for scripts/leaks.py. The commit gate refuses home paths, so they are built here."""
 
 import importlib.util
+import inspect
+import subprocess
 from pathlib import Path
 
 import leaks
@@ -72,10 +74,74 @@ def test_a_code_block_is_read_and_each_kind_counts_once_a_line():
     ]
 
 
-def test_the_shared_patterns_are_the_commit_gates():
+A_TERM = "a term from the user's private list"
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        ("Ask Zed Quill.\n\nThen zed quill", [1, 3]),
+        ("see QZ-12", [1]),
+        ("see qz-12, Zed Quills and Zed", []),
+        ("ask Zed  \n  Quill now\nand on", [1]),
+        ("ask Zed\n\nQuill", []),
+        ("ask Zed\nQuill and Zed Quill", [2]),
+        ("Zed Quill and Zed\nQuill", [1]),
+        ("one\nask Zed", []),
+    ],
+)
+def test_a_term_from_the_list_is_found_with_its_line(text, lines):
+    assert leaks.find(text, leaks.load_terms()) == [(n, A_TERM) for n in lines]
+    assert leaks.find(text) == []
+
+
+def test_an_accent_stored_on_its_own_is_the_same_letter(private_list):
+    private_list.write_text("Zo\u00eb", encoding="utf-8")
+    assert leaks.find("ask Zoe\u0308 now", leaks.load_terms()) == [(1, A_TERM)]
+
+
+def test_each_kind_on_one_line_is_its_own_finding():
+    assert leaks.find(f"{HOME} a@mail.zorb Zed Quill", leaks.load_terms()) == [
+        (1, "a home folder path"),
+        (1, "an email address"),
+        (1, A_TERM),
+    ]
+
+
+def test_no_list_is_none_and_a_bad_one_never_shows_its_text(private_list, monkeypatch):
+    private_list.write_text("fine\nre:zorb(", encoding="utf-8")
+    with pytest.raises(leaks.GateError) as stop:
+        leaks.load_terms()
+    assert str(stop.value) == "line 2 of the terms file is not a valid regex"
+    monkeypatch.delenv(leaks.ENV)
+    assert leaks.load_terms() is None
+
+
+def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "terms.txt").write_text("zorb", encoding="utf-8")
+    monkeypatch.setenv(leaks.ENV, str(tmp_path / "terms.txt"))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(leaks.GateError, match="inside the repository"):
+        leaks.load_terms()
+
+
+def test_the_list_is_read_where_git_is_missing(monkeypatch):
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    assert len(leaks.load_terms()) == 2
+
+
+def test_the_shared_code_is_the_commit_gates():
     path = Path(__file__).parents[2] / "make-public" / "scripts" / "commit_gate.py"
     spec = importlib.util.spec_from_file_location("commit_gate", path)
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
     assert gate.PATHS == leaks.PATHS
     assert gate.NOREPLY == leaks.NOREPLY
+    assert (gate.START, gate.ENV) == (leaks.START, leaks.ENV)
+    for name in ("term_pattern", "load_terms"):
+        copy, original = getattr(leaks, name), getattr(gate, name)
+        assert inspect.getsource(copy) == inspect.getsource(original)

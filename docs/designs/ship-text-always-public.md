@@ -17,7 +17,7 @@ A finding gives the line number and the kind of leak, never the matched text, si
 
 ## Tracker patterns and names
 
-The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. ST-4 changes the commit gate to read an `id:` line like a `re:` line, so one file still serves both. make-public's `public_readiness.py --words` reads a `re:` line as the commit gate does, but reads an `id:` line as plain text, and teaching it that prefix is out of scope here. Every other line, plain or `re:`, counts as a name.
+The exception below needs to tell a tracker pattern from a person's name, and the terms file does not say which is which today: `re:` marks a regular expression, not a kind. So the terms file gains one prefix. A line starting `id:` is a regular expression for a tracker ID. ST-19 changes the commit gate to read an `id:` line like a `re:` line, so one file still serves both. make-public's `public_readiness.py --words` reads a `re:` line as the commit gate does, but reads an `id:` line as plain text, and teaching it that prefix is out of scope here. Every other line, plain or `re:`, counts as a name.
 
 ## Shipping the patterns
 
