@@ -119,6 +119,19 @@ def test_every_rule_has_a_line_above():
         ("It lives in `{}`.", "/mnt/c/users/" + "alice"),
         ("It lives in `{}`.", "/home/" + "Alice"),
         ('Set `"{}\\x"` in it.', "C:" + r"\\Users" + "\\"),
+        # A letter from the middle of the alphabet, a hyphen, a capital, and a name of one letter.
+        ("Run it from {}.", "/Users/" + "mo-n"),
+        ("Run it from {}.", "/Users/" + "Mo"),
+        ("It lives in `{}`.", "/Users/" + "m"),
+        ("Run it from {}.", "/home/" + "mo-n"),
+        ("Run it from {}.", "/home/" + "Mo"),
+        ("It lives in `{}`.", "/home/" + "m"),
+        ("Run it from {}.", "/c/Users/" + "mo-n"),
+        ("It lives in `{}`.", "/c/Users/" + "m"),
+        ("Notes are in {}.", "~/my-notes"),
+        ("Notes are in {}.", "~/n"),
+        ("Read {}mo.", "C:" + "/Users/"),
+        ("Read C:Users" + "\\mo.", None),
         ("See https://example.com{}.", None),
         ("See docs{}.", None),
         ("See https://example.com/c/Users/" + "alice.", None),
@@ -127,7 +140,7 @@ def test_every_rule_has_a_line_above():
         ("See /cc/Users/" + "alice.", None),
     ],
 )
-def test_a_home_folder_is_a_private_path_with_or_without_more_after_it(text, found):
+def test_leaks_finds_a_home_folder_with_or_without_more_after_it(text, found):
     alerts = lint.lint_text(text.format(found or "/home/" + "intro") + "\n").alerts
     assert [a.check for a in alerts] == ["ShipText.Leaks"] * bool(found)
     assert not found or f"'{found}" in alerts[0].message

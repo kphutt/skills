@@ -31,6 +31,20 @@ Use the script, not Vale itself. Vale alone reads some code blocks as text, and 
 
 To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on. They need [pytest](https://docs.pytest.org/): from the `ship-text` folder, run `python -m pytest tests`.
 
+### See what the tests miss
+
+[universalmutator](https://github.com/agroce/universalmutator) breaks a rule file in many small ways, and then runs the tests on each broken copy. A break that no test notices shows a part of the rule that no test covers. One rule takes several minutes.
+
+Work in a copy of the `ship-text` folder, because the second command keeps changing the rule file. Put the numbers of the lines to break in `lines.txt`, one per line, such as those of the patterns under `tokens:`. Then run these from the copy, here for `Leaks`:
+
+```sh
+mkdir breaks
+uvx --from universalmutator==1.14.1 mutate vale/styles/ShipText/Leaks.yml none --noCheck --mutateInStrings --lines lines.txt --mutantDir breaks
+uvx --from universalmutator==1.14.1 --with pytest==9.2.0 analyze_mutants vale/styles/ShipText/Leaks.yml "cd vale && vale test styles/ShipText/Leaks.yml && cd .. && python -m pytest -q -x -k Leaks tests/test_lint.py" --mutantDir breaks --timeout 600
+```
+
+It lists the breaks that no test noticed in `notkilled.txt`, each by the name of its file in `breaks`. Keep the long `--timeout`: a test run that is cut off counts as a break that was noticed. For another rule, change `Leaks` everywhere, also after `-k`, which picks the tests with that word in their name.
+
 ## Credit
 
 Two rules, `Exclamation` and `Slang`, are adapted from [Vale's Google style](https://github.com/vale-cli/Google), copyright Joseph Kato, under the MIT License. Its notice is in [LICENSE-Google](LICENSE-Google).
