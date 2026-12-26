@@ -12,6 +12,13 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
+- 2026-12-27. Decision: the Ready to build order is ST-19, ST-20, ST-21, ST-22. Data: ST-19 catches something that a person using the kit can publish by mistake today; ST-20 and ST-21 only make the kit's own tests stricter, and ST-20 is six lines; ST-22 is comments that few people read. Cost accepted: a break in a Vale rule can go unnoticed until ST-21. Revisit: when ST-19 merges.
+- 2026-12-26. Decision: in [#206](https://github.com/kphutt/skills/pull/206), the reader's `first-read` question does not name the kinds of misreading to look for. Data: on 24 planted misreadings, wording that named them caught 12 and the old wording caught 10, which missed the bar set before the trial. Cost accepted: a misreading of those kinds can still get past the reader. Revisit: when someone has a wording to try on new drafts, not on these.
+- 2026-12-26. Dial (calibrate, then fix): in [#206](https://github.com/kphutt/skills/pull/206), when ship-text stops = the first round with no wrong claim and no real misreading, and round 3 at the latest. Lives: "Each round" in `SKILL.md`. Moves on: rounds per comment and real findings per round. Adjusted by: the maintainer. Fixes when: 10 more comments have been through it.
+- 2026-12-26. Decision: in [#204](https://github.com/kphutt/skills/pull/204), skip the comparison with the commit gate only when `skills-backlog.md` is missing, which means the folder is a copy. Data: the test failed in a copy with "No such file", and in this repo it still fails if the gate moves. Cost accepted: a copy doesn't check that the two stay the same. Revisit: when ship-text ships as its own package.
+- 2026-12-26. Decision: in [#204](https://github.com/kphutt/skills/pull/204), keep flagging a date that must stay. Data: "merge it by" and "upgrade by" a date look the same to the lint. Cost accepted: one finding to decline in a release note. Revisit: when a release note draws three or more of these.
+- 2026-12-26. Decision: in [#199](https://github.com/kphutt/skills/pull/199), a listed name in the path of the run folder also stops the round. Data: the script prints that path, and output gets logged. Cost accepted: someone who lists their own account name has to keep the run folder outside their home folder. Revisit: when someone reports that they can't.
+- 2026-12-26. Decision: in [#199](https://github.com/kphutt/skills/pull/199), copy the two functions that read the list from make-public's commit gate instead of importing them. Data: each kit has to work when it is installed alone, and a test fails when the copies differ. Cost accepted: a change lands in two files. Revisit: when the two kits share a package.
 - 2026-12-26. Decision: ST-4 goes first in Ready to build, then ST-18 and ST-15. It looks for the names on the user's list before the lint runs, and a round that finds one ends there; an email address or a home folder path is still only flagged, so an author can keep one that is meant to be public. It does not look for a name split over two lines. Data: [#193](https://github.com/kphutt/skills/pull/193) ran out of review rounds over names split over two lines, and [#194](https://github.com/kphutt/skills/pull/194) mostly over lint messages that quote the draft. Cost accepted: a person takes a listed name out of the draft, or off the list, before seeing any lint findings; a split name passes; ST-18 waits one row. Revisit: if the new pull request runs out of rounds over the same kind of fault, the feature is dropped.
 - 2026-12-24. Decision: the Ready to build order is ST-18, ST-4, ST-15. Data: our own agent-spend page held a wrong count until [#190](https://github.com/kphutt/skills/pull/190), so ST-18 may find more on pages people read now; ST-4 stops a private name from reaching a public page; ST-15 only lists gaps; ST-19 waits on ST-4. Cost accepted: a private name in a draft is caught by a reader or the commit gate until ST-4 merges. Revisit: closed, the order was replaced by the 2026-12-26 Decision.
 - 2026-12-24. Decision: in [#191](https://github.com/kphutt/skills/pull/191), add a second helper that runs the claims. Data: 6 of 6 known false claims found, against 3 for the existing reader, one run each. The bar set beforehand was two more, with no true claim called false. Cost accepted: one more helper in each round. Revisit: if authors decline most of its findings.
@@ -28,7 +35,7 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 - 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), cut the two sentence checks, for length and for code names. Data: all three rounds of #160 found a sentence that was split or joined wrongly. Cost accepted: a long sentence passes the lint, and a person has to notice it. Revisit: if long sentences turn out to be a real problem in shipped text.
 - 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), cut the bare name Claude from the rule on AI credit. Data: all three rounds of #166 found this rule wrong about it, in a new way each time. Cost accepted: a credit line that names only Claude passes the lint. Revisit: if such a line gets into shipped text.
 - 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), open one more pull request, though #169 was meant to be the last. Data: its last review found no bug, and what was missing is tests. Cost accepted: up to three more reviews. Revisit: if this one uses up its rounds, stop and mark the row blocked.
-- 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), break the Vale rules and the counting script with our own list of changes, not a mutation tool. Data: a search found no tool for the script's language, Tengo. The nearest, [universalmutator](https://github.com/agroce/universalmutator), doesn't list it either. Cost accepted: the list holds only the breaks someone thought of. Revisit: with SK-60, which looks at running these checks on GitHub.
+- 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), break the Vale rules and the counting script with our own list of changes, not a mutation tool. Data: a search found no tool for the script's language, Tengo. The nearest, [universalmutator](https://github.com/agroce/universalmutator), doesn't list it either. Cost accepted: the list holds only the breaks someone thought of. Revisit: with ST-21. The trial for [#205](https://github.com/kphutt/skills/pull/205) showed that universalmutator can break the Vale rule files after all.
 - 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), skip indented code in every rule, as fenced code is. Data: `Counts` read it as prose, and a 29-word finding on eight shell commands failed a run. Cost accepted: a private path in indented code is no longer flagged, the same as in a fence. Revisit: if a real leak gets through that way.
 - 2026-12-23. Decision: in [#172](https://github.com/kphutt/skills/pull/172), remove the mode that checks only a commit's added lines. Data: nothing in this repo calls it, and at least four review findings came from it. Cost accepted: an old file with old findings fails as a whole until someone cleans it up. Revisit: when a commit hook needs it.
 - 2026-12-22. Decision: in [#174](https://github.com/kphutt/skills/pull/174), the reader is a helper agent in the user's own AI tool, and no product is named. Data: step 3 of the [release plan](../../docs/plans/ship-text-v0.1-release.md). Cost accepted: the reader may share the writer's blind spots, which the README says. Revisit: with ST-2.
@@ -43,3 +50,97 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 - 2026-12-22. Decision: one of ST-2's two reviewers becomes a say-back reader, and stays only if it beats the pair without it. Data: the maintainer agreed in chat on 2026-12-22; the `first-read` question already asks about two readings but nothing asks for a say-back; the prior art is the Comprehension reviewer in google/elephant-goldfish-model (Apache-2.0), at https://github.com/google/elephant-goldfish-model/blob/636786c9706f999006deaf9d729e50580b3ae885/agents/comprehension.md, read on 2026-12-22, whose "Paraphrase First" step this row's step does not copy. Cost accepted: ST-2 gains a second comparison run, and ST-1 still goes first. Revisit: when ST-2's dev-split comparison runs.
 - 2026-12-10. Decision: ST-3 and ST-4 move to Ready to build below ST-2. Data: their specs merged in #60 (`docs/designs/ship-text-skipped-reviewer.md` and `ship-text-always-public.md`); both change ship-text's own files, which ST-1 moves into this repo, so neither can start before ST-1. Cost accepted: they wait behind ST-2's comparison run although they do not depend on it. Revisit: closed, ST-1 merged in [#174](https://github.com/kphutt/skills/pull/174) and the 2026-12-24 Decision sets the order.
 - 2026-12-07. Decision: the long-doc method (ST-13) belongs in ship-text's backlog, as a Needs definition row that waits for a pilot, and no skill text is written yet. Data: ship-text is the repo's review loop for public text and already holds the proof-step and length rows (ST-5, ST-6, ST-8); readme-format fixes one README's section order and says nothing about rewriting a long page; the method's last technique cut a glossary in purnell-maneuver PRs #49 (+97/-142) and #118, both merged. Cost accepted: the row sits in Needs definition until the pilot reports, so no skill gets the method for now. Revisit: when the pilot's result (techniques that held, fact-list diff, word counts, cold-reader paraphrase, and how the page scored on flow, readability and less duplication) is in.
+
+## Audits
+
+### Works for anyone, 2026-12-26
+
+ST-15 asked whether ship-text works for someone with none of the author's setup. One agent read all 41 files at [a5e3ee6](https://github.com/kphutt/skills/commit/a5e3ee67110dd2bfe0a062c0bbfe74934f283c20).
+
+Fixed in [#204](https://github.com/kphutt/skills/pull/204): the rule against deadlines told people to drop a date their readers need; the commands said `python`, which some systems only have as `python3`; and one test failed in a copy of the folder.
+
+Already had a row: limits and rules with no reason, and with no word on where they don't apply (ST-14); tracker IDs, and repos that are private on purpose (ST-19).
+
+Not checked: Vale was not installed for the audit, so 198 tests were skipped, and nothing was run on macOS or Linux.
+
+<details>
+<summary>Every file read</summary>
+
+- `README.md`
+- `SKILL.md`
+- `references/glossaries.md`
+- `references/playbook.md`
+- `references/reporting-experiments.md`
+- `scripts/fences.py`
+- `scripts/leaks.py`
+- `scripts/lint.py`
+- `scripts/review.py`
+- `ship-text-archive.md`
+- `ship-text-backlog.md`
+- `ship-text-notes.md`
+- `tests/conftest.py`
+- `tests/test_fences.py`
+- `tests/test_leaks.py`
+- `tests/test_lint.py`
+- `tests/test_private_names.py`
+- `tests/test_review.py`
+- `tests/test_style.py`
+- `vale/.vale.ini`
+- `vale/LICENSE-Google`
+- `vale/README.md`
+- `vale/styles/ShipText/Apology.yml`
+- `vale/styles/ShipText/Attribution.yml`
+- `vale/styles/ShipText/BareAdjectives.yml`
+- `vale/styles/ShipText/Bold.yml`
+- `vale/styles/ShipText/ByHand.yml`
+- `vale/styles/ShipText/Claims.yml`
+- `vale/styles/ShipText/Counts.yml`
+- `vale/styles/ShipText/Deadlines.yml`
+- `vale/styles/ShipText/Exclamation.yml`
+- `vale/styles/ShipText/Hedges.yml`
+- `vale/styles/ShipText/LGTM.yml`
+- `vale/styles/ShipText/Labels.yml`
+- `vale/styles/ShipText/Leaks.yml`
+- `vale/styles/ShipText/Punctuation.yml`
+- `vale/styles/ShipText/RightCall.yml`
+- `vale/styles/ShipText/Slang.yml`
+- `vale/styles/ShipText/Standalone.yml`
+- `vale/styles/ShipText/Thanks.yml`
+- `vale/styles/config/scripts/ShipTextCounts.tengo`
+
+</details>
+
+## Precedent passes
+
+### Precedent pass 2026-12-26: ship-text
+
+What the kit does: it reviews a draft of public text before it is posted, with a prose lint, a fresh reader and, for text about code, a helper that runs the claims.
+
+Opened by the agent that ran the pass, and the quotes below checked again on the pages:
+- Claimify, a method for pulling claims out of text (2025): https://arxiv.org/html/2502.10855v2
+- AbsenceBench, on how well models notice what is missing (2025): https://arxiv.org/html/2506.11440v1
+- A study of pull request descriptions that don't match their code (2026): https://arxiv.org/html/2601.04886v2
+- Fact-checking steps from the Association of Health Care Journalists: https://healthjournalism.org/blog/2016/11/fact-checking-101-step-by-step-tips-to-check-for-errors-annotating-your-stories/
+- GitLab's Vale setup: https://docs.gitlab.com/development/documentation/testing/vale
+- GOV.UK, fact checking content: https://www.gov.uk/government/publications/how-content-requests-from-government-get-published/fact-checking-content-on-govuk
+- OpenSpec's skill for checking its docs: https://github.com/Fission-AI/OpenSpec/blob/ee9038a09e0e8275d6889479f75b692c9305a980/.agents/skills/verify-openspec-docs/SKILL.md
+- Anthropic's doc-coauthoring skill, stages 2 and 3: https://github.com/anthropics/skills/blob/00756142ab04c82a447693cf373c4e0c554d1005/skills/doc-coauthoring/SKILL.md
+- Humanizer, a skill that edits AI-sounding text: https://github.com/blader/humanizer/blob/0c6cec54e991838dec02f94cb796f219489ecaab/SKILL.md
+- A skill that pulls claims out of docs by script: https://github.com/nickcrew/claude-cortex/blob/475c91dfac686cf160e936829a8f8750b8002a3b/skills/doc-claim-validator/SKILL.md
+- Doc Detective, which runs tests written in docs: https://github.com/doc-detective/doc-detective
+
+Adopted: nothing.
+
+Tried and declined:
+- **List the lines the claim check did not cover.** Fact checkers "underline every fact" before they check any (AHCJ), and OpenSpec's skill asks for a list of "exactly what you verified". The idea was a script that prints each draft line with no claim listed for it. We tried it on the claim lists saved from the twelve skill pages in [#203](https://github.com/kphutt/skills/pull/203). It printed 491 of 790 lines. In a random 45 of those, one reader found 2 that hold a claim to check, and another found 6. The bar, set before the count, was a third. Nearly all the rest were instructions and rules. This does not show how it would do on a pull request description.
+
+Declined:
+- **Label every sentence, claim or no claim** (Claimify). It needs a sentence splitter, and finding where a sentence ends is what the length rule failed on (ST-16).
+- **Test the draft with 5 to 10 reader questions** (doc-coauthoring). ST-2 already plans a second kind of reader. This could be a third version to compare there.
+- **Compare the final text with the original** (Humanizer). ST-13 already plans a list of facts from before and after.
+- **Check only what changed in later rounds** (GOV.UK). ship-text reads the whole draft each round, so it can catch a fix that breaks another sentence.
+- **Severity levels for lint rules** (GitLab). ship-text blocks nothing, and the skill already says which findings may stay.
+- **Pull claims out with patterns** (doc-claim-validator). That skill says itself that claims about behavior are "free-form prose", which patterns miss.
+- **Tests inside the docs** (Doc Detective). It fits docs that live for years, not a comment that is posted once.
+
+Left for a later pass: whether a pull request description leaves out a change. In the 2026 study, 22.0% of the mismatched descriptions did that, and 45.4% claimed a change that was not made. ship-text checks the second kind only. It would need the diff, and a few real cases first.
