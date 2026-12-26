@@ -24,7 +24,7 @@ Every component has the same fields:
 - Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
 - When to use it: a plain trigger.
 
-There are 27 components.
+There are 29 components.
 
 ### README
 
@@ -112,7 +112,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 No private tracker links or IDs. Text that cites a private ticket gets the fact written out instead.
 
 - Needs: none.
-- Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`.
+- Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`. List your tracker's real prefixes, for example `--id-pattern "\b(?:ABC|XYZ)-\d+\b"`. A pattern for any prefix, such as `[A-Z]+-\d+`, also matches public IDs and names like `UTF-8`, so the real findings get lost.
 - Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`.
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
@@ -160,6 +160,40 @@ The same checks as the local ones, run on GitHub.
 - Adds: A workflow that triggers on `pull_request` (never `pull_request_target`), sets `permissions: contents: read`, pins actions to a commit SHA, and includes the full-history secret scan.
 - Check: A test PR runs every check, and the workflow file passes a workflow linter (for example zizmor).
 - When to use it: The repo is public (Actions is free there), or a merge publishes a package or deploys.
+
+### Commit gate
+
+A check on each commit you make, so nothing private gets into the repo again after the scrubs.
+
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path, a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. A finding gives the file and line, never the text it matched.
+
+- Needs: none.
+- Adds: A copy of `commit_gate.py` in the repo, and two git hooks that run it. This is the setup for [pre-commit](https://pre-commit.com/), if the copy is in `scripts/`. Each person runs `pre-commit install` once in their clone.
+
+  ```yaml
+  default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
+  repos:
+    - repo: local
+      hooks:
+        - id: commit-gate
+          name: commit gate (staged changes)
+          entry: python scripts/commit_gate.py staged
+          language: python
+          pass_filenames: false
+          always_run: true
+          verbose: true
+          stages: [pre-commit, pre-merge-commit]
+        - id: commit-gate-message
+          name: commit gate (commit message)
+          entry: python scripts/commit_gate.py message
+          language: python
+          verbose: true
+          stages: [commit-msg]
+  ```
+
+  To check your private names too, set the environment variable `PUBLIC_READINESS_WORDS` to the path of the terms file you pass to `--words`. Without it, the gate says those names were not checked and runs the rest.
+- Check: Put a made-up home folder path in a file (`/home/`, then any name, then a slash) and try to commit it. Git refuses the commit, and the message names the file and line.
+- When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git rebase` or `git cherry-pick`.
 
 ### Dependabot
 
@@ -223,6 +257,15 @@ GitHub's score for the community files a public repo has.
 - Adds: Nothing new. It shows the gaps in the files above.
 - Check: `gh api repos/OWNER/REPO/community/profile --jq .health_percentage` prints 100.
 - When to use it: You want GitHub to show the repo as complete.
+
+### Repository page
+
+The short description and topics people see at the top of the page and in search results.
+
+- Needs: GitHub.
+- Adds: A one-line description, a few topics and, if there is one, the website link: `gh repo edit OWNER/REPO --description "TEXT" --add-topic TOPIC --homepage URL`. The README's one-line description will often do for the text.
+- Check: `gh repo view OWNER/REPO --json description,repositoryTopics,homepageUrl` prints each one as you chose it.
+- When to use it: The repo is public or about to be.
 
 ### Releases
 
@@ -296,7 +339,9 @@ Before the Visibility switch, a repo needs these components:
 
 Then the Visibility switch, which needs all of them and the maintainer's go-ahead.
 
-A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
+Keep your list of this work outside the repository, because the switch publishes every old version of it. A row that says which employer name to remove would give the name away.
+
+Fix each scrub's findings in today's files, on every branch, and in the text of pull requests and issues. Where the History decision chose a rewrite, fix them in history too. Where it kept history, the scan still reports what old commits hold and exits 1. The scrub is then done when every finding left is only in old commits and the maintainer has accepted each one. Write that down by kind and count, without the private text.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 

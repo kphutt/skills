@@ -7,10 +7,10 @@ license: MIT
 A repo going public exposes its whole history, and the scans read only part of it (the README's first section says what). Never call the repo ready on a clean scan alone: say that a person must look at the rest. Never change visibility. Report findings and stop.
 
 1. Fetch the commits GitHub keeps for pull requests, which a normal clone lacks: `git -C <path> fetch origin "+refs/pull/*/head:refs/remotes/origin/pull/*"`.
-2. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` and `--github OWNER/REPO`. Add `--allow-email ADDRESS` only for an address the maintainer chose to publish, and `--allow-path PATH` only for a path finding that is not private. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
+2. Run `python scripts/public_readiness.py --repo <path>` (`--help` first). Add `--words FILE` (private terms, kept outside the repo), `--id-pattern REGEX` (the tracker's real prefixes, not a pattern for any prefix) and `--github OWNER/REPO`. Add `--allow-email ADDRESS` only for an address the maintainer chose to publish, and `--allow-path PATH` only for a path finding that is not private. Exit 0 is clean, 1 a finding, 2 a check not run, which is never a pass.
 3. In `<path>`, run both commands in the README's Full-history secret scan: one reads files, the other commit and tag messages. The script does neither.
 4. Also need: README, LICENSE, PR and issue text review, and a history decision. A personal email in commits can only be fixed by a rewrite before the switch, and a rewrite does not reach the commits GitHub keeps for pull requests. After a rewrite, repeat steps 1 to 3.
 5. Past workflow runs go public with their logs and artifacts. Say that a person must read them or delete the runs.
-6. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows.
+6. Use [assets/make-public-backlog.md](assets/make-public-backlog.md) for the components as rows. Keep the going-public rows outside the repo, since the switch publishes old versions too.
 
 Playbook: [README.md](README.md).
