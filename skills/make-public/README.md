@@ -21,7 +21,7 @@ Every component has the same fields:
 
 - Needs: other components it depends on. Real dependencies only. It names GitHub if a step uses a GitHub file, setting, page or API, so that step won't work as written on another host. "none" means it stands alone.
 - Adds: the files or settings it creates.
-- Check: a command or criterion that shows it is in place. Any tool can run it. A Claude skill is named only as one way to run it.
+- Check: a command or criterion that shows it is in place. Any tool can run it. A skill is named only as one way to run it.
 - When to use it: a plain trigger.
 
 There are 27 components.
