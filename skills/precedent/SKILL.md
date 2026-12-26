@@ -114,6 +114,10 @@ an answer.** "Searched wide; the artifact is already at or ahead of the best rea
 move worth the risk" is a valid, correct output. Refusing to import a worse-fitting wheel is as
 much the point as catching a reinvented one.
 
+**Honest silence needs a real search first.** Before you say you found nothing better, run at least
+three searches in different words, and open at least three of the pages they find. If your searches
+find fewer than three pages worth opening, or you can't open pages, say so in the answer.
+
 **Honest silence still names its search, every time.** List the actual queries run or terms tried,
 same as step 2's citation would if an exemplar had been found. A bare "nothing found" is not
 distinguishable from a search that never really happened, or one that stopped at the first empty
