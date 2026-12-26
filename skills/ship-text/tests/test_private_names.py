@@ -314,6 +314,28 @@ def test_a_name_hidden_in_a_reply_stops_it(kit, text):
     assert kit.files() == before
 
 
+@pytest.mark.parametrize("pattern", ["re:^Zorb", "re:zorb$"])
+def test_a_pattern_for_the_start_or_end_of_a_line_is_found_in_a_reply(kit, private_list, pattern):
+    private_list.write_text(pattern, encoding="utf-8")
+    kit.put("run/answer-1.json", reply(FINDING, "x zorb\\nZorb y"))
+    before = kit.files()
+    assert kit.call("finish") == 2
+    assert kit.said == f"STOPPED: answer-1.json: {STOP}, written with an escape\n"
+    assert kit.files() == before
+
+
+def test_the_round_cap_is_told_without_the_path_of_a_folder_with_a_name(kit):
+    kit.put("run/answer-1.json", json.dumps({"findings": []}))
+    for name in ("old", NAME):
+        (kit.tmp / name).mkdir()
+        for file in ("draft-1.md", "answer-1.json"):
+            kit.put(f"{name}/{file}", (kit.tmp / "run" / file).read_text(encoding="utf-8"))
+    assert kit.call("prepare", 1, run_dir=kit.tmp / "new") == 2
+    assert kit.said.startswith("CANNOT CHECK: this draft already had 3 round(s)")
+    shown = f"{kit.tmp / 'old'}, {kit.tmp / 'run'}, 1 beside this one with {STOP} in the path."
+    assert f"Earlier rounds: {shown} Stop" in kit.said and not shows(kit.said)
+
+
 @pytest.mark.parametrize("gap", ["  ", "\t", "\u00a0"])
 def test_a_name_with_another_gap_in_it_is_found(kit, gap):
     kit.put("draft.md", f"One.\nAsk Zed{gap}Quill.")

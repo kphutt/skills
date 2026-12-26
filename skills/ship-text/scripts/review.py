@@ -281,7 +281,9 @@ def _read(path: Path, name: str = "") -> str:
         with contextlib.suppress(ValueError):
             # Pairs, since a dict would drop the first of two equal keys.
             data = json.loads(_unfenced(text), object_pairs_hook=list)
-            if any(leaks.listed(" ".join(said.split()), names) for said in _strings(data)):
+            # As it is too, since a `re:` pattern may look for the start or end of a line.
+            said = [form for s in _strings(data) for form in (s, " ".join(s.split()))]
+            if any(leaks.listed(form, names) for form in said):
                 raise Listed(f"{name}: {leaks.LISTED}, written with an escape")
     return text
 
@@ -379,6 +381,11 @@ def answered(folder: Path) -> list[str]:
     return [_text(draft) for draft in drafts]
 
 
+def _path_is_listed(path: str) -> bool:
+    """Whether a path holds a name from the private list, with either kind of slash."""
+    return any(leaks.listed(form, names) for form in (path, Path(path).as_posix()))
+
+
 def check_rounds_left(run_dir: Path, draft: str) -> None:
     """BadInput when this draft has used up its rounds, counting the folders next to this one."""
     others = {}
@@ -389,9 +396,12 @@ def check_rounds_left(run_dir: Path, draft: str) -> None:
             others[folder] = len(drafts)
     used = sum(others.values()) + len(answered(run_dir))
     if others and used >= MAX_ROUNDS:
+        shown = sorted(path for path in map(str, others) if not _path_is_listed(path))
+        if hidden := len(others) - len(shown):
+            shown.append(f"{hidden} beside this one with {leaks.LISTED} in the path")
         raise BadInput(
             f"this draft already had {used} round(s), and a new run folder does not add more. "
-            f"Earlier rounds: {', '.join(sorted(map(str, others)))}. Stop, and tell the author. If "
+            f"Earlier rounds: {', '.join(shown)}. Stop, and tell the author. If "
             "those folders hold a different text, tell the author that this one was not reviewed"
         )
 
@@ -600,8 +610,8 @@ def check_options(args: argparse.Namespace) -> None:
     for option in ("draft", "reader", "context", "run_dir", "code"):
         said = getattr(args, option, None) or ""
         # The full path of a folder too, since that is what gets printed and put in the prompt.
-        whole = Path(said).resolve() if said and option in ("run_dir", "code") else Path()
-        if any(leaks.listed(path, names) for path in (said, str(whole), whole.as_posix())):
+        whole = str(Path(said).resolve()) if said and option in ("run_dir", "code") else ""
+        if leaks.listed(said, names) or _path_is_listed(whole):
             hint = "" if option == "reader" else ". Use a path that doesn't have one"
             raise Listed(f"--{option.replace('_', '-')}: {leaks.LISTED}{hint}")
 
