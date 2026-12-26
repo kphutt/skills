@@ -112,7 +112,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 No private tracker links or IDs. Text that cites a private ticket gets the fact written out instead.
 
 - Needs: none.
-- Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`. List your tracker's real prefixes, for example `--id-pattern "\b(?:ABC|XYZ)-\d+\b"`. A pattern for any prefix, such as `[A-Z]+-\d+`, also matches public IDs and names like `UTF-8`, so the real findings get lost.
+- Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`. List your tracker's real prefixes, for example `--id-pattern "(?i)\b(?:ABC|XYZ)-\d+\b"`. The `(?i)` also finds lower-case IDs, which are common in branch names. A pattern for any prefix, such as `[A-Z]+-\d+`, also matches public IDs and names like `UTF-8`, so the real findings get lost.
 - Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`. If some findings will stay, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
@@ -122,7 +122,7 @@ Pull requests, issues, comments and releases are safe to publish.
 
 - Needs: GitHub.
 - Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and someone has read the release notes, the wiki, and the logs and artifacts of every run that is left. If some findings will stay, see [when that review is done](#the-going-public-set).
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -165,7 +165,7 @@ The same checks as the local ones, run on GitHub.
 
 A check on each commit you make, to help keep out the private text that the scrubs removed.
 
-[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses most files that aren't text, such as images, and a file kept in Git LFS. The maintainer looks at such a file, or one where a listed name may stay, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses most files that aren't text, such as images, and a file kept in Git LFS. The maintainer looks at such a file, or one where a listed name may stay, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:(?i)\b(?:ABC|XYZ)-\d+\b`.
 
 - Needs: none.
 - Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
@@ -343,9 +343,9 @@ Keep your list of this work outside the repository, because the switch publishes
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-A scrub for names, paths or tracker IDs may never print `clean`, because the scan goes on reporting whatever text stays. Old commits can hold some, and so can the commits GitHub keeps for pull requests, even after a rewrite. Whatever the reason, the scrub is done when all three of these are true:
+A scrub for names, paths or tracker IDs, or the PR and issue text review, may never print `clean`, because the scan goes on reporting whatever text stays. Old commits can hold some, and so can the commits GitHub keeps for pull requests, even after a rewrite. Whatever the reason, that check is done when all three of these are true:
 
-- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. An employer name may stay in a file the maintainer chose. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- None of what it reports is still in text you can change: a file on any branch, a branch or tag name, a tag's message or its maker's name, a pull request or an issue. An employer name may stay in a file the maintainer chose. Search for each one, because the commit a finding names can be old while the text is still in the file.
 - The maintainer has accepted each finding that is left. If one can't be accepted, go back to the History decision.
 - The history decision record says how many findings of each kind were accepted, without the private text.
 
