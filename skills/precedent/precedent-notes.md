@@ -6,6 +6,9 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 ## Decisions
 
 - 2026-12-26. Decision: PRE-2 goes before PRE-1. Data: the first test found real sources and needless advice, so what to fix first is judging the advice, not searching for more. Cost accepted: one shallow search can still end in "nothing better". Revisit: when PRE-2's test has run.
+- 2026-12-26. Decision: in [#213](https://github.com/kphutt/skills/pull/213), put the whole method in `SKILL.md`, as in Catalyst's #212. Data: the [Agent Skills format](https://agentskills.io/specification) has no rule for helper agents, and the tries listed in the pull request worked this way. Cost accepted: an AI that starts a helper loads the method twice. Revisit: if an AI is seen to skip part of the method.
+- 2026-12-26. Decision: in [#213](https://github.com/kphutt/skills/pull/213), name no search tool, and say "start with the one made for research". Data: the old text listed six tool names that exist under two server names only. Cost accepted: an AI with a better search tool may not pick it. Revisit: if a try shows that.
+- 2026-12-26. Decision: in [#213](https://github.com/kphutt/skills/pull/213), drop three settings only one tool read: the fixed model, the list of allowed tools and the limit of 30 turns. Data: the format has no field for a model or for turns, and marks `allowed-tools` experimental. Cost accepted: "only read" is now a sentence that nothing enforces, and a run has no limit on its length. Revisit: if an AI changes a file or doesn't stop.
 
 ## Precedent passes
 
