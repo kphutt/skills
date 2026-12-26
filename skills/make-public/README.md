@@ -62,7 +62,7 @@ gitleaks git --log-opts="--all" .
 (set -o pipefail; (git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin)
 ```
 
-On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too. Neither one reliably notices a damaged clone, so run `git fsck` first, which must exit 0.
+On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too. Neither one reliably notices a damaged clone, so run `git fsck` first, which must exit 0. It also fails on an old commit with a malformed header, which is not damage. If errors like that are all it prints, name each one and run it again, as in `git -c fsck.missingSpaceBeforeEmail=ignore fsck`.
 
 To see which message holds a secret, save the text to a file outside the repo and run `gitleaks stdin --redact -f json -r - < FILE`. Each finding's `StartLine` is its line in that file, and the commit hash or tag name is on a line above it.
 
