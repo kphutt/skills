@@ -27,7 +27,7 @@ python -m pytest -q skills
 1071 passed, 14 subtests passed in 89.21s (0:01:29)
 ```
 
-Both name a failing test and show its error. Quiet mode shortens a long comparison of the two values, unless the `CI` variable is set, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,087 characters.
+Both name a failing test and show its error. Quiet mode shortens a long comparison of the two values, unless the `CI` variable is set, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,087 characters. On a Mac or a Linux system with no `python` command, use `python3` instead.
 
 ## The sample
 
