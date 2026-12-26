@@ -165,7 +165,7 @@ The same checks as the local ones, run on GitHub.
 
 A check on each commit you make, to help keep out the private text that the scrubs removed.
 
-[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses a file it can't read as text, such as an image, and a file kept in Git LFS. The maintainer looks at such a file, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses most files that aren't text, such as images, and a file kept in Git LFS. The maintainer looks at such a file, or one where a listed name may stay, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
 
 - Needs: none.
 - Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
@@ -346,11 +346,11 @@ A finding from a scrub is fixed in the files, and in history too where the Histo
 A scrub for names, paths or tracker IDs may never print `clean`, for one of two reasons:
 
 - The History decision kept history, so the scan goes on reporting what old commits hold.
-- The maintainer chose to keep an employer name somewhere. The scan reports it with any history, a new one too.
+- The maintainer chose to keep an employer name in a file. The scan reports it with any history, a new one too.
 
 The scrub is then done when all three of these are true:
 
-- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. An employer name in a place the maintainer chose may stay. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. An employer name may stay in a file the maintainer chose. Search for each one, because the commit a finding names can be old while the text is still in the file.
 - The maintainer has accepted each finding that is left.
 - The history decision record says how many findings of each kind were accepted, without the private text.
 
