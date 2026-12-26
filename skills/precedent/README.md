@@ -14,7 +14,7 @@ Status: a draft. On 2026-12-26 we ran the example below with two models, from tw
 
 ## Use it
 
-Put this folder where your AI tool looks for skills, and start a new session. If you don't know where that is, ask the tool. Then say: "use the precedent skill on plan.md", with your own file's name. It worked if the answer has five parts with links to the sources it read, and the last part argues against its own advice. If nothing it found is worth pulling in, it says so instead.
+Put this folder where your AI tool looks for skills, and start a new session. If you don't know where that is, ask the tool. Then say: "use the precedent skill on plan.md", with your own file's name. It worked if the answer has five parts that cite the sources it read, and the last part argues against its own advice. If nothing it found is worth pulling in, it says so instead.
 
 No skills folder? Open a new chat that can search the web and paste the text of [SKILL.md](SKILL.md) with your plan under it, in one message.
 
