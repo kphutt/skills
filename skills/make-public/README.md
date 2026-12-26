@@ -163,12 +163,12 @@ The same checks as the local ones, run on GitHub.
 
 ### Commit gate
 
-A check on each commit you make, so nothing private gets into the repo again after the scrubs.
+A check on each commit you make, to help keep out the private text that the scrubs removed.
 
-[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path, a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. A finding gives the file and line, never the text it matched.
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path, a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
 
 - Needs: none.
-- Adds: A copy of `commit_gate.py` in the repo, and two git hooks that run it. This is the setup for [pre-commit](https://pre-commit.com/), if the copy is in `scripts/`. Each person runs `pre-commit install` once in their clone.
+- Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
 
   ```yaml
   default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
@@ -192,7 +192,7 @@ A check on each commit you make, so nothing private gets into the repo again aft
   ```
 
   To check your private names too, set the environment variable `PUBLIC_READINESS_WORDS` to the path of the terms file you pass to `--words`. Without it, the gate says those names were not checked and runs the rest.
-- Check: Put a made-up home folder path in a file (`/home/`, then any name, then a slash) and try to commit it. Git refuses the commit, and the message names the file and line.
+- Check: Put a made-up home folder path in a file (`/home/`, then a name you make up, then a slash) and try to commit it. Git refuses the commit, and the message names the file and line.
 - When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git rebase` or `git cherry-pick`.
 
 ### Dependabot
@@ -341,7 +341,13 @@ Then the Visibility switch, which needs all of them and the maintainer's go-ahea
 
 Keep your list of this work outside the repository, because the switch publishes every old version of it. A row that says which employer name to remove would give the name away.
 
-Fix each scrub's findings in today's files, on every branch, and in the text of pull requests and issues. Where the History decision chose a rewrite, fix them in history too. Where it kept history, the scan still reports what old commits hold and exits 1. The scrub is then done when every finding left is only in old commits and the maintainer has accepted each one. Write that down by kind and count, without the private text.
+A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
+
+Where the History decision kept history, the scan goes on reporting names, paths and tracker IDs that old commits hold, so those scrubs never print `clean`. Such a scrub is done when all three of these are true:
+
+- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag message, or in a pull request or issue. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- The maintainer has accepted each finding that is left.
+- The history decision record says how many findings of each kind were accepted, without the private text.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
