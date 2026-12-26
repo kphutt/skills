@@ -1,0 +1,20 @@
+{
+ "answer": "[cut: a passage]",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 27377,
+ "dollars": 0.1341985,
+ "seconds": 21,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:18:22+00:00",
+ "failed": false
+}

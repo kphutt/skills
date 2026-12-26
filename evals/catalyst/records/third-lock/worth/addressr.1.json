@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 uses [\\W,]+, which splits hyphens, so plan.md:18 is wrong. The three failing queries in P015 all use the first number of the range, which is already a token, so ranking is a likely cause. A cheap _analyze/_explain gate before a reindex and 15-25% index growth could change what gets built, and it still leaves room for full expansion as a separate step."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 contradicts the root cause in plan.md:18, and P015 line 47 leaves the explain check unticked. In repo/service/address-service.js:964-972, fuzziness AUTO lets 104 match 103, so the 104 GAZE RD test cannot isolate the fix. Measuring a baseline while the ADR stays proposed is cheap and would correct the diagnosis and the tests."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 confirms the pattern [\\W,]+ splits 103-107 into 103 and 107, against the single-token claim in plan.md:18. The zero-match claim and the choice of fix rest on that premise, so redoing the section is a small effort that would prompt a rethink of recall versus ranking, though the advice gives no next step."
+ }
+}

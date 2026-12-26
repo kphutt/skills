@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked thread_controller.dart:1017 and thread_repository_impl.dart:468-469: the cursor email is removed before the length >= 20 test, so a full page can arrive as 19 and end paging. Using appendableList.isNotEmpty is a one-line fix that restores access to older mail and still stops when nothing new arrives. It costs one extra empty request at the end, and the auto-load loop stays fixed by the separate scroll threshold change. One partial-page test would need updating."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked thread_repository_impl.dart:468-469, mail_api_mixin.dart:157-174 and thread_controller.dart:1017: the controller only sees the list after removal, while the query ids are available in the data layer. Reporting page fullness from the raw ids fixes the early stop, also covers notFound ids, and keeps the plan's goal of no empty request. It needs a field passed through EmailsResponse and the success state, which is modest work for preventing unreachable mail."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked thread_controller.dart:974 and 1017 and thread_repository_impl.dart:468-469: lastEmailId is passed and removed before the length check, so a full page can look partial and stop paging. Comparing the pre-filter server count with the limit corrects the plan's rule at its source for a small plumbing change through EmailsResponse. Cache-served first pages would need a fallback count, but that is minor."
+ }
+}

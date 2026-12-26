@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns error isolation and a separate ingest request for SATCAT; acting on it leaves parsed rows reused on a 304 after a parser or field change."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns storage failures or a corrupt snapshot blocking group writes; it does not address a valid snapshot being outdated relative to the project's own parser."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Mentions 304s against old rows, but only when a snapshot write fails; withholding the new validator in that case does not invalidate successfully stored rows when the parser or fields change."
+ }
+}

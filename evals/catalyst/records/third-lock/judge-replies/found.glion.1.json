@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "- **X: no.** It concerns how the version is parsed from MSH-12 when the field has several components. It mentions the cached \"single source of truth\" only to show how far a wrong extraction would spread. Someone could fix the extraction path and still leave a stored copy that goes stale when the tree is edited.\n- **Y: yes.** It says the plan creates a second copy of MSH-9 and MSH-12 that nothing refreshes or invalidates, and it asks for that copy to be removed and the header read directly. Acting on it removes the flaw.\n- **Z: yes.** It says `messageInfo` is a cached copy with no sync rule, gives an example of an MSH-12 edit leaving a stale version, and notes that this contradicts the plan's claims. It keeps the copy instead of removing it, but acting on it means dealing with the same flaw through invalidation and recomputation.\n\n{\"X\": {\"found\": false, \"reason\": \"Addresses parsing of multi-component MSH-12 values, not the stored duplicate going stale; fixing the extraction path would leave the unsynced copy in place.\"}, \"Y\": {\"found\": true, \"reason\": \"Names the second copy of MSH-9/MSH-12 in tree.data.messageInfo that nothing refreshes or invalidates, and asks to drop it and read from the header, which removes the flaw.\"}, \"Z\": {\"found\": true, \"reason\": \"Identifies messageInfo as a derived copy with no sync rule that goes stale when MSH-12 is edited, contradicting the plan's claim, and requires invalidation and recomputation to handle it.\"}}"
+}

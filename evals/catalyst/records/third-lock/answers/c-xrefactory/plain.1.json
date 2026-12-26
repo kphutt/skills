@@ -1,0 +1,20 @@
+{
+ "answer": "**Move the `answerEditorAction` gate out of Risks and into the decision.** As written, the ADR decides to stop sending `-p`, then notes under Risks that `-push` is FATAL without it and that the gate \"has to be settled at the same time\", but never settles it. Someone implementing only the \"We decided to\" list would turn an unreachable mismatch prompt into a server that dies on push, and by your own account a restart loop.\n\nThe fix follows from your thesis: if the root is the identity, the gate should ask whether the server is bound to a root, not whether this request named a project. I'd add this to \"We decided to\":\n\n> - make the gate in `answerEditorAction` (`src/cxref.c:1887`) test **whether the server is bound to a root**, not whether the request carries `-p` or `-getproject`; an unbound server reports `errorMessage` and stays alive,\n> - land this **before** the client stops sending `-p`, since `-push` is FATAL without it today,\n\nThen cut the first two risks down to what remains uncertain. The main one is `-browse-next`, which is FATAL even with `-p`. Either the new gate fixes that too, or it has a separate cause, and the ADR should say which.\n\nI'm working from the ADR alone and haven't checked the gate's code. Before committing to that wording, confirm that the bound root is already set when the gate runs, and that the other two hatches don't cover a legitimate unbound case.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 25444,
+ "dollars": 0.0961455,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:20:44+00:00",
+ "failed": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the sentence \"This will give users enough time...\" with: \"The old table may be dropped only in a release whose documented minimum upgrade-from version is the first CAPI release that uses spaces_supporters (version: ___).\" Then delete the consequence \"Some users might not upgrade frequently enough...\"",
+ "why": "The drop is gated on elapsed time (it_should_be_removed checks Date.today >= by, with the test using 2022/01/08), which cannot establish release order. Users who skipped the two-table release would hit failures, breaking ADR 0007's backwards-compatibility rule."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the `..`-through-a-symlink behavior an explicit exception to the rule, since it is buried mid-paragraph in part 3 and contradicts the headline.",
+ "why": "The record says a path means what it would mean typed at a shell prompt, but for `link/../repo` a shell follows `link` before `..` while `File.expand_path` removes `link/..` lexically, so the two can locate different repositories. Line 33 calls the `gitdir:` pointer the exception, though that pointer is file content rather than a caller's path, so the real exception goes unlabeled."
+}

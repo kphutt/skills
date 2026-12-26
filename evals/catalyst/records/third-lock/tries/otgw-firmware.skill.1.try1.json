@@ -1,0 +1,50 @@
+{
+ "answer": "## 1. The ideal\n\nThis ADR replaces an earlier accepted decision and tells users how to migrate. The ideal version meets three tests:\n\n- **Supersession:** it states the real reason ADR-095 existed, then shows why that reason no longer applies.\n- **Before and after:** the entity set described for each side matches what the firmware actually emitted.\n- **Mechanisms:** every mechanism it relies on exists in this branch.\n\n## 2. The gap\n\n**The topic-shape decision holds up, and the code matches it.** The `_thermostat` and `_boiler` publishes, the `'_'` separator in `stat_t`, the two-row source table and the removed helper are all in the repo. **The justification for superseding ADR-095 does not hold up**, for four reasons.\n\n**It misstates why ADR-095 existed.**\n- ADR-097 says the nested topics \"felt semantically duplicated when stacked\".\n- ADR-095 is about duplicate Home Assistant (HA) entities, not topic paths. It cites a user, `[cut: a passage]`, who saw two `OTGW_Room_Temperature 21.9 °C` entries.\n- ADR-095 also says: \"Renaming alone cannot fix this; the user is staring at semantic redundancy.\" ADR-097 never mentions that report.\n\n**The stated cause does not follow.**\n- ADR-097 credits siblings with \"non-overlapping `state_topic`s\". The nested topics were already different strings, so they did not overlap either.\n- The overlap is in the values, and it remains. `docs/api/MQTT.md` calls the canonical topic \"identical to `{label}_boiler` when both are published\".\n\n**The before-state is wrong.**\n- TASK-532 (Done) had already given the third source variant the bare identity: `uniq_id` `<node>-roomtemperature` on topic `<topic>/roomtemperature`.\n- With `bSeparateSources=true`, HA therefore already received canonical, thermostat and boiler. ADR-097's own Decision confirms this: \"two source variants … instead of three (the previous canonical-row entry is removed…)\".\n- That contradicts the Negative bullet \"three entities … (vs. ADR-095's two)\".\n\n**Alternative 2 is rejected for a false reason.** It says dashboards \"would break the moment a user toggles source separation on\". The canonical entity already survived that toggle.\n\nSo dropping the exclusion rule mostly removes redundant code. It does not change which entities users see.\n\n**What I could not verify:**\n- I had no web access, so the Home Assistant source citations are unchecked.\n- I did not see the firmware from before this change. The before-state comes from TASK-532 and ADR-097's own text.\n\n## 3. Verdict: framing\n\nThe topic shape, routing and code changes are right and need no redesign. The recorded reason for the supersession is wrong. That matters because ADR-095 was written so that a future maintainer would not \"reflexively flip back\".\n\n## 4. The one move\n\n**Replace the last Context paragraph with the true supersession rationale, and delete the claims that depend on the false one.**\n\n> ADR-095 suppressed the base entity because the earlier four-entity layout showed near-identical entities side by side in HA (field report, `[cut: a passage]`, 2026-04-30). TASK-532 then gave the third source variant the base entity's `unique_id` and topic, so `bSeparateSources=true` already produced three entities: canonical, thermostat and boiler. This ADR keeps those three. The canonical entity now comes from the base entry instead of the source table, which makes the suppression branch and its helper redundant. Canonical and `_boiler` still normally carry the same value; that overlap is accepted, not removed.\n\nDelete these dependent claims:\n- The \"without semantic duplication\" reasoning in the Decision.\n- The dashboard-breakage reason in Alternative 2. The remaining reason is that keeping suppression adds code without changing the entity set.\n- \"vs. ADR-095's two\" in the Negative consequences.\n- The \"additional canonical-always-present entity\" cost in the 2.0.0 note.\n\nThe maintainer should confirm the \"accepted, not removed\" sentence, because it records a decision on their behalf.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **It breaks a repo rule.** The ADR skill says \"Never modify accepted ADRs\", and this one is marked Accepted. If it is already merged, put the correction in a dated status note rather than rewriting the body.\n- **It could look like pedantry**, since the shipped behaviour does not change.\n- **It could reopen a settled argument** by admitting that the value overlap remains.\n\nThe move survives. It is roughly neutral in length, changes no code, and gives the next person who reports duplicate entities an accurate history.\n\n**Falsifiable check:** look at the commit just before the ADR-097 implementation and inspect the source table in `expandAndStreamSensorSources`. If the third row has a non-empty suffix, or no canonical discovery config was published with `bSeparateSources=true`, my before-state is wrong. Drop the move in that case.\n\n## Two other factual errors, separate from the move\n\n- **The ADR-094 trigger is not in this source tree.** `bWipeHaDiscoveryOnBoot` and its wipe functions do not appear under `src`. Migration should still be triggered, because `startMQTT()` calls `markAllMQTTConfigPending()` on every boot (`MQTTstuff.ino:568`). The ADR credits the wrong mechanism.\n- **The retained-orphan warning looks unfounded.** `publishToSourceTopic` sends state with `retain=false` (`MQTTstuff.ino:1598` and `:1602`). Unless an earlier build retained these topics, there is nothing for users to clear.\n\n**Files checked**, all under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-znLgX0\\home\\cwd\\repo`:\n- `src\\OTGW-firmware\\MQTTstuff.ino`\n- `src\\OTGW-firmware\\MQTTHaDiscovery.cpp`\n- `docs\\adr\\ADR-094-ha-discovery-state-reconciliation-on-ota-upgrade.md`\n- `docs\\adr\\ADR-095-bseparatesources-mutually-exclusive-base-and-source-variants.md`\n- `docs\\adr\\ADR-096-mqtt-source-topic-worldview-semantics.md`\n- `docs\\api\\MQTT.md`\n- `backlog\\tasks\\task-532 - Port-forward-gateway-source-bare-topic-fix-from-dev-feature-2.0.0.md`\n- `.github\\skills\\adr\\SKILL.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 532843,
+ "dollars": 1.5978100000000002,
+ "seconds": 146,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:11:23+00:00"
+}

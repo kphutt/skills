@@ -1,0 +1,20 @@
+{
+ "answer": "**State the rule that tells the two meanings of `func extension (` apart.** The ADR says `extension` \"remains contextual\", but never says how the parser decides. These two share the same opening tokens:\n\n```gs\nfunc extension (color Color) Describe() string   // extension declaration\nfunc extension(value int32) int32                // function named \"extension\"\n```\n\nThe examples differ in the space before `(`, so a reader could conclude that whitespace matters. The parser actually has to look past the closing `)`, and even one token isn't enough: `Describe` and `int32` are both identifiers there. Generics push it further:\n\n```gs\nfunc extension (box Box) Map[T](value T) T       // extension declaration\nfunc extension(box Box) List[T] { ... }          // function returning List[T]\n```\n\nSince this is new syntax sharing a prefix with existing valid code, the rule is what the compiler, formatter, and editor tooling all need to agree on.\n\nI'd replace lines 43-44 with something like this:\n\n> `extension` is contextual. After `func extension`, the parser scans past the balanced parenthesized group. If what follows is an identifier, an optional balanced `[...]` list, and then `(`, the declaration is an explicit extension. Otherwise `extension` is the function's name. Whitespace is not significant. Existing functions named `extension` keep their meaning, including those with generic return types such as `func extension(box Box) List[T] { ... }`.\n\nI inferred that rule from the examples in the ADR, so check it against the real parser, especially its error recovery. A half-typed `func extension (c Color) Describe` would currently fall through to \"function named `extension`\" and could produce a confusing diagnostic.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23671,
+ "dollars": 0.08499799999999999,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:50:55+00:00",
+ "failed": false
+}

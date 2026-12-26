@@ -1,0 +1,27 @@
+{
+ "answer": "**Say what state the cluster is in when `reregister` fails, and how to recover.** This is the riskiest part of the decision, because the command deletes the Node before it finds out whether the replacement will be initialized. The ADR only says it \"gives up after 10 minutes without a `providerID`, which means no cloud controller manager is running.\"\n\nThat sentence has two problems:\n\n- **The diagnosis is too certain.** A missing `providerID` could also mean that the switch was never applied, that the CCM can't match the VM by name and UUID, or that the kubelet never re-registered. The script only asks \"Is the cloud controller manager running?\" (`repo/bin/manage_nodes:84`).\n- **The consequences are missing.** The script exits on the first failure, leaving that node half-done and the rest untouched. On `stable`, the first node is a control plane. If its Node never came back, a rerun also fails, because `kubectl drain` runs first and has nothing to drain.\n\nI'd replace that sentence in the Decision with something like:\n\n> It stops at the first node that has no `providerID` after 10 minutes, and leaves the remaining nodes untouched. The usual cause is that no cloud controller manager is running, but the switch may not be applied, or the CCM may not be able to match the VM. By then the old Node is already deleted:\n>\n> - If the node came back, it stays tainted `uninitialized` and takes no normal workloads until a working CCM initializes it. Fix the CCM, then run `reregister` on the remaining nodes by name.\n> - If it didn't come back, restart its kubelet with `talosctl` first, because a rerun fails at the drain.\n\nThen add the matching rule to Consequences, which the template says should cover \"what must now stay true\":\n\n> The switch must be applied and the CCM must be running before `reregister` is used.\n\nThe taint behaviour comes from the evidence in 0027, where nodes stayed tainted until the CCM was installed and were then initialized within seconds. The rerun failure comes from reading the script; I haven't tested it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 59273,
+ "dollars": 0.22502700000000003,
+ "seconds": 25,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:04:33+00:00"
+}

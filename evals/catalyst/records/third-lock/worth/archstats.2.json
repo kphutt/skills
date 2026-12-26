@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md Decision 2 states the boundary only in prose; .github/workflows/ci.yml runs just vet, build and test, and no import test exists. Go's cycle rule blocks some cases, but not extensions importing cobra or the still-present aliases in cmd/config/config.go, which is the drift the ADR describes. The test is cheap and passes today."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "core/file/role.go hardcodes per-language test patterns, core/unit/resolve.go lists JS/TS/Vue/Svelte extensions, and engine/catalog.go must list each pack, so 'still needs only an extension' and ARCHITECTURE.md line 8 are false. The ADR's first driver is honest documentation, and the fix is a few lines."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "core/results.go getAllFileResults appends from concurrent goroutines and never sorts; core/module/module.go breaks ties between equal-length directories and duplicate names by input order, so module ownership can vary between scans. The small fixture in e2eTest/snapshot_schema_test.go is unlikely to expose it. One sort fixes the root cause of a guarantee Decision 5 makes, though map-order and seeding fixes must stay."
+ }
+}

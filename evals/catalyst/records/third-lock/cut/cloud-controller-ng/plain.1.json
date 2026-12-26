@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the old table's drop a real decision. Release N adds the new table and stops all reads and writes to the old one, which stays for Cloud Controllers still on the previous release during the rolling deploy. Drop it no earlier than release N+X, at least [N months] after release N; a time bomb test fails on [date], and [team] owns the migration. Operators must deploy a release between N and the drop release before upgrading past it.",
+ "why": "Removing the old table while older code runs breaks permission checks; the plan never says when that's safe."
+}

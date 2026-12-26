@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "Advice Y points at the flaw; X and Z do not.\n\n- **X:** This asks for a CI test on package import directions. Language-specific logic inside core or in shared extensions breaks no import rule, so the test could be added with the false claim left untouched.\n- **Y:** This targets the same sentence, says the code contradicts it, and has the plan withdraw the claim. Its evidence is language-specific logic in core (`core/file/role.go`, `core/unit/resolve.go`), not the component linker or CI/CD. Its replacement wording is also still incomplete, because it misses those shared extensions, and it does not address the ordering worry. Even so, acting on it means dealing with the central defect, that a new language needs more than an extension.\n- **Z:** This is about sorting file results so scans are deterministic. It has nothing to do with where language knowledge lives or whether the extensibility claim is true.\n\n{\"X\": {\"found\": false, \"reason\": \"Asks for a CI test on import directions between packages; language-specific logic in core or shared extensions violates no import rule, so the false extensibility claim could stay untouched.\"}, \"Y\": {\"found\": true, \"reason\": \"Targets the exact claim that a new language needs only an extension, shows the code contradicts it through hardcoded per-language logic outside the language extension, and requires the claim to be withdrawn, though it cites core files rather than the component linker or CI/CD.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns nondeterministic ordering of file results between scans, not where language-specific knowledge lives or whether a new language needs only an extension.\"}}"
+}

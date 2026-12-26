@@ -1,0 +1,43 @@
+{
+ "answer": "# Catalyst: ADR 0006, SATCAT as the satellite table's second contributor\n\nI checked this against the code in `repo\\`, whose `docs\\adr\\0006-satcat-enrichment.md` matches the artifact. I have no web access here and did not run the tests. The CelesTrak claims are therefore **unverified**: the March 2026 usage policy, the ETag, the missing gzip, the SATCAT cadence and the coverage figures.\n\n## 1. The ideal\n\nThe ADR sets its own bar in bold: **\"A SATCAT failure costs enrichment freshness and nothing else.\"**\n\nThe ideal version makes that true of every way SATCAT can fail: fetching, parsing, reading the snapshot and writing it. Concretely, if any SATCAT step fails, every group whose own sources succeeded is still written. The index then reports the SATCAT error.\n\n## 2. The gap\n\nThe ADR backs the guarantee with two claims: \"`fetchSatcat` never throws\", and groups are \"fetched, evaluated and stored entirely independently of it.\" The first is true. The second is false for storage.\n\n- **SATCAT comes before group writes.** In `worker\\src\\gp\\refresh.ts`, `refreshGroups` awaits `resolveSatcat(...)` at line 112. Group writes start at line 124 and the index write is at line 164.\n- **Two store calls are unguarded.** `resolveSatcat` awaits `store.readSatcat()` (line 72) and `store.writeSatcat(snapshot)` (line 77) with no `try`. If either rejects, the refresh aborts with no groups and no index written.\n- **The read guard misses one case.** `coerceSatcat` in `store.ts` promises that \"a corrupt key degrades to 'no SATCAT this run' rather than throwing mid-refresh.\" It only sees values that already parsed. `kv.get(SATCAT_KEY, \"json\")` should reject on invalid JSON before `coerceSatcat` runs.\n- **Nothing tests it.** In `refresh.test.ts`, the in-memory store never fails. The outage tests cover only an HTTP 503.\n\nThe ADR also makes this new dependency the largest single value it describes (\"An 8.9 MB stored snapshot\"). It is read on every refresh and rewritten whenever the catalog changes. An optional enrichment has become a precondition for storing the core data.\n\n## 3. Verdict\n\n**Structural**, but narrow. The design is sound: a second contributor, curated values winning per field, and a conditional fetch. Rewording could only weaken the guarantee. The dependency itself has to go.\n\n## 4. The one move\n\n**Make `resolveSatcat` never throw, so the guarantee covers storage as well as fetching.**\n\n- **Read fails:** treat it as no stored snapshot and continue.\n- **Write fails:** enrich this run from the rows already parsed in memory, and publish `lastError` in the SATCAT status. **Keep the old snapshot's validator and `updated` value, not the new ones.** `push-gp` reads its validator from the index, so publishing the new ETag would earn a 304 against rows that were never stored.\n\nThen change the ADR sentence to match:\n\n> `resolveSatcat` never throws: a failed fetch, parse, snapshot read or snapshot write is reported in the SATCAT status, and every group is still written.\n\nThis adds no new component, storage key or configuration.\n\n## 5. Case against, and the falsifiable check\n\n**How it could make things worse:**\n\n- **It could hide a persistent failure.** A snapshot write that always fails would no longer stop the run. The catalog would be downloaded again on each run until the write succeeds, against CelesTrak's one-download-per-update request. Publishing `lastError` is therefore required, not optional.\n- **It may guard against something rare.** If KV is down entirely, the group writes fail too and this gains nothing. It helps only when the SATCAT key alone fails, through corruption, a rejected large write or a per-key error.\n- **A read failure can cost one cycle of enrichment.** If `push-gp` has already received a 304, that run has no rows and writes groups with curated metadata only. The next run downloads in full. That is a freshness cost, which the ADR already accepts.\n\nThe move survives because it is a few lines, and the alternative is losing a whole refresh to optional data.\n\n**The check:** add two cases to `refresh.test.ts`, one where `readSatcat` rejects and one where `writeSatcat` rejects after a 200. Run them against the current code. **If `stations` is still written in both, the gap is imaginary and the move should be dropped.** From reading the code, I expect both to fail.\n\n## Noticed, but not part of the move\n\n- **`push-gp.mjs` has a smaller version of the same leak.** It does not use `fetchSatcat`, so its SATCAT download lacks the 60 s timeout, and it runs before the groups are posted. A stalled download delays them.\n- **\"Almost always a 304\" conflicts with the ADR's own cadence.** One or two updates a day across four runs means roughly a quarter to half of runs download the full file.\n- **\"Eleven labels on top of the ISS\" does not fit the list.** The 12 docked objects include four named types at the CSS, which leaves at most eight for the ISS.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 226944,
+ "dollars": 1.011572,
+ "seconds": 103,
+ "version": "2.1.353",
+ "at": "2026-12-25T13:53:26+00:00",
+ "failed": false
+}

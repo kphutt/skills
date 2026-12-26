@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c:1887 confirms that an unlocked push without -p can be fatal. plan.md acknowledges the risk but leaves the replacement gate undecided. Settling it before removing -p prevents a significant regression, although initial root binding also needs to be established."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c calls handleProject() only for OP_GET_PROJECT. repo/src/server.c runs project setup, sibling parsing and file processing before answerEditorAction(). An early check on every file request would prevent the cross-checkout processing described in plan.md and make the promised mismatch prompt reachable for pushes."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c shows that the existing gate can kill an unlocked server and that ordinary pushes bypass the root comparison. Making root membership and recoverable errors explicit decisions in plan.md would resolve both substantive gaps. The proposed gate is late, however, because repo/src/server.c already processes the file before answerEditorAction(), and first-request binding still needs to be defined."
+ }
+}

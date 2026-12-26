@@ -1,0 +1,43 @@
+{
+ "answer": "# Catalyst: SATCAT as the satellite table's second contributor\n\nI checked the ADR against the code in `repo\\`. I had no web access, so I could not fetch the CelesTrak pages. The March 2026 usage policy, the `ETag`, the missing gzip on `satcat.csv` and the SATCAT format are all **unverified**. The coverage and payload measurements are also the ADR's own. Nothing below depends on them. I ran no tests, so the findings come from reading the code.\n\n## 1. The ideal\n\nSATCAT is optional decoration on a pipeline whose real job is serving orbital elements. The ADR sets its own bar:\n\n> \"**A SATCAT failure costs enrichment freshness and nothing else.** `fetchSatcat` never throws; groups are fetched, evaluated and stored entirely independently of it.\"\n\nIn the ideal version, that holds at every stage where SATCAT can fail: download, parse, **read and write**. No SATCAT fault could stop a successfully evaluated group from being stored.\n\n## 2. The gap\n\n**The guarantee covers the fetch but not storage.** The ADR supports it with \"`fetchSatcat` never throws\", which is true. But `fetchSatcat` is called from `resolveSatcat`, which also does two unguarded store operations (`worker\\src\\gp\\refresh.ts`):\n\n- Line 72: `const stored = await store.readSatcat();`\n- Line 77: `await store.writeSatcat(snapshot);`\n\n`refreshGroups` awaits `resolveSatcat` at line 112. The group writes only start at line 121, and nothing in between catches an error. If either call rejects, the refresh aborts with **zero groups written and no index update**, even though every group was already fetched and evaluated. \"Stored entirely independently\" is therefore false.\n\n- **The exposed write is the biggest one described.** It is the ADR's \"8.9 MB stored snapshot\", and it runs before any group write.\n- **The read has the same problem.** `store.ts` says a corrupt key \"degrades to 'no SATCAT this run' rather than throwing mid-refresh\". However, `coerceSatcat` only runs after `kv.get(SATCAT_KEY, \"json\")` resolves. Malformed JSON or a KV error rejects before it is reached. The disk adapter does catch this case.\n- **No test covers it.** `refresh.test.ts` covers a 503, a 304 and no catalog. Its in-memory `readSatcat` and `writeSatcat` never fail.\n\nThe rest of the core design matches the code:\n- The curated table has 19 satellites.\n- Curated values win field by field.\n- Parsing fails closed.\n- The validator round-trips through `/api/groups.json`.\n- The disk snapshot sits outside `data/`.\n\n## 3. Verdict: structural\n\nThe gap is small but structural. The write order contradicts the ADR's main safety property, and rewording can't make the guarantee true. The decision to use SATCAT as a second contributor is sound and should stay.\n\n## 4. The one move\n\n**Make SATCAT storage best-effort, and write the snapshot after the groups.** Take `writeSatcat` out of `resolveSatcat`, so that the order becomes:\n\n1. Read the stored snapshot. If the read fails, treat it as no snapshot.\n2. Fetch SATCAT, then merge and enrich in memory.\n3. **Write the groups.**\n4. Try to write the snapshot, catching any failure.\n5. Write the index.\n\nOne rule makes this safe: **the index only advertises a validator whose snapshot was actually stored.** If the write fails, publish the previous snapshot's `validator`, `updated` and `count`, plus `lastError`. Otherwise `push-gp` would send the new ETag, get a 304, and the Worker would fall back to older rows.\n\nReplace the ADR paragraph with:\n\n> **A SATCAT failure costs enrichment freshness and nothing else**, including a failure to store it. Groups are written first; the snapshot is written afterwards, best-effort. An unreadable snapshot counts as absent. The index publishes a validator only once its snapshot is stored, so a failed write leads to a fresh download, never a 304 against rows we do not hold.\n\nThis adds no new component, storage key or configuration. It should be a local change to `refresh.ts`.\n\n## 5. Case against, and the check\n\n- **It could hide real faults.** A swallowed write error could leave enrichment stale for weeks. Setting `lastError` in the index counters this, and `push-gp` already prints it.\n- **It could cause repeat downloads.** While writes keep failing, the validator never advances, so each run downloads 6.7 MB again. That strains the one-download-per-update rule. Today's code has the same problem, because the abort also leaves the validator unchanged, and it loses the groups too.\n- **A failed read can strip enrichment.** Groups would be written without SATCAT fields if the read fails and the fetch returns no new catalog. The ADR already accepts that outcome when there is no catalog, and fresh orbits matter more than an owner label.\n- **The failure may be rare.** If KV itself is down, the group writes fail too and the move gains nothing. It helps when the fault is specific to the SATCAT key or its large value.\n\nIt survives because the cost is small and the ADR already promises this behaviour.\n\n**Falsifiable check:** in `refresh.test.ts`, use a store whose `writeSatcat` rejects, with a successful SATCAT download and one healthy group. Assert that `refreshGroups` resolves with `written === 1` and that the group is stored. **If this passes on the current code, drop the move**, because the isolation already exists. From reading the code, I expect it to reject with nothing written.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 231069,
+ "dollars": 1.06353375,
+ "seconds": 125,
+ "version": "2.1.353",
+ "at": "2026-12-25T13:28:14+00:00"
+}

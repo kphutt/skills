@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a step that generates a second dump from the new code on your branch and commits it as v<new>.sql.",
+ "why": "As written, the procedure only produces the old-version dump (plan.md:44), so a migration PR that follows it exactly fails the check at tests/db/test_migration_check.py:40, which requires the latest migration and latest dump to share a version."
+}

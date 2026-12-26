@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have manage_nodes add the uninitialized taint to each existing node and let the cloud controller manager (CCM) initialize it in place, dropping the drain, Node deletion and kubelet restart.",
+ "why": "The plan's premise that a CCM only initializes a node as it registers is wrong. On a rebuilt cluster, nodes that had already registered were initialized within seconds of the CCM being installed (repo/docs/decisions/0027-optional-external-cloud-provider.md:23). The current drain with --delete-emptydir-data is disruptive, and tainting was never considered (plan.md:20-23)."
+}

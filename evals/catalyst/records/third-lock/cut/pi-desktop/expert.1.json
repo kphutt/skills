@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Build an Edit card from that Edit's own old_string/new_string, already stored in the transcript, instead of the file's current Git diff. Keep the Git diff for Write cards, labelled as such.",
+ "why": "The Git diff is scoped to a file, not a message: five Edits to one file give five cards with the same cumulative counts, edits made before the session appear under the agent's row, and commits or reverts make the cards disappear."
+}

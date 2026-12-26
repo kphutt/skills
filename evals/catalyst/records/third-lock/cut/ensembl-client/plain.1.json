@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a short \"Alternatives considered\" section, placed after \"Proposal\", that explains why Storybook was chosen.",
+ "why": "The context makes a good case for a design system and component sandbox, but the proposal jumps straight to Storybook. Without that rationale, reviewers have no basis for approving the tool. The gap matters because Storybook's separate build config could block babel or webpack upgrades, and a dev-only route inside the app mostly avoids that."
+}

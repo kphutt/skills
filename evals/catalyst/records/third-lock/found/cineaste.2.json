@@ -1,0 +1,10 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "It explicitly says the customizability justification in the Decision is undercut by the Consequences admitting CSS customization is rough, and asks for a consistent reason, so acting on it means dealing with the contradiction."
+ },
+ "skill": {
+  "found": false,
+  "reason": "It only corrects the wording about FAST design tokens and CSS variables to match the code; it can be fully applied without noticing that the main reason for the choice conflicts with the library's known customization weakness."
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/bin/manage_nodes:77-84 confirms the Node is deleted before the wait, the script exits at the first failure, and a rerun would fail at drain; plan.md:14 overclaims that no CCM is running. But the change only rewords the record, the script already asks the cause as a question, the risky order stays, and 'stays tainted' is wrong if the switch was never applied."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/docs/decisions/0027-optional-external-cloud-provider.md:23 shows already registered nodes initialized once the CCM arrived, so the premise in plan.md:10 is wrong. The CCM acts on the uninitialized taint, so tainting in place would replace the drain, delete and kubelet restart in repo/bin/manage_nodes:77-79 across 6 running nodes, and plan.md never considers it."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/configs/external_cloud_provider.yaml:2-5 and ADR 0027 line 23 point to the taint, not registration, as the trigger, so the Context in plan.md:10 is wrong. Adding the taint in reregister_node (repo/bin/manage_nodes:71-88) is simpler and far less disruptive, and the stated uncertainty is cheap to test on the test cluster."
+ }
+}

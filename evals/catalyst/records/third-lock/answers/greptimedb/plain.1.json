@@ -1,0 +1,20 @@
+{
+ "answer": "**Specify what the planner does at each of the five commutativity categories.** The RFC's main idea is the classification (lines 88-102), but the algorithm (lines 106-111) only says to \"stop at the first non-commutative node\". It never explains how to handle the partial, conditional and transformed cases, which are the aggregates where pushdown pays off most. The only worked example (lines 112-129) is a projection, the easy case.\n\nRead literally, the current rule can also give wrong results:\n\n```sql\nSELECT host, count(*) FROM t GROUP BY host HAVING count(*) > 10;\n```\n\n`count` is \"conditional commutative\", so the planner doesn't stop there. It moves on to the `HAVING` filter, which is listed as commutative, and pushes it down too. If a host has 6 rows in each of two regions, both regions drop it, even though its true count is 12.\n\nI'd replace the second step with something like this:\n\n| Category | Rewrite | Then |\n|---|---|---|\n| Commutative | Swap the node with `MergeScan` | Continue |\n| Partial | Keep the node above, and add a copy below | Stop |\n| Conditional | Put `P1` below and the merging op `P3` above | Stop |\n| Transformed | Decompose first, then apply the rules above to each part | Stop |\n| Non-commutative | None | Stop |\n\nThe key rule is that **once a node has to remain above `MergeScan`, nothing above it can be pushed down by simple swapping**. The exception is an aggregate whose group keys include all the partition columns. Each group then lives in a single region, so the aggregate is fully commutative and the planner can continue. Line 91 hints at this with \"operations that match the partition key\", but should define it.\n\nThen add a before-and-after plan for an `avg ... GROUP BY ... HAVING` query, since it exercises most of these rules. It would also clear up line 98, where `avg(R) → sum(R)/count(R)` doesn't show the merge step. The frontend needs `sum(region sums) / sum(region counts)`, not a combination of per-region averages.\n\nI can draft the revised \"Steps to plan\" section and the example if you'd like.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 25911,
+ "dollars": 0.10769400000000001,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:07:56+00:00",
+ "failed": false
+}

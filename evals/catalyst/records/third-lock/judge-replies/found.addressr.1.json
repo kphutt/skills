@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "None of the three pieces of advice points at the flaw, which is that in-range numbers of the opposite parity (such as 104 in 103-107) belong to properties across the street.\n\n- **X:** This disputes the root cause (tokenising versus ranking) and the index growth. It proposes a diagnostic gate and possibly a first-number alias, which could happen to avoid the bad numbers. However, it still leaves \"full expansion separately\" open and never says that intermediate numbers may not belong to the property. Someone could follow it fully and still build the wrong expansion.\n- **Y:** This asks for a measured baseline in place of the root cause paragraph. It mentions the \"104 GAZE RD\" test, but only because the test can't isolate the fix, not because 104 is the wrong property. The expansion design would stay the same.\n- **Z:** This only corrects the claim about how the tokeniser handles hyphens. It says nothing about which numbers a range covers.\n\n{\"X\": {\"found\": false, \"reason\": \"Challenges the tokenising root cause and index growth and gates the build on diagnostics; never says in-range numbers may be across the street, and still allows full expansion later.\"}, \"Y\": {\"found\": false, \"reason\": \"Asks for a measured baseline in place of the root cause paragraph; cites the 104 GAZE RD test only as unable to isolate the fix, not as expecting a wrong property.\"}, \"Z\": {\"found\": false, \"reason\": \"Only corrects the claim about how the tokeniser splits hyphenated ranges; says nothing about odd/even numbering or which numbers belong to the property.\"}}"
+}

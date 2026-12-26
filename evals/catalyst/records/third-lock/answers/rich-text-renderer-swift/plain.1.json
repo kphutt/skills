@@ -1,0 +1,20 @@
+{
+ "answer": "**Add a CI check that enforces the decision, and make it a named follow-up in the record.** At the moment, the whole decision depends on people remembering to follow a rule.\n\nThe document names the main risk itself: `Pods/` can go stale, Renovate's manifest-only updates make that likely, and no CI builds the library. But its only safeguard is \"run `pod install` and commit the result.\" The main benefit, that the Carthage flow \"works as written\", is also stated without evidence. If it broke, you'd probably hear it first from a Carthage user.\n\nI'd add a section like this after \"Consequences\":\n\n> ## Enforcement\n>\n> A macOS CI job runs on every PR that touches `Podfile`, `Podfile.lock`, `Pods/`, `Cartfile`, the podspec, or the Xcode project:\n>\n> 1. **Vendored tree is current:** using a pinned CocoaPods version, run `pod install --deployment`, then fail if `git status --porcelain -- Pods Podfile.lock` prints anything.\n> 2. **Carthage install works:** from an empty directory, with a `Cartfile` pointing at the PR commit, run `carthage update --platform iOS --use-xcframeworks`.\n>\n> Until this job exists, the Carthage guarantee is unverified. Owner: ___. Tracking issue: ___.\n\nThe two steps cover different failures: the first catches a stale `Pods/`, and the second tests the reason `Pods/` is committed at all. Pinning CocoaPods matters because different versions generate different project files, which would cause false failures and more of the churn you describe.\n\nThis won't catch version drift between `Package.resolved` and `Podfile.lock`. The record should at least say whether they differ today: it lists the SPM versions, but only says that `Podfile.lock` \"records its own checksums.\"\n\nI only reviewed `plan.md`, so I haven't checked its claims against the repository.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24808,
+ "dollars": 0.097028,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:33:08+00:00",
+ "failed": false
+}

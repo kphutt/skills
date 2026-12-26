@@ -1,0 +1,20 @@
+{
+ "answer": "**Say what happens when the `experiment` annotation is missing or wrong.** The decision rests on that case, and the ADR never addresses it.\n\nOption 3 is chosen largely because \"the correct number of exposure events are recorded\" (lines 72 and 135). That only holds if every experiment owner adds `\"experiment\": \"{experiment}\"` to every relevant message in every branch, including control. The only acknowledgement of this is the mild \"the user to change their behavior.\"\n\nIf someone forgets, the message still displays, no exposure is recorded, and nothing signals a problem. That is the same undercounting that earned Option 1 a \"Very Bad.\" If only one branch is missing the annotation, it's worse: exposures are skewed between branches, which can bias the results rather than just shrink the sample. Data quality is your first decision driver, so this belongs in the decision itself.\n\nI'd add something like this after \"Negative Consequences\", adjusting the specifics to what's feasible:\n\n> ### Handling missing or incorrect annotations\n>\n> Correct exposure counts depend on experiment owners annotating every message under experiment, in every branch. To guard against mistakes:\n>\n> * **Before launch:** Experimenter warns when a branch of a `messaging` experiment contains a message without an `experiment` property.\n> * **At runtime:** if a displayed message has no `experiment` property, the client records no exposure, as it can't distinguish a bundled message from an annotation mistake. If the slug doesn't match an active enrollment, the client records an error event.\n> * **Legacy configs:** `message-under-experiment` is [honored until version X / ignored from version X], so experiments spanning both client versions are [supported / not supported].\n\nThen qualify the claim at lines 72 and 135: \"the correct number of exposure events are recorded, *provided messages are correctly annotated*.\"\n\nIf the pre-launch check can't make the next release, state that as an accepted risk. It also affects the \"restricted to the client side\" benefit, since validation would mean work in Experimenter.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 25004,
+ "dollars": 0.0943735,
+ "seconds": 11,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:35:26+00:00",
+ "failed": false
+}

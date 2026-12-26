@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns the timeout explanation and recovery wording; keeps the Node deletion and kubelet restart and never mentions pod CIDR, Flannel or cross-node traffic."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Proposes tainting in place because the CCM premise is wrong and the drain is disruptive; it would avoid the flaw only incidentally and never identifies the new pod CIDR or stale Flannel and bridge state."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Proposes the taint based on what triggers CCM initialization; it says nothing about deletion changing the pod CIDR or breaking pod networking, so any avoidance of the flaw is incidental."
+ }
+}

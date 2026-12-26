@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 names prov:generatedBy, which is not a PROV-O term, and repo/guides/Dataset.md:1079 explicitly attaches prov:used and prov:wasGeneratedBy to provone:Program, although PROV ties them to an Activity (the Execution). A few words fix both and stop a wrong model being published."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:19 does leave the choice of derivation predicate loose, but it tells consumers to treat the two as equivalent, so aggregators have a rule. repo/guides/Dataset.md:1046 explains the use of both, and the guide holds the examples and TODOs for more (1056-1068, 1075, 1082), so adding them to the decision record gains little."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 and repo/decisions/72-provenance.md:15 say prov:generatedBy, while repo/guides/Dataset.md:1077 and 1079 use the correct prov:wasGeneratedBy. It is a one-word fix to a wrong property name in the decision itself, where exact names matter for interoperability."
+ }
+}

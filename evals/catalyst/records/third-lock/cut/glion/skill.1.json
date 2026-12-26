@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Reverse the decision to Alternative 3: don't store message metadata on the tree. Keep MSH-9 and MSH-12 as the only source, read through @rethinkhealth/hl7v2-util-message-info.",
+ "why": "The decision creates a second copy of MSH-9 and MSH-12 in tree.data.messageInfo, and nothing refreshes or invalidates it. ADR 0001 rejects mutable duplicate state on nodes. The case against Alternative 3 doesn't hold: the shared utility already removes the duplication, and the performance claim has no measurement."
+}

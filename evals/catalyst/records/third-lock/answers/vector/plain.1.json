@@ -1,0 +1,20 @@
+{
+ "answer": "**Specify what happens when an `if` condition doesn't resolve cleanly to `true` or `false`.** The RFC defines only those two cases, but log events often have missing fields and unexpected types. Those cases decide whether a mapping silently does the wrong thing, and they'll be hard to change once users depend on them.\n\nThe current text leaves these questions open:\n\n- **Missing fields:** the main example relies on `.bar != null`, but the RFC never says whether an absent field equals `null` or raises an error.\n- **Non-boolean conditions:** `if .bar { ... }` with a string, number or null could be an error, be coerced to true or false, or be treated as `false`.\n- **Errors in the condition:** a comparison such as `.count > 5` when `.count` is a string could abort the mapping, skip the block or run the `else`.\n- **`if` expressions without an `else`:** `.x = if .a == \"b\" { .c }` could assign `null`, leave `.x` untouched or be rejected at parse time.\n\nI'd add a short \"Semantics\" section after the Doc-level Proposal, along these lines:\n\n> - A reference to a missing field in a condition evaluates to `null`.\n> - Conditions must resolve to a boolean. There is no truthiness coercion, and any other type is a mapping error.\n> - An error while evaluating a condition fails the mapping. It never falls through to `else`.\n> - An `if` used as an expression must have an `else` block, and omitting it is a parse error.\n\nI recommend these strict defaults because you can loosen them later without breaking existing configs, while tightening them would break some. Check them against the error handling in the previous RFC, which I haven't read. If that RFC already settles any of these, a one-line reference is enough.\n\nThis section would also give step 1 of the Plan of Attack concrete test cases, and it settles the `else` question before step 2 begins.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23363,
+ "dollars": 0.0739745,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:24:29+00:00",
+ "failed": false
+}

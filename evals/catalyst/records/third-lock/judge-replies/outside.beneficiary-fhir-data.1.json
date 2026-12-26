@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"TransformerConstants.java:94 defines the existing CCW variable namespace as /resources/variables. The rule in plan.md:223 would split CCW variables by when they were introduced. Both paths retain the recommended /resources/ base, but deleting the rule would cheaply prevent an unnecessary and lasting inconsistency.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"BBCodingSystems.java:29,46 defines /variables/fiss and /variables/mcs, and claimResponseFissRead.json and claimMcsRead.json confirm those paths in API responses. TransformerConstants.java:94 also confirms that the diagram in plan.md:198-207 misplaces variables/. Correcting the design would preserve existing conventions and avoid competing namespaces or incompatible renaming.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md:193-225 suggests prefixes but leaves field naming and the choice among FISS, MCS and RDA unspecified. Its diagram contradicts the example at line 53 and TransformerConstants.java:328. The ccw/ prefix technically retains the common /resources/ base, but undermines the simplicity rationale. Explicit rules and worked examples would materially improve implementation consistency.\"}}"
+}

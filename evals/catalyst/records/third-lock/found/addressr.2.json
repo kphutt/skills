@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Only disputes the tokenizer explanation in the Root Cause section; acting on it leaves the expansion of every in-between number untouched and never raises that 104 is not part of 103-107."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Asks for a measured baseline and a corrected root cause; it cites the 104 GAZE RD test only as unable to isolate the fix, not as expecting a wrong property to match."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Gates the expansion on ranking versus recall diagnostics and index growth, and keeps full expansion as a separate option; it never says in-between numbers belong to other properties across the street."
+ }
+}

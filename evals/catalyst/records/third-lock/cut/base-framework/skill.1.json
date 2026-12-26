@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add 'common.versions.props' to the hashFiles(...) cache keys at net-core-build-and-test.yml:45 and net-core-build-and-test.yml:106, and deploy-global-nuget.yml:38, instead of removing the ADR's cache-key statement.",
+ "why": "The ADR says the CI cache keys include common.versions.props, but none of the three keys hash it. A version bump therefore changes no key, so each run restores the old packages and downloads the new ones again."
+}

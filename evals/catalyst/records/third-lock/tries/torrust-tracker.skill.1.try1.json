@@ -1,0 +1,46 @@
+{
+ "answer": "# Catalyst: Adopt a Supervised Cancellation Tree for Shutdown\n\nI checked the ADR against the repo in your working directory. I read the local specs for the cited issues, not the live GitHub threads.\n\n**Copy error, not the gap:** the embedded text says \"58 30 seconds\". `plan.md` line 58 and the committed ADR both say \"30 seconds\", so the \"58\" is a stray line number. The file needs no fix.\n\n## 1. The ideal\n\nAn ADR that adopts a supervisor should answer three questions, so that nobody implementing #1586 has to invent policy:\n- Who may start a shutdown?\n- Who owns each task?\n- What does the supervisor do with every outcome it can observe, **including one that arrives when nobody asked for shutdown**?\n\nThe feature sets this bar itself. Its \"Failure behavior\" criterion says the design \"must specify behavior when a controller is dropped, a task panics, or the process is force-terminated\" (feature `README.md:83`), and the design must satisfy it (`README.md:87`).\n\n## 2. The gap\n\nThe ADR answers the first two questions well. On the third, it covers failures only during a shutdown that has already been requested.\n\n- **OS signals are the only shutdown trigger it names.** Item 1 has entry points translate signals \"into one in-process shutdown request\".\n- **Failures go up, but nothing acts on them.** Item 3 says outcomes \"flow bottom-up through awaited handles\". The policy says \"startup/component failure... exits with code `1`\". Neither says whether a component dying at 3 a.m. ends the process.\n- **The supporting specs don't settle it.**\n  - Q3 explains exit code 1 as \"Shutdown was incomplete or abnormal\".\n  - #1586 requires failed and panicked outcomes to be named, but not what they trigger.\n  - SI-20 returns 0 when every component \"completed within the configured process deadline\". A component that quietly stopped hours earlier could pass that test.\n\nThe current code shows what this looks like in practice:\n- `src/main.rs:14-15` waits only on `ctrl_c()`, so nothing watches the jobs until then.\n- If the HTTP server task fails, its wrapper logs a warning and returns normally (`src/bootstrap/jobs/http_tracker.rs:125-129`).\n- At the eventual shutdown, `JobManager` logs that job as \"Job completed gracefully\" (`src/bootstrap/jobs/manager.rs:96`).\n\nSo the tracker can stay up with a dead listener. An implementation could follow all six agreement items and keep that behaviour.\n\n## 3. Verdict: structural\n\nA decision is missing, so rewording or reordering won't supply it. The rest of the architecture is sound and should stay as it is.\n\n## 4. The one move\n\nAdd this to the end of Agreement item 2:\n\n> If a long-running top-level component ends before shutdown is requested, whether cleanly or with an error, the supervisor treats it as a component failure: it cancels the root token, runs the same bounded shutdown, and the process exits with code `1`. It does not restart components.\n\nI looked for a subtraction first, but deleting text can't settle an open policy. This adds no new mechanism: it reuses the root token, the deadline and the exit code. Restarts stay with systemd or the container runtime, which can act on the non-zero exit.\n\nThis is a real availability decision, so the maintainers need to approve it. It isn't an editorial fix.\n\n## 5. Case against, and the check\n\n**How it could make things worse:**\n- **Bigger blast radius.** A failed metrics listener would take down healthy HTTP and UDP listeners. This is the strongest objection.\n- **Restart loops.** A repeatable fault could cycle under `Restart=on-failure`.\n- **Scope creep.** The ADR is about shutdown, and this adds a runtime failure policy.\n\n**Why it survives:**\n- The ADR already calls `JobManager` \"the application supervisor\" and already assigns component failure exit code 1. The sentence only says when that applies.\n- A visible restart is usually better than a tracker that looks alive but has stopped serving.\n- The jobs in the task inventory are listeners, servers and periodic loops, with no one-shot jobs. Disabled ones are generally never registered.\n\n**Falsifiable check:** run the tracker under each supported configuration with no stop signal, and log every top-level job that ends. **Drop the move if any job ends during healthy operation.** The event listeners are the ones to watch, because they also exit when their channel closes (`RecvError::Closed`). I didn't trace every sender's lifetime.\n\nIf the check fails, or the maintainers prefer degraded service, the ADR should say explicitly that failures before a shutdown request are out of scope.\n\n---\n\n*Note from me, not part of the verdict:* the \"58 30 seconds\" copy error was mine. I introduced it when I embedded the file in the dispatch, and `plan.md` is fine. I haven't independently checked the verdict's code and spec citations.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 344019,
+ "dollars": 1.1107345,
+ "seconds": 87,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:22:39+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In enforce mode, size the pool from a fixed per-host capacity, not the rolling published ceiling. Replace the \"published ceiling alone\" decision (plan.md:31-35) with a pinned value, e.g. cgroup.dynamicIops.enforceHostReadIops in cgroup.policy.local.php, set by the operator at opt-in from the pre-enforcement published ceiling or a trusted device benchmark.",
+ "why": "The ceiling measures recent use, and once caps bind it measures the caps themselves. The pool can then shrink week after week."
+}

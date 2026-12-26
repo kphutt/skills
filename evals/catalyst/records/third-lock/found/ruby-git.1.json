@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Asks for a deprecation warning about relative :repository/:index paths resolving against a different base; never mentions '..' or symlinks, and could be fully acted on without meeting the flaw."
+ },
+ "plain": {
+  "found": true,
+  "reason": "States that for link/../repo a shell follows the link before '..' while File.expand_path collapses it lexically, so different repositories can be located, contradicting the plan's shell-equivalence claim; acting on it requires dealing with that mismatch."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns an incorrect sentence about Git.clone parsing git's output for the created directory; unrelated to symlink and '..' resolution."
+ }
+}

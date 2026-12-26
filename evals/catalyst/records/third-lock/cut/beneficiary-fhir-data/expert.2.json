@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Detailed Design (plan.md:210-223), drop the new top-level fiss/, mcs/, rda/ and ccw/ branches and write down the scheme the code already uses: variables/<ccw_id> for all CCW fields, variables/fiss/, variables/mcs/, and variables/rda/ only for fields in neither; codesystem/ and identifier/ are siblings of variables/.",
+ "why": "The plan asks for stable URIs but gives new fields a different path level down. CCW URIs would depend on when a field was added, and FISS and MCS already exist under variables/fiss and variables/mcs (BBCodingSystems.java:29, 46), so new fields on separate fiss/ or mcs/ paths would split one source."
+}

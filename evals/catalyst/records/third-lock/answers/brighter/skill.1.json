@@ -1,0 +1,45 @@
+{
+ "answer": "The decision to extract archiving is sound. The ADR stops at moving the methods, though, and never says who builds the new class. In the repo, that is the part that appears broken.\n\nI checked this by reading code only; I did not build or run anything. The repo copy is `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-Nvz2fj\\home\\cwd\\repo\\docs\\adr\\0021-move-archive-from-esb.md`.\n\n## 1. The ideal\n\nThe ADR's own goal is to reduce the responsibilities of `ExternalServiceBus`, because archiving has \"different reasons to change\". A fully successful version would:\n\n- Move the whole responsibility: the methods, plus their dependencies, configuration and registration.\n- State what consumers must change, or confirm that `UseOutboxArchiver` still works.\n- Let a reader finish the change without breaking the only production path, the timed archiver.\n\n## 2. The gap\n\nThe whole decision is: \"We will move the implementation from `ExternalServiceBus` into `OutboxArchiver`. We will call `OutboxArchiver` from `TimedOutboxArchiver`.\" The only consequence listed is a rename.\n\n**What was delivered**\n- `OutboxArchiver` contains both methods.\n- `TimedOutboxArchiver` calls `ArchiveAsync`.\n- The mediator has no archive code left.\n- `ExternalServiceBus` no longer appears in `src`.\n\n**What the ADR left out, and what the code shows**\n- **The archiver is never registered.** `TimedOutboxArchiver` requires an `OutboxArchiver<TMessage, TTransaction>` and a bare `TimeSpan dispatchedSince`. `UseOutboxArchiver` registers only the options, the archive provider and the hosted service. By my reading, the host will fail to resolve the service unless the user registers both missing pieces by hand.\n- **The outbox is not registered either.** `OutboxArchiver` needs an `IAmAnOutbox`, and nothing registers that type. In `UseExternalBus` (lines 195 and 202), an open generic definition is compared with a closed type. That is never equal, so the sync and async outbox registrations never happen.\n- **Settings are ignored.** Nothing reads `TimedOutboxArchiverOptions.MinimumAge`. `ArchiveBatchSize` and `ArchiveProvider` also remain on `ExternalBusConfiguration` with no reader.\n- **No test covers it.** The archive tests construct `OutboxArchiver` directly, and nothing in the repo calls `UseOutboxArchiver`.\n\nI can't tell from this snapshot whether this change caused the wiring fault or it was already there. Either way, the ADR is marked \"Adopted\" and doesn't mention it.\n\n## 3. Verdict: structural\n\nThe substance is incomplete: it moves the code but not the ownership. Rewording or reordering the existing text would not reveal the missing decision.\n\n## 4. The one move\n\nReplace the second sentence of the Decision paragraph (\"We will call `OutboxArchiver` from `TimedOutboxArchiver`\") with:\n\n> `OutboxArchiver` now owns archiving end to end, including its dependencies. `UseOutboxArchiver` will register it, using the outbox configured in `UseExternalBus`, and `TimedOutboxArchiver` will call it, taking the message age from `TimedOutboxArchiverOptions.MinimumAge`.\n\nThen make the code match:\n- Register the configured outbox as `IAmAnOutbox` in `UseExternalBus`.\n- Register `OutboxArchiver<Message, TTransaction>` in `UseOutboxArchiver`.\n- Drop the `TimeSpan` constructor parameter and read `_options.MinimumAge` instead.\n\nI would leave the unused `ExternalBusConfiguration` properties out of this move. Removing them breaks the public API and deserves its own decision.\n\n## 5. Case against, and the check\n\n**How this could make things worse**\n- ADRs should record decisions, not DI details, so this could add bloat.\n- It could turn a bug fix into a rewrite of an adopted record.\n- Removing the `TimeSpan` parameter breaks anyone constructing `TimedOutboxArchiver` directly.\n\n**Why it survives:** it replaces one sentence, and ownership of dependencies is an architectural matter. It is also what separates moving a responsibility from moving two methods. The constructor break is real, but the parameter duplicates an option that currently does nothing.\n\n**Falsifiable check:** write one test that calls `AddBrighter().UseExternalBus(...).UseOutboxArchiver<CommittableTransaction>(new InMemoryArchiveProvider())` with no manual registrations, then resolves `IHostedService`. If it resolves on the current code, my central claim is wrong and the move should be dropped. If it throws, the move stands, and the test becomes its regression guard.\n\n**Minor point, not part of the move:** the title says \"20.\" but the file is 0021, so \"see ADR 0020\" reads as a self-reference. Correct the number whenever the file is next edited.\n\n**Relevant files**, all under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-Nvz2fj\\home\\cwd\\repo\\src\\`:\n- `Paramore.Brighter.Extensions.Hosting\\HostedServiceCollectionExtensions.cs`\n- `Paramore.Brighter.Extensions.Hosting\\TimedOutboxArchiver.cs`\n- `Paramore.Brighter.Extensions.Hosting\\TimedOutboxArchiverOptions.cs`\n- `Paramore.Brighter.Extensions.DependencyInjection\\ServiceCollectionExtensions.cs`\n- `Paramore.Brighter\\OutboxArchiver.cs`\n- `Paramore.Brighter\\ExternalBusConfiguration.cs`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 247949,
+ "dollars": 0.7868545,
+ "seconds": 78,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:30:40+00:00",
+ "failed": false
+}

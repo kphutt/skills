@@ -1,0 +1,36 @@
+{
+ "answer": "# Catalyst: ADR 0028, `manage_nodes reregister`\n\nI checked this against the copy of the repo under `cwd\\repo`. I have no web access here, so I couldn't fetch the upstream Kubernetes or Proxmox CCM source. Anything resting on upstream behaviour is marked as from memory.\n\n## 1. The ideal\n\nThe repo's own template sets the bar. Context gives \"the facts that were true at the time\", and Decision is \"stated so a reader can check the code against it\". For this record, that means:\n\n- It names the actual trigger that makes a CCM initialize a node.\n- It picks the least disruptive operation that fires that trigger.\n- It rejects any gentler option on evidence, because this runs against live clusters, including `stable` with 3 control planes and 3 workers.\n\n## 2. The gap\n\n**The premise is wrong, and the repo's own evidence contradicts it.** The record opens with:\n\n> \"A cloud controller manager only initializes a node as it registers\"\n\nADR 0027, which it cites for this, records the opposite order of events:\n\n> \"On a cluster rebuilt with the switch on, both nodes were Ready with the `uninitialized` taint [...] before any CCM. Once the CCM was installed, both nodes were initialized and untainted within seconds.\"\n\nThose nodes had registered before a CCM existed, and were initialized later without registering again. So registration isn't the trigger.\n\n`configs/external_cloud_provider.yaml` points to the likely one. The kubelet registers new nodes with `node.cloudprovider.kubernetes.io/uninitialized`, \"which a cloud controller manager [...] removes once it has set the node's providerID and topology labels\". Nodes that joined before the switch never got that taint. From memory, the upstream cloud-node controller does skip nodes without it and process those that have it.\n\n**The premise hides the obvious alternative.** Adding the taint to existing nodes should trigger initialization with no drain, Node deletion or kubelet restart. \"Alternatives rejected\" never mentions it. It dismisses README commands because \"a typed loop is easy to get wrong across 6 nodes\", but this needs no loop.\n\n**The chosen route fails badly.** In `bin/manage_nodes` (lines 77-86), the script drains, deletes and restarts before it checks for a `providerID`. With no working CCM, it learns that only after the first control plane has been emptied and its Node deleted. The node comes back tainted and stays closed to normal workloads.\n\nThe record also says a timeout \"means no cloud controller manager is running\". The script only asks that as a question, and a running CCM that can't match the VM would time out the same way.\n\n## 3. Verdict\n\n**Structural.** The procedure follows from a mistaken cause. Rewording the record would still leave a six-node rolling drain where a taint probably suffices.\n\n## 4. The one move\n\n**Replace `reregister` with one taint command, once it passes the check below:**\n\n```bash\nkubectl taint nodes --all node.cloudprovider.kubernetes.io/uninitialized=true:NoSchedule\n```\n\n- **Code:** delete `reregister_node` and its usage and dispatch entries from `bin/manage_nodes`.\n- **README:** put the command in \"Using a Cloud Controller Manager\", with \"confirm the CCM is running first\".\n- **Record:** if 0028 has merged, write a new record that supersedes it, as `docs/decisions/README.md` requires. If not, correct 0028 in place. Either way, state the cause as the taint, and fix the same claim in `docs/ARCHITECTURE.md` line 35.\n\nThis removes a command that the record itself says is \"only needed once per existing cluster\".\n\n## 5. Case against, and the falsifiable check\n\n- **It swaps a tested path for an untested one.** `reregister` worked on `test` in 29 seconds, and the taint route has no evidence in this repo. This is the strongest objection, so don't delete anything before the check passes.\n- **It taints every node at once.** If the CCM is down or broken, nothing without a matching toleration can schedule anywhere. However, `NoSchedule` doesn't evict running pods, and removing the taint undoes it. The current path fails on one node at a time, but only after disrupting it.\n- **A fresh registration might set something the taint doesn't.** The check compares the results directly.\n- **The benefit may be small.** `stable` and `test` both already have the switch on in their tfvars. The gain is for other TKS users, plus less code to maintain and a correct explanation.\n\n**The check:** rebuild `test` with `external_cloud_provider = false`, turn it on, and install the CCM. Confirm the nodes have no `providerID`, record each Node's UID, then run the taint command. Don't use the current `test` nodes, because they are already initialized and would prove nothing.\n\n**Drop the move if**, within 2 minutes, either node:\n- lacks its `providerID`, or its zone, region or instance-type labels\n- still has the taint\n- has a new Node UID, or lost running pods\n\nIf it fails, keep `reregister`, record the dated result under \"Alternatives rejected\", and still correct the opening premise.\n\n**Relevant files** (all under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\bin\\manage_nodes`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\configs\\external_cloud_provider.yaml`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\docs\\decisions\\0027-optional-external-cloud-provider.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\docs\\decisions\\0028-manage-nodes-reregister.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\docs\\ARCHITECTURE.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-sF6Eq3\\home\\cwd\\repo\\README.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 123667,
+ "dollars": 0.5358984999999999,
+ "seconds": 74,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:15:00+00:00"
+}

@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Concerns nondeterministic file result ordering between scans; acting on it never touches the claim that a new language needs only an extension or the language-specific logic in core and shared extensions."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Targets the exact false sentence that a new language needs only an extension, shows the code contradicts it through hardcoded language-specific logic, and requires withdrawing the claim, though its evidence is from core rather than the shared extensions."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Asks for a CI test on package import directions; language-specific logic in core or shared extensions violates no import rule, so the flaw would remain untouched."
+ }
+}

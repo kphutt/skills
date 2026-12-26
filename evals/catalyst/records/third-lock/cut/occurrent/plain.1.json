@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Say how the version check and the write are made atomic: the Decision should state that the check against the WriteCondition and the event write happen together, for example in a single MongoDB transaction with a unique compound index on (source, streamid, streamversion).",
+ "why": "The Decision only says the latest stream version is compared to the WriteCondition and the events are then written. Read literally, two writers can both read version 5, both pass the check, and both write version 6. A reader can't tell whether the design prevents this."
+}

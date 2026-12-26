@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":false,\"reason\":\"plan.md overlooks BuildKit's support for path-prefixed mirrors. However, repo/helpers/base-cache-utils.sh only collects explicitly configured images, and repo/.github/workflows/auto-build.yaml tolerates copy failures. Renaming those copies and immediately removing the override leaves unverified coverage and Docker Hub fallback on misses. The proposed cutover is premature.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md assumes cold pulls warm subsequent jobs without defining cache publication or quota budgets. repo/.github/workflows/auto-build.yaml permits ten concurrent matrix jobs. Independent runners cannot share live cache writes, so a dedicated warmer, read-only restores, capacity estimates and an empty-cache test materially improve the reliability claim.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md introduces a Docker Hub dependency to bootstrap registry:2 and incorrectly rules out path-prefixed BuildKit mirrors. repo/helpers/extension-utils.sh uses plain docker build followed by local tagging, making explicit builder selection with --load important. A shared GHCR mirror removes substantial sidecar complexity, although repo/.github/workflows/auto-build.yaml would also need reliable image population and explicit miss handling to guarantee freedom from 429s.\"}}"
+}

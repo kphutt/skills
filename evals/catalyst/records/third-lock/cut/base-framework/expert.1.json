@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Turn the rule that no project file writes these versions as a literal into a CI check: have `ci-force-csproj-order.py` fail on any `PackageReference` to `Microsoft.AspNetCore.*`, `Microsoft.Extensions.*` or `Microsoft.EntityFrameworkCore*` with a literal `Version`, and add the rule to ADR-0075.",
+ "why": "Without the check, the plan's promise that 'a test project cannot fall behind' (`plan.md:21`) is not true. A pasted literal passes today and only shows up at the next upgrade, as NU1605 or as a silently stale test project."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the sentence \"New CCW fields should use a base URI of https://bluebutton.cms.gov/resources/ccw/\" with: \"New CCW fields continue to use the existing https://bluebutton.cms.gov/resources/variables/<variable_id> pattern.\"",
+ "why": "CCW fields already use /resources/variables/ (TransformerConstants.java line 94; CCWUtils.calculateVariableReferenceUrl), and the RFC's own example uses it. A /ccw/ prefix would split one data family between old and new URIs, and those URIs can't change."
+}

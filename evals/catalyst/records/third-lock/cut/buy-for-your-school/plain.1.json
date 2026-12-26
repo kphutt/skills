@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the Decision say how recurring jobs will be scheduled, for example by naming the sidekiq-cron gem alongside Sidekiq.",
+ "why": "The Context asks to automatically and regularly run a task, but the Decision only covers processing asynchronous tasks. Open-source Sidekiq has no built-in recurring schedule; it needs an add-on such as sidekiq-cron or sidekiq-scheduler, or the paid Enterprise version."
+}

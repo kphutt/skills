@@ -1,0 +1,20 @@
+{
+ "answer": "**Define what happens when MSH changes after annotation.** The ADR treats `messageInfo` as the source of truth, but it's really a cached copy of MSH-9 and MSH-12, and nothing says how it stays correct.\n\nThe plan itself names transformers that apply version-specific logic. Suppose one upgrades a message from 2.3.1 to 2.5 by editing MSH-12:\n\n- `tree.data.messageInfo.version` still says `2.3.1`.\n- Patterns 1-3 all read the cached value first, so every later linter, router and validator uses the wrong version without any error. The `??` fallback only helps when the data is missing, not when it's stale.\n- Serializing the tree saves the mismatch along with it.\n\nThis also contradicts two of the ADR's claims: \"No synchronization concerns\" (line 119) and \"Single source of truth\" (line 141). The hybrid option was rejected partly over synchronization, but the chosen design has the same problem between `Root.data` and the MSH segment.\n\nI'd add something like this under Decision:\n\n> ### Cache Validity\n>\n> The MSH segment is the source of truth. `Root.data.messageInfo` is a derived cache.\n>\n> - Any plugin that modifies MSH-9 or MSH-12 **must** delete `tree.data.messageInfo` in the same transform. Consumers then fall back to extraction, or the annotator can be re-run.\n> - The annotator always recomputes from MSH and overwrites any existing value.\n> - Tools that receive a deserialized tree from an untrusted or unknown source should re-run the annotator before relying on `messageInfo`.\n\nThen correct lines 119 and 141, and list staleness under Negative consequences. Pattern 2's error message should also say the annotator must run again after any MSH change, since \"run first\" would be misleading once the cache has been deleted.\n\nBecause the ADR is already accepted and implemented, also check that `hl7v2-annotate-message` overwrites existing values, and whether any current transformer modifies MSH. I only read the plan, not the packages. A regression test that annotates, changes MSH-12, then reads the version would lock the rule in.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 26773,
+ "dollars": 0.11267549999999998,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:14:54+00:00",
+ "failed": false
+}

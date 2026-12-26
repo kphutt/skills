@@ -1,0 +1,46 @@
+{
+ "answer": "**Bottom line:** the design is sound. However, the ADR's bold guarantee, \"A SATCAT failure costs enrichment freshness and nothing else\", is false in the code. SATCAT storage failures can stop every group from being written. One small fix makes it true.\n\nI checked the ADR against the repo by reading it; I ran no tests. I had no web access, so I couldn't check the CelesTrak claims: the usage policy, the ETag, the lack of gzip and the refresh cadence. Treat those as unconfirmed here.\n\n## 1. The ideal\n\nAn accepted ADR whose guarantees hold in the code. For this one, the bar is its own: SATCAT is optional decoration on the group data. So **no failure in fetching, parsing, reading or storing SATCAT may stop a group from being written.** Its measurements should also support the conclusions drawn from them.\n\n## 2. The gap\n\nThe ADR rests its guarantee on one function:\n\n> \"**A SATCAT failure costs enrichment freshness and nothing else.** `fetchSatcat` never throws; groups are fetched, evaluated and stored entirely independently of it.\"\n\n`fetchSatcat` does return its fetch and parse failures instead of throwing. But \"stored entirely independently\" is wrong. In `repo\\worker\\src\\gp\\refresh.ts`:\n\n- **Line 112** awaits `resolveSatcat(...)` before any group is written (lines 124-141).\n- **Line 72**, inside it, awaits `store.readSatcat()` with no guard.\n- **Line 77** awaits `store.writeSatcat(snapshot)` with no guard.\n\nIf either call throws, `refreshGroups` rejects. No group and no index is written, even though every group was already fetched and evaluated.\n\n**The read failure can persist.**\n- `store.ts` promises that a corrupt key \"degrades to 'no SATCAT this run' rather than throwing mid-refresh\". But `coerceSatcat` only runs after `kv.get(SATCAT_KEY, \"json\")` has parsed the value.\n- As I understand the KV API, invalid JSON throws at that point. I didn't run it to confirm.\n- The read comes before the download that would replace the bad value, so every refresh would fail until someone deletes the key.\n\n**The write path is not rare.** The ADR says SATCAT changes \"once or twice a day\" against a 6-hour cycle. That means roughly one or two of every four runs return a 200 and write the 8.9 MB snapshot. \"Almost always a 304\" contradicts the ADR's own numbers.\n\n**The tests miss this.** `refresh.test.ts` covers a SATCAT HTTP 503, with and without a stored catalog. Its in-memory store never throws.\n\n**Secondary issue: the payload figure doesn't add up.**\n- \"~+8 KB gzip across all group payloads\" cites only Starlink (+7 KB) and stations (+0.4 KB). The core config has 14 groups.\n- That leaves about 0.6 KB for the roughly 1,680 other satellites, which is implausible.\n- The same figure is used to reject the 53 KB sidecar. Lazy loading still favours inlining, so the decision probably stands, but the total should be re-measured.\n\n## 3. Verdict: structural, but narrow\n\nRewording can't fix this, because the failure boundary is in the wrong place. It surrounds the fetch when it should surround everything SATCAT does. The main decisions all hold: a second contributor, field-by-field merge, conditional fetch and codes on the wire.\n\n## 4. The one move\n\n**Move the \"never throws\" boundary from `fetchSatcat` to `resolveSatcat`, so it includes storage.** Guard the two store calls there:\n\n- **Read fails:** treat it as no stored snapshot, record `lastError`, and continue. With no validator published, the next push downloads the full catalog and replaces the bad value.\n- **Write fails:** enrich this run from the freshly parsed rows and record `lastError`, but **keep publishing the old validator**. `push-gp.mjs` reads the validator from the index. Publishing the new one would earn a 304 for a snapshot that was never saved, leaving old rows in place until the catalog next changes.\n\nThen replace the ADR paragraph with:\n\n> **A SATCAT failure costs enrichment and nothing else.** `resolveSatcat` never throws, whether the fetch, the parse, or the snapshot read or write fails. The published validator advances only after the snapshot is stored. With no usable catalog, groups are still written, with curated metadata only.\n\nThis needs no new component, no interface change and no reordering.\n\n## 5. Case against, and the check\n\n- **It may solve little.** If KV is down entirely, the group writes fail too. The guard only helps when the failure is specific to the SATCAT key, such as a corrupt value or a failed write of this one large entry. That is a smaller risk, but the corrupt case blocks every refresh.\n- **It can temporarily remove data.** After a failed read plus a 304, groups are rewritten without owner or launch details until a later refresh. Today the old enriched files would stay, with ageing orbital elements. The ADR already prefers fresh orbits: \"A refresh with no catalog at all writes every group exactly as it did before this ADR.\"\n- **It could hide faults.** Swallowed errors are only acceptable if `lastError` is set, so that is part of the move.\n- **It doesn't cover memory exhaustion.** On a 200, the Worker holds the ingest bundle plus the old and new catalogs. A `try/catch` can't recover if the runtime kills it. I have no measurement showing this happens, so I'm not proposing a redesign for it.\n\n**Falsifiable check:** add two cases to `refresh.test.ts`, one where `readSatcat` rejects and one where `writeSatcat` rejects after a 200. Both should expect `report.written` to be 1. **If both pass on the current code, drop this move**, because the guarantee already holds. From reading the code, I expect both to fail.\n\nThe move survives its case against: it is a small, local change that makes the ADR's most important promise true.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 237785,
+ "dollars": 1.09438025,
+ "seconds": 109,
+ "version": "2.1.353",
+ "at": "2026-12-25T13:51:37+00:00",
+ "failed": false
+}

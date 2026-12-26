@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add an automated check for the dependency boundary, and name it in the ADR: a TestArchitecture_Imports that fails CI if extensions/ imports cmd/..., engine or cobra, or core/ imports extensions/..., engine or cmd/...",
+ "why": "The boundary is the subject of this decision but is only stated in prose, with nothing holding it in place. ADR 0001 did the same; core/ outgrew it and five extensions ended up importing cmd/config and cobra. As written, 0023 can drift the same way."
+}

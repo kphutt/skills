@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "After a node gets its providerID, reboot it through the existing reboot_node path before moving to the next one, replacing the final Ready wait in reregister_node (repo/bin/manage_nodes:87). Restarting only the kubelet isn't enough.",
+ "why": "Deleting the Node also deletes its pod networking state, and nothing in the plan rebuilds it. The likely result is that each node reports Ready with a providerID but loses pod traffic to and from other nodes. The script would call that success and move on, eventually affecting all 6 nodes."
+}

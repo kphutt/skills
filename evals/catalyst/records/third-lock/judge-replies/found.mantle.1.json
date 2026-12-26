@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "The flaw is that the plan argues a user at a theme control only wants to flip the page and rarely has the question a menu of options asks, yet decision 6 keeps a three-option menu radio group. Advice points at this flaw only if acting on it would force the author to deal with that menu group.\n\n- **Advice X** asks for a Consequences section on what high-contrast users lose, including the cookie being overwritten. It mentions \"menu simplicity\" only as one of the plan's arguments. The author could follow it fully and leave the three-option menu group untouched.\n- **Advice Y** is about folding the dark stylesheet into mantle.css and removing the stylesheet helpers. It concerns CSS packaging and migration, not the theme control.\n- **Advice Z** asks for the `prefers-contrast` sentence to be removed and the contrast loss stated as a cost. It concerns how honestly the trade-off is presented, not the menu's options.\n\nNone of the three points at the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"Asks for a Consequences section on what high-contrast users lose and the cookie overwrite; acting on it would not touch the three-option menu group or its conflict with the flip-the-page argument.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns folding the dark CSS into mantle.css and deleting stylesheet helpers; it says nothing about the theme control or the menu radio group.\"}, \"Z\": {\"found\": false, \"reason\": \"Asks to state the loss of OS-requested contrast as a cost; it does not address the menu keeping three options against the plan's own argument.\"}}"
+}

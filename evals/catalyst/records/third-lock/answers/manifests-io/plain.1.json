@@ -1,0 +1,20 @@
+{
+ "answer": "**Specify how legacy URLs keep working, and make that an acceptance criterion.** Preserving public links is a hard requirement and the riskiest part of the rewrite, but the plan covers it in one sentence (\"Keep legacy generated names only as navigation aliases\") and lists the tests as a downside rather than a commitment.\n\nIt also leaves a decision open. The old names were invented by the Python converter you're removing, so the aliases have to come from somewhere:\n\n- **Reimplement the naming algorithm in Go:** this keeps part of the converter alive, including its quirks.\n- **Freeze a manifest of existing names:** this is simple and testable, but you need to say what URLs new schemas get.\n\nI'd choose the frozen manifest, and add something like this to Decision Outcome:\n\n> **Link compatibility.** Before removing the Python converter, we export every public URL from the current site into a checked-in manifest mapping `legacy URL → (product, group, version, kind, schema path)`. The manifest is frozen. Schemas added later get only canonical URLs derived from their source path, never legacy-style names.\n>\n> Legacy page URLs redirect permanently to their canonical URL. Legacy fragments, which never reach the server, are resolved in the client.\n>\n> Cutover is blocked until CI shows that every manifest entry resolves to the intended schema node, not merely a 200 response. Any intentionally dropped links are listed here with a reason.\n\nChecking the target node matters because flattening may have collapsed several source locations into one invented name. Those aliases would be ambiguous in the unflattened model, and a status-code check wouldn't catch it. Building the manifest first would show how common that is while the design is still cheap to change.\n\nI only read `plan.md`, so adjust the fragment handling and mapping fields to match the current site's actual URL format.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23250,
+ "dollars": 0.076959,
+ "seconds": 11,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:26:12+00:00",
+ "failed": false
+}

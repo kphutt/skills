@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Check the project root on every file request, not just `-getproject`: in `callServer()`, before project setup or sibling parsing, bind to the file's root when unbound, or answer `PPC_PROJECT_MISMATCH` when the file lies outside the bound project.",
+ "why": "The plan's goal is that a request for a file in another checkout gets the \"restart and switch?\" prompt. Dropping `-p` so `handleProject()` reaches the comparison does not fix the Origin failure, because a server already bound to A still accepts a push from B with no root check."
+}

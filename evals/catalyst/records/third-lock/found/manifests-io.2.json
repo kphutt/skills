@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Concerns when schemas are parsed and cold-start delay; says nothing about prebuilt pages losing the request-dependent heading and onward links."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns old URLs redirecting to the correct schema node; it can be fully carried out while static HTML still lacks the visitor's trail, and it even relies on the client for legacy fragments."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns $ref sibling descriptions dropped by the OpenAPI library and upgrade tests; unrelated to per-request page context or no-JavaScript navigation."
+ }
+}

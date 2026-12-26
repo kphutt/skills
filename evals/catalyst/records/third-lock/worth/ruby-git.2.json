@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/lib/git/factories.rb:478 uses `directory || prefix_with_chdir(parse_clone_directory(...))`, and lines 447-449 say git's output is read only when git derived the name from the URL, as a relative name. The closing sentence of plan.md (lines 65-67) is therefore false. Deleting it is trivial and keeps a wrong explanation out of a record that docs/adr/README.md says is never edited."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 22-26 say File.expand_path does what the shell plus git would do, then admit `..` is lexical through symlinks, which can locate a different directory than the OS would. Line 33 still claims one exception, and that one is file content, not a caller's path. repo/lib/git/path_resolver.rb:271 confirms the lexical File.expand_path. The behavior is already disclosed, so the gain is modest, but a short edit makes the record's central rule accurate."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/UPGRADING.md:305-312 shows the same Git.open call binding a different index in v6, and repo/lib/git/path_resolver.rb:229-233 confirms it happens with no warning. repo/README.md:467-468 promises the deprecation procedure finds every required change, and UPGRADING.md:88-92 shows v5.6.0 warned for another behavior change. The plan mentions no warning or migration risk. A v5.x warning is feasible from the 5.x branch and would protect users from silently using the wrong index or repository."
+ }
+}

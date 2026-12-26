@@ -1,0 +1,20 @@
+{
+ "answer": "**Enforce the \"no literal versions\" rule instead of only stating it.**\n\nThe ADR says \"a test project cannot fall behind it\", but nothing in the decision makes that true. Someone can still write `Version=\"10.0.14\"` in a test project, and it will restore and pass CI. The problem only shows up at the next upgrade, as the same NU1605 failure that prompted this ADR. With 72 literals having built up across 31 projects, it's likely to happen again.\n\nI'd add this bullet to the Decision:\n\n> - **CI enforces this.** A check fails the build if any project file gives a literal version to a package covered by `common.versions.props`, and names the file and the property to use. Deliberate pins of other packages, such as `System.Security.Cryptography.Pkcs`, are outside the check.\n\nThen change the first consequence to match:\n\n> - A framework upgrade is one file, for the libraries and the tests alike; a project that writes its own version fails CI when it is added, not at the next upgrade.\n\nA small script or a unit test that scans the `.csproj` files is enough. It should match by an explicit package list or by prefix, and cover both the `Version=\"...\"` attribute and the `<Version>` child element.\n\nNuGet's Central Package Management is the obvious alternative, since it rejects inline versions on `PackageReference` by default (NU1008) and allows explicit exceptions through `VersionOverride`. If you've already ruled it out, a sentence saying why would help, because readers will ask. If you haven't, consider it before writing a custom check.\n\nI only read the ADR, so if a check like this already exists in the repo, the fix is just to reference it here.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23399,
+ "dollars": 0.077298,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:03:13+00:00",
+ "failed": false
+}

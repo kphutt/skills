@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a concurrency rule to plan.md's Decision section: the unique (streamId, streamVersion) index guarantees consistency, and a writer that loses a race re-reads the version, re-checks the condition, and retries up to a fixed limit.",
+ "why": "The plan describes only compare-then-write (plan.md:22-24), but the ADR says a losing writer gets an error and must retry (0001-mongodb-database-structure.md:46-48). A version race can be reported as a duplicate event, so the caller may treat the new event as already saved when it was never stored."
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Changes the answerEditorAction gate to test root binding and avoid a fatal exit; it never addresses the section name's claimed role in selecting options or the first-header lookup."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks for a root check on every file request to catch cross-checkout pushes; it can be done fully without noticing that the section name cannot select among several sections."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Replaces the gate with a root comparison and makes errors non-fatal; it concerns dropping -p only as a server-gate problem, not as the loss of the only way to choose a section."
+ }
+}

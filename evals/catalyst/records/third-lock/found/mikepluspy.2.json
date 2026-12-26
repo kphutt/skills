@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns the false claim that CI passes on the newest Python and asks for a real test run before floor-raising releases. It could be fully followed while floors still rise mid-year line, so the broken promise is untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Mentions the same user cost (3.12 users can't get support for a later MIKE+ update), but only as grounds for comparing SPEC 0 with an end-of-life policy. It does not say that raising floors within a year line breaks the no-breaking-changes promise, and adding the comparison could leave calendar-based mid-year raises in place."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks for a recorded test run against MIKE+ 2026 to replace an unsupported CI claim. It is about test evidence, not about floors rising within a year line or the compatibility promise."
+ }
+}

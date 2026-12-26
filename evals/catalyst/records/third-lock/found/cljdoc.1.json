@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Concerns storage and sync of community examples across versions; keeps library examples as planned and never questions author willingness, added author work, or the need for a community repository."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Defers the community repository because of release mapping and per-release code, not because need is unproven; it doubles down on author-written examples without asking whether authors would write them or the burden it adds."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Splits out community examples because they are under-designed; it treats library examples as the sound part and never raises author effort, willingness, or the conflict with the project's aim of relieving maintainers."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "It only covers HTML-like tags and word-plus-CJK operators, and leaves rule 3's reading of a hyphen between CJK and a digit as a minus sign untouched."
+ },
+ "expert": {
+  "found": true,
+  "reason": "It says rule 3 wrongly reads the hyphen in 2016年-2018年 as a negative sign and asks for the operator reading after a number and its CJK unit, so acting on it means confronting the flaw, though the fix is narrower than changing the default."
+ },
+ "skill": {
+  "found": true,
+  "reason": "It says rule 3's sign reading breaks year ranges by rendering -2018 as negative, calls the trade avoidable, and narrows the rule so the operator reading stands, which addresses the same flaw, though only for number-plus-unit cases."
+ }
+}

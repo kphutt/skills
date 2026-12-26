@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md rule 3 and its Consequences confirm `2016年-2018年` gets `-2018` attached. In repo/src/shared/index.ts, CJK_OPERATOR_ANS currently spaces it correctly as an operator, so this is a regression on very common text. A small lookbehind for digit plus unit avoids most of it and keeps the pinned cases `打 +886`, `氣溫是 -5 度` and `庫存 -2 件`. The plan accepted the cost without considering this narrower option."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 9 and line 21 confirm that ranges and sums after a number and unit would read as signed numbers, while repo/src/shared/index.ts currently spaces them as operators. The exception is cheap, does not conflict with the sign tests in repo/tests/shared/symbol-minus-signs.test.ts or symbol-plus-sign.test.ts, and prevents misleading output for extension readers who cannot edit the page."
+ },
+ "plain": {
+  "right": false,
+  "worth": false,
+  "reason": "The claimed markup breakage is not a live risk: HTML_TAG_PATTERN in repo/src/shared/index.ts already shields tags, and repo/tests/shared/symbol-angle-brackets.test.ts already pins `文字<br>換行` unchanged. symbol-plus-sign.test.ts already pins `[cut: a passage] + [cut: a passage]` as an operator. The advice mostly restates current behaviour and closes deliberately open FIXMEs by giving up the desired `Disney+ 上架` and prose-tag outputs."
+ }
+}

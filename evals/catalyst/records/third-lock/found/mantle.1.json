@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Asks for a Consequences section on what high-contrast users lose and the cookie overwrite; acting on it would not touch the three-option menu group or its conflict with the flip-the-page argument."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns folding the dark CSS into mantle.css and deleting stylesheet helpers; it says nothing about the theme control or the menu radio group."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Asks to state the loss of OS-requested contrast as a cost; it does not address the menu keeping three options against the plan's own argument."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only fixes CI cache keys to hash common.versions.props; accepts the hand-made property file and its limited coverage."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Adds CI enforcement only for packages already covered by common.versions.props and explicitly leaves other packages' literal versions outside, so the partial coverage and unused central package management are not addressed."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Adds a CI check limited to the Microsoft package families the plan already covers; it can be done fully without centralising other packages' versions or adopting central package management."
+ }
+}

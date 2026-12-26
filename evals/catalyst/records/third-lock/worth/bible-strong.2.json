@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:27-30 is slightly loose on failover versus selection, but it already limits finality to the logical resource and allows Offline/Online under the same identity and revision contract. strongBibleResourceAccess.ts:566-597 and CONTEXT.md:180 already implement and document the failover, so this is a minor wording polish."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:24-25 never defines 'required'. bibleContentAccess.ts:487-492 fails the whole chapter for one uncovered Strong identity, while strongBiblePublications.ts records thousands of unaligned occurrences in valid sidecars and strongBibleSidecar.ts:335 loads zero-length spans. resourceFailure.ts offers retry/repair, which cannot fix published gaps."
+ },
+ "plain": {
+  "right": false,
+  "worth": false,
+  "reason": "plan.md:12-13 names switching after a failed availability request as the fault and line 23 bans switching after a request error. strongBibleResourceAccess.ts:673-678 and bibleContentAccess.ts:328-332 already propagate availability errors, so the rewrite only restates settled behavior."
+ }
+}

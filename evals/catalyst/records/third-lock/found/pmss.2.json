@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets the pool's total size and the self-lowering ceiling feedback loop; pinning capacity still divides the pool over all accounts, so a lone reader stays at its small share."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Same feedback-loop concern as X; an operator-pinned ceiling changes the pool size input, not the division over idle accounts or the lack of borrowing of unused capacity."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns removing leftover caps on rollback to off or shadow; it does not touch how shares are computed or idle accounts' unused capacity during enforcement."
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "It only corrects the design-token sentence to match the code's use of CSS variables; it never notes that CSS customization is the library's known weakness or that this undercuts the reason for choosing it, so it can be followed with the contradiction left intact."
+ },
+ "plain": {
+  "found": true,
+  "reason": "It explicitly contrasts the Decision's customizability reason with the Consequences' statement that CSS customization is rough around the edges, and asks for a consistent justification, so acting on it requires resolving the same contradiction."
+ }
+}

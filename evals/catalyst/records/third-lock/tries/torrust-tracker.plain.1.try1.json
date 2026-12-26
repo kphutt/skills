@@ -1,0 +1,29 @@
+{
+ "answer": "**Add a rule for what the supervisor does when a component dies while the tracker is running normally.** The plan calls this a *supervised* tree, but it only covers stopping after someone asks for a stop. If the UDP server panics at 3am with no signal sent, nothing says what happens next.\n\nPoint 3 says failures \"flow bottom-up\", and the exit policy says a component failure exits with `1`. Neither says whether a failure *starts* a shutdown or is only noticed at the next one.\n\n- **Current behaviour:** `repo/src/main.rs:14-24` waits only on `ctrl_c()`, and `JobManager` checks its handles only in `wait_for_all`. A dead component therefore goes unnoticed by the supervisor until shutdown, and the process keeps running without it.\n- **Related docs:** I found no answer there either. Q3 in `questions.md` defines exit codes, and the SI-11 to SI-14 drafts require components to report unexpected completion. I didn't find anything that says what `JobManager` should do with that report.\n\nI'd settle it in the ADR because it shapes the API. The supervisor has to watch its tasks from startup, not just drain them at the end, which directly affects the `JoinSet` evaluation in #1586.\n\nI recommend failing fast, with something like this as a new Agreement item:\n\n> **Unrequested component exit.** `JobManager` observes its top-level tasks from startup, not only during shutdown. If a long-running component returns, fails, or panics before shutdown is requested, `JobManager` logs the named outcome and requests shutdown through the same path as an OS signal. Remaining components drain under the normal 25-second deadline, and the process exits with code `1`. Components are not restarted in-process; restart is the responsibility of the external supervisor. A task that may legitimately finish early must be registered as such.\n\nThis fits your existing decisions: exit code `1` already triggers systemd's `Restart=on-failure`, and it avoids designing in-process restarts.\n\nThe trade-off is that a failure in a minor job, such as the activity metrics updater, would take down the whole tracker. If that's unacceptable, mark each component as critical or non-critical at registration, and have non-critical failures only log and report degraded health.\n\nAlso add \"log and keep running\" to Alternatives Considered, with the reason for rejecting it, since that is effectively what happens today.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 145725,
+ "dollars": 0.571098,
+ "seconds": 26,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:38:33+00:00"
+}

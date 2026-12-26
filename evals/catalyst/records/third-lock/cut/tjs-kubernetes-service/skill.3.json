@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace `reregister` in `bin/manage_nodes` with `kubectl taint nodes --all node.cloudprovider.kubernetes.io/uninitialized=true:NoSchedule`.",
+ "why": "ADR 0028 assumes a CCM initializes a node only as it registers, but ADR 0027 shows nodes rebuilt before any CCM were initialized later without re-registering. Nodes joined before the switch lack the uninitialized taint, which is the likely trigger, and `reregister` drains, deletes and restarts each node, including the first control plane before it checks for a providerID."
+}

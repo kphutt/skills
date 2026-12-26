@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:22-24 only says compare then write and never says what stops two writers both passing. MongoEventStore.java:285 shows a unique streamId+streamVersion index is the real safeguard. One sentence would fix the central gap, though the example index wrongly includes source."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "0001-mongodb-database-structure.md:37-48 and 100-102 still describe the consistency collection and StreamConsistencyGuarantee.none(), while MongoEventStore.java:155-175 and 285 always use a transaction and rely on the unique index. plan.md:26-29 omits this, and the bullets are accurate and cheap."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:22-24 omits what a losing writer does, and MongoEventStore.java:169-170 sends all bulk write errors to a duplicate-event translator (its source is missing from repo/). But the bounded retry rule is new behaviour the code lacks, is awkward with one-shot event Streams, and would not fix the misleading error."
+ }
+}

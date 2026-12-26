@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form drops half of the main change. The original recommends two fixes: renaming `prov:generatedBy` to `prov:wasGeneratedBy` and also making `prov:used` and `prov:wasGeneratedBy` connect datasets to a `provone:Execution` rather than a `provone:Program`. The short form gives only the rename. Its reason also leaves out the Program/Execution rationale (a shared Program node cannot tell runs apart). Leaving things out is allowed, but here the omitted Execution/Program correction is a core part of the recommended change, and the short form presents the rename as the whole change."
+}

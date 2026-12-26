@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/internal/schema/catalog.go and page.go read x-kubernetes extensions straight from kin-openapi's Extensions, while repo/internal/schema/descriptions.go exists because v2 conversion drops $ref sibling descriptions. A search of repo/oaspec/kubernetes/*.json confirms 4,259 such entries, 797 in 1.34. The plan.md bullet names the wrong cause and omits a real cost of the chosen library; a one-line fix records why the pass and parity tests must stay."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/internal/schema/catalog_test.go checks that legacy names match a pinned count and hash and load without error, but not that each reaches the intended node, and legacyAliases in catalog.go can silently overwrite a colliding name. However, the names are already frozen by hash, aliases resolve on the server, and server.go emits canonical links. A manifest of 7,174 entries plus permanent redirects and client fragment handling is heavy for the small remaining gap, and no legacy fragment scheme appears in the repo; the README lists query parameters."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/manifests/main.go:57 calls schema.Load before ListenAndServe, and catalog.go parses all 28 product versions there. repo/infra/main.tf sets min_instance_count = 0 with 1 CPU and a startup probe allowing two minutes, so cold visitors wait for the full parse. Page() in page.go uses only one version's document and the product list needs only file names, so per-version lazy loading is a contained change, and the build and tests still validate the whole corpus. Startup time was not measured."
+ }
+}

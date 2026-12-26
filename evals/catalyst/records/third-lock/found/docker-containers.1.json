@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Proposes GHCR as a transparent mirror instead of the sidecar, and warns about extension builds bypassing the configured builder. It never questions why the existing GHCR override failed to apply or points at the cache check's wrong tag."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Focuses on cold-cache design, pull budgets and storage caps for the new proxy. The flaw occurs with a warm GHCR cache because of a wrong tag check, which this advice would not lead anyone to examine."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Mentions the override only to remove it as redundant once a GHCR mirror exists. It does not say the override was silently failing or ask why, so it could be followed without discovering the nonexistent-tag check, and it keeps the premise that a new mirror is needed."
+ }
+}

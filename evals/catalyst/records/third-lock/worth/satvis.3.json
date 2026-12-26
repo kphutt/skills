@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72 and :77 are unguarded and run at :112 before any writeGroup, so a KV read/write error loses the whole refresh; coerceSatcat in store.ts cannot catch invalid JSON because kv.get(...,'json') throws first. A small try/catch delivers the plan's explicit promise."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "The unguarded calls in repo/worker/src/gp/refresh.ts and the shared POST in repo/worker/scripts/push-gp.mjs:117-127 are real, but the lead change, a separate ingest request, needs new endpoint semantics because refreshGroups would mark all groups failed on a SATCAT-only bundle. It also reverses a choice plan.md accepted, with no evidence that bundle size causes failures; the cheap guard alone fixes the main problem."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72/:77 can throw before groups are written at :124-141, breaking the promise in plan.md. The fix is small and complete: it also keeps the old validator, which matters because push-gp.mjs:51-80 sends the index's validator as If-None-Match and would get 304s against unsaved rows."
+ }
+}

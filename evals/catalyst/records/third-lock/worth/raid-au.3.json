@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:47-51 lists only 'people have to learn SQL' and dismisses it at once; the code generation dependency visible in v1-ddb-migration/build.gradle and any rule for when JPA is 'needed' are missing. The sibling 2022-07-21-framework.md lists real downsides, so a few lines would make this ADR a more useful decision record."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "The Links section in 2022-07-21-database-mapping.md is identical to the one in 2022-07-21-framework.md and concerns only spring-boot, so it is a copy-paste error giving irrelevant evidence. Deleting it is nearly free and loses nothing, since the original stays in the framework ADR."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "v1-ddb-migration/build.gradle:139 and :172 confirm that generation is off at compile time and does not depend on a migration, so stale classes could compile. But generated sources are already committed under src/main/generated, the build cited is the v1 import tool, and regeneration rules belong in build or coding guidelines rather than as a caveat on a passing opinion in the ADR."
+ }
+}

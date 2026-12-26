@@ -1,0 +1,19 @@
+{
+ "answer": "**Design the cold-cache path explicitly, because the ADR's main claim depends on it.** The plan says \"429 cannot fail a build\", but it only shows that 429s become less likely when the cache is warm. The cold case gets one bullet (\"authenticated, so under the higher limit\"), and several things undermine that:\n\n- **The matrix goes cold all at once.** Each job has its own sidecar, so parallel jobs can't warm each other. If the cache is missing or evicted, every job pulls from Docker Hub simultaneously.\n- **Authentication pools the quota.** Anonymous limits are per runner IP, while authenticated limits are per account. All jobs would now draw on one shared allowance, which could be worse than today on a cold full-matrix run.\n- **`actions/cache` is a weak fit for many writers.** Entries are immutable, the repo has a default 10 GB cap with eviction, and parallel jobs would race to save partial stores or duplicate them under separate keys.\n- **Fork PRs don't get secrets**, so their proxies would pull anonymously.\n- **BuildKit falls back to the upstream registry if a mirror fails.** A broken sidecar could therefore silently bring back the anonymous pulls you're trying to remove.\n\nI'd replace the \"persisted across runs\" bullet with something like this:\n\n> **Cache population:** A single warm job runs before the matrix. It pulls every required base image and platform through the proxy, and is the only job that saves the cache. Matrix jobs restore it read-only.\n>\n> **Cold-run budget:** N base images × P platforms = X pulls, against an account limit of Y per window. X must stay below Y with headroom for concurrent runs. The store is Z GB against the repo's cache cap.\n>\n> **Degraded modes:** Defined behaviour for a cache miss in a matrix job, a sidecar failure (fail loudly, no silent fallback), and fork PRs without credentials.\n>\n> **Acceptance test:** A full-matrix run from an empty cache completes with no direct Docker Hub pulls from matrix jobs.\n\nThen soften \"429 cannot fail a build\" to what the budget supports, and keep the status at \"Proposed\" until the acceptance test passes.\n\nFilling in X, Y and Z may also change the decision. If the store doesn't fit the cache cap, `actions/cache` is the wrong backing store. If X is tiny, simply adding `docker login` to every job might be enough, and the ADR should list that as a considered alternative either way.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 26155,
+ "dollars": 0.11633550000000001,
+ "seconds": 17,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:40:45+00:00"
+}

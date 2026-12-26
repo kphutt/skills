@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "src/index.tsx:11 is the only import of styles/main and .storybook/config.js loads only the stories. .storybook/webpack.config.js applies modules:true to all src SCSS, while webpack/webpack.common.js has a separate global rule for src/styles. Stories therefore lack the app's fonts, link colours and Foundation base, and a plain import would rename global classes. It is a cheap fix that is central to a faithful design system."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md promises building blocks 'as they are actually implemented', but .storybook/config.js never loads src/styles/main.scss and .storybook/webpack.config.js differs from webpack/webpack.common.js on global styles. One sentence in the proposal secures the main benefit at almost no cost."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does go straight to Storybook without alternatives, but package.json, .storybook/ and stories/index.tsx show it is already installed and working. The plan already states the babel/webpack upgrade risk, and a search of doc/architecture/decisions found no such sections in sibling records. The section would add paperwork and be unlikely to change the decision or the result."
+ }
+}

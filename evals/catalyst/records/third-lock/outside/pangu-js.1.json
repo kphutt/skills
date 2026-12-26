@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md explicitly accepts the year-range regression. repo/src/shared/index.ts currently spaces CJK-adjacent operators on both sides. The proposed narrow exception preserves that useful behavior while retaining the sign examples in repo/tests/shared/symbol-minus-signs.test.ts and symbol-plus-sign.test.ts."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Rule 3 in plan.md would misformat both ranges and arithmetic involving CJK units. repo/src/browser/pangu.ts applies spacing automatically to page text, so readers cannot rely on author intervention. Preserving the operator reading in these common, identifiable cases is worthwhile."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md leaves both ambiguities open, but repo/tests/shared/symbol-angle-brackets.test.ts already requires intact markup, and repo/src/shared/index.ts already protects tags while processing attribute values. repo/tests/shared/symbol-plus-sign.test.ts also pins the word-plus-CJK operator reading. The proposed broad tag heuristic risks swallowing comparisons, and declaring the existing brand limitation permanent adds little value."
+ }
+}

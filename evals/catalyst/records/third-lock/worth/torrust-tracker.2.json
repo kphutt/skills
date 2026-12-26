@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/main.rs:14-24 selects only on ctrl_c(), and repo/src/bootstrap/jobs/manager.rs awaits handles only in wait_for_all, so a component that dies at runtime goes unnoticed. plan.md names JobManager the supervisor and maps component failure to exit code 1, but never says an early exit triggers shutdown. Closing this gap is central to a supervision design, is cheap to specify, and fits the existing exit policy."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/packages/tracker-core/src/statistics/event/listener.rs:94-101 uses a biased select that breaks on cancellation without draining, and repo/src/app.rs gives listeners and servers clones of the same token. plan.md keeps one concurrent root cancellation with 20s HTTP and 5s UDP drains and no ordering, so completed downloads handled during the drain are not persisted while the exit still counts as graceful. An ordering rule belongs in this ADR and prevents silent data loss."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/bootstrap/jobs/http_tracker.rs:125-129 only logs a warning and returns normally when the server task fails, and repo/src/main.rs:14-15 waits only on ctrl_c(), so the tracker can stay up with a dead listener. plan.md item 2 does not cover a component ending before shutdown is requested. A short addition settles a key supervisor policy and reuses the existing deadline and exit code."
+ }
+}

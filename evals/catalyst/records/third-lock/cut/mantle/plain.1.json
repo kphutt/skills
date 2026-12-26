@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a Consequences section stating what high-contrast users lose and why that is acceptable.",
+ "why": "The plan removes an accessibility feature but argues only from maintenance cost and menu simplicity. Users with prefers-contrast: more are switched to high contrast, and the plan never says what they get now. Under decision 2, ThemeProvider overwrites the shared .ngrok.com cookie on mount, so visiting one upgraded app erases the high-contrast choice in apps still on older Mantle, and rolling back cannot restore it."
+}

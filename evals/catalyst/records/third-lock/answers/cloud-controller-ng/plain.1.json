@@ -1,0 +1,20 @@
+{
+ "answer": "**Make step 2 a real decision about when the old table gets dropped.** Right now it's a test that tells someone to \"consider\" it. The whole reason for the two-table approach is that removing the old table while older code is still running breaks permission checks. The plan never says when removal becomes safe, and it only mentions the resulting downtime as a vague negative consequence.\n\nI'd replace step 2 with something like this:\n\n> 2. Release N adds the new table, and all code stops reading and writing the old one. The old table stays in place so that Cloud Controllers still running the previous release keep working during the rolling deploy.\n> 3. The old table is dropped no earlier than release N+X, at least [N months] after release N. A time bomb test fails on [date] to prompt this, and [team] owns the migration.\n> 4. Operators must deploy a release between N and the drop release before upgrading past it. Upgrading directly from a release before N will cause failing permission checks on many endpoints until the deploy completes. We will call this out in the release notes for both N and the drop release.\n\nYou'd need to fill in the release numbers, window, date and owner. This also turns \"some users might not upgrade frequently enough\" into a specific upgrade path that operators can follow.\n\n**Also fix the title, which takes seconds.** It says \"Adding key prefix to annotations\", which looks left over from another ADR. It should be something like \"Renaming SpaceApplicationSupporter to SpaceSupporter\".",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23246,
+ "dollars": 0.0746935,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:17:29+00:00",
+ "failed": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move the Context sentence saying an OS prefers-contrast: more setting switched \"system\" users to a high-contrast theme into a Consequences section: users who request more contrast from the OS no longer get it from mantle. Muted text over a decorative chart drops from 9.08:1 to 4.56:1 in light and 8.14:1 to 4.93:1 in dark.",
+ "why": "It never states this cost, as COMPONENT_SPEC.md §1.8 requires. Windows contrast themes still work through forced-colors, but a setting reporting only prefers-contrast: more, such as macOS Increase contrast, gets the base theme. Each high-contrast theme cost a full stylesheet of ramps, chart slots, and gates."
+}

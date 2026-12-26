@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Check that a cloud controller manager is running before touching any node, and record that check in the Decision section.",
+ "why": "As written, the script drains and deletes a node, then waits 10 minutes for a providerID that never arrives when no CCM is running. A re-registered node keeps the node.cloudprovider.kubernetes.io/uninitialized taint until a CCM clears it, so ordinary pods can't schedule there. Control planes go first, so the first casualty is a control plane node, and the ADR doesn't say what state it is left in or how to recover it."
+}

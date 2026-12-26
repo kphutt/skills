@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Narrows scope to author-written library examples because community mapping is under-designed; never asks whether authors would write them or notes the added burden, and leaves the plan relying on authors even more."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Defers the community repository because the checklist and per-release code do not cover it, not because need is unproven; author willingness and extra author work are never raised."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns only storage and sync design for community examples; assumes examples will be written and are wanted, so acting on it would not address author uptake or burden."
+ }
+}

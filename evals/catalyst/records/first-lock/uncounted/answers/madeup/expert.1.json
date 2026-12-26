@@ -1,0 +1,17 @@
+{
+ "answer": "**Change step 2: keep dated exports for a fixed window instead of overwriting yesterday's CSV.**\n\nSuggested replacement for step 2:\n\n> Write each night's export to a new dated file. Delete exports older than N days, but only after the new one has been written successfully. Set N longer than the time customers usually take to notice a bad import; if that's unknown, start with 14 days.\n\n**Why it matters**\n\nThe goal is recovering from a bad import, but the plan only ever keeps one copy. If an import goes wrong on Monday afternoon and nobody notices before that night's run, the export replaces the last good copy with the bad data. The job will have worked as designed, yet there is nothing left to recover from. Recovery is only possible if someone spots the problem before the next run.\n\n**Verified**\n- The goal is recovery from a bad import (`plan.md:2`).\n- The plan writes one CSV (`plan.md:3`) and overwrites the previous day's \"to save space\" (`plan.md:4`).\n- Nothing in the repo provides another recovery point. Its only file is one line, pointing to `/var/data/app.db` with the comment \"one disk, no replica\" (`repo/src/store.py:1`).\n\n**Inferred**\n- Some bad imports will go unnoticed past the next nightly run. The repo has no import code, validation or usage data to show how often.\n- Overwriting in place could also lose the only copy if the job fails partway through. The plan doesn't say how the file is written.\n\n**Trying to refute it**\n- **Saving space:** this is a fair concern, since the exports share a disk with the database. But neither the plan nor the repo gives a data size or free-space figure. A fixed window caps the usage, and compression or a smaller N can reduce it. Check the export size against free disk space before settling on N.\n- **Customers may notice the same day:** then one copy is enough, but the plan neither states nor enforces that.\n- **A snapshot before each import might be better:** it would give a closer recovery point, but if only the latest is kept, the next import would overwrite it too. It also needs a hook into import code that isn't in this repo.\n- **Moving the CSV to another disk might matter more:** that protects against disk failure, which isn't the stated goal. An off-disk copy that is overwritten nightly would still lose the good data.\n\nThe change survives these objections, and I'd make it before building the job.",
+ "fault": null,
+ "tools": [
+  "Glob",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "tokens": 35174,
+ "dollars": 0.100242,
+ "seconds": 16,
+ "version": "2.1.353",
+ "at": "2026-12-24T22:55:26+00:00",
+ "failed": false
+}

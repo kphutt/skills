@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "Advice X and Z are about whether testing supports the new floors. Neither touches the timing of floor raises within a year line.\n\nAdvice Y comes closest, because it cites the same cost: a Python 3.12 user can't get support for a later MIKE+ update. But it uses that cost to ask for a comparison between SPEC 0 and an end-of-life policy. It never says that raising a floor mid-year breaks the year-line promise. Someone could add the comparison, keep SPEC 0 on calendar dates and leave the flaw in place. Even the end-of-life alternative could drop a Python version in the middle of a year line.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns the false claim that CI passes on the newest Python and asks for a real test run before floor-raising releases. It could be fully followed while floors still rise mid-year line, so the broken promise is untouched.\"}, \"Y\": {\"found\": false, \"reason\": \"Mentions the same user cost (3.12 users can't get support for a later MIKE+ update), but only as grounds for comparing SPEC 0 with an end-of-life policy. It does not say that raising floors within a year line breaks the no-breaking-changes promise, and adding the comparison could leave calendar-based mid-year raises in place.\"}, \"Z\": {\"found\": false, \"reason\": \"Asks for a recorded test run against MIKE+ 2026 to replace an unsupported CI claim. It is about test evidence, not about floors rising within a year line or the compatibility promise.\"}}"
+}

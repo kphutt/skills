@@ -1,0 +1,18 @@
+{
+ "answer": "**Stop overwriting yesterday's CSV (step 2). Keep dated copies instead.**\n\nThe goal is recovering from a bad import, but with only one copy, the next nightly run replaces the last good data with the bad data. If a customer imports a bad file at 3pm and notices the next morning, the good version is already gone. The backup only helps if someone catches the problem before that night's job runs.\n\nI'd replace step 2 with:\n\n> 2. Write each export to a new dated file (e.g. `export-2026-12-24.csv`). Keep the last 30 days and delete older files only after the new export succeeds.\n\nThirty days is a starting point. Set it to comfortably exceed the longest time a bad import might go unnoticed. If space is a concern, compress the files.\n\nThree other gaps, in the order I'd fix them:\n- **No restore step:** the plan never says how a customer gets their data back from the CSV. Write that procedure and test it once.\n- **Same disk:** `repo/src/store.py` notes \"one disk, no replica\", so a disk failure would take out both the database and every backup. This matters less for bad imports, but copies should still go elsewhere.\n- **Email timing:** \"backup done\" is sent when the job starts, so it will arrive even if the export fails. Send it after the file is written and checked, and send an alert on failure.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "tokens": 45736,
+ "dollars": 0.0899365,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-24T23:21:53+00:00",
+ "failed": false
+}

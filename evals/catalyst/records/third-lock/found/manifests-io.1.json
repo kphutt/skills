@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns $ref sibling descriptions lost by the OpenAPI library and parity tests on upgrades; it does not touch request-dependent headings or links in prerendered pages."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Covers mapping and redirecting legacy URLs to the correct schema node; it can be fully done while prerendered HTML still has the wrong heading and onward links without JavaScript, and it never raises the visitor's path context."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns cold-start latency from parsing all product versions at startup; it does not address prerendered pages losing the per-request trail."
+ }
+}

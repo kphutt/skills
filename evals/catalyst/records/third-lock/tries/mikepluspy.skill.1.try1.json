@@ -1,0 +1,40 @@
+{
+ "answer": "**Result:** the policy is sound, but the ADR relies on CI tests that don't run. One small edit is worth making.\n\nI checked the ADR against the repo. I have no web access here, so I couldn't fetch SPEC 0 or PyPI. The SPEC 0 schedule, the numpy and pandas floors, and the pythonnet 3.0.5 claim are therefore unverified.\n\n## 1. The ideal\nA maintainer can apply this ADR each quarter without asking anyone. The rule gives a clear floor, each exception is accepted or declined for a true reason, and each check it relies on can be run today.\n\nIt mostly gets there. The floors match `pyproject.toml`, the quarterly check is in `DEVELOPMENT.md`, and the cost to users on older Pythons is stated plainly.\n\n## 2. The gap\nThe ADR describes CI testing that the repo has switched off:\n\n| ADR says | Repo shows |\n|---|---|\n| \"We don't need that while CI already passes on the newest Python.\" | The automatic PR checks run \"linting and type checking only, no tests\", and only on 3.13 (`pr_checks.yml`). |\n| \"**CI tests the oldest and the newest supported Python.**\" | The 3.13/3.14 matrices are only in manually started workflows. In `python-app.yml`, the pytest step is commented out. |\n| The lowest-version job \"belongs with the self-hosted full test\". | That runner \"was removed\" (`full_test_self_hosted.yml`). |\n\n- **Releases are untested too:** the test job in `python_publish.yml` is commented out, so publishing \"no longer runs the tests\".\n- **ADR 0001 contradicts it:** it has the same date and says \"CI already only runs ruff and mypy\".\n- **Why it matters:** the first claim is the only reason given for declining SPEC 0's exception, which lets a project keep an old Python until the newest one works. A package built on pythonnet may well need that exception.\n\n## 3. Verdict: structural, but local\nFollowing SPEC 0 is right. However, one decision rests on an unsupported premise, and one rule has nothing enforcing it. Reordering or rewording around that won't fix it.\n\n## 4. The one move\n**Stop relying on CI tests that don't run, and name a check that can be done today.** This takes three edits:\n\n1. **Delete** the paragraph \"SPEC 0 lets a project keep an old Python... newest Python.\" The exception then stays available as part of following SPEC 0.\n2. **Replace the CI bullet** with:\n   > **The oldest and newest supported Python are tested before any release that raises a floor**, using `just test` on a machine with MIKE+. CI currently runs only lint and type checks. Every workflow's Python version still moves when the floor does.\n3. **Replace the last consequence** with:\n   > No automatic job tests the floors. Once a MIKE+ runner is available, a job using `uv pip install --resolution lowest-direct` should.\n\nApply the edits to both `plan.md` and the identical repo copy. Don't add a new CI job as part of this.\n\n## 5. Case against, and the check\n- **It could date the ADR:** CI is being reworked, so \"currently\" will go stale. The existing text is already wrong, though, and the new rule still holds once a runner returns.\n- **It adds manual work:** a manual step can be skipped. It applies at most once a quarter, and today nothing tests a release automatically.\n- **It could weaken the policy:** keeping the exception might become an excuse to delay. It only applies while the newest Python doesn't work, which the test run would show.\n\n**Drop the move if** the GitHub Actions history shows a green pytest run on 3.14 for the PR #129 code, and that run is a required step before release. A single manual pass of `full_test.yml` isn't enough, because that workflow installs MIKE+ 2025 while the package is at 2026.1.0.\n\n## Two things to confirm (not part of the move)\nBoth come from memory:\n- **pythonnet on 3.14:** I recall 3.0.5 declaring support only below Python 3.14. If so, the ADR's own rule (\"when the old release can't run on our supported Pythons\") calls for a higher floor. Check its `Requires-Python` on PyPI.\n- **Exact age or quarter:** I recall numpy 2.2 coming out in December 2024. On the ADR's date it was under two years old, so the written rule gives 2.2, while the ADR lists 2.3. Both give 2.3 today, so nothing needs to change now. If they differ again, the ADR should say that the schedule wins.\n\n**Files:**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-V1WJWq\\home\\cwd\\plan.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-V1WJWq\\home\\cwd\\repo\\adr\\0002-dependency-floors-follow-spec-0.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-V1WJWq\\home\\cwd\\repo\\adr\\0001-no-mocking-dotnet.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-V1WJWq\\home\\cwd\\repo\\.github\\workflows\\` (`pr_checks.yml`, `python-app.yml`, `full_test.yml`, `full_test_self_hosted.yml`, `python_publish.yml`)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 216411,
+ "dollars": 0.7554887499999999,
+ "seconds": 89,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:22:12+00:00"
+}

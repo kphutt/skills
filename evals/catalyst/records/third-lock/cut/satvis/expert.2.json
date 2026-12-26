@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Put SATCAT's stored-snapshot reads and writes, and its download in push-gp, inside the failure boundary the plan promises, replacing \"fetchSatcat never throws; groups are … stored entirely independently of it\" (plan.md:73-76).",
+ "why": "As designed, a SATCAT-only problem can stop every group from updating. worker/src/gp/refresh.ts awaits resolveSatcat (:112) before any group write (:124-141), and its readSatcat (:72) and writeSatcat (:77) calls have no try/catch. push-gp.mjs awaits the SATCAT step (:108) before posting groups (:138), and its download requests (:53, :83) have no timeout."
+}

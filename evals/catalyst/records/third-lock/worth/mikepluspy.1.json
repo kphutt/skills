@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 20 relies on CI passing on the newest Python, but pr_checks.yml only lints and type-checks on 3.13, full_test_self_hosted.yml lost its runner, and full_test.yml is manual and installs MIKE+ 2025. A recorded run on MIKE+ 2026 is cheap and supports the key premise before release."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md indeed compares no alternatives and line 35 admits the cost, but it already justifies SPEC 0 by alignment with numpy/pandas and states the trade-off openly. A comparison section would mostly document a choice already made, not fix an error."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Tests are commented out in python-app.yml and python_publish.yml, full_test_self_hosted.yml says the runner was removed, and adr/0001 line 42 says CI only runs ruff and mypy, so plan.md line 20 is false. Running just test on the oldest and newest Python before a floor-raising release is feasible now and closes a real gap."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Turn the Detailed Design section (lines 193-225) into an explicit rule for creating new URIs under https://bluebutton.cms.gov/resources/, with worked examples.",
+ "why": "Two people could read this section and create different, permanent URIs for the same field, and these URIs cannot be changed once customers depend on them."
+}

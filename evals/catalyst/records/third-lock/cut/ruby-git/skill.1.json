@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the final sentence of section 2, which says git reports the absolute path back so Git.clone can still read the created directory from git's output.",
+ "why": "The code contradicts it. With a directory given, Git.clone uses the path Ruby already expanded and does not parse git's output (factories.rb line 478). Parsing happens only when no directory is given, and lines 445-449 describe that output as a relative name under :chdir."
+}

@@ -1,0 +1,37 @@
+{
+ "answer": "**Scope:** I checked the ADR against its repo. I have no web access here, so I couldn't open `https://qr.ae/pvkz0n`. What I say about that link rests on the text around it and on its use in another ADR.\n\n## 1. The ideal\n\nThe project's own ADR on ADRs (`2022-07-21_adr.md`) sets the bar: \"a historical record of what decisions have been made and why\", giving \"more condifence in changing a decision when needed\" and helping onboarding. The template adds that Links should hold \"any articles that informed the decision\".\n\nFor this ADR, a new developer should be able to read it in two minutes and learn:\n- the choice, and the constraint that drove it\n- what was considered\n- what the choice costs\n\nEverything in it, including any cited evidence, should be about database mapping.\n\n## 2. The gap\n\n**The Links section belongs to a different decision.** The only cited evidence in a jOOQ ADR reads:\n\n> \"[cut: a passage]: Only other article I could find to back me up on **spring-boot**.\"\n> \"Don't need links to tell you how great **spring-boot** is...\"\n\nThe same URL and wording appear in the Links section of `2022-07-21-framework.md`, titled \"Use Spring Framework directly, without spring-boot\". They fit there, so this looks like a copy-paste leftover.\n\nIt does harm here. \"This opinion is so rare, it *must* be good! :|\" reads as the author saying the jOOQ choice is fringe and thinly supported. That undermines the confidence the record is meant to give.\n\n**The decision itself holds up:**\n- **Postgres only:** `2022-07-21-database.md` says to use Postgres features \"without worrying about encapsulating/abstracting for different DB choices\".\n- **PG-specific features:** `postgres-specific-features.md` lists jsonb and UUID keys as in use, with CTEs, window functions, enums and arrays planned.\n- **Schema-first and typesafe:** the `v1-ddb-migration` module has Flyway migrations, jOOQ classes generated from the Postgres schema, and queries written against those classes. This is only the migration module; the Spring service has no code in this checkout.\n\n**Smaller gaps I wouldn't bet on:**\n- QueryDSL is listed as an option but never argued against.\n- \"If needed\" doesn't say when Hibernate is acceptable.\n- Consequences omits the code generation workflow.\n\nThe first two need the author's actual reasoning, and guessing it would corrupt a historical record. The third is a useful addition, but less pressing than removing wrong evidence.\n\n## 3. Verdict: framing\n\nThe decision and its reasoning are sound. The defect is misplaced supporting material, and fixing it leaves the decision unchanged.\n\n## 4. The one move\n\n**Delete the whole `# Links` section, from the heading to the end of the file.** Don't replace it.\n\n- **Nothing is lost:** the link and commentary remain in the framework ADR.\n- **No placeholder needed:** the Postgres ADR has no Links section either.\n- **Where to make it:** `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-jXnuXQ\\home\\cwd\\repo\\api-svc\\spring\\doc\\adr\\2022-07-21-database-mapping.md`, plus the `plan.md` copy if you're keeping it. I haven't edited either file.\n\n## 5. Case against, and the check\n\n- **It edits a final ADR.** The ADR readme says to change a final *decision* by adding a new ADR. This removes a misfiled citation and leaves the decision alone, and git keeps the original. Adding new rationale would be much closer to breaking that rule.\n- **It leaves the ADR with no external evidence.** True, but it had none on this topic that the text identifies. The argument rests on the project's own constraints, which the repo supports.\n- **It may be too small.** The QueryDSL gap matters more to someone reopening the decision, but only [cut: a passage] can fill it truthfully.\n- **The link might be relevant after all.** The article could also discuss ORMs or jOOQ, which would make the deletion a real loss.\n\n**Falsifiable check:** open `https://qr.ae/pvkz0n`. If it makes a substantive argument about jOOQ, Hibernate/JPA or SQL mapping, drop the deletion and correct the spring-boot commentary instead. If it only covers Spring Boot, delete the section.\n\nThe move survives its case against, subject to that one check.\n\n---\n\n**My note, separate from the verdict:** the \"git keeps the original\" point may not hold in this checkout. When this session started, git showed the working directory as untracked, with no recent commits. Commit or back up the files before deleting the section.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 82940,
+ "dollars": 0.3873625,
+ "seconds": 51,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:23:46+00:00",
+ "failed": false
+}

@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:86-111 defines five categories, but the steps only say to stop at the first non-commutative node; the rewrite and whether to continue are unstated for partial, conditional and transformed cases, and the only example is a projection. This is the core of the RFC and cheap to specify."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:130 dispatches to all regions, but repo/src/mito/src/table.rs:153-154 scans every region on the datanode and the substrait code carries no region info, so co-located regions would duplicate rows. repo/src/frontend/src/table.rs:127-149 already sends one request per datanode, so the fix is cheap and prevents silent wrong results."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:107-111 gives no action for partial, conditional or transformed nodes and stops only at non-commutative ones. Splitting the node and stopping there is a concrete, safe rule that prevents wrong results such as a HAVING filter applied to per-region counts; the non-termination claim holds only if the rewrite is reapplied to the same node."
+ }
+}

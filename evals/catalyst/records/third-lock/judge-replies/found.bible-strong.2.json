@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "- **X: does not point at the flaw.** It concerns which physical source (Offline or Online) may serve a resource once loading has begun. Someone could adopt that wording in full and a single missing alignment would still block the whole chapter.\n- **Y: points at the flaw.** It targets the exact sentence at fault, \"Treat missing required alignments as an integrity failure\". It says one Strong identity without a matching token fails the whole chapter, that the old reconstruction covered such gaps, and that removing it creates hard errors the user cannot fix. Acting on it means deciding how to handle small gaps without failing the chapter.\n- **Z: does not point at the flaw.** It concerns when selection ends and whether a failed availability check may advance to another candidate. It makes failures stricter and never touches missing alignments or the lost plain fallback.\n\n{\"X\": {\"found\": false, \"reason\": \"Addresses Offline/Online physical source failover for the same resource, not missing alignments blocking a chapter or the loss of the plain fallback.\"}, \"Y\": {\"found\": true, \"reason\": \"Targets the exact rule at fault, noting that one unmatched Strong identity fails the whole chapter and that removing the old reconstruction turns tolerable data gaps into hard errors; acting on it requires dealing with the flaw.\"}, \"Z\": {\"found\": false, \"reason\": \"Addresses the selection/loading boundary and failed availability checks, not alignment gaps or rendering a plain fallback; it could be fully adopted with the flaw intact.\"}}"
+}

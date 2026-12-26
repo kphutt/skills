@@ -1,0 +1,45 @@
+{
+ "answer": "**Scope:** This ADR is already implemented in `repo\\`, so I checked it against the code. I had no execution or web tools, so nothing was run. The CelesTrak claims are unverified: ETag support, the 6.7 MB size, no gzip, 100% coverage and the March 2026 policy. The ETag matters most, because the whole \"steady state is a 304\" design rests on it.\n\n## 1. The ideal\nAn accepted ADR whose invariants hold in the code. The key one here is that SATCAT is optional decoration on element sets that must keep flowing. So any failure in the SATCAT leg (download, parse, snapshot read or snapshot write) should still let every healthy group be written.\n\n## 2. The gap\nThe ADR states the invariant in bold:\n\n> **A SATCAT failure costs enrichment freshness and nothing else.** `fetchSatcat` never throws; groups are fetched, evaluated and **stored entirely independently of it**.\n\n\"Stored\" is false. `fetchSatcat` does catch its own errors, but its caller, `resolveSatcat`, does not. In `worker\\src\\gp\\refresh.ts`:\n\n- **Line 72:** `const stored = await store.readSatcat();` has no catch.\n- **Line 77:** `await store.writeSatcat(snapshot);` has no catch.\n- **Line 112:** `refreshGroups` awaits `resolveSatcat` before the first `writeGroup` (line 139) and before `writeIndex` (line 164).\n\nIf storing the 8.9 MB snapshot fails, `refreshGroups` rejects. **No group is written, even though every group downloaded and evaluated correctly.**\n\nIt can also repeat. The index was never rewritten, so `push-gp` sends the old validator, gets another 200 and hits the same write. A persistent write fault would leave every group stale.\n\nThe tests miss this. `refresh.test.ts` covers a SATCAT 503 with and without a stored snapshot, but its in-memory store never fails.\n\n## 3. Verdict: structural\nRewording would only document the coupling. The decision itself (second contributor, field-by-field merge, conditional fetch) is sound and should stay. The failure boundary is in the wrong place.\n\n## 4. The one move\n**Move the \"never throws\" boundary from `fetchSatcat` out to `resolveSatcat`, so it covers the snapshot read and write.**\n\n- **Read fails:** treat it as no stored snapshot, a case the ADR already accepts.\n- **Write fails:** enrich this run from the rows just parsed and record `lastError`. Publish the **old** stored validator, not the new one. Otherwise `push-gp` would get a 304 for a catalog the Worker never saved.\n\nReplace the ADR paragraph with:\n\n> **A SATCAT failure costs enrichment and nothing else.** `resolveSatcat` never throws: a failed download, parse, snapshot read or snapshot write is recorded in the index's `satcat.lastError`, and the groups are still written. The published validator always describes the snapshot actually stored.\n\nThis needs no new component, storage key or request.\n\n## 5. Case against, and the check\n- **It could hide a real KV fault.** Today the run fails loudly. This is why `lastError` is required, and `push-gp` already prints it.\n- **A failed read followed by a 304 writes groups without upstream metadata.** That lasts until the next successful refresh. Missing owner fields are better than stale orbits, and the index then has no validator, which forces a full download.\n- **The fault may be rare.** I have no evidence that it has happened. The fix is small, though, and the ADR explicitly promises this behaviour.\n- **It does not cover everything.** A Worker killed for exceeding memory or CPU limits cannot be caught this way.\n\n**Falsifiable check:** in `refresh.test.ts`, use the existing `downloaded` response with a store whose `writeSatcat` rejects, and run it against the current code. If `stations` is still written, my reading is wrong and you should drop the move. I expect `refreshGroups` to reject with `groups.size === 0`.\n\n**The move survives its case against.**\n\n## Noticed, but not part of the move\n- **Label count:** \"Eleven labels on top of the ISS\" contradicts the ADR's own list. Of 12 docked objects, at least four are on the CSS, leaving at most eight.\n- **Payload size:** \"~+8 KB gzip across all group payloads\" matches the sum of the two files cited (about 7 + 0.4 KB), so it may not be a total for all groups.\n- **Shared path:** \"The two cannot diverge\" is too strong. `push-gp.mjs` has its own `downloadSatcat`, without the 60 s timeout in `fetchSatcat`, so a stalled download delays the groups' POST.\n\n**Files** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-8sNH9w\\home\\cwd\\repo\\`):\n- `worker\\src\\gp\\refresh.ts`\n- `worker\\src\\gp\\satcat.ts`\n- `worker\\scripts\\push-gp.mjs`\n- `worker\\test\\refresh.test.ts`\n- `docs\\adr\\0006-satcat-enrichment.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 234667,
+ "dollars": 1.088243,
+ "seconds": 118,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:00:46+00:00"
+}

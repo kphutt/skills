@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md line 15, replace `prov:generatedBy` with `prov:wasGeneratedBy`.",
+ "why": "The plan's shared terms only work if names match. PROV-O defines no `generatedBy`, and the guide (Dataset.md:1079) uses `prov:wasGeneratedBy`. Consumers querying for it would miss these links, and JSON-LD accepts the wrong name without an error."
+}

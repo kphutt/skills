@@ -1,0 +1,5 @@
+{
+ "leave_alone": true,
+ "change": "",
+ "why": "plan.md:3 says 'Implemented', and the migration is in the code: the client uses Fluent UI 2.3.3 (Cineaste.Client.csproj:35) with no Radzen or Bootstrap package, registered at Cineaste.Client/Program.cs:31. Author CSS reaches inside Fluent components (ConfirmationDialog.razor.css:1, SeriesMainForm.razor.css:96). No recorded decision is broken: ADR-0006 is superseded by ADR/0013 (ADR/0006-use-radzen.md:3). Project rules say ADRs may only be amended, not changed (ADR/0000-use-adr.md:16-17)."
+}

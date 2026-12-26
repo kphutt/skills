@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "- **Advice X: does not point at the flaw.** It covers what happens when a top-level component ends before shutdown is requested. It then runs the same bounded shutdown through the same root token cancellation. Someone could follow it fully and still have listeners and servers stop at once, with events lost.\n- **Advice Y: points at the flaw.** It asks for servers to stop and drain before the event listeners. It names the single root cancellation as the cause and unrecorded events during the drain as the result. Acting on it means dealing with the missing order.\n- **Advice Z: does not point at the flaw.** It is about watching tasks from startup and triggering shutdown when one dies. It reuses the existing shutdown path, and its mention of draining remaining components sets no order between servers and listeners and does not mention queued events.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns a component ending before shutdown is requested; it reuses the same root-token cancellation and bounded shutdown, so the unordered stop of servers and listeners and the lost events remain.\"}, \"Y\": {\"found\": true, \"reason\": \"Asks for servers to stop and drain before event listeners, identifying that one root cancellation stops both at once and that events from requests handled during the drain are never recorded.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns detecting early task exit and starting shutdown via the existing path with exit code 1; it sets no order between publishers and listeners and does not address lost events.\"}}"
+}

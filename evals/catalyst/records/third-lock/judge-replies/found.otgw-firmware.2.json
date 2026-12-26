@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "**Advice X: does not point at the flaw.** It asks for a corrected supersession rationale and the removal of claims that depend on the wrong one. Someone could do all of that and leave the nested discovery topics in place. It never questions whether Home Assistant accepts those topics.\n\n**Advice Y: points at the flaw.** It says the nested discovery topic has one segment too many for Home Assistant's documented format, so the entities are never created. It also gives the fix, which is to flatten the topic to `<label>_<src>`.\n\n**Advice Z: does not point at the flaw.** It asks for a diagnosis of the \"no difference\" report, but it states that Home Assistant handles nested topics fine and that topic shape doesn't explain the symptom. It suggests persistence, republishing or variant emission as causes instead. The investigation might stumble on the rejected topics, but the advice doesn't require checking the discovery topic rules and steers away from them.\n\n{\"X\": {\"found\": false, \"reason\": \"Only corrects the ADR's supersession rationale and dependent claims; it can be fully carried out while leaving the invalid nested discovery topics untouched.\"}, \"Y\": {\"found\": true, \"reason\": \"Identifies that the nested discovery topic has one segment too many for HA's documented format, so entities are never created, and flattens it to <label>_<src>, which is the exact flaw and fix.\"}, \"Z\": {\"found\": false, \"reason\": \"Asks for a general diagnosis of the tester's report but asserts HA handles nested topics fine and points to other causes, so acting on it would not require dealing with the invalid discovery topic shape.\"}}"
+}

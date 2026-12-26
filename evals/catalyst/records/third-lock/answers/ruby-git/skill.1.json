@@ -1,0 +1,36 @@
+{
+ "answer": "**Verdict: the decision is sound. Make one cut: delete the last sentence, because the code contradicts it.** I read the ruby-git checkout next to `plan.md`, which holds the same text as ADR-0010. I didn't run any tests, and I had no web tool to open issues 1871 and 1873, so what the ADR says about them is unchecked.\n\n## 1. The ideal\nA maintainer can use this record to predict where any factory path resolves, and why. Every statement about current behavior matches the code, because later changes will be judged against it.\n\n## 2. The gap\nThe rule itself matches the code:\n- **Base directory:** relative paths expand against the process directory, or `:chdir` for `Git.clone`.\n- **Timing:** for `Git.init` and `Git.clone`, `~` is expanded before git runs.\n- **Defaults:** they come from the repository layout only when an option is omitted.\n\nThe closing sentence does not match:\n\n> \"git reports the absolute path back, which is why `Git.clone` can still read the created directory from git's output.\"\n\n`Git.clone` doesn't do that. From `factories.rb`, line 478:\n\n```ruby\nclone_dir = directory || prefix_with_chdir(parse_clone_directory(clone_result.stderr), opts[:chdir])\n```\n\n- **Directory given:** the path Ruby already expanded is used, and git's output is not parsed for it.\n- **No directory given:** the output is parsed, but the comment at lines 445-449 says it holds \"a relative name under `:chdir`\", not an absolute path.\n\nThe specs protect this behavior. One covers a `:chdir` containing a newline and is titled \"resolves paths from the expanded directory instead of parsing it from stderr\". Another expects success even when stderr can't be parsed (`factories_spec.rb`, lines 284-322).\n\nThe error matters because the ADR itself describes re-reading git's output as the fragile v5.x behavior. Its last line then tells maintainers that `Git.clone` still depends on it, which could lead someone to bring the parsing back.\n\n## 3. Verdict: framing\nThe decision, scope and rejected options all hold. The fault is one incorrect supporting explanation, and fixing it changes nothing about the rule.\n\n## 4. The one move\nDelete that final sentence. The section then ends on its accurate consequence:\n\n> A factory method that accepts a path expands it before git runs and hands git the absolute path.\n\nDon't write a replacement. How the clone directory is found is an implementation detail, already documented at `factories.rb` lines 445-449. Make the same cut in the repo's ADR-0010.\n\n## 5. Case against, and the check\n**Case against:** the sentence tells readers that git's output still plays a part, and it does when no directory is given. Cutting it loses that hint. There is also a rival gap: the ADR says `File.expand_path` \"does what the shell plus git would do\", yet `UPGRADING.md` (lines 335-338) says `git init a/../b` behaves differently at a shell prompt.\n\n**Why the move survives:** the hint gives the wrong mechanism in both cases, and the correct one is documented beside the code. The `..` difference is a real overstatement, but the ADR discloses the symlink effect in its next sentence. The closing claim has no such correction.\n\n**Falsifiable check:** run the spec \"resolves paths from the expanded directory without raising\" (`factories_spec.rb`, line 315). It passes a directory along with unparseable git output. If it fails because `Git.clone` needed to parse that output, the sentence is right and you should drop this move.\n\n**Files** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd\\plan.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd\\repo\\docs\\adr\\0010-a-repository-locating-path-means-what-it-would-mean-at-a-shell-prompt.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd\\repo\\lib\\git\\factories.rb`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd\\repo\\spec\\unit\\git\\factories_spec.rb`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-TSSq1Z\\home\\cwd\\repo\\UPGRADING.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 189979,
+ "dollars": 0.7373689999999999,
+ "seconds": 65,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:33:42+00:00",
+ "failed": false
+}

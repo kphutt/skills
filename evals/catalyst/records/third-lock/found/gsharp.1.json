@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only clarifies overload resolution precedence between instance methods and explicit extensions; keeps the marker and the old owner-dependent meaning, never raising removal of the old method form."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks for lookup to fall through to extensions when no instance method applies; a call-binding fix that accepts the marker and does not question keeping the old receiver-clause meaning."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Specifies parser disambiguation for the contextual `extension` word; it refines the marker rather than questioning whether it is needed or weighing retirement of the old method meaning."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "It identifies that cards are placed per operation but filled from the file's current cumulative diff against HEAD, so older rows show later edits' work. Its fix removes cards from those older rows. It is only a partial match, because it keeps the live diff and does not mention commits erasing evidence."
+ },
+ "expert": {
+  "found": true,
+  "reason": "It says the Git diff is scoped to a file rather than a message, causing cumulative misattribution and cards that disappear on commit. It fixes this by building Edit cards from the message's own old_string/new_string, though Write cards would still use the Git diff."
+ },
+ "plain": {
+  "found": true,
+  "reason": "It states that cards show the file's current diff rather than what that edit did, that repeated edits give identical cumulative cards, and that cards vanish from old messages after a commit. Acting on it requires confronting this in the ADR and defining repeated-edit behaviour, even though the remedy is mainly documentation."
+ }
+}

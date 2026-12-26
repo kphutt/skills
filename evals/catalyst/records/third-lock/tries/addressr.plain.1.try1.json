@@ -1,0 +1,24 @@
+{
+ "answer": "**Redo the Root Cause section, because the code contradicts it.** The rest of the ADR is built on that diagnosis.\n\nThe plan says the `whitecomma` analyser splits on whitespace and commas only, so `103-107` stays a single token. But the tokenizer pattern is `[\\W,]+` (`repo/client/elasticsearch.js:70-74`), and `\\W` matches hyphens. `103-107 GAZE RD` should therefore be indexed as `[103, 107, GAZE, RD]`.\n\nFrom reading the code (I haven't run any of this), that has several consequences:\n\n- **Both ends of a range are already searchable.** `225 Drummond St Carlton` should match `225-245 DRUMMOND ST` through the `bool_prefix` clause. It misses the `phrase_prefix` clause because `245` sits between `225` and `DRUMMOND`. The complaint in #367 therefore looks like a ranking or pagination problem, not zero recall.\n- **Some mid-range numbers may already match by accident.** `bool_prefix` uses `fuzziness: 'AUTO'`, which allows one edit on 3-5 character tokens, so `104` can match `103`. This may also explain the \"inconsistent behaviour\" noted in P015.\n- **The main acceptance test may prove nothing.** For the same reason, `104 GAZE RD CHRISTMAS ISLAND` may already return `GAOT_717321171` without the change.\n- **The impact claims are overstated.** \"~7.5% of addresses hidden\" doesn't hold, nor does \"span > 20 is findable only via the hyphenated form\".\n\nP015 still has an unchecked task to confirm the zero match with the explain API. Before accepting the ADR:\n\n1. Run `_analyze` on `103-107 GAZE RD`.\n2. Run `_explain` for a first, middle and last number against a known range document, ideally on a VIC index using the Drummond St case.\n3. Rewrite the root cause from the results, treating endpoint ranking and mid-range recall as separate problems.\n4. Choose acceptance tests that fail on today's code.\n\nOption B may still win, since an alias like `225 DRUMMOND ST...` restores the phrase match. But the justification would change, and a cheaper option, such as aliases for the endpoints only, might fix the reported cases.\n\nWhile you're in there, recheck the claim that field-length normalisation keeps ranking correct. BM25 normalises each field against its own average length, so `sla_range_expanded` isn't penalised for being longer than `sla`. The `_explain` output will show this too.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 90105,
+ "dollars": 0.4108715,
+ "seconds": 34,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:10:26+00:00"
+}

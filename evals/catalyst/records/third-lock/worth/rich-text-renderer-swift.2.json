@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/.github/workflows/codeql.yml only scans workflow files, and repo/CONTRIBUTING.md confirms CI never builds the library, so plan.md:53-55 and 79-82 rest on an unproven claim and on memory. A bare-checkout build check, recorded as a follow-up, is modest work and guards the exact property the decision exists to provide."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/RichTextRenderer.xcodeproj/project.pbxproj links the static libPods-RichTextRenderer.a, while repo/Cartfile also pulls contentful.swift and repo/README.md:33 says to add all XCFrameworks, so two Contentful copies are likely. RichTextDocumentRenderer.swift:35 uses compactMap with as?, which drops mismatched nodes silently. The named fallback is not in the plan, but one small-app test would check its central 'works as written' claim."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/Podfile.lock and repo/Pods/Manifest.lock hold Contentful 5.5.7, AlamofireImage 4.2.0 and Alamofire 5.6.4, while repo/Package.resolved pins 5.5.14, 4.3.0 and 5.10.2, so drift already exists though plan.md:67 says only 'can drift'. repo/Podfile constraints are loose, so the advised pod install would keep the old locked versions. It is a cheap text edit that corrects both the facts and the maintenance instruction."
+ }
+}

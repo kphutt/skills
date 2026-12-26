@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:17 says the cache keys include common.versions.props, but net-core-build-and-test.yml:45 and :106 and deploy-global-nuget.yml:38 hash only csproj files, common.props and (in two of them) common.test.props. The versions now live in common.versions.props, so a bump changes no key and the stale cache is restored. A three-line fix makes a stated decision true."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:14 and :21 forbid literals and promise tests cannot fall behind, but no step in net-core-build-and-test.yml and neither ci-force-*.py script checks Version. The drift already reached 72 literals in 31 projects and broke a restore. The csproj files are clean now, the repo already enforces project-file rules by script, and the Pkcs pin is correctly left out, so a small check is worthwhile."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "scripts/ci-detector/ci-force-csproj-order.py checks only grouping and order, never Version, so a pasted literal passes CI despite plan.md:21. The script already scans every csproj in CI, and docs/adr/0075 is a living list that asks for new rules with checks. No csproj has a literal for these prefixes today, so the check is cheap, has no false positives now, and prevents the failure that prompted the ADR."
+ }
+}

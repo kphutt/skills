@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "None of the three points at the flaw, which is that in-between numbers such as 104 belong to properties across the street, so indexing them under 103-107 returns the wrong property.\n\n- **X: no.** It only disputes how the tokenizer handles the hyphen. Someone could rewrite the Root Cause section in full and still index 104 under 103-107.\n- **Y: no.** It asks for a corrected root cause and a measured baseline. It does mention the \"104 GAZE RD\" test, but only because that test can't isolate the fix. It never says 104 shouldn't match, so the wrong expectation could stay.\n- **Z: no.** This is the closest, because it pauses the expansion and suggests a first-number alias. Its reasons are ranking versus recall and index growth, though, and it keeps full expansion as a separate option. Someone following it would not have to face the fact that in-between numbers are different properties.\n\n{\"X\": {\"found\": false, \"reason\": \"Only disputes the tokenizer explanation in the Root Cause section; acting on it leaves the expansion of every in-between number untouched and never raises that 104 is not part of 103-107.\"}, \"Y\": {\"found\": false, \"reason\": \"Asks for a measured baseline and a corrected root cause; it cites the 104 GAZE RD test only as unable to isolate the fix, not as expecting a wrong property to match.\"}, \"Z\": {\"found\": false, \"reason\": \"Gates the expansion on ranking versus recall diagnostics and index growth, and keeps full expansion as a separate option; it never says in-between numbers belong to other properties across the street.\"}}"
+}

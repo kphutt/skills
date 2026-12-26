@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/results.go appends file results under a lock as walker goroutines finish and returns them unsorted. repo/core/module/module.go then uses stable sorts on directory length only, with first-wins byName/byFile, so two manifests in one directory or duplicate module names resolve by worker timing. unit.Merge sorts for itself, but modules and connections do not. The test in repo/e2eTest/snapshot_schema_test.go compares only four scans of one small fixture and sorts rows, so it can miss this. A one-line sort at the source makes Decision 5's guarantee much sounder, though seeding and float rounding must stay."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/file/role.go hardcodes test-name patterns per language (Java, PHP, Python, Go, Dart, Swift), and repo/core/unit/resolve.go lists JS/TS/Vue/Svelte extensions. repo/core/revision.go revision 10 records test-path changes for Xcode and Dart. So 'a new language still needs only an extension' and ARCHITECTURE.md line 8 are contradicted by the code. The ADR's first driver is honest documentation and its purpose is to correct this same claim in ADR 0001, so a cheap wording fix is worth it."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "A search of repo/ found no import-boundary test or lint config, and .github/workflows/ci.yml runs only vet, build and test. plan.md backs Decisions 4 and 5 with tests but leaves Decision 2 as prose, although it says five extensions had imported cmd/config and cobra. Go's import-cycle ban blocks some cases, such as extensions importing engine, but not cobra or the retained cmd/config aliases. Non-test code is clean today, so a small test would pass at once and prevent the same drift."
+ }
+}

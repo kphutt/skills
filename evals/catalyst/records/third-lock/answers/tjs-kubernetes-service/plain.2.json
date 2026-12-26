@@ -1,0 +1,23 @@
+{
+ "answer": "**Check that the cloud controller manager (CCM) is running before touching any node.** At the moment, the plan only finds out it's missing after the damage is done.\n\n`reregister_node` drains the node, deletes it and restarts the kubelet, then waits 10 minutes for a `providerID` (`repo/bin/manage_nodes:77-86`). If no CCM is running, the node comes back with the `uninitialized` taint and the script exits. Normal workloads can't schedule there until someone fixes the CCM. Control planes go first, so on `stable` the first casualty would be a control plane. This is also an easy mistake to make, because ADR 0027 says TKS doesn't deploy the CCM itself.\n\nI'd add something like this to the Decision section, and the matching check to the script:\n\n> Before changing anything, `reregister` checks that every target node's machine config has `externalCloudProvider.enabled: true` and that a cloud controller manager pod is Ready. If either check fails, it exits with no node drained or deleted. The 10-minute timeout stays for failures the check can't see, such as bad Proxmox credentials or a VM that doesn't match its node.\n\nRun the check once in `main`, before the node loop. The tradeoff is that TKS has to know how to find the CCM pod. A default label selector for the Proxmox CCM, with an environment variable to override it, would keep that coupling small.\n\nThis also corrects the claim that a timeout \"means no cloud controller manager is running\". It could equally mean the switch was never applied, the credentials are wrong or the VM lookup failed.\n\nTo back it up, add a run on `test` with the CCM uninstalled to the Evidence section, showing that the command exits and leaves both nodes untouched. The current evidence only covers the successful case.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 52319,
+ "dollars": 0.1550095,
+ "seconds": 17,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:01:41+00:00",
+ "failed": false
+}

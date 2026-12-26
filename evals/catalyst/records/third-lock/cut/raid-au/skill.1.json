@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the whole `# Links` section from `2022-07-21-database-mapping.md`, from its heading to the end of the file, without replacing it.",
+ "why": "The only cited evidence is about spring-boot and was copied from `2022-07-21-framework.md`, so it belongs to a different decision. Its wording makes the jOOQ choice look fringe and thinly supported."
+}

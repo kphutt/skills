@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the 'Automatic selectors may choose...' paragraph so it says: once loading begins, the logical resource is final, but its physical source is not; the adapter may try the other source only for the same Resource identity, locale, and complete set of requested corpora.",
+ "why": "The current wording can be read as banning failovers the code uses: strong and interlinear reads switch from Offline to Online (strongBibleResourceAccess.ts:572-592), and a literal reader could delete ADR-0005's corruption recovery (CONTEXT.md:155, :180)."
+}

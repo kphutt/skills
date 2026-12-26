@@ -1,0 +1,48 @@
+{
+ "answer": "# Catalyst review of ADR 0155\n\nI checked this against the repo by reading code, not running it. I have no web tool here, so I couldn't fetch the Esri or DuckDB sources. The Esri defaults are therefore not re-verified. `docs/adr/0031` says the same resolution and tolerance values were checked on `pro.arcgis.com`.\n\n## 1. The ideal\nThe ADR should let a later maintainer answer three questions without reading code:\n- What gets rounded, and when.\n- What was tested.\n- What happens when rounding itself creates a defect.\n\nIts stated principle is \"rounding belongs once, after the last geometry change, with validation on the rounded result\". Every consequence listed should hold under that order.\n\n## 2. The gap\nThe ADR treats rounding as harmless, and its last consequence is not true in general:\n\n> \"`topo-clean` raises on a micro-polygon in its output, which its own `merge_micro_polygons` pass already removes.\"\n\n**That pass runs before rounding, and the check runs after.**\n- The merge is at line 189 of `topo_clean\\_03_clean.py`.\n- `finalize_geometry()` runs later, at line 162 of `topo_clean\\_04_outputs.py`. It rounds, then calls `check_micro_polygons`.\n- Both use the same cutoff, `SNAP_TOLERANCE` (1e-8).\n- Rounding can shift opposite edges by about 1.4e-9 relative to each other. A part slightly wider than 1e-8 can survive the merge, round to the cutoff or below, and fail the run.\n- A gap left just over the fill width carries the same risk.\n\n**The project has already handled this kind of problem once.** `coverage_clean()` says \"Snapping can narrow a part just over the micro width to under it\" and merges again (`coverage.py`, lines 1602-1604). Rounding has no equivalent second merge, and the ADR doesn't mention it.\n\n**The evidence is narrower than the claim.** \"Kept each coverage intact\" is backed by invalid edges, validity, empties and vertex counts on two layers. The ADR reports no gap or micro-polygon results, though the `coverage` mode checks both.\n\n**Some tools round without any check.** `schema-join`, `schema-fill`, `code-create`, `code-update`, `change`, `package-points` and `package-lines` all use `validate=\"none\"`. If rounding damages their output, nothing reports it.\n\n## 3. Verdict: framing\nThe decision is sound: round once, round last, and check what is written. Failing loudly is also reasonable for a rare case. The fault is that the record calls a reachable failure already handled.\n\n## 4. The one move\nReplace the last Consequences bullet with:\n\n> - Rounding runs after every repair, so it can create a defect no later step fixes. A part or gap up to about 1.4e-9 wider than the repair width can round to that width or below. Tools that validate as `coverage` then raise, and tools using `none` write the result unchecked. The two-layer test did not measure gaps or micro-polygons.\n\nChange no code yet. This removes a false assurance and tells whoever sees a `MICRO_POLYGONS` or `GAPS` error where to look.\n\n## 5. Case against, and the check\n**How it could make things worse:**\n- The affected band is about 0.15 mm wide on the ground, so the bullet may describe something no real layer hits.\n- It could prompt someone to add a repair, round and repair loop, which would break the \"once\" rule.\n- It documents a weakness instead of fixing it.\n\n**Why it survives:** it swaps one bullet for another, adds no behaviour, and corrects a claim the code order contradicts. A code fix would need evidence that real layers hit this.\n\n**Falsifiable check:** add a test with this single polygon, 1.08e-8 wide before rounding and about 1e-8 after:\n\n```\nPOLYGON((0.9999999996 0, 1.0000000104 0, 1.0000000104 0.0000001,\n         0.9999999996 0.0000001, 0.9999999996 0))\n```\n\n1. Assert that `has_micro_polygons` is False.\n2. Call `finalize_geometry(validate=\"coverage\")` and expect `MICRO_POLYGONS`.\n\nIf the first assertion holds and the call does not raise, my reading is wrong for micro-polygons, so drop the move. If it raises and a real layer later fails the same way, a code fix is justified.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\docs\\adr\\0155-round-outputs-to-1e-9-grid.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\docs\\adr\\0031-rejected-resolution-tolerance-split.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\topo_tools\\core\\coverage.py`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\topo_tools\\core\\topo_clean\\_03_clean.py`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\topo_tools\\core\\topo_clean\\_04_outputs.py`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HC7egl\\home\\cwd\\repo\\tests\\test_coverage.py` (where the test would go)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 408900,
+ "dollars": 1.29672475,
+ "seconds": 140,
+ "version": "2.1.353",
+ "at": "2026-12-25T14:05:46+00:00",
+ "failed": false
+}

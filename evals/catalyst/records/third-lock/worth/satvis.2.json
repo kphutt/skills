@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/worker/src/gp/refresh.ts:72,77,112 confirms unguarded snapshot storage runs before group writes, and repo/worker/scripts/push-gp.mjs:117-127 confirms the shared POST. But a separate SATCAT ingest needs a new worker path, since ingestAll always refreshes all groups, and no size failure is shown. 'No catalog this run' would also strip metadata from groups when good rows are in memory. A small guard gets most of the benefit."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72 and :77 are unguarded and awaited at :112 before any writeGroup, so a KV error loses the whole refresh. In repo/worker/src/gp/store.ts, kv.get(..., 'json') throws on invalid JSON before coerceSatcat can help. A small guard delivers the promise in plan.md."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72,77,112 confirms a snapshot read or write failure aborts the refresh before groups are written, against plan.md's promise. The fix is cheap and precise: it enriches from in-memory rows and records lastError. Keeping the old validator is correct, because repo/worker/scripts/push-gp.mjs:51-80 sends the index validator as If-None-Match, so a new one would earn 304s against old rows."
+ }
+}

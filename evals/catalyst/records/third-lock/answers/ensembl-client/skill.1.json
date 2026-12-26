@@ -1,0 +1,42 @@
+{
+ "answer": "## 1. The ideal\n\nThis ADR sets its own bar: a design system where designers see \"all the building blocks, **as they are actually implemented**, put together in one place\", plus a sandbox for building components in isolation.\n\nAn ideal version would:\n- name the tool and why it fits\n- state the condition that keeps Storybook's output true to the app\n- list the risks that could break that promise\n\nIt should stay about this short.\n\n## 2. The gap\n\n**The ADR promises fidelity to the app, but nothing in it secures that, and the setup already in the repo doesn't deliver it.**\n\nThe Proposal only says \"Use storybook as a development environment\". The only listed risk is upstream: Storybook's developers lagging behind babel or webpack. The nearer risk is local. Storybook has \"its own config files\", so its styling can drift from the app's.\n\nThe repo already has a Storybook setup (`@storybook/react` 4.1.12, a config and one story), and it differs from the app in two ways:\n\n- **Global styles never load.** The app imports `./styles/main` in `src/index.tsx`. Neither `.storybook/config.js` nor `stories/index.tsx` does. That stylesheet holds the Lato font faces, the Foundation global styles, and the link and button rules. These are the \"font families, text sizes, links, headings, buttons\" the ADR lists first.\n- **The style rules differ.** The app's `webpack.common.js` compiles `src/styles` as plain global CSS and everything else as CSS modules. Storybook's webpack config applies CSS modules to all of `src`. Importing `main.scss` there would therefore rename global classes such as `.react-slidedown` and `.clearfix`.\n\nThe one existing story hides this, because `PopularSpeciesButton` is just an unstyled `<img>`.\n\n**Not verified:**\n- I couldn't fetch the cited issue (storybook #3805) because I have no web access here. I can't confirm that it supports the upgrade-lag claim.\n- I read the config but didn't run Storybook.\n\n## 3. Verdict: structural\n\nThe tool choice is sound. What's missing is a commitment, and no rewording of the current text supplies it. As written, the team could follow the ADR exactly and still get a pattern library with the wrong fonts and link colours. The fix is small.\n\n## 4. The one move\n\nAdd one sentence to the Proposal:\n\n> Stories load the app's global stylesheet (`src/styles/main.scss`) and are built with the same style rules as the app, so that Storybook shows the building blocks as they appear in the product.\n\nLeave the rest alone. Alternatives, rollout steps and ownership would add length without fixing the broken promise.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **Too much detail for an ADR.** Style loading could be seen as a config matter. However, fidelity is the ADR's stated reason for having a design system, so the condition for it belongs in the decision.\n- **Tighter coupling.** Sharing rules with the app's webpack config could worsen the upgrade problem the ADR already warns about. The sentence limits this by covering style rules only, not the whole config.\n- **Less isolation.** Global styles can hide a component's dependence on them. But these components only ever ship with those styles, so leaving them out gives a false picture.\n\nThe move survives these objections.\n\n**Falsifiable check:** without changing the config, add a story containing a plain `<h1>` and `<a>`, then run `npm run storybook`. Compare their computed `font-family` and `color` with the same elements in the running app. If they match, the gap is imaginary and the move should be dropped. From the code, I expect a mismatch: the app sets links to `$ens-blue` (`#33adff`), and nothing in the Storybook setup does.\n\n**Files checked** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-LoqOYA\\home\\cwd\\repo\\src\\ensembl\\`):\n- `.storybook\\config.js`\n- `.storybook\\webpack.config.js`\n- `stories\\index.tsx`\n- `webpack\\webpack.common.js`\n- `src\\index.tsx`\n- `src\\styles\\main.scss`\n- `doc\\architecture\\decisions\\0011-component-development-environment.md` (same text as `plan.md`, so make the edit in both)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 213081,
+ "dollars": 0.6394920000000001,
+ "seconds": 56,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:45:01+00:00",
+ "failed": false
+}

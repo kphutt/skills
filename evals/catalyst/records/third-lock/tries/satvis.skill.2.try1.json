@@ -1,0 +1,42 @@
+{
+ "answer": "I checked the plan against the code in `repo\\`. I only had read tools, so I ran no tests. I also couldn't fetch CelesTrak's format page or usage policy, so its claims about ETags, gzip, refresh cadence and the March 2026 policy change are **unverified**, as are its payload measurements.\n\n## 1. The ideal\n\nThis ADR adds an optional enrichment source to a pipeline whose real job is serving orbital elements. At its ideal:\n- SATCAT covers every satellite without a new failure mode for the groups.\n- Each guarantee the ADR states is one the code enforces.\n\nThe ADR sets the second bar itself: \"**A SATCAT failure costs enrichment freshness and nothing else.**\"\n\n## 2. The gap\n\nMost of the plan holds up:\n- The curated table does have 19 entries.\n- The merge is field by field.\n- The conditional fetch and validator round trip work as described.\n- The rejected alternatives are well argued.\n\nThe central guarantee doesn't fully hold. The ADR supports it with \"`fetchSatcat` never throws; groups are fetched, evaluated and stored entirely independently of it.\" The first half is true, but the \"stored\" part of the second is not.\n\nIn `refresh.ts`, `refreshGroups` awaits SATCAT before it writes any group:\n\n```ts\nconst satcat = await resolveSatcat(store, fetchImpl, previous, now);  // line 112\n...\nawait Promise.all(defs.map(... store.writeGroup(...)))                // line 124\n```\n\n`resolveSatcat` makes two unguarded store calls: `store.readSatcat()` (line 72) and `store.writeSatcat(snapshot)` (line 77). If either rejects, the refresh aborts with **no groups and no index written**.\n\n- **Write failure:** on every catalog change, an 8.9 MB KV write sits ahead of all the group writes.\n- **Read failure:** `coerceSatcat` is meant to make a corrupt key degrade \"rather than throwing mid-refresh\". It only runs after `kv.get(SATCAT_KEY, \"json\")` has parsed the value. As I understand KV, invalid JSON rejects at that point. Every later refresh would then fail before reaching the write that could replace the bad value.\n\nThe tests cover HTTP 503s, bad bodies and connection resets. The in-memory store's SATCAT methods never fail, so this path is untested.\n\n## 3. Verdict: structural\n\nThe defect is small, but rewording can't fix it without weakening the ADR's most important promise. The decision to use SATCAT this way is sound; its failure isolation is incomplete.\n\n## 4. The one move\n\n**Guard the two SATCAT store calls inside `resolveSatcat`, so the guarantee covers storage as well as fetching.**\n\n- **Read fails:** treat the snapshot as absent, continue, and record `lastError`.\n- **Write fails:** enrich this run from the rows already in memory, and record `lastError`. Publish the **old** stored validator, not the new one.\n\nThe validator detail matters. If the index advertised the new ETag while KV held the old rows, `push-gp` would get 304s and the stale snapshot would look current until the next catalog change.\n\nThen change the ADR sentence to: \"Neither a SATCAT fetch failure nor a snapshot read or write failure can stop a group being written.\" Don't add retries, a second key or a new abstraction.\n\n## 5. Case against, and the check\n\n- **It may rarely matter.** A general KV outage would fail the group writes too. The guard only helps when the SATCAT key fails alone, such as a failed large write or a corrupt value.\n- **It could hide problems.** Swallowed errors can leave data stale unnoticed, so `lastError` is a required part of the move.\n- **A failed read can cost more than freshness.** If the downloader also got a 304, there are no rows to use, and groups go out with curated metadata only until a later refresh. That is still better than writing no groups.\n- **It doesn't cover resource limits.** A catalog change means parsing about 6.7 MB of CSV and serializing 8.9 MB in the Worker. The ADR gives no memory or CPU measurement, and a `catch` can't rescue a killed isolate.\n\nThe move survives because it is a few lines, leaves the normal path unchanged, and makes an existing promise true.\n\n**Falsifiable check:** in `refresh.test.ts`, make `writeSatcat` reject while the groups and SATCAT both return 200. Repeat with `readSatcat` rejecting. If the current code still writes the groups in both cases, drop the move. From reading the code, I expect both to reject with zero groups written.\n\n**Noticed, but not part of the move:**\n- \"Eleven labels on top of the ISS\" contradicts the ADR's own list. Of the 12 docked objects, at least four are on the CSS, so at most eight can be at the ISS.\n- `push-gp.mjs` downloads SATCAT before posting the groups, without the explicit 60-second timeout `fetchSatcat` uses. A stalled download therefore delays every group.\n\n**Relevant files:**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\plan.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\repo\\docs\\adr\\0006-satcat-enrichment.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\repo\\worker\\src\\gp\\refresh.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\repo\\worker\\src\\gp\\store.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\repo\\worker\\scripts\\push-gp.mjs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cTVjpx\\home\\cwd\\repo\\worker\\test\\refresh.test.ts`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 217527,
+ "dollars": 1.02162425,
+ "seconds": 116,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:11:03+00:00"
+}

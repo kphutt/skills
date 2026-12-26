@@ -1,0 +1,19 @@
+{
+ "answer": "**Rewrite the Consequences section to state what choosing jOOQ costs you.** Right now its only entry is \"people have to learn SQL\", which the ADR immediately dismisses as not a real cost. The rest is all advocacy, so a future reader can't tell whether the downsides were weighed or missed, or when the decision should be revisited.\n\nSomething like this would do it, adjusted to match how Raido actually works:\n\n```markdown\n# Consequences\n\n* People have to know SQL. They always did, regardless of mapping tech chosen.\n* The build depends on code generation: schema changes mean running the Flyway\n  migration and regenerating the jOOQ classes before code will compile against\n  them. Local dev and CI both need a way to do this.\n* No ORM conveniences: no dirty checking, lazy loading or cascades. We write\n  inserts/updates explicitly and map nested object graphs by hand.\n* We are tied to Postgres. Accepted: we don't want cross-database support.\n* JPA can co-exist, but mixing has a cost: jOOQ writes bypass the persistence\n  context, so JPA entities can be stale and unflushed JPA changes are invisible\n  to jOOQ. Use JPA only when <criteria>, and don't mix both in one transaction.\n```\n\nThe last bullet matters most. The Decision section says Hibernate/JPA \"can still be used if needed\", but never says what counts as needed. That leaves the choice open to being reargued on every feature, so fill in `<criteria>` with a real rule, even if it's just \"with [cut: a passage]'s sign-off\".",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23151,
+ "dollars": 0.07401350000000001,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:54:47+00:00"
+}

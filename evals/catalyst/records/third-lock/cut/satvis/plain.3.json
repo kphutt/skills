@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"A SATCAT failure costs enrichment freshness and nothing else\" paragraph with a rule that no SATCAT failure, in fetch, parse or storage, may block a group write, and add tests for a store whose SATCAT method throws.",
+ "why": "The promise holds only for fetch failures. `resolveSatcat` awaits `store.readSatcat()` and `store.writeSatcat()` with no guard (repo/worker/src/gp/refresh.ts:72 and :77), before any group is written at line 139. If KV fails, `refreshGroups` rejects and no groups or index are written."
+}

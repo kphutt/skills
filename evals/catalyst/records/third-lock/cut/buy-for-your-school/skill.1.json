@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the Decision line with: \"Use Sidekiq for processing asynchronous tasks, with the sidekiq-cron gem to run them on a schedule.\"",
+ "why": "The Context asks for a way to run a task regularly, but the Decision names only asynchronous processing. Scheduling is done by sidekiq-cron, listed in Gemfile line 24 and loaded in config/initializers/sidekiq.rb line 7, and the ADR never mentions it."
+}

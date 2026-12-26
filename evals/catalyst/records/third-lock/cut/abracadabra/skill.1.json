@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add one short paragraph at the end of Consequences, after the second GIF, saying Recast only preserves untouched code, so modified nodes are still reprinted and the output sometimes needs patching, e.g. the flip-if-else workaround for recast#612.",
+ "why": "Consequences records only the win, yet the code shows a limit: Recast reprints modified nodes, and flip-if-else.ts (lines 25-28) regex-patches its output for recast#612."
+}

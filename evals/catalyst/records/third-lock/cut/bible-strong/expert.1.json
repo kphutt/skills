@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the plan's Decision section, narrow \"Treat missing required alignments as an integrity failure\" (plan.md:24-25).",
+ "why": "\"Required\" is never defined, and the code takes the strictest reading: one Strong identity without a matching token fails the whole chapter. The old lexicon reconstruction hid such gaps; removing it turns them into hard errors, and the user is told to retry or repair, which cannot help when the gap is in published data."
+}

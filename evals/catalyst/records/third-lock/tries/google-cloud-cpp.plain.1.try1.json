@@ -1,0 +1,19 @@
+{
+ "answer": "**Add what happens when a feature stops being experimental.** The ADR covers how a feature enters the experimental state, but not how it leaves.\n\nThis matters because the decision creates the problem. Once customers must type `experimental`, promoting a feature to GA means removing that word, which breaks every early adopter's build. The Consequences section lists only benefits and never mentions this cost. Without a rule, each library will handle it differently, or features will stay experimental indefinitely because promoting them is painful.\n\nThe exit path also affects which approach to choose up front. A namespaced symbol can be promoted with a temporary alias, and a function taking `ExperimentalTag` can gain an untagged overload. Renaming a CMake or Bazel target affects customers' build files. The ADR currently presents these approaches as interchangeable.\n\nI'd add something like this after the Decision, with the specifics adjusted to your policy:\n\n> **Leaving experimental**: Experimental features may change or be removed in any release, without a major version bump. Such changes must be noted in the `CHANGELOG`.\n>\n> - **Promotion**: When a feature becomes GA, we add the stable name and, where practical, keep the experimental spelling as a deprecated alias or overload for at least [N] releases.\n> - **Removal**: If the underlying service feature is withdrawn, we may remove the API without a deprecation period.\n> - **Review**: Each experimental feature has a tracking issue stating its promotion criteria. We revisit it every [N] months to promote, remove, or explicitly extend it.\n\nThen add the downside to Consequences: \"Early adopters will need to change their code when a feature becomes GA, even if the API itself did not change.\"\n\nSince the ADR is already accepted, record this as a dated amendment or a follow-up ADR, rather than silently editing the original.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23310,
+ "dollars": 0.073918,
+ "seconds": 9,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:05:03+00:00"
+}

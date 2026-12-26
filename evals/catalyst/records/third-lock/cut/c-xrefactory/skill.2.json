@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the 'stop sending -p' decision with 'remove the manual-lock shortcut': make c-xref-compute-active-project always call c-xref-lock-project-for-file, so -getproject reaches the root comparison even when a project is selected manually.",
+ "why": "Removing -p does not produce the promised mismatch prompt. -push never calls handleProject(), and -getproject is normally sent without -p. The real bypass is the manual lock at c-xref.el:2024, which skips -getproject entirely."
+}

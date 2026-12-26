@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/manifests/main.go:57 runs schema.Load over all product versions before ListenAndServe, and repo/infra/main.tf sets min_instance_count = 0 with a startup probe allowing two minutes. Cold visitors therefore wait for the whole corpus. Per-version lazy loading is a contained change in repo/internal/schema/catalog.go, and the export and corpus tests still validate schemas at build time."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/internal/schema/catalog.go overwrites colliding aliases silently, and tests do not check the intended target node, so the gap is real. But repo/internal/schema/catalog_test.go already freezes hashes of the legacy names and checks that every alias resolves to a prerendered canonical page, and the plan already calls for alias compatibility tests. A manifest of over 7,000 entries plus redirects, fragment handling and a cutover gate is too much for the remaining risk."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/internal/schema/page.go reads x-kubernetes extensions directly from the model, while repo/internal/schema/descriptions.go exists to restore dropped $ref sibling descriptions. A search of repo/oaspec/kubernetes/*.json confirmed 4,259 cases, 797 in 1.34. A one-line edit gives the ADR the real upgrade risk and explains why the second pass must stay."
+ }
+}

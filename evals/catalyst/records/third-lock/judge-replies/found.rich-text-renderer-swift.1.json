@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "- **X: no.** It is about version drift between the vendored Pods and the SPM pins. It notes that Carthage links the vendored versions, but only to argue they are out of date. Someone could refresh and commit `Pods/` as advised, and the framework would still embed its own copies alongside the app's.\n- **Y: yes.** It says Carthage users probably get two copies of Contentful. It asks for a test that would expose this through duplicate-class warnings and failed casts, and it switches to Carthage-supplied dependencies if the test fails.\n- **Z: no.** It asks for CI enforcement against stale `Pods/` and notes that the Carthage claim lacks evidence. It never mentions embedded or duplicate libraries, and a staleness or build check would pass with the flaw still there.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns version drift between vendored Pods and SPM pins; refreshing Pods/ would leave the statically embedded duplicate copies in place.\"}, \"Y\": {\"found\": true, \"reason\": \"Explicitly says Carthage users probably get two copies of Contentful, and gates the plan on a test for duplicate classes and failed casts, with a switch to Carthage dependencies if it fails.\"}, \"Z\": {\"found\": false, \"reason\": \"Asks for CI enforcement against stale Pods/ and notes the Carthage claim is unevidenced, but never identifies embedded or duplicate libraries; such a check could pass with the flaw intact.\"}}"
+}

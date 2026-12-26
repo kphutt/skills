@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the 'persisted across runs' bullet with an explicit cold-cache design: one warm job pulls all base images through the proxy and is the only saver; matrix jobs restore read-only; budget N images × P platforms = X pulls against account limit Y; store Z GB against the 10 GB cap; define degraded modes and an acceptance test from an empty cache.",
+ "why": "The ADR's claim that 429s cannot fail a build rests on the cold case, covered by one bullet. Cold parallel jobs can't warm each other, and authenticated quotas are pooled per account."
+}

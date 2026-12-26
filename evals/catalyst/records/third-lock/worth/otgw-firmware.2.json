@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's last Context paragraph blames the nested topic shape for ADR-095's rule, but repo/docs/adr/ADR-095 gives duplicate same-valued HA entities as the cause and says renaming cannot fix it. The TASK-532 file confirms three entities (bare gateway, thermostat, boiler) with bSeparateSources=true, so the plan's 'ADR-095's two' is also wrong. A cheap edit corrects the core supersession rationale and exposes the returning duplication."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/OTGW-firmware/MQTTHaDiscovery.cpp:2329 builds <prefix>/sensor/<node>/<label>/<src>/config, one segment more than HA's documented discovery format, and plan.md explicitly keeps it as 'internal to HA'. HA would not create the source entities, so the stat_t change never takes effect. A near one-line fix addresses the likely cause of the tester's report."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md quotes the tester seeing no difference with the option on or off, then shows HA accepts nested state topics, leaving the symptom unexplained while still shipping the rename with no reproduction or acceptance check. A cheap toggle-and-capture test would likely have exposed the malformed discovery topic at repo/src/OTGW-firmware/MQTTHaDiscovery.cpp:2329, on which the claimed automatic migration depends."
+ }
+}

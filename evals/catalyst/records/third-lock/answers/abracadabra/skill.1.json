@@ -1,0 +1,39 @@
+{
+ "answer": "## 1. The ideal\n\nAn ADR should let a future maintainer who wasn't there answer three questions: why we switched, what we switched to, and **what we now live with because of it**. The repo's own ADRs set that bar by stating their downsides under Consequences:\n\n- **ADR 0002:** \"We won't be able to automatically test the extension with the actual VS Code API.\"\n- **ADR 0003:** \"It prevents from seing the actual image until it's pushed to `master` on GitHub. We're fine with this downside for now.\"\n\n## 2. The gap\n\nContext and Decision mostly meet the bar: a clear problem, a clear choice and a one-line reason. **Consequences does not, because it records only the win.** Its entire content is two captioned GIFs, \"before we switched\" and \"With Recast, this is how the refactoring now performs\". No limit or cost is stated.\n\nThe code shows there is one:\n\n- **The benefit has a boundary.** The ADR's own quote says Recast \"reprints only those parts of the syntax tree that you modify\". So the modified parts are still reprinted, and the ADR never says what that means for this project.\n- **The project already patches that output.** `flip-if-else.ts` (lines 25-28) rewrites Recast's result with a regex:\n  ```ts\n  // Recast doesn't format empty block statement as expected\n  // Until it's fixed, parse this pattern manually\n  // https://github.com/benjamn/recast/issues/612\n  .replace(/\\)\\n\\s*{} else {/, \") {} else {\"),\n  ```\n\n**A smaller inaccuracy:** \"Recast uses Babel to parse the code into AST\" reads as built-in behaviour. In `ast.ts` (lines 35-72), the project passes Recast its own configured `@babel/parser`, with `tokens: true` \"necessary for Recast to do its magic\". `yarn.lock` lists `esprima`, not Babel, as Recast's parser dependency. This is worth fixing sometime, but it isn't the main gap.\n\n**What I couldn't verify:**\n- I have no web access here and there is no local copy of Recast. The README quote and the current status of issue 612 are therefore unchecked.\n- I saw only a still frame of each GIF, so I can't confirm what the animations show.\n- There is no commit history to show whether the workaround came before or after this ADR.\n\n## 3. Verdict: structural, but confined to one section\n\nThe decision is sound, and the code does what it says: Recast parses and prints, Babel traverses. But the trade-off is absent, not badly placed, so no reordering or rewording would supply it.\n\n## 4. The one move\n\nAdd one short paragraph at the end of Consequences, after the second GIF, and change nothing else:\n\n> Recast only preserves the code we don't touch. The nodes we create or modify are still printed by Recast, and the result isn't always what we want. When that happens, we patch the output in the refactoring itself. For example, flipping an `if` that has no `else` needs a workaround for [recast#612](https://github.com/benjamn/recast/issues/612).\n\nI looked for a subtraction first. Cutting a GIF would remove the only evidence of the benefit and still leave the cost unstated.\n\nThis tells a maintainer that odd formatting in a transformed node is a known limit of the choice. It also tells them where fixes go.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **It could go stale.** ADRs are point-in-time records, and a specific bug may get fixed upstream. The general limit would still hold, because it follows from how Recast is described. The issue is only an example.\n- **It could rewrite history.** If the workaround came later, adding it to a 2019-07-06 record blurs what was known then. If that matters to you, prefix the paragraph with a dated \"Update:\".\n- **It duplicates a code comment.** That comment is visible only to someone already in `flip-if-else.ts`. It doesn't connect the workaround to the decision that caused it.\n- **It could overstate a small problem.** I found one confirmed formatting workaround, not a pattern, so the paragraph should stay at four sentences.\n\n**Falsifiable check:** delete the `.replace(...)` call in `flip-if-else.ts` and run `flip-if-else.test.ts` against the pinned `recast` 0.18.1. The \"else branch doesn't exist yet\" case expects `if (!isValid) {} else {`.\n- **If it still passes,** the workaround is dead code and the paragraph's only evidence is gone. Drop the move and delete the workaround instead.\n- **If it fails,** the cost is real and the paragraph stands.\n\nI had no way to run the test here. On the evidence I could read, the move survives.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-09Oc97\\home\\cwd\\plan.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-09Oc97\\home\\cwd\\repo\\docs\\adr\\0004-use-recast-for-ast-manipulation.md` (the same ADR in the repo)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-09Oc97\\home\\cwd\\repo\\src\\refactorings\\flip-if-else.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-09Oc97\\home\\cwd\\repo\\src\\refactorings\\flip-if-else.test.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-09Oc97\\home\\cwd\\repo\\src\\refactorings\\ast.ts`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 97979,
+ "dollars": 0.42355275000000003,
+ "seconds": 64,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:50:58+00:00",
+ "failed": false
+}

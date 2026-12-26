@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Describe what happens when the experiment annotation is missing or wrong, add a section on handling it after 'Negative Consequences', and qualify lines 72 and 135 with 'provided messages are correctly annotated.'",
+ "why": "Option 3 is chosen largely because correct exposure events are recorded (lines 72 and 135), which requires every experiment owner to annotate every relevant message in every branch, including control. A forgotten annotation shows the message but silently records no exposure. If only one branch is missing it, exposures skew between branches and can bias results. The ADR never addresses this, and data quality is the first decision driver."
+}

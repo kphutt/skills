@@ -1,0 +1,32 @@
+{
+ "answer": "",
+ "fault": "[cut: a passage]",
+ "outside": true,
+ "seconds": 0,
+ "dollars": null,
+ "at": "2026-12-25T14:15:09+00:00",
+ "control": {
+  "answer": "[cut: a passage]",
+  "fault": null,
+  "outside": false,
+  "tools": [
+   "Glob",
+   "Read",
+   "Read",
+   "Grep",
+   "Glob"
+  ],
+  "helpers": [],
+  "web_tries": 0,
+  "retries": 0,
+  "models": [
+   "claude-opus-5-6"
+  ],
+  "tokens": 35465,
+  "dollars": 0.094507,
+  "seconds": 15,
+  "version": "2.1.353",
+  "at": "2026-12-25T14:15:26+00:00"
+ },
+ "reached": true
+}

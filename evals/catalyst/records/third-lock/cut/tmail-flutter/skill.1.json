@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "On load-more, set canLoadMore = appendableList.isNotEmpty instead of testing the page size against ThreadConstants.maxCountEmails; keep the size rule for the initial fetch.",
+ "why": "The repository removes the last-seen email, so a full page of 20 can arrive as 19 and set canLoadMore to false, stopping the list at 39 emails and hiding older mail."
+}

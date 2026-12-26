@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Turn the Detailed Design section into an explicit rule for creating new URIs, with worked examples.",
+ "why": "Lines 193-225 don't say what URI a new field gets, and they conflict with the rest of the RFC. The ccw/ rule at line 223 conflicts with the argument at lines 157-158 for a single base URI. The tree at lines 198-207 puts variables/ under codesystem/, but the example at line 53 uses resources/variables/bene_id. The fiss/, mcs/ and rda/ namespaces are listed without definitions."
+}

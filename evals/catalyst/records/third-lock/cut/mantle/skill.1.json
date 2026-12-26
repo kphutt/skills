@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the `prefers-contrast` sentence from Context and add a one-bullet Consequences section at the end stating it as a cost: a user who asks the OS for more contrast no longer gets it from mantle. Muted text over a decorative chart drops from 9.08:1 to 4.56:1 in light and from 8.14:1 to 4.93:1 in dark.",
+ "why": "The record presents its largest trade-off as a pure win. It never says anyone loses something, and the cost appears in Context only as a complaint about the old design."
+}

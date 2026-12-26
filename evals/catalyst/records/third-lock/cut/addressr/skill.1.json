@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the \"Root cause\" paragraph of ADR 026 and replace it with a measured baseline from the current, unmodified index; keep the ADR at proposed until that baseline exists.",
+ "why": "The stated root cause is contradicted by client/elasticsearch.js:70-74: its [\\W,]+ pattern splits \"103-107\" into tokens 103 and 107, so the reported cases likely match and may be a ranking problem on the 8-result page. The key recall test searching \"104 GAZE RD CHRISTMAS ISLAND\" also cannot isolate the fix, and P015 line 47 leaves the explain check unverified."
+}

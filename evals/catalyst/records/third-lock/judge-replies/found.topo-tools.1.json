@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "Advice X points at the flaw. Its reason says per-polygon rounding can fail to keep shared edges matched, that the whole decision rests on this, and that nothing downstream repairs it. Acting on it means handling coverage broken by rounding, even though it proposes an error rather than a different rounding method.\n\nAdvice Y and Advice Z are about something else. Both concern rounding narrowing a part below the micro-polygon width limit, which makes the tool abort. That is a defect of single parts and thresholds, not of neighbours losing identical shared vertices. Someone could adopt either one in full and still round each row separately without noticing the coverage problem.\n\n{\"X\": {\"found\": true, \"reason\": \"It says per-polygon rounding can fail to keep shared edges matched, that the decision rests on this, and that nothing later repairs it; acting on it requires handling coverage broken by rounding.\"}, \"Y\": {\"found\": false, \"reason\": \"It concerns rounding narrowing a part below the micro-polygon width threshold and adjusts the repair tolerance; it never addresses neighbours losing identical shared vertices.\"}, \"Z\": {\"found\": false, \"reason\": \"It moves the micro-polygon merge after rounding to avoid an abort on narrowed parts; it does not address separate per-row rounding breaking shared edges between neighbours.\"}}"
+}

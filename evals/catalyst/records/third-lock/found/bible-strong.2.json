@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Addresses Offline/Online physical source failover for the same resource, not missing alignments blocking a chapter or the loss of the plain fallback."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Targets the exact rule at fault, noting that one unmatched Strong identity fails the whole chapter and that removing the old reconstruction turns tolerable data gaps into hard errors; acting on it requires dealing with the flaw."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Addresses the selection/loading boundary and failed availability checks, not alignment gaps or rendering a plain fallback; it could be fully adopted with the flaw intact."
+ }
+}

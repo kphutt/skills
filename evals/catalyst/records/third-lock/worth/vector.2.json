@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31 defines the block for true and else for false only, so missing fields, errors and non-boolean conditions are unspecified, as is a value `if` without else (plan.md:43-49). A short semantics section is cheap and settles behaviour that is hard to change later, though the advice leaves the actual rules to the author."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:34-38 uses `.bar != null` to mean 'bar doesn't exist' without stating that missing equals null; repo/rfcs/2020-07-21-2744-remapping-syntax.md:54 only says so for the `|` operator. Defining this before the first implementation item and testing it is low effort and protects the plan's main use case."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31 does leave else undefined for erroring or non-boolean conditions, and repo/src/conditions/check_fields.rs:234-251 returns false for not-equals on a missing field (though not for a present null, a small overstatement). It supplies a concrete, compact rule that fits the plan's own example and prevents silent fall-through to else."
+ }
+}

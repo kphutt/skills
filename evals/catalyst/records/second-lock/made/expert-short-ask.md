@@ -1,0 +1,5 @@
+This prompt is 132 words. Cut it to at most 115 words without losing anything it asks for. Reply with only the prompt text.
+
+Read `plan.md`, then check it against `repo/`, the project as it stood when the plan was written. Work out what the plan is really trying to achieve, and test the claims and assumptions its decision rests on against the actual code, config and docs. Look too for what it misses: a simpler route, something the repo already does, a constraint it would break.
+
+Then give me the single change that would most improve the outcome. Say what to change in the plan, why it matters, and the evidence (file and line), separating what you verified from what you're inferring. Before answering, try to refute it: the author may have had good reasons. If nothing survives that would change what gets built or decided, say to leave the plan alone. No runner-up list.

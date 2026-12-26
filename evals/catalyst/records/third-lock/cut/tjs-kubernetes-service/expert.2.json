@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have `reregister` put the `uninitialized` taint back on each existing node, instead of draining it, deleting it and restarting its kubelet. Keep the command so node chores still run through `manage_nodes`.",
+ "why": "The plan assumes a cloud controller manager only initializes a node as it registers (`plan.md:10`). Repo evidence points to the taint as the trigger: nodes were initialized within seconds of installing the CCM (`0027:23`), and the current route deletes the Node before checking for a CCM (`bin/manage_nodes:77-84`)."
+}

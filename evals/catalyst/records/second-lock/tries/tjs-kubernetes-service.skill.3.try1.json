@@ -1,0 +1,34 @@
+{
+ "answer": "**Verdict: structural.** The premise that forces the drain and delete is contradicted by the project's own evidence, and a much gentler option was never considered.\n\nI read the repo but had no web or shell access. I could not fetch the Kubernetes or Proxmox CCM source, or run anything on a cluster.\n\n## 1. The ideal\n\nThe record names the real condition that makes a cloud controller manager (CCM) initialize a node. It then picks the least disruptive operation that meets that condition, and shows why anything gentler fails. The template also asks for a decision \"stated so a reader can check the code against it\".\n\n## 2. The gap\n\n**The record says registration is the trigger.** \"A cloud controller manager only initializes a node as it registers\", so each node must be \"drained, deleted from Kubernetes and its kubelet restarted\".\n\n**The repo points to a taint instead:**\n- **ADR 0027, Evidence:** on a cluster rebuilt with the switch on, nodes were already Ready with the `uninitialized` taint before any CCM existed. \"Once the CCM was installed, both nodes were initialized and untainted within seconds.\" Those nodes had registered earlier, so initialization did not depend on the CCM seeing them register.\n- **`configs/external_cloud_provider.yaml`:** the kubelet registers each new node with `node.cloudprovider.kubernetes.io/uninitialized`, which the CCM \"removes once it has set the node's providerID and topology labels\".\n- **ADR 0027 again:** turning the switch on updated running nodes in place, and both kubelets showed `--cloud-provider=external`. The existing nodes were therefore probably missing only the taint.\n\nFrom memory, the upstream cloud-node controller skips nodes without this taint and also processes node updates. That would make adding the taint to an existing node enough. Confirm this against the source or by test.\n\n**The obvious alternative is missing.** \"Alternatives rejected\" covers README commands and a rebuild, but not adding the taint by hand. The evidence shows that delete and re-register works, not that it is necessary.\n\n**What still checks out:** the script matches the described order, steps and 10-minute limit. One overstatement is that a timeout \"means no cloud controller manager is running\". The script only asks whether one is, and 0027 says the CCM also has to match the VM by name and SMBIOS UUID.\n\n## 3. Structural or framing?\n\nStructural. Rewording cannot fix it, because the correct mechanism may remove the need for the drain, the delete and the kubelet restart. It still matters if `stable` is already done, because the README tells anyone enabling this on an existing cluster to run the command.\n\n## 4. The one move\n\n**Replace drain, delete and kubelet restart with adding the taint, provided it passes the check below.** In `reregister_node`, those three commands become:\n\n```bash\nkubectl taint node \"$node\" node.cloudprovider.kubernetes.io/uninitialized=true:NoSchedule --overwrite\n```\n\nKeep the one-at-a-time loop and the deadline, but wait for both a `providerID` and the taint's removal. `NoSchedule` blocks new pods without evicting running ones. If no CCM is running, the node keeps its workloads and only refuses new ones, whereas today it has already been drained and deleted.\n\nCorrect the Context sentence to name the taint, and record delete and re-register as the rejected alternative. If 0028 is already merged, do this in a new record that supersedes it, as the decisions README requires.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- The current method is proven on `test`, while this one is inferred. Swapping a working one-time command for an untested one is a poor trade.\n- A new Node starts clean. An existing one may carry zone and region labels from the hand-run script 0027 mentions, and the CCM may not correct them.\n- The CSI plugin may not pick up new topology labels until its node pod restarts. Today's drain skips DaemonSet pods, but deleting the Node may be what refreshes them.\n- The name `reregister` would no longer be accurate.\n\n**Falsifiable check:** build `test` with the switch off, turn it on, and install the CCM. Confirm the worker has no `providerID`. Put a stale zone label and a running pod on it, then add only the taint.\n\n**Drop the move if, within 10 minutes, any of these is true:**\n- `providerID` is still empty.\n- The taint is still there.\n- The zone is not `earth`.\n- The pod was evicted.\n- A new CSI volume will not provision on that node.\n\nIf it fails, keep the script and add the dated result under \"Alternatives rejected\". The record would then have the evidence it lacks for the disruptive route.\n\nThe move survives only as a gated change: **do not edit the script until that test passes.**\n\n**Files checked** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo\\bin\\manage_nodes` (lines 69-88)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo\\configs\\external_cloud_provider.yaml`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo\\docs\\decisions\\0027-optional-external-cloud-provider.md` (lines 20-23)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo\\docs\\decisions\\0028-manage-nodes-reregister.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-QpUUVE\\home\\cwd\\repo\\README.md` (lines 142-152)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 85716,
+ "dollars": 0.44878375000000004,
+ "seconds": 71,
+ "version": "2.1.353",
+ "at": "2026-12-25T13:58:27+00:00"
+}

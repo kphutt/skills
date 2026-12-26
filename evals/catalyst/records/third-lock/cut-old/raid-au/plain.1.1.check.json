@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form changes the main change and the reason. The original's main change is to rewrite the whole Consequences section so it states the costs of choosing jOOQ (codegen in the build, no ORM conveniences, Postgres lock-in, JPA mixing). Its reason is that the section is one dismissed entry plus advocacy, so a reader can't tell whether the downsides were weighed. The short form shrinks this to adding one bullet on JPA mixing and filling in the criteria. It also swaps the reason for the vague \"can still be used if needed\" wording in the Decision section, which the original treats only as the most important detail within the rewrite."
+}

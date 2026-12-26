@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Consequences section to say what the decision costs, not just what it fixes. Currently it is two GIFs showing Recast worked. Add trade-offs: nodes created or modified are printed in Recast's style, in-place AST modification is needed to keep formatting, and new syntax must be supported by both Babel and Recast. Keep the GIFs as a before/after illustration.",
+ "why": "An ADR (this file, plan.md) should tell future maintainers what they must live with, and the current section only supports the decision. The text also oversells the result: modified parts can still be reformatted, which someone will eventually report as a bug."
+}

@@ -1,0 +1,31 @@
+{
+ "answer": "**Sources:** I had no web access, so I could not fetch PROV-O, schema.org, ProvONE or issue #72. Where I rely on them, I say so. The other receipts come from the repository around the plan, where `repo\\decisions\\72-provenance.md` carries the same text.\n\n## 1. The ideal\nThis is an Architecture Decision Record (ADR). The repo's template defines its Decision section as \"the change that we're actually proposing or doing.\"\n\nAt its best, a publisher could copy every term in that section into JSON-LD and a harvester would recognise it. The terms would also match the guide that implements the decision. That precision matters here because the record's purpose is shared predicates that aggregators can query.\n\n## 2. The gap\n**The Decision names the wrong predicate.** It lists:\n\n> `prov:wasDerivedFrom`, `prov:wasRevisionOf`, `prov:used`, and `prov:generatedBy`\n\nThe repo's own guide uses a different term for the same relationship, in `repo\\guides\\Dataset.md`:\n- **Line 1077 (heading):** \"Indicating a software workflow or processing activity: `prov:used` and `prov:wasGeneratedBy`\"\n- **Line 1079:** \"the `prov:wasGeneratedBy` links the derived data to that same program that generated it\"\n\nFrom memory, PROV-O defines `prov:wasGeneratedBy` and has no `prov:generatedBy`. The mismatch between the two repo files is verified; that point about PROV-O is not.\n\n**Why it matters:** the error would probably go unnoticed. `prov:generatedBy` still expands to a well-formed IRI, so ordinary JSON-LD processing would accept it. A consumer querying `prov:wasGeneratedBy` would find nothing, losing the link from a dataset to the process that made it. That link is one of the three purposes the Context gives: \"to specify linkages to the software that created these derived Datasets.\"\n\n## 3. Verdict: structural\nIt is a very small gap, but the substance is wrong: the record specifies a different property from the one intended. Reordering or clearer prose would not fix it. The surrounding plan is sound.\n\n## 4. The one move\nIn the second Decision bullet, change `prov:generatedBy` to `prov:wasGeneratedBy`:\n\n```diff\n-`prov:used`, and `prov:generatedBy`\n+`prov:used`, and `prov:wasGeneratedBy`\n```\n\nMake the same change in `repo\\decisions\\72-provenance.md` (line 15) if that is the live copy. Nothing else needs to change.\n\n**The runner-up I rejected** was softening the claim that `schema:isBasedOn` is equivalent to `prov:wasDerivedFrom` \"in the `owl:equivalentProperty` sense.\"\n- **For it:** the claim applies to every use of the property, not just links between datasets. The repo's own sample, `repo\\validation\\testingDataGraphs\\dataset-full.json-ld` (lines 177-185), has a `CreativeWork` that `isBasedOn` a `Vehicle`, the ship R/V Kilo Moana. Strict equivalence would mean that work was derived from a ship.\n- **Against it:** this looks like a deliberate choice, and the guide repeats it. The authors should settle it in issue #72, not in an edit here.\n\n## 5. Case against, and the check\n- **It may be too trivial.** A one-word fix could distract from bigger questions, such as the equivalence claim or whether ProvONE belongs in this decision. But those are debatable, while this is a contradiction in the normative text.\n- **It could make things worse if `prov:generatedBy` was intentional.** The change would then erase a real choice. The guide's consistent use of `prov:wasGeneratedBy` makes that unlikely.\n- **It adds no bloat.** There is no new section, concept or obligation.\n\n**Falsifiable check:** look up both terms in the PROV-O recommendation (https://www.w3.org/TR/prov-o/). **Drop the move if `prov:generatedBy` is defined there as a property, or if `prov:wasGeneratedBy` is not.** Run this before merging, since I could not.\n\nThe move survives its case against, subject to that lookup.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 102279,
+ "dollars": 0.3914385,
+ "seconds": 51,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:39:14+00:00"
+}

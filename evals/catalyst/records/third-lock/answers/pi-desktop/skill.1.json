@@ -1,0 +1,46 @@
+{
+ "answer": "# Catalyst: ADR 0042, message-scoped inline review cards\n\nI checked the ADR against the repo at `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cLebJW\\home\\cwd\\repo` by reading the code. I did not run the app or the tests.\n\n## 1. The ideal\n\nThe ADR sets its own bar: answer \"a local question about one tool result\", next to the row that caused the change, without a second diff source. The ideal version meets three tests:\n\n- **Every card is true where it sits.** What it shows is what a reader would infer from its position.\n- **No card repeats another.** N cards carry N pieces of information.\n- **It adds no new state.** Git remains the only diff source.\n\nThe ADR passes the third test and fails the first two when a file is edited more than once.\n\n## 2. The gap\n\n**The card is placed per operation, but its content is per file.**\n\n- The Context promises an answer about \"one tool result\", and the Consequences say the card is \"adjacent to the operation that produced it\".\n- The Consequences also concede that \"later edits to the same file therefore update the card\". So the ADR discloses that cards show live data, but not what follows when several rows touch the same path.\n\n**The code confirms it:**\n\n- `findWorkspaceChangeForMessage` (`apps\\desktop\\src\\lib\\workspace-review.ts:66-80`) matches on path only.\n- `ChatTranscript.tsx:793-798` renders a `WorkspaceChangeCard` after every tool row, with no deduplication.\n- `git-diff.ts:236-243` diffs the file against `HEAD`, so the result is cumulative.\n\n**Example:** an agent edits `src/a.ts` five times. The transcript shows five cards with the same status, counts and hunks. The card under edit 1 includes the changes from edits 2 to 5, plus anything the user had already changed. Repeated edits to one file are ordinary agent behaviour, so this is not a rare case.\n\n**The specs and tests miss it.** E2E-057 only requires \"at most one\" card per row. `chat-review-entry.test.mjs` never covers two rows with the same path.\n\n## 3. Verdict: structural, but narrow\n\nRewording could admit that the cards are cumulative, but five identical cards would remain. The rule for when a card appears is wrong. Reusing the Git diff, rendering inline, and dropping the ownership map are all sound and should stay.\n\n## 4. The one move\n\n**Render one card per path per transcript, on the latest successful Write/Edit row for that path.** Replace Decision 1 with:\n\n> 1. Within a transcript, only the **latest** successful workspace Write/Edit row for a given path may render an `InlineReviewCard`, immediately after that row inside the same activity disclosure. The card shows the file's current cumulative working-tree diff, not that row's individual patch. Earlier rows for the same path render no card; their own tool input remains available by expanding the row.\n\nThis removes cards and adds no persistence, protocol field or second diff:\n\n- \"Latest row for this path\" can be derived from the transcript messages already in memory.\n- Earlier rows keep their evidence. Expanding one already shows its `toolArgs`, which for an Edit includes `old_string` and `new_string`.\n\nD179, the component spec, the interaction patterns and E2E-057 all repeat the \"each row\" rule, so they need the same one-line correction.\n\n## 5. Case against, and the falsifiable check\n\n**How this could make it worse:**\n\n- **Cards move.** A new edit removes the card from the earlier row, which could collapse one the user has open.\n- **Earlier rows lose their shortcut.** Someone reading edit 1 must find the later row or open Review.\n- **Rendering gets slightly harder.** `ActivityGroup` sees only its own items and is memoized on them. The latest-row set must be computed at transcript level and included in that comparison, or stale cards will linger.\n- **Attribution is still imperfect.** The remaining card can include the user's own edits or another session's edits to the same file. The new wording says so, but does not fix it.\n\n**Why it survives:** what the earlier rows lose is a duplicate that credits them with later changes. The rendering cost is contained.\n\n**Check:** take a sample of real sessions and count the successful workspace Write/Edit rows per path within each transcript. **Drop the move if fewer than about 10% of edited paths have two or more such rows.** Duplicates would then be too rare to justify the change. The 10% is my judgement, so set your own threshold before counting.\n\n## Separate finding: possible bug, not part of the move\n\nCards may silently fail to appear when the workspace is a subfolder of a Git repo:\n\n- Write/Edit returns workspace-relative paths (`tools\\mod.rs:144-149`).\n- `git diff` runs without `--relative`, so by default it reports paths from the repo root.\n- I found no code that reconciles the two.\n\nConfirm it by opening a monorepo subfolder and editing a tracked file.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 255643,
+ "dollars": 0.7850754999999999,
+ "seconds": 77,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:30:41+00:00",
+ "failed": false
+}

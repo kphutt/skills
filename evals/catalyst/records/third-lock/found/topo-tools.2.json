@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets micro-polygons created when rounding narrows a part, fixed by an extra merge pass; it never addresses neighbours losing identical shared vertices under per-row rounding."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Only widens the micro-polygon repair threshold to allow for rounding shrinkage; it concerns part width, not shared edges or coverage validity between neighbours."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Directly says per-polygon rounding may fail to keep shared edges matched and that the decision rests on this; acting on it requires handling rounding that breaks the coverage."
+ }
+}

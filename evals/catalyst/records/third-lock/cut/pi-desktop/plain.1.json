@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the ADR say that a card shows the file's current diff, not what that edit did, and define what happens when a file is edited more than once.",
+ "why": "The title promises message-scoped diffs tied to the Write/Edit row, but Decision 1 scopes cards only by path, so each card shows the current working-tree diff. If the agent edits foo.ts five times, five rows show identical cards with cumulative totals. Changes made outside the message also appear, and under Decision 3 cards vanish from old messages once the file is committed or reverted."
+}

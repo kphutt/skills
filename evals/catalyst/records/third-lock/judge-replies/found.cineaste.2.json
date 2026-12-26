@@ -1,0 +1,7 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill"
+ },
+ "reply": "**Advice X** points at the same flaw. It says the main justification, customizability, is undercut by the Consequences section, which says customizing with CSS is rough around the edges. It asks for a real, consistent reason for the choice. Anyone acting on it would have to face the contradiction between the reason for choosing the library and its known weakness.\n\n**Advice Y** does not. It covers the same topic, CSS customization, but its concern is that the sentence on FAST design tokens doesn't match what the code does with CSS variables. Someone could make that wording change in full and never notice that the library was chosen for customizability while being weak at it. The replacement text even restates the plan to customize in plain CSS without questioning it.\n\n{\"X\": {\"found\": true, \"reason\": \"It explicitly says the customizability justification in the Decision is undercut by the Consequences admitting CSS customization is rough, and asks for a consistent reason, so acting on it means dealing with the contradiction.\"}, \"Y\": {\"found\": false, \"reason\": \"It only corrects the wording about FAST design tokens and CSS variables to match the code; it can be fully applied without noticing that the main reason for the choice conflicts with the library's known customization weakness.\"}}"
+}

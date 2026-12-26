@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give community examples their own storage and sync, instead of one table that links examples to a specific version. Library examples can keep the planned per-version table.",
+ "why": "The plan calls community examples a \"continuously evolving dataset\" with \"no perfect mapping to releases\" (plan.md:25-26). If they load through the existing build process, a contribution won't reach already-documented versions until each is rebuilt, and an open range like 0.1.0.. can't be stored as version links."
+}

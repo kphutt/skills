@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:117 removes `message-under-experiment` with no transition, while repo/experimenter/experimenter/features/manifests/fenix.yaml and ios.yaml still define it as the current key. Live experiments using only the old key would lose exposures on updated apps, and new-key-only experiments would lose them on older apps. The older-app wording is imprecise, but a deprecation period is cheap and protects data quality, the first decision driver."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:72 and 135 claim the correct number of exposure events unconditionally, yet line 117 makes `experiment` optional and dependent on the user adding it. Nothing says what happens if it is missing or wrong. A short section and a qualifier are cheap and expose a silent data-quality risk in the chosen option, prompting implementers to define a fallback."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "The gap is real: plan.md:117 makes the property optional, fenix.yaml and ios.yaml type `messages` as plain json, and `_validate_feature_configs` in repo/experimenter/experimenter/experiments/api/v5/serializers.py only does generic schema checks. But a hard launch error on every unannotated message is too blunt: it could block configs that legitimately adjust messages not under test, hard-codes messaging rules in a generic validator, and adds server work to a plan scoped as client-side for the next release. Documenting the condition or adding a softer check would be enough."
+ }
+}

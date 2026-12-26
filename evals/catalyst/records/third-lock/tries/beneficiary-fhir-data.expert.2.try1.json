@@ -1,0 +1,40 @@
+{
+ "answer": "**Change the path scheme in Detailed Design (`plan.md:210-223`).** Drop the new top-level `fiss/`, `mcs/`, `rda/` and `ccw/` branches, and write down the scheme the code already uses:\n\n```\nhttps://bluebutton.cms.gov/resources/\n  variables/<ccw_id>        # all CCW fields, existing and new; no ccw/ prefix\n  variables/fiss/<field>    # already implemented\n  variables/mcs/<field>     # already implemented\n  variables/rda/<field>     # only if a field belongs to neither FISS nor MCS\n  codesystem/...            # sibling of variables/, not its parent\n  identifier/...\n```\n\nThe plan's main decision, keeping the `bluebutton.cms.gov/resources/` base, holds up and should stay.\n\n## Why it matters\nThe plan's real goal is stable, predictable URIs that users can copy and paste. It argues against giving new fields a different base from existing ones (`plan.md:156-158`), then does much the same thing one path level down:\n\n- **CCW:** a field's URI would depend on when BFD added it. Older fields would sit at `/variables/x` and newer ones at `/ccw/y`, in the same payload. Users have no way to know which are \"new\".\n- **FISS/MCS:** the plan treats these as future namespaces, but they already exist elsewhere. Following the plan for new fields only would split one source across `/variables/fiss/...` and `/fiss/...`.\n\n## Verified\n- **FISS and MCS are already namespaced.** `BBCodingSystems.java:29` defines `/variables/fiss` and line 46 defines `/variables/mcs`, with 12 field constants between them. The claim transformers use them, for example `FissClaimTransformerV2.java:264` and `McsClaimTransformerV2.java:128`.\n- **Expected API responses include those URIs.** See `claimFissRead.json:53` and `claimMcsRead.json:43`, under `endpoint-responses/v2/`.\n- **The proposed paths aren't in use.** I found no `/resources/fiss`, `/mcs`, `/rda` or `/ccw` URIs outside the repo's copy of this RFC.\n- **CCW URIs come from one shared rule.** `CCWUtils.java:12-16` builds `/variables/<id>` for any codebook variable, and both the v1 and v2 transformers call it. It doesn't distinguish old fields from new, so `/ccw/` would need a new exception list or marker.\n- **The plan misreads the current structure.** It puts `variables/` under `codesystem/` (`plan.md:199-205`), but `TransformerConstants.java:94` defines it directly under `/resources`. The plan's own example at line 53 also shows this.\n\n## Trying to refute it\n- **\"Moving FISS/MCS would be cheap now.\"** This is the strongest objection, and it's partly right. Pre-adjudicated resources are off in `prod` (`env_specific.yml:19`) and `prod-sbx` (`env_specific.yml:13`), and on in `test` (`env_specific.yml:24`). Moving them now should therefore not break production users. But it means changing code and fixtures for a tidier path, with no clear user benefit, and it does nothing for the CCW split.\n- **\"`variables/` is meant for CCW only.\"** The comment at `TransformerConstants.java:83-92` does say that. However, the `fiss/` and `mcs/` segments already separate similar fields, which is the plan's stated reason for namespacing (`plan.md:214`). Updating that comment is enough.\n- **\"The plan only says 'something like'.\"** That applies to the FISS/MCS/RDA layout (`plan.md:213`). The CCW rule is a firm \"should\" (`plan.md:223`).\n\n## Inferred\n- The author probably missed the existing FISS/MCS paths, because the plan cites only `TransformerConstants` and they live in `BBCodingSystems`.\n- Implementers would probably apply the new paths only to new fields, since the plan never mentions migrating the existing ones.\n- The committed config reflects what is deployed. I couldn't check live environments or whether any partner uses `test`.\n\nSettle this before pre-adjudicated resources are enabled in production. After that, the plan's own compatibility rule makes the FISS/MCS paths hard to change.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 213191,
+ "dollars": 0.8593335,
+ "seconds": 47,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:46:05+00:00"
+}

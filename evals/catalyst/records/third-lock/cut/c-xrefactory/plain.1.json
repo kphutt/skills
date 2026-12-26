@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the gate in `answerEditorAction` (`src/cxref.c:1887`) test whether the server is bound to a root, not whether the request carries `-p` or `-getproject`; an unbound server reports `errorMessage` and stays alive. Land this before the client stops sending `-p`.",
+ "why": "The ADR decides to stop sending `-p` but never settles the gate. Without it, `-push` is FATAL, and by the ADR's own account a restart loop follows."
+}

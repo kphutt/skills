@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace plan.md:27's claim that scheduled jobs are provisioned automatically on all environments with a requirement that every environment runs a correctly configured worker, with proof that the scheduled job ran.",
+ "why": "The schedule loads only in a Sidekiq server process, so a web process alone never registers it. Local Docker's sidekiq service lacks the env file and Redis settings that web has (docker-compose.yml:16-21, 45-54). A missing worker goes unnoticed, since cache misses fall through to Contentful."
+}

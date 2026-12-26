@@ -1,0 +1,7 @@
+The plan gives each browser tab its own engine process and has the tab send its engine's id with every request. It says what happens when an engine never starts, and calls that the one exception; every other failure stays "Internal error". It says nothing about an engine that starts, answers and then dies. The server keeps the dead engine under the tab's id, so every later request from that tab fails with "Internal error" until the whole console is restarted.
+
+The project's own words later: https://github.com/rockcarver/frodo-cli/blob/3792fc84eedf81385c17824eac34453414abceea/docs/decisions/0064-a-web-console-engine-that-ends-is-described-replaced-and-made-known-to-its-tab.md
+
+> On 2026-11-24 an engine of a tab that ended after it had answered was never forgotten: every request of that tab failed at once with "Internal error" until the server was restarted.
+
+Where it could be seen that day: "An engine that never came up is the one exception to the rule above that internal failures are never described" and "The tab keeps its engine id in its sessionStorage and carries it on every request" (plan, Decision). In src/ops/ShellWebServerOps.ts at 607a437d9d295295544c4509fdbe547d84e026ce: line 450 calls a later end "a crash of a working engine, not a failure to start", line 513 turns it into a plain error, line 832 starts a new engine only if the id is unknown, and line 845 rethrows anything but a start failure, before the lines that forget the engine.

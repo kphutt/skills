@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Decision, for owned class/struct receivers: applicable instance methods win; if none applies to the arguments, lookup continues to extension functions of that name. Report an error only if both fail.",
+ "why": "The plan says extensions join normal overload resolution (plan.md:32-34) and don't collide with the type's members (plan.md:50-51), but calls stop at same-named instance methods, so valid C# host.M(\"x\") with Host.M(int) fails to compile."
+}

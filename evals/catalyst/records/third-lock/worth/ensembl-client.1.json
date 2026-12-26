@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md names only Storybook and compares no alternatives, so the gap is real. But repo/src/ensembl/package.json, .storybook/config.js and stories/index.tsx show it is already installed and working, and plan.md's Risks section already states the upgrade-blocking issue. A rationale section for a standard, reversible dev tool would change little."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "src/index.tsx:11 is the only import of styles/main; .storybook/config.js and stories/index.tsx never load it, so fonts, Foundation base styles and link colours from src/styles/main.scss are missing. plan.md wants blocks shown 'as they are actually implemented', so one cheap sentence protects the design system's main purpose."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Only src/index.tsx:11 loads main.scss, which Storybook never runs. .storybook/webpack.config.js applies modules: true to all scss under src, while webpack/webpack.common.js compiles src/styles without modules, so global classes such as show-for-large (BrowserBar.tsx:113) would be renamed. A small config requirement that makes the pattern library faithful to the app."
+ }
+}

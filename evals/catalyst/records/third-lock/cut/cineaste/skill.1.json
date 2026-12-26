@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In ADR/0013-use-fluent-ui.md, replace the sentence on FAST design tokens with: 'I've decided not to configure FAST design tokens through the library's API, at least for now. Instead, I customize the UI in plain CSS, which uses, and in a few places overrides, the CSS variables that Fluent UI provides.'",
+ "why": "The CSS relies on the design system's variables in seven files, such as variables.css using --design-unit and reboot.css using var(--neutral-layer-1), so the current sentence contradicts the code. Without the fix, a reader could hard-code colors or conclude the ADR is out of date."
+}

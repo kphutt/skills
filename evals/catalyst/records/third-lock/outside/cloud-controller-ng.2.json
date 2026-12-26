@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "spec/support/deprecation_helpers.rb and spec/unit/models/runtime/space_supporter_spec.rb confirm that 2022/01/08 triggers only a reminder. decisions/0007-implementing-v3-roles.md requires compatibility with older running instances. A minimum upgrade version would materially improve safety, although documenting it alone cannot eliminate downtime for operators who skip it."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md leaves removal timing and responsibility undecided. decisions/0007-implementing-v3-roles.md confirms that older instances still query the migrated database during rolling upgrades. Requiring an intermediate deployment and assigning responsibility would make removal substantially safer. The elapsed-time requirement alone would not suffice."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "app/models/helpers/role_types.rb already defines space_supporter independently of storage. db/migrations/20210427221541_create_spaces_application_supporters_table.rb and db/migrations/20210708215223_create_spaces_supporters_table.rb show equivalent schemas with non-cascading foreign keys. Reusing the original table avoids upgrade failures and stranded rows if the flag was enabled. The explicit joins in app/models/runtime/space.rb, user.rb, app_model.rb and route.rb would also need updating."
+ }
+}

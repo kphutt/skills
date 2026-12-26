@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's Consequences shows only the before/after GIFs, while repo/src/refactorings/flip-if-else.ts lines 25-28 regex-patches Recast output for recast#612. One paragraph is cheap, records a real limit, and matches ADRs 0002 and 0003, which state downsides."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/refactorings/ast.ts line 104 prints only the selected node, and write-code-in-vscode.ts inserts that text without re-indenting. From knowledge of Recast (not run here), a nested node printed alone loses its base indentation on later lines, which defeats the plan's goal. The fix is small, as transform() already falls back to the whole AST, provided loc is updated too."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's Consequences is only two captioned GIFs and states no cost. Reprinting of modified nodes is a real limit, as the workaround in repo/src/refactorings/flip-if-else.ts shows. A short list of trade-offs is cheap and useful to maintainers, and keeps the GIFs."
+ }
+}

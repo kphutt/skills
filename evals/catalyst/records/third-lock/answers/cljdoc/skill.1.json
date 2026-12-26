@@ -1,0 +1,34 @@
+{
+ "answer": "**Verdict:** the gap is structural. The ADR accepts two features but only plans one of them. The best move is to narrow the Decision to library examples and defer the community repository.\n\nI checked the artifact against the local repo at `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-uH5y9T\\home\\cwd\\repo`. I have no web access here, so I couldn't read issue #70 or the `70-examples` branch, and I'm not inferring what they contain.\n\n## 1. The ideal\n\nThe repo's ADR 0001 adopts Nygard-style decision records. By that standard, this ADR would:\n- Commit only to what the project is ready to build and operate.\n- State what that commitment costs.\n- Have a plan that covers everything in the Decision. Someone finishing the checklist would have delivered what was \"Accepted\".\n\n## 2. The gap\n\n**The Decision has two halves.** It says to let examples come from a library's Git repository, \"but also run a community-maintained examples repository\".\n\n**The checklist covers only the library half.** Its items are the file format, git-repo reading, the table, cache bundles and UI. None of them covers creating the community repo, ingesting it, resolving version ranges, or reviewing contributions. Every box could be ticked with half the Decision undelivered.\n\n**The community half needs a different ingestion model, not a \"slight adjustment\".** The ADR's own table calls it a \"Continously evolving dataset\" with \"No perfect mapping to releases\". Yet the storage step \"links examples to a specific version\". The code on this checkout follows the same per-release model:\n- `src/cljdoc/analysis/git.clj`: `analyze-git-repo` clones one repo, the project's `scm-url`, and reads it at one revision.\n- `src/cljdoc/storage/sqlite_impl.clj`: `import-doc` writes to a single `version-id`.\n- `resources/migrations/004-add-grimoire-style-tables.up.sql`: namespaces and vars each belong to one `version_id`.\n\nLibrary examples fit this path. A community example marked `0.1.0..` does not: merging it must update releases that are already built. That needs either fan-out across versions or range matching at read time, and the ADR chooses neither.\n\n**The costs are missing.** \"Run\" a community repo implies ownership, review and handling of stale examples. Consequences mentions none of these.\n\n**The ticked boxes aren't visible here.** This checkout has no example-reading code and no examples migration (migrations stop at 005). The ADR points to a branch, so the work may well be there, but I couldn't confirm it.\n\n## 3. Verdict: structural\n\nRewording won't fix this, because the Decision commits to a second system that has no design or plan. The library half is sound and fits the existing architecture.\n\n## 4. The one move: narrow the Decision to library examples\n\nReplace the Decision text with:\n\n> Add support for examples to cljdoc. Library authors can provide examples through their project's Git repository, and they are ingested per release alongside articles.\n>\n> A community-maintained examples repository is deferred to a separate ADR. It evolves independently of releases, so it needs its own decisions on version-range resolution, re-ingestion and moderation.\n\nAs part of the same cut:\n- Remove the \"Community Contributed Example\" appendix section, which moves to the future ADR.\n- Keep the comparison table, since it now explains the deferral.\n- Replace the \"slight adjustment\" sentence, which is no longer true.\n\nThis also fixes a contradiction: the current text says \"libary users\" provide examples through their Git repository, while the table says \"Written by library author(s)\".\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **It cuts half the stated purpose.** Context names \"library authors *and the community*\". Libraries with inactive maintainers may benefit most from community examples, and deferred work often never happens.\n- **It could lock in the wrong schema.** Building only for per-release examples might make ranges harder to add later.\n- **It edits an accepted record.** If people have already acted on the two-source decision, a superseding ADR would be more honest than a rewrite.\n\n**Why it survives:** the community half is already unplanned, so the move makes an existing deferral explicit. Contributors can still send examples to active libraries by pull request. Keeping the table preserves the schema warning. If the ADR has already been relied on, put the same narrowing in a superseding ADR.\n\n**Falsifiable check:** on the `70-examples` branch, look for working code that takes a community example with `version-range: 0.1.0..` and shows it on an already-built release without rebuilding that release. If it exists, drop this move: the hard part is solved, and the ADR should document that mechanism instead.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 96795,
+ "dollars": 0.46273,
+ "seconds": 53,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:16:30+00:00",
+ "failed": false
+}

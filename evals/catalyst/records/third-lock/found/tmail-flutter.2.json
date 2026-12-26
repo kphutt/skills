@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns canLoadMore being wrong because the cursor email is removed from load-more pages; acting on it never touches the 40 px row estimate or the web height check."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks the data layer to report whether the server page was full, to stop paging ending early; the underestimated web list height and the extra first-page load would remain."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Changes only the load-more canLoadMore rule to isNotEmpty and leaves the initial fetch as is; it does not address the estimated row height that makes a full first page look short."
+ }
+}

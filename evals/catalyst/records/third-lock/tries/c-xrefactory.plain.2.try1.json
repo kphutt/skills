@@ -1,0 +1,28 @@
+{
+ "answer": "**Move the `answerEditorAction` gate from Risks into the Decision, and say how a server gets locked and where the root check runs.** As written, the plan doesn't deliver its stated outcome. I checked it against the source in `repo/`:\n\n- **The mismatch check would still be skipped on ordinary requests.** The plan says any request outside the root gets `PPC_PROJECT_MISMATCH`. But `handleProject()` is only called for `OP_GET_PROJECT` (`repo/src/cxref.c:1897`). Once the server is locked, a `-push` from the other checkout passes the gate and runs with no root comparison. That is the scenario in your Origin section.\n- **The plan removes two hatches, not one.** The gate (`repo/src/cxref.c:1888`) passes on `options.xrefrc`, `lockedProject` or `options.project`. Dropping both `-xrefrc` and `-p` leaves only `lockedProject`, which is set only inside `handleProject()`. Any operation sent before `-getproject` would then kill the server.\n\n`doc/backlog.md` lists three ways out and says this must be settled \"first or alongside\". I'd choose implicit locking, because the client can't always tell when it has silently restarted the server. You could add this to \"We decided to\":\n\n> - **lock and check on every request, not only `-getproject`**: the first request that names a file locks the server to that file's root. Every later request that names a file is compared with that root *before* any parsing, and gets `PPC_PROJECT_MISMATCH` if it is outside. Requests without a file (e.g. `-browse-next`) use the existing lock; if there is none, they get `errorMessage`, not `FATAL_ERROR`. `-getproject` becomes a pure query.\n\nThe check belongs early in `callServer` (`repo/src/server.c`), since the current gate runs only after sibling files have been parsed. Then change the first two Risks to match, and add an acceptance test: lock to checkout A, `-push` a file from checkout B, and expect a mismatch with no parsing and the server still alive.\n\nWhen you write that check, don't reuse the current comparison as is. It is a bare `strncmp` (`repo/src/cxref.c:1820`), so `/src/c-xrefactory-2/main.c` counts as inside `/src/c-xrefactory`. Path normalisation alone won't fix that; the match also has to end at a `/` or the end of the string.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 103104,
+ "dollars": 0.38034799999999996,
+ "seconds": 28,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:13:04+00:00"
+}

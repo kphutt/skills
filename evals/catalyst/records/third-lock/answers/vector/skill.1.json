@@ -1,0 +1,38 @@
+{
+ "answer": "## 1. The ideal\n\nThe RFC's goal is to express conditional mappings directly in `remap`, replacing swimlanes for that job. An ideal version stays about this short, but lets an implementer and a docs writer independently predict the same outcome for every condition. For each `if`, it says which branch runs when the condition is true, false, reads a missing field, or yields something that isn't a boolean.\n\n## 2. The gap\n\n**The RFC defines `if` for two outcomes, but real events produce at least four.** The full semantics are:\n\n> \"When the `if` logical argument resolves to `true` the mapping statements within the block are executed, otherwise they are not. An else block can be added, where the contents are executed when the argument resolves to `false`\"\n\n\"Otherwise\" and \"resolves to `false`\" are different sets. A condition that errors or returns a string skips the `if` block, but the text doesn't say whether `else` runs.\n\nWhat I checked in `cwd\\repo`:\n\n- **The main example relies on an unstated rule.** `if .bar != null { … } else { .foo = \"bar doesn't exist\" }` only works if a missing field reads as null. Vector's event model keeps the two apart: `LogEvent::get` returns `Option<&Value>`, while `Value::Null` is a separate stored value.\n- **The previous RFC doesn't settle it.** I couldn't fetch the cited GitHub URL because I have no web tool here, so I read the copy in the repo. It covers this only for coalescing: \"if the first value is null or missing then the next value is selected\". It says nothing about missing fields in comparisons, or about errors.\n- **Swimlanes users could see results flip.** In `check_fields.rs`, `NotEqualsPredicate` returns `false` when the field is missing (`map_or(false, …)`). If missing reads as null, `.type != \"foo\"` would naturally be `true` for the same event. A direct port from swimlanes would then change behavior silently.\n- **The value form has a similar hole.** `.content = if … { … }` without an `else` has no defined result when the condition is false.\n\n**A separate factual problem:** the RFC says \"We have a `remap` transform\", but this checkout (0.11.0) has none. It isn't in `src/transforms/mod.rs`, and `type = \"remap\"` appears only in the previous RFC. It may be on an unmerged branch. If so, the RFC should link it.\n\n## 3. Verdict: structural\n\nThis is a missing decision about behavior, so rewording or reordering won't fix it. It is small, though. The scope and the order of the plan (statements, then values, then assignments in value blocks) are sound and should stay.\n\n## 4. The one move\n\n**Replace the true/false description with one rule that covers every outcome.** Keep the examples and swap the two sentences quoted above for:\n\n> A path that doesn't exist evaluates to `null` in a condition. The `if` block runs when the condition is `true`, and the `else` block, if present, runs when it is `false`. If the condition errors or isn't a boolean, neither block runs and the mapping fails; it never falls through to `else`. An `if` used as a value must have an `else`. Note that `.type != \"foo\"` is therefore `true` when `.type` is missing, unlike `check_fields` in swimlanes.\n\nThis makes the RFC's own example correct as written. It also stops type errors from quietly running the `else` branch. Don't add a truth table, coercion rules or an error-handling section.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **It may be the wrong place.** The previous RFC plans \"a full and formal specification of the language\" before adding `if` statements. Defining null behavior here could create a second, conflicting source.\n- **It may be too strict.** One badly typed field would fail the whole mapping, where swimlanes just returns `false`.\n- **\"The mapping fails\" is not fully defined.** Neither RFC says whether a failed event is dropped or passed through.\n\n**Why it survives:** I found no such specification in the checkout, and the RFC's first example already depends on the missing-field rule. The failure policy applies to every remap statement, so it belongs to the transform. This rule only needs to say that errors don't become `else`. If maintainers prefer a lenient rule, the paragraph still does its job by forcing an explicit choice.\n\n**Falsifiable check:** find the real `remap` implementation or spec, and look for defined behavior for these two cases:\n1. `.bar != null` when `.bar` is missing\n2. `if .name { … } else { … }` when `.name` is a string\n\nIf both are already documented or tested, drop this move and link to that source instead. If either is undefined, or two maintainers give different answers, the move stands.\n\n**Files checked** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\rfcs\\2020-08-04.3325.remap-v2.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\rfcs\\2020-07-21-2744-remapping-syntax.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\src\\conditions\\check_fields.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\src\\event\\mod.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\src\\transforms\\mod.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-HMo8bn\\home\\cwd\\repo\\src\\transforms\\swimlanes.rs`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 126896,
+ "dollars": 0.504923,
+ "seconds": 69,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:14:39+00:00",
+ "failed": false
+}

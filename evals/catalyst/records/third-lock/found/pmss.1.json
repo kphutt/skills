@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns removing leftover caps on rollback to off or shadow; the share computation over idle accounts during enforcement is untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns the pool size shrinking through a feedback loop from the live ceiling; pinning it still divides the pool over all accounts, so a lone reader stays at its small share."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns using a fixed host capacity instead of a self-shrinking ceiling; the pool is still split across idle accounts and unused capacity is not lent to active readers."
+ }
+}

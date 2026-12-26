@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Proposes GHCR as a transparent mirror and removes the override as part of the redesign, but never says the override was silently failing or asks why; the wrong-tag cache check would go away only incidentally, undiagnosed."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Addresses cold-cache warming, pull quotas and storage limits of the proposed proxy; it accepts the new mirror and does not touch the existing GHCR override or its wrong-tag check."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Argues for GHCR as the mirror host and for using the configured builder; the bypass it flags is about builder choice, not the cache check using a nonexistent tag and falling back to Docker Hub."
+ }
+}

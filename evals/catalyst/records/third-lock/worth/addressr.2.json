@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 uses the pattern [\\W,]+, which splits 103-107 into 103 and 107, so plan.md:18 is factually wrong. The correction is cheap and matters because the zero-match claim, the scale of the problem and the tests all rest on it."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 contradicts the root cause, and P015 line 47 leaves the explain check undone. repo/service/address-service.js:964-972 uses fuzziness AUTO, so 104 can probably already match 103 and the key recall test would not isolate the fix. A baseline on the current index is cheap and should come before a new field and reindex."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/client/elasticsearch.js:70-74 already splits on hyphens, and the three failing queries in P015 all use the first number of the range, which is indexed, so ranking or the phrase clause in repo/service/address-service.js:975-983 is the likelier cause. Quick _analyze and _explain checks plus tests that fail today are worth doing before accepting 15-25% index growth, and full mid-range expansion stays available separately."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Addresses parsing of multi-component MSH-12 values, not the stored duplicate going stale; fixing the extraction path would leave the unsynced copy in place."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Names the second copy of MSH-9/MSH-12 in tree.data.messageInfo that nothing refreshes or invalidates, and asks to drop it and read from the header, which removes the flaw."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Identifies messageInfo as a derived copy with no sync rule that goes stale when MSH-12 is edited, contradicting the plan's claim, and requires invalidation and recomputation to handle it."
+ }
+}

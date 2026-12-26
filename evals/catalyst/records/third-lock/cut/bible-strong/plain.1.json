@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define exactly when selection ends and loading begins: replace lines 27-30 so that automatic selectors may skip a candidate only when it is confirmed unavailable, and a failed availability request (timeout, transport, authentication, rate limiting, or server error) fails the operation instead of advancing to another candidate.",
+ "why": "The Decision makes failures final only 'once selected' and lets selectors choose 'before loading begins' (lines 27-28), so a timed-out availability check could be treated as 'not available' and the old behavior kept. Line 23's 'after a request error' supports both readings."
+}

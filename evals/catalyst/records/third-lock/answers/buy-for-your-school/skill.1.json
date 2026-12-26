@@ -1,0 +1,35 @@
+{
+ "answer": "The decision is sound and the repo shows it was built, but the ADR never names the scheduler that does the job it was written for. A one-name fix closes that gap. I checked it against the repo in the workspace, whose ADR text is identical to the embedded artifact.\n\n## 1. The ideal\n\nADR 1 commits the project to Nygard-style decision records. It gives no detailed bar for this one, so I'm using this: a new developer reading only this ADR should learn what need arose, **what was chosen to meet it**, and what that costs. In particular, the Decision should fully answer the Context, and each benefit should be credited to the component that provides it.\n\n## 2. The gap\n\n**The Decision answers a different question from the one the Context asks.**\n\n- **Context:** \"We need a way for the service to automatically and **regularly** run a task.\" This is a scheduling need.\n- **Decision:** \"Use Sidekiq for processing **asynchronous** tasks.\" This covers background processing and says nothing about scheduling.\n\nA consequence then credits scheduling to Sidekiq: \"Sidekiq can manage the scheduled task queue on initialiser\". The repo shows a separate dependency doing that:\n\n- `Gemfile` line 24 has `gem \"sidekiq-cron\", \"~> 1.2\"`, listed separately from `sidekiq` on line 23.\n- `config/initializers/sidekiq.rb` line 7 calls `Sidekiq::Cron::Job.load_from_hash`, which loads `config/schedule.yml`.\n- The only scheduled entry is `warm_contentful_entry_cache`, at `0 3 * * *`. This nightly run appears to be the \"task\" in the Context.\n- Neither this ADR nor any other mentions `sidekiq-cron`.\n\nSo the part that meets the stated need is an unrecorded third-party dependency. Someone upgrading or replacing it would wrongly conclude from this ADR that Sidekiq does the scheduling itself.\n\nThe rest holds up. Redis reuse is real, with separate database numbers for cache and jobs. The extra process exists as the `worker` in `heroku.yml`. I found no Terraform in the repo, so I couldn't verify the GPaaS point.\n\n## 3. Verdict: framing\n\nThe choice is right and working. The record under-describes it, and no part of the architecture needs to change.\n\n## 4. The one move\n\n**Name `sidekiq-cron` as part of the decision.** Replace the Decision line with:\n\n> Use Sidekiq for processing asynchronous tasks, with the sidekiq-cron gem to run them on a schedule.\n\nFor consistency, change the subject of the related consequence from \"Sidekiq can manage...\" to \"sidekiq-cron can manage...\".\n\nAdd no new sections. I would leave out a scheduler comparison, a retry policy and a description of the cache-warming job, since `config/schedule.yml` already explains that job.\n\n## 5. Case against, and the check\n\n- **It could rewrite history.** The ADR is dated and \"Accepted\", and accepted records are conventionally superseded rather than edited. If `sidekiq-cron` was chosen later, this edit would backdate a decision. This is the strongest objection.\n- **It could be too much detail.** Gem names can be implementation trivia that goes stale. Here, though, the gem is what meets the need in the Context.\n- **The harm may be small.** A developer would find the gem in the `Gemfile` quickly. But the edit adds only about ten words and corrects a misattribution.\n\n**Falsifiable check:** run `git log -S\"sidekiq-cron\" -- Gemfile` in the project's real history. I couldn't do this because the workspace copy has no commits.\n\n- **Same piece of work as this ADR:** the edit records what was actually decided, so make it.\n- **Later, as a separate choice:** drop the edit, leave ADR 8 alone and record the scheduler in its own short ADR.\n\nThe move survives its case against, provided that check passes.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EoFgdO\\home\\cwd\\repo\\doc\\architecture\\decisions\\0008-use-sidekiq-for-asynchronous-tasks.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EoFgdO\\home\\cwd\\repo\\Gemfile`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EoFgdO\\home\\cwd\\repo\\config\\initializers\\sidekiq.rb`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EoFgdO\\home\\cwd\\repo\\config\\schedule.yml`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 99026,
+ "dollars": 0.4160005,
+ "seconds": 55,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:22:49+00:00",
+ "failed": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the claim that \"CI already passes on the newest Python\" with a recorded test run against MIKE+ 2026, required before the new floors ship.",
+ "why": "The repo contradicts that claim, and the plan uses it to drop Python 3.12 straight away."
+}

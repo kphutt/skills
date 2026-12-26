@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns canLoadMore being set false when the cursor email is removed from a load-more page; acting on it never touches the 40 px row estimate or the web height check."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks the data layer to report raw server page fullness so paging does not stop early; the underestimated row height and the resulting extra first-page load remain."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Bases canLoadMore on the server count before filtering to avoid stopping early; it does not address the estimated height being shorter than the real web rows."
+ }
+}

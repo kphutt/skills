@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the project gate in answerEditorAction with the root comparison, alongside dropping -p: a request inside the bound root proceeds, one outside gets PPC_PROJECT_MISMATCH, neither needs a prior -getproject. Requests that cannot be checked get errorMessage, never FATAL_ERROR. Delete the first two Risks bullets.",
+ "why": "The Origin scenario is a push; removing -p can turn it into a dead server unless the gate is met first. The premises say the server is bound once and immutable and the root is always known, so what matters is whether the file lies in the bound root, not whether -getproject was asked."
+}

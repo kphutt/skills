@@ -1,0 +1,19 @@
+{
+ "answer": "**Define exactly when selection ends and loading begins.** The whole decision depends on that line, and the ADR currently leaves a loophole for one of the bugs it's meant to fix.\n\nThe Context section says the Strong and BHG views switched Bible indexes \"after an *availability request* failed.\" But the Decision only makes failures final \"once selected\" and lets automatic selectors choose an available resource \"before loading begins\" (lines 27-28). An availability check arguably happens before loading, so someone could keep the old behavior by treating a timed-out check as \"not available, try the next one\" and still claim to comply. Line 23's \"after a request error\" points the other way, so the text supports both readings.\n\nThe missing distinction is between a confirmed \"not available\" and a failure to find out. I'd replace lines 27-30 with something like:\n\n> Automatic selectors may skip a candidate only when it is authoritatively known to be unavailable: absent from the catalog, or reported unavailable by a successful availability response. A failed availability request (timeout, transport, authentication, rate limiting, or server error) is not evidence of unavailability. It fails the operation and must not advance the selector to another candidate.\n>\n> Selection ends when a logical resource is chosen. Any later failure is final for that operation. A manual selection is never replaced automatically.\n>\n> Switching between an installed Offline copy and Online access is not a change of selection, and is allowed even after one source fails, provided both adapters implement the same Resource identity and revision contract.\n\nThe last paragraph settles a related ambiguity: the current text doesn't say whether Offline/Online switching is allowed after a failure or only up front. I assumed it is, since the content is identical, but reverse that if you want physical source failures to be final too.\n\nThis also gives you a direct regression test: make the availability request for the preferred index return a 503, then assert that the view shows the unavailable state and no second index is requested.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23518,
+ "dollars": 0.07964850000000001,
+ "seconds": 11,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:55:12+00:00"
+}

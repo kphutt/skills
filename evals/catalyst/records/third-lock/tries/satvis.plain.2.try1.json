@@ -1,0 +1,30 @@
+{
+ "answer": "**Make the plan's main safety promise true: a SATCAT failure must not be able to stop the groups from being written.** The plan says a SATCAT failure costs \"enrichment freshness and nothing else\" and that groups are stored \"entirely independently of it\". The code in `repo/` doesn't hold to that.\n\n`fetchSatcat` never throws, but the storage calls around it can. `refreshGroups` awaits `resolveSatcat` before it writes any group (`repo/worker/src/gp/refresh.ts:112`), and two calls in there are unguarded:\n\n- **Reading the snapshot** (`refresh.ts:72`): a KV error or malformed JSON aborts the refresh. `coerceSatcat` is meant to handle a corrupt key, but it only runs after `kv.get(..., \"json\")` has parsed the value (`store.ts:60`). A malformed value would therefore block every refresh until someone fixes the key.\n- **Writing the snapshot** (`refresh.ts:77`): one failed 8.9 MB KV write discards every group in that run, even though the new rows are already in memory.\n\nThe tests cover HTTP 503s but not store failures.\n\nI'd replace the \"`fetchSatcat` never throws\" paragraph with something like:\n\n> **The isolation boundary is `resolveSatcat`, not `fetchSatcat`.** No SATCAT read, fetch, parse or write error may escape it.\n> - If the read fails, treat it as having no snapshot and fetch without a validator.\n> - If the write fails, enrich this run from the in-memory rows, record `lastError`, and keep publishing the *old* validator.\n>\n> Tests cover a throwing `readSatcat` and a throwing `writeSatcat`; both must still write every group.\n\nKeeping the old validator matters. `push-gp` reads it from the index, so publishing the new ETag after a failed write would earn 304s against the old snapshot, leaving it stale until the catalog next changes.\n\nA failed read has a similar catch on the ingest path. `push-gp` may already have received a 304, so that run has no rows to use. It should omit the validator from the index so the next push downloads the full catalog.\n\n**What this won't catch:** exceeding the Worker's memory or CPU limits. On a catalog change, one request handles about 7 MB of GP data, the 6.7 MB CSV, the old snapshot and the new one. The plan measures payload size but not this peak, so measure it too. If it's close to the limit, send SATCAT in its own POST.\n\nI found this by reading the code and haven't run or changed anything. I can make the fix and add the two tests if you'd like.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 200124,
+ "dollars": 0.6622125,
+ "seconds": 34,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:21:23+00:00"
+}

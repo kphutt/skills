@@ -1,0 +1,39 @@
+{
+ "answer": "**Catalyst result:** the decision is sound, but the written procedure is missing a step that the repo's own test suite requires. I checked the ADR against `repo\\`, which contains an identical copy at `docs\\adr\\0000-database-upgrade-testing.md`. I read the code but ran nothing.\n\n## 1. The ideal\nA developer who has never written a migration test can follow the six \"In practice\" steps literally and end up with:\n- **Old-code preconditions:** the starting data was really produced by the old code.\n- **A mergeable branch:** it passes the repo's own migration checks.\n- **A baseline for the next migration:** the next author has a starting dump that comes from real code.\n\nThe third point is the ADR's own bar: preconditions must stay \"valid and relevant for the test scenario, even when related code may change in the future.\"\n\n## 2. The gap\n**The procedure produces the old-version dump but never the new-version one.**\n\n- Step 5 says to \"run the dump tool to produce a dump using the old code\" on master, and step 6 says to \"commit the dump and `dump_tool`\". That is one dump.\n- `dump_tool.py` (lines 67-70) names its output after the highest schema version in the checked-out code. Run on master, it writes `v<old>.sql`, normally overwriting the file already there. It never creates `v<new>.sql`.\n- `tests\\db\\test_migration_check.py` (line 40) asserts `latest_version.stem == latest_dump.stem`. A branch that adds `v<new>.py` and follows steps 1-6 exactly will therefore fail.\n- `docs\\platform_developers\\database.rst` (lines 104-105) does state the requirement: \"Each commit that creates a new database version should also add a database dump for that new version\". However, it doesn't mention regenerating the old dump on master, and neither document links to the other. Each describes half of the workflow.\n\n**I considered these weaker gaps and did not choose them:**\n- **No pros and cons for option 2.** The chosen option has no section of its own, but its trade-offs already appear under Consequences.\n- **The \"no inmanta code\" rule.** `test_v202208180_to_v202209130.py` breaks it by inserting through `data.Resource` and monkeypatching the current code to fit the old schema. That test appears to predate the ADR, so it supports the rule rather than showing the ADR fails.\n\n## 3. Verdict\n**Structural, but local.** A required step is absent, so rewording or reordering the existing six won't fix it. The decision to use options 1 and 2 should stay as it is.\n\n## 4. The one move\nAdd one step after step 6:\n\n> 7. if your branch adds a new schema version, run the dump tool again on your branch and commit the resulting `v<new_version>.sql`. This is the starting point for the next migration test, and `test_migration_check.py` requires it.\n\nThis is an addition because there is nothing to subtract: steps 1-6 are all needed when the existing old dump lacks the data your test needs.\n\n## 5. Case against and the check\n**How it could make things worse:**\n- **The failure is already loud.** The check would catch the omission, so the step may only save one failed test run. But the assertion is a bare comparison with no message, and the ADR gives no hint that a second dump exists.\n- **It lengthens a process the ADR calls \"Easy to do wrong\".** Two runs of the same tool on two branches could be confused. The version-based filenames limit this, since each run writes to a different file, and the step names the one to expect.\n- **It repeats `database.rst`.** The two could drift apart. The overlap is one sentence, and this ADR already contains the working procedure, so an incomplete list is the greater risk.\n\nThe move survives: it costs one line and corrects instructions that currently lead to a failing test.\n\n**Falsifiable check:** on a scratch branch, add a trivial `v<new>.py` migration, follow steps 1-6 literally, then run `pytest tests/db/test_migration_check.py`. If it passes without a `v<new>.sql` dump, the gap is imaginary and the move should be dropped. From the code, I expect it to fail at line 40.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 166872,
+ "dollars": 0.5775037499999999,
+ "seconds": 69,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:17:34+00:00"
+}

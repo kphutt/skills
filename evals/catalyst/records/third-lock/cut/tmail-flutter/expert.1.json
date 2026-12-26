@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Decide whether more pages exist from the raw server page, not from emailList.length in the controller. Have the data layer report whether the page was full (IDs returned by Email/query against the requested limit, before removal), passed through EmailsResponse to the controller. Keep the isNotEmpty rule for cache-served first pages.",
+ "why": "The repository removes the cursor email after fetching (thread_repository_impl.dart:468-469), so a full page of 20 can shrink to 19 and set canLoadMore to false. That blocks scroll loading past about 39 emails."
+}

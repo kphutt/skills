@@ -1,0 +1,18 @@
+{
+ "answer": "**Change step 2: keep dated exports for a fixed window instead of overwriting yesterday's CSV.**\n\nSuggested replacement for step 2:\n\n> Write each export to a new dated file. Delete files older than 14 days, and only after the new export has completed successfully.\n\nFourteen days is my starting suggestion. Set it to the longest time a customer might take to notice a bad import, then check that the disk has room for it.\n\n**Why it matters**\n\nThe goal is recovery from a bad import, not general backup. A bad import leaves the database running normally with wrong data in it, so the next nightly job exports that wrong data over the last good copy.\n\nFor example, if an import goes wrong on Monday afternoon and is noticed on Wednesday, Monday night's run has already replaced Sunday's good CSV. As written, the plan only helps if someone notices before the next run.\n\n**Verified**\n- The goal is \"customers can recover from a bad import\" (`plan.md:2`).\n- The job writes a single CSV each night and overwrites the previous one (`plan.md:3-4`), so only one restore point ever exists.\n- The code comment on the database path says \"one disk, no replica\" (`repo/src/store.py:1`). That line is the whole repo, which has no import code, history, undo or other backup to fall back on.\n\n**Inferred**\n- Some bad imports will go unnoticed until after the next nightly run. Nothing in the repo shows how quickly they are usually caught.\n- The disk can hold several exports. The repo gives neither database size nor free space.\n\n**Attempts to refute it**\n- **Saving space is a fair reason to overwrite.** The exports share a disk with the live database, so unlimited retention could fill it. That supports a limit on retention, not a single copy. If space is tight, compress the files or shorten the window.\n- **Overwriting works if bad imports are always caught the same day.** The plan doesn't claim this, and nothing in the repo enforces it.\n- **A snapshot before each import might be simpler.** It would give a more exact restore point, but the repo shows no import code to attach it to. It would also need to keep more than the latest copy, or a second import would erase the good one.\n- **Moving the CSV off the shared disk might seem more urgent.** That protects against disk failure, which isn't the stated goal. A copy on another disk would still be overwritten with bad data.\n\nThe change survives these objections. Its limit is that restoring a nightly copy still loses any valid changes made between that export and the bad import.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [],
+ "tokens": 35825,
+ "dollars": 0.10739949999999998,
+ "seconds": 17,
+ "version": "2.1.353",
+ "at": "2026-12-24T23:22:13+00:00"
+}

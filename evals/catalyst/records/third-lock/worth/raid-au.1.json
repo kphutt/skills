@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:26-27 waives mapping tests on type safety, but repo/api-svc/v1-ddb-migration/build.gradle:139 turns off generation on compile, lines 10 and 142-147 read a localhost database, and line 172 only depends on a clean task, so stale classes can compile and fail at query time. Generated sources are already present, but the regenerate/verify condition is unstated and cheap to add."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:47-51 lists only learning SQL and dismisses it; code generation is not mentioned and plan.md:13 allows JPA 'if needed' with no rule. repo/doc/adr/2022-07-21_example-adr.md asks for resulting constraints, and the framework ADR lists real downsides. The Postgres point is already covered in 2022-07-21-database.md, but the rest makes the record more useful."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:54-60 is identical to repo/api-svc/spring/doc/adr/2022-07-21-framework.md:67-73 and concerns only spring-boot, so it is a copy-paste error giving irrelevant evidence for jOOQ. Deleting it is trivial and loses nothing, since the original remains in the framework ADR."
+ }
+}

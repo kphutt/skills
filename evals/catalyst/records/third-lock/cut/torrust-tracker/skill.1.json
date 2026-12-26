@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add to the end of Agreement item 2: If a long-running top-level component ends before shutdown is requested, whether cleanly or with an error, the supervisor cancels the root token, runs the same bounded shutdown, and exits with code `1`. It does not restart components.",
+ "why": "The ADR says what happens once shutdown is requested, but not when a top-level component ends first. Today `src/main.rs:14-15` waits only on ctrl_c(); if the HTTP server task fails, `src/bootstrap/jobs/http_tracker.rs:125-129` logs a warning and returns normally, so the tracker can stay up with a dead listener."
+}

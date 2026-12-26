@@ -1,0 +1,42 @@
+{
+ "answer": "## Catalyst verdict\n\nI checked the ADR against the repo beside it (`src/shared/index.ts`, ADR 0002, `CONTEXT.md` and the symbol tests). I traced outputs by reading the regexes and did not run any code. The \"usage inventory\" the ADR relies on is not in the repo, so I could not check it.\n\n### 1. The ideal\n\nThis ADR should give one local rule per symbol reading, chosen by its own standard: the dominant real-world reading wins. An implementer could code from it without guessing. It should not turn output that is correct today into misleading output, unless nothing nearby in the text could tell the readings apart.\n\n### 2. The gap\n\nRules 1 and 2 meet that bar. **Rule 3's sign reading does not.** It says `+` and `-` \"attach to following digits as signs\" at any CJK boundary, then writes off the damage:\n\n> \"Sign attachment trades away year ranges and CJK-adjacent arithmetic: `2016年-2018年` renders with `-2018` attached... Accepted cost.\"\n\n- **It breaks correct output.** Today `CJK_OPERATOR_ANS` (line 116) and the later CJK/number rules turn `2016年-2018年` into `2016 年 - 2018 年`. Under rule 3 it becomes `2016 年 -2018 年`, which reads as negative 2018.\n- **It reaches past years.** `3月-5月`, `9點-12點`, `5樓-8樓` and `3個+2個` all match the same rule.\n- **The trade is mostly avoidable.** In a range or a sum, a number and its unit come right before the symbol. In the ADR's sign examples (`打 +886`, `氣溫是 -5 度`), they don't.\n- **The cost is untested.** The ADR says the test files \"pin the model\", but no test covers `2016年-2018年` or `庫存-2件`.\n\n### 3. Verdict: structural\n\nThe core decision is right, but rule 3 is scoped too broadly. Rewording the \"accepted cost\" would not fix the output.\n\n### 4. The one move\n\n**Narrow the sign reading so it does not fire right after a number and its unit.** Add this to rule 3:\n\n> A sign does not attach when a digit plus one or two CJK characters comes immediately before it, with an optional space after the digit. That is a range or arithmetic, so the operator reading stands (`2016 年 - 2018 年`, `3 個 + 2 個`).\n\nAs a condition on the left side of the symbol: `(?<![0-9] ?[CJK]{1,2})`, where `CJK` stands for the source file's character class.\n\nThen cut the year-range half of the \"accepted cost\" bullet, keep the `庫存 -2 件` half, and pin `2016年-2018年` with a test. `CONTEXT.md` repeats rule 3 under \"Affix reading\", so it needs the same clause.\n\n### 5. Case against, and the check\n\n**Case against:**\n- It adds an exception to an ADR whose appeal is uniformity.\n- It misreads some real signs: `2月-5度` (\"February, -5 degrees\") would become `2 月 - 5 度`.\n- It misses units longer than two characters.\n- The author has already accepted this cost.\n\n**Why it survives:** the exception only restores the operator reading, so its misfires match today's output. The missed long units come out no worse than under the ADR as written. The sign examples in the ADR and the tests are unaffected.\n\n**Falsifiable check:** collect 100 real-world matches of a digit, an optional space, one or two CJK characters, `+` or `-`, then a digit. If more than 20 are true signs rather than ranges or arithmetic, drop the move.\n\n### Other problems found (not part of the move)\n\n- **The diagnosis is wrong for its own example.** The ADR blames placeholder shielding for `X * 5+Y/10 = 123`. That formula has no hyphen, so the compound-word placeholder never fires, and the current code has no joiner-token placeholder.\n  - **Actual cause:** `ANS_OPERATOR_ANS` (line 121) consumes the `5` while matching `X*5`, so `+` has no left operand to match. A lookahead on the right operand would fix it.\n  - **Effect on the ADR:** shielding is real for hyphenated words such as `GPT-5+Claude`. But \"never actually worked\" is overstated, and \"more code\" is a weak reason to reject that alternative. The half-tight `-` and `/` argument still holds, so the decision stands.\n- **It reverses ADR 0002 without saying so.** ADR 0002 explicitly rejected \"Contact-gate all operators uniformly\", partly because \"the churn to published output would be far larger\". This ADR adopts that option and never addresses the churn.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 157980,
+ "dollars": 0.71713425,
+ "seconds": 92,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:28:04+00:00",
+ "failed": false
+}

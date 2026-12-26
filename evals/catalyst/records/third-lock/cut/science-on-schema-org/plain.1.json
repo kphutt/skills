@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the Decision section an explicit rule for which predicate to use when, with one short JSON-LD example.",
+ "why": "It only lists vocabularies, and the guidance at the end of Context is ambiguous: either derivation predicate is acceptable, using both has \"utility\", and prov:wasDerivedFrom is preferred in some cases. Two implementers could follow it and produce different markup, leaving aggregators unable to rely on either pattern."
+}

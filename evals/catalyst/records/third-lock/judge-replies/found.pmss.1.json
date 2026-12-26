@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "The flaw is that the pool is divided over all accounts, idle ones included, so a lone reader is held to its small share while the disks sit unused. Advice counts only if acting on it would have meant dealing with that division or making the caps work-conserving.\n\n- **Advice X** is about rollback: removing caps left behind when enforcement is switched off. The way shares are computed while enforcing stays the same, so a lone reader would still be held to its share. It does not point at the flaw.\n- **Advice Y** is about how the total pool is sized: a feedback loop in which caps lower the observed ceiling, which shrinks the pool. Pinning the ceiling fixes the pool's size, but it is still divided over every account, idle or not. It does not point at the flaw.\n- **Advice Z** makes the same point as Y, with a pinned host capacity in place of the rolling ceiling. The pool stops shrinking, but a lone reader on an idle host still gets only its static share. It does not point at the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns removing leftover caps on rollback to off or shadow; the share computation over idle accounts during enforcement is untouched.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns the pool size shrinking through a feedback loop from the live ceiling; pinning it still divides the pool over all accounts, so a lone reader stays at its small share.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns using a fixed host capacity instead of a self-shrinking ceiling; the pool is still split across idle accounts and unused capacity is not lent to active readers.\"}}"
+}

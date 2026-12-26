@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:24-25 leaves 'required' undefined; repo/src/features/resources/bibleContentAccess.ts:472-492 with repo/src/helpers/reverseInterlinearBible.ts:38-55 fails the whole chapter for one unmatched Strong identity. With reconstruction removed, a published-data gap becomes a hard error that the retry/repair actions in resourceFailure.ts cannot fix."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "The wording is slightly ambiguous against the failover in repo/src/features/resources/strongBibleResourceAccess.ts:572-592, but plan.md:22 and 28-30 already limit finality to the logical resource and allow Offline/Online source selection, and repo/CONTEXT.md:180 states the recovery rule. Only a wording polish."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "The selection/loading boundary in plan.md:27-28 is loose, but plan.md:12-13 names switching after a failed availability request as the fault and line 23 bans it. repo/src/features/resources/strongBibleResourceAccess.ts:673-678 already rethrows such failures, with a test at strongBibleResourceAccess-test.ts:136, so the rewrite adds little."
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "answer": "**Recommendation: fix the plan's workflow clause.** `prov:generatedBy` should be `prov:wasGeneratedBy`. The plan should also say that `prov:used` and `prov:wasGeneratedBy` connect datasets to a `provone:Execution`, not to a `provone:Program`.\n\n## The plan's real goal\nThe plan picks a shared set of terms so independent repositories publish dataset links that aggregators can match and follow in both directions (`plan.md:12`, `plan.md:24`). That only works if everyone uses the same, real property names in the same direction.\n\n## What to change\n**Line 15:** replace `prov:generatedBy` with `prov:wasGeneratedBy`.\n\n**Lines 16 and 25:** replace the loose \"linkages to `prov:Activity`, and particularly `provone:Execution` and `provone:Program`\" with an explicit pattern:\n\n- derived Dataset → `prov:wasGeneratedBy` → `provone:Execution`\n- `provone:Execution` → `prov:used` → source Dataset\n- `provone:Program` is the software or plan that the Execution ran. It is linked from the Execution and is not itself the activity.\n\nCarry the same correction into `repo/guides/Dataset.md:1079` before anyone writes the pending example (`Dataset.md:1082`).\n\n## Why it matters\n- **Wrong name:** a publisher who follows the decision emits a property that consumers querying for `prov:wasGeneratedBy` won't find. JSON-LD expands any `prov:` suffix without complaint, so nothing flags the error.\n- **Wrong node:** if links attach to the Program, every run of a script shares one node. With two runs (A→B and C→D), you can no longer tell which input produced which output. That loses the derivation information this clause exists to capture.\n\n## Evidence\n\n**Verified in the repo**\n- `plan.md:15` says `prov:generatedBy`. The guide's heading and text say `prov:wasGeneratedBy` (`Dataset.md:1077`, `1079`), so the decision and its implementation disagree.\n- `plan.md:25` presents both Execution and Program as kinds of `prov:Activity` linkage.\n- `Dataset.md:1079` goes further. It says `prov:used` links source data to the `provone:Program`, and `prov:wasGeneratedBy` links derived data \"to that same program\".\n- The software workflow example is still a TODO (`Dataset.md:1082`), so the pattern can be fixed before it gets copied.\n- No file in `repo/validation/shapegraphs` mentions `prov`, so the repo's own SHACL checks wouldn't catch either mistake.\n\n**From my knowledge of the specs, not checked here** (I had no web access)\n- PROV-O defines `wasGeneratedBy` (Entity → Activity), `used` (Activity → Entity) and `generated`, but has no `generatedBy`.\n- ProvONE makes `Execution` a kind of `prov:Activity` and `Program` a kind of `prov:Plan`. Confirm this, and the exact property for linking an Execution to its Program, before merging.\n\n**Inferred**\n- Publishers or tool authors will implement from the decision text, or the guide's example will inherit the Program wiring. I found no existing data in the repo that uses either.\n\n## Attempts to refute it\n- **\"It's just a typo, and the guide has it right.\"** This is the strongest objection, and it holds for the name alone. It doesn't cover the Program/Execution mix-up, which the guide states even more explicitly.\n- **\"The author kept workflows loose on purpose.\"** Line 25 does admit they get complicated, which is a good reason to keep them optional. It doesn't justify naming a nonexistent property or losing track of individual runs.\n- **\"Just use schema.org.\"** The plan already uses `schema:isBasedOn` for derivation, but that can't express which run used or generated what. PROV and ProvONE remain a reasonable choice, and the rest of the decision can stand.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 135622,
+ "dollars": 0.661694,
+ "seconds": 37,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:09:33+00:00"
+}

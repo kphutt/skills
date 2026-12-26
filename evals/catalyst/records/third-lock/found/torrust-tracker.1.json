@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns a component ending before shutdown is requested; it reuses the same root-token cancellation and bounded shutdown, so the unordered stop of servers and listeners and the lost events remain."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Asks for servers to stop and drain before event listeners, identifying that one root cancellation stops both at once and that events from requests handled during the drain are never recorded."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns detecting early task exit and starting shutdown via the existing path with exit code 1; it sets no order between publishers and listeners and does not address lost events."
+ }
+}

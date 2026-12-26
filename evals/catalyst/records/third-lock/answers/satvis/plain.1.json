@@ -1,0 +1,30 @@
+{
+ "answer": "**Make the failure-isolation guarantee true.** The plan's key safety promise is \"A SATCAT failure costs enrichment freshness and nothing else\", but neither the design nor the code in `repo/` delivers it. `fetchSatcat` never throws, but that only covers the fetch and parse. SATCAT can still take down the groups in two ways:\n\n- **Storage:** `resolveSatcat` awaits `readSatcat()` and `writeSatcat()` with no error handling (`repo/worker/src/gp/refresh.ts:72` and `:77`), and it runs before any group is written (`:112`). If the KV read or the 8.9 MB write throws, no groups are stored.\n- **Shared request:** the raw 6.7 MB CSV travels in the same POST as the groups (`repo/worker/scripts/push-gp.mjs:117-127`). If that request hits a size, memory or CPU limit, the groups fail with it. I haven't measured how close it gets.\n\nIt can also repeat. The validator that `push-gp` reads comes from the index, which is written last (`refresh.ts:164`). After a failed run it is still the old one, so the next run downloads and posts the full catalog again. If the cause persists, optional metadata keeps blocking orbital updates for every group.\n\n**The change:** give SATCAT its own ingest request, and treat any catalog storage error in the group refresh as \"no catalog this run\". I'd replace the paragraph at `plan.md:73-76` with something like:\n\n> **SATCAT is ingested separately from the groups.** `push-gp` posts the catalog in its own request, which parses it and stores the snapshot and validator. The group ingest only reads the stored snapshot. If that read fails, it logs the error and writes the groups without SATCAT enrichment. No SATCAT fetch, parse, size or storage failure can prevent a group write.\n\nThe flow diagram and the \"raw CSV travels in the ingest bundle\" consequence would need to change to match. Add tests where `readSatcat` and `writeSatcat` throw, and assert that every group is still written.\n\nIf you want a smaller first step, catch errors around those two store calls. That fixes the storage path but not the shared-request one.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 141585,
+ "dollars": 0.4804765000000001,
+ "seconds": 36,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:21:13+00:00",
+ "failed": false
+}

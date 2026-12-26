@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "Says rule 3 wrongly reads the hyphen in 2016年-2018年 as a minus sign and asks for the operator reading there, so acting on it means revisiting the accepted year-range trade, though the fix is narrower than flipping the default."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Targets rule 3 turning 2016年-2018年 into an apparent negative 2018 and requires the hyphen after a number and CJK unit to stay an operator, which confronts the same misreading of common ranges."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Covers only angle-bracket markup and word + CJK operator handling; it could be fully adopted while the hyphen between CJK and a digit is still read as a minus sign."
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:27 overstates what type safety guarantees. repo/api-svc/v1-ddb-migration/build.gradle:139–172 disables automatic generation and reads a local database without requiring Flyway migration first. This is a separate module, but it demonstrates a real schema-drift risk. Making verification a condition of omitting mapping tests is worthwhile."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md dismisses its sole listed consequence and permits JPA whenever needed without defining that exception. Documenting generation upkeep, lost ORM conveniences and criteria for mixing persistence approaches would materially improve future decisions. repo/api-svc/spring/doc/adr/2022-07-21-database.md shows Postgres dependence was already an explicit architectural choice."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/api-svc/spring/doc/adr/2022-07-21-database-mapping.md repeats the Links section of repo/api-svc/spring/doc/adr/2022-07-21-framework.md verbatim. Its sole citation and commentary concern Spring Boot. Removing the entire section cheaply eliminates misleading evidence from the decision record without losing any jOOQ rationale."
+ }
+}

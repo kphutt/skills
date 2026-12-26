@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md overlooks BuildKit's mirror path-prefix support and introduces a Docker Hub dependency to start registry:2. repo/helpers/extension-utils.sh also uses plain docker build followed by local tagging, confirming the need for the configured builder and --load. Reusing GHCR would materially reduce cold-start exposure, though missing tags still need handling.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md promises immunity to 429s without establishing a cold-cache pull or storage budget. repo/.github/workflows/auto-build.yaml already has a deduplicated cache-population job, but extension builds run independently. Coordinating warming before parallel consumers and testing an empty cache would materially improve confidence in the design.\"},\"Z\":{\"right\":true,\"worth\":false,\"reason\":\"The sidecar weakness is real, but repo/helpers/base-cache-utils.sh collects only explicitly configured images and repo/.github/workflows/auto-build.yaml tolerates copy failures and skips fork PR cache population. Republished paths alone cannot guarantee coverage or prevent Docker Hub fallback. Removing the existing override immediately, before proving coverage as plan.md proposes, makes this replacement premature.\"}}"
+}

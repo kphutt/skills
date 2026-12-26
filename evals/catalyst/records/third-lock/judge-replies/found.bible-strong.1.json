@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "- **X: does not match.** It concerns when candidate selection ends and how a failed availability request is handled. Someone could follow it fully and still have one missing alignment block the whole chapter.\n- **Y: matches.** It targets the exact sentence at fault. It says that one Strong identity without a matching token fails the whole chapter, that the old reconstruction used to cover such gaps, and that retry or repair cannot help when the gap is in published data. Narrowing the rule would mean deciding how to handle these gaps without failing the chapter.\n- **Z: does not match.** It concerns switching between the offline and online physical sources of the same resource. A gap in the published alignment data would still be treated as an integrity failure from either source.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns the selection/loading boundary and failed availability requests; acting on it leaves a missing alignment still blocking the whole chapter.\"}, \"Y\": {\"found\": true, \"reason\": \"Targets the exact rule at fault, noting that one Strong identity without a matching token fails the whole chapter and that removing the old reconstruction turns such gaps into hard errors; narrowing it means dealing with the flaw.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns failover between offline and online sources of the same resource; it does not address chapter-wide failure from alignment gaps or the lost plain fallback.\"}}"
+}

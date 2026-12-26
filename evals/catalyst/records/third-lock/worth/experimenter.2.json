@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "Checked plan.md:72,117 and repo/experimenter/experimenter/experiments/api/v5/serializers.py:1283-1385 plus features/manifests/fenix.yaml:53-58: messages is untyped JSON, so a missing experiment annotation passes validation. But a hard error on every unannotated message is too broad: it blocks legitimate changes to messages not under experiment, contradicts the optional property, and adds a messaging-only rule to a generic validator against the plan's speed, client-side scope and scalability aims."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked plan.md: lines 72 and 135 claim correct exposure counts unconditionally, while line 117 makes the annotation optional and line 77 mentions only a user behavior change. The silent loss or skew of exposures is never addressed although data quality is the first driver; documenting it is cheap and exposes the chosen option's main risk."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked plan.md:117, which removes message-under-experiment with no transition, and repo/experimenter/experimenter/features/__init__.py:74 plus manifests/fenix.yaml:53, where additionalProperties false means a removed key would be flagged by validation. Experiments spanning older apps and live experiments using only the old key could lose exposures, so a deprecation period is a cheap, material improvement, even though the optional experiment property is already in the plan."
+ }
+}

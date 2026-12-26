@@ -1,0 +1,41 @@
+{
+ "answer": "**Sources:** I checked the ADR against the repo in `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-cWhaq3\\home\\cwd\\repo`. I have no web tool here, so I could not fetch SPEC 0, its drop schedule or any PyPI page. Every claim about what SPEC 0 says, and every upstream release date, is unverified below.\n\n## 1. The ideal\n\nA maintainer cutting a quarter's first release can read this ADR and:\n- get exactly one floor per dependency\n- know which evidence backs \"supported\"\n- find that every statement about the repo is true, because the reasons for a decision only help later readers if they hold\n\n## 2. The gap\n\n**The ADR relies on test coverage that the repo doesn't have.** It makes three claims about CI:\n\n- \"We don't need that while **CI already passes on the newest Python**.\" This is its only reason for declining SPEC 0's allowance to keep an old Python.\n- \"**CI tests the oldest and the newest supported Python.**\"\n- \"the floors themselves **still go untested** [...] it belongs with the self-hosted full test.\" This implies everything else is tested, and that the self-hosted test runs.\n\n| Workflow | What it does |\n|---|---|\n| `pr_checks.yml` | Runs on PRs and pushes. \"linting and type checking only, no tests\", on 3.13 only. |\n| `full_test_self_hosted.yml` | Manual only. \"Disabled for now: the organization self-hosted runner [...] was removed\". |\n| `full_test.yml` | Has the 3.13/3.14 matrix, but is manual only. |\n| `python-app.yml` | Has the 3.13/3.14 matrix, but is manual only, and its pytest step is commented out. |\n| `python_publish.yml` | The `test` job is commented out: \"it just no longer runs the tests\". The deploy job installs the package on 3.14 but tests nothing. |\n\nNo automatic workflow runs pytest on any Python version. ADR 0001 already says so: \"CI already only runs ruff and mypy.\" The two ADRs contradict each other.\n\n## 3. Verdict: framing\n\nThe policy holds without the CI claims. Raising a floor narrows what you promise to support, so thin testing doesn't argue against it. The problem is that the ADR presents a guarantee that doesn't exist.\n\n## 4. The one move\n\n**Remove the CI guarantee and state the real test status once.**\n\n- **Delete** the paragraph \"SPEC 0 lets a project keep an old Python until the newest one works. We don't need that while CI already passes on the newest Python.\"\n- **Replace** the \"CI tests the oldest and the newest\" bullet with: \"**Workflow Python matrices list the oldest and the newest supported Python**, and move when the floor does.\"\n- **Replace** the last consequence with: \"No automatic CI runs the test suite: the self-hosted runner was removed, and PR checks only lint and type-check. Neither the newest Python nor the dependency floors are tested automatically. When a runner is back, add a job that installs with `uv pip install --resolution lowest-direct`.\"\n\nThe floors and the policy stay the same.\n\n## 5. Case against, and the check\n\n- **It could date quickly.** CI is being reworked, so a status note may go stale. But the current text is already wrong, and the new wording names the condition that ends it.\n- **It could weaken the decision.** Admitting there are no tests might invite people to reopen the floor. The decision rests on matching the ecosystem's schedule, though, not on test coverage.\n- **It drops the stated position on SPEC 0's allowance.** If the team wants to refuse it regardless of CI, keep one sentence saying that, without the CI reason.\n\n**Drop the move if** the GitHub Actions history shows a green \"Full Test\" run, with pytest on 3.14, from around PR #129. \"CI already passes\" would then be true, and only the missing automatic trigger would need a mention. I can't see the run history from here.\n\nThe move survives its case-against.\n\n## Also worth checking (not part of the move)\n\n- **The numpy floor may contradict its own rule.** The ADR sets the floor at \"the oldest feature release that is not yet 2 years old\". From memory, numpy 2.2 came out in December 2024, so on 2026-10-01 that rule gives 2.2, not the stated 2.3. The quarterly drop schedule probably explains the difference. If so, delete the formula and let the schedule decide.\n- **The pythonnet floor may break its own rule.** The ADR raises it when the old release \"can't run on our supported Pythons\", and `pyproject.toml` lists 3.14 as supported. The ADR only confirms 3.0.5 for 3.13, so check its 3.14 support on PyPI.\n- **numpy isn't used directly.** No `.py` file, notebook or template in the repo mentions it, so `numpy>=2.3` constrains users for a package MIKE+Py only gets through pandas.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 209072,
+ "dollars": 0.7340924999999999,
+ "seconds": 91,
+ "version": "2.1.353",
+ "at": "2026-12-25T14:07:27+00:00"
+}

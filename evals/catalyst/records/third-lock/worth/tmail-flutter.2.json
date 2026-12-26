@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/lib/features/thread/data/repository/thread_repository_impl.dart:468-469 removes the cursor email after a limit-20 fetch, and thread_controller.dart:1017 then requires >= 20, so a full page can read as 19 and end paging. Counting before removal fixes a serious loss of access to older mail and keeps the plan's no-empty-request goal, for one extra field on EmailsResponse. Cache-served first pages carry no server count and would need a fallback, a small gap."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Confirmed in thread_repository_impl.dart:468-469 and thread_controller.dart:1017: the size test runs on a list already shortened by the cursor removal, so scrolling can stop near 39 emails. Reporting page fullness from the data layer fixes the cause, also covers IDs that Email/get does not return, and handles cache-served first pages. The plumbing is modest next to hidden mail."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "thread_controller.dart:1017 compares the post-removal list (thread_repository_impl.dart:468-469) with 20, so a full page of 19 remaining emails sets canLoadMore to false and line 948 blocks further loads. Using appendableList.isNotEmpty on load-more is a one-line fix that restores access to older mail. It costs one extra empty request at the end and a changed partial-page test, while the loop stays fixed by the scroll threshold in plan.md."
+ }
+}

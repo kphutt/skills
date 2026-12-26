@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the plan so finalize_geometry() merges micro-polygons after rounding and before validation.",
+ "why": "Rounding to the 1e-9° grid can narrow a part below the 1e-8° micro limit after the only merge pass has already run, so the tool aborts on a defect that rounding created."
+}

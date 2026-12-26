@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the bullet 'Library upgrades require corpus regression tests because Kubernetes schema extensions are not ordinary endpoint documentation.' with: 'The shared model does not retain descriptions placed beside a $ref, so a second pass over the raw input restores them. Keep that pass, and run the corpus parity tests on every kin-openapi upgrade.'",
+ "why": "The stated cause is wrong: extensions are read straight from the library's model, with no workaround. The real loss is that OpenAPI v2 drops $ref sibling descriptions, affecting 4,259 entries across six Kubernetes files (797 in 1.34), recovered by preserveRefDescriptions in internal\\schema\\descriptions.go."
+}

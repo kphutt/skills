@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Parser.Members.cs:1725-1743 accepts '[' right after the name, so `func extension(box Box) List[T] {...}` is misread as an extension named List, breaking the promise in plan.md:43-44. Requiring '(' after the balanced [...] is a cheap, precise fix."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "ExpressionBinder.Calls.Invocation.cs:2854-2866 and 3032-3044 commit to same-named instance methods or return an error before extension lookup at 2895, and OverloadResolver.Candidates.cs:31-34 returns a sole candidate without an applicability check. Valid C# extension calls on owned types therefore fail, against the goal in plan.md:48-51; fallthrough fixes that."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "ExpressionBinder.Calls.Invocation.cs:2854-2866 does behave as described, but the advice makes that limitation the official rule instead of fixing it. Valid C# overload-style extension calls would still fail, against the member-call goal in plan.md:48-49."
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "answer": "**Turn the Detailed Design section into an explicit rule for minting new URIs, with full worked examples.**\n\nThe \"keep `bluebutton.cms.gov`\" decision is already well argued. What engineers will actually use this RFC for is choosing the URI for a new field, and that part (lines 193-225) is two directory sketches and a sentence. By the RFC's own argument, URIs can't be changed once shipped, so ambiguity here becomes permanent.\n\nAs written, two engineers could reasonably mint different URIs for the same field:\n\n- **The current structure is unclear:** the tree puts `variables/` under `codesystem/` (line 204), but the example URI is `/resources/variables/bene_id` (line 53), with no `codesystem`.\n- **Nesting is undefined:** a new FISS identifier could be `/resources/fiss/identifier/x`, `/resources/identifier/fiss/x`, or `/resources/fiss/x`.\n- **Namespace boundaries are undefined:** nothing says when a field belongs in `rda/` rather than `fiss/` or `mcs/`.\n- **The CCW rule needs defending:** new CCW fields go in `ccw/` while existing ones stay put. That splits one source across two prefixes, close to the inconsistency line 157 argues against.\n\nHere is a possible replacement for lines 210-225. The specific choices are my assumptions, so adjust them as needed:\n\n> **Existing URIs** never change, even where they don't match the pattern below.\n>\n> **New URIs** use `https://bluebutton.cms.gov/resources/<source>/<field-name>`, where:\n> - `<source>` is the system that defines the field: `ccw`, `fiss`, or `mcs`. Use `rda` only for fields that the RDA API itself defines.\n> - `<field-name>` is the source's own name for the field, in lowercase snake_case.\n>\n> | Case | URI |\n> |---|---|\n> | Existing CCW field | `.../resources/variables/bene_id` (unchanged) |\n> | New CCW field | `.../resources/ccw/<field_name>` |\n> | FISS field | `.../resources/fiss/<field_name>` |\n> | Same concept in MCS | `.../resources/mcs/<field_name>` (separate URI, since the definitions differ) |\n>\n> New CCW fields use `ccw/` rather than `variables/` because *[rationale]*.\n\nFill in the table with real field names, and correct the tree against `TransformerConstants` at the same time. If you can't write a convincing rationale for `ccw/`, keep new CCW fields under the existing prefix.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 29144,
+ "dollars": 0.142189,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:41:34+00:00"
+}
