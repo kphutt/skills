@@ -42,7 +42,7 @@ stops the run with 2, and a ref that leads to no commit makes it end with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
-      --id-pattern '\\bABC-\\d+\\b' --github owner/repo
+      --id-pattern '(?i)\\bABC-\\d+\\b' --github owner/repo
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
         # Git's old grafts file can hide a commit, so git is told to read none.
         env = {**os.environ, "GIT_GRAFT_FILE": os.devnull}
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, env=env)
-    except FileNotFoundError:
+    except OSError:  # no such program, or a folder this user can't open
         return 127, ""
     # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
     # A byte that is not UTF-8 is kept as a stand-in, for readings() to turn back.
@@ -176,7 +176,9 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
     The second also matches inside a longer word, so no output shows a term's text.
     """
     path = path.resolve()
-    if path.is_relative_to(repo.resolve()):
+    # `repo` can be a folder inside the repository. A bare repository has no top folder.
+    top = run(["git", "rev-parse", "--show-toplevel"], repo)[1].removesuffix("\n")
+    if path.is_relative_to(Path(top or repo).resolve()):
         stop("--words must be outside the repository, so the list is never committed")
     # No message echoes the path or a term: both are private.
     try:
@@ -208,12 +210,25 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
     return words
 
 
+def option_patterns(option: str, given: list[str]) -> list[re.Pattern[str]]:
+    patterns = []
+    for number, text in enumerate(given, 1):
+        try:
+            patterns.append(re.compile(text))
+        except (re.error, OverflowError, ValueError):  # as in load_words
+            # The message does not echo the pattern, which can be private.
+            stop(f"{option} number {number} is not a valid regex")
+    return patterns
+
+
 class Patterns:
     """What to search for, and what the output must not show."""
 
     def __init__(self, args: argparse.Namespace, repo: Path) -> None:
-        self.shown = [("path", re.compile(p)) for p in DEFAULT_PATHS + args.path_pattern]
-        self.shown += [("id", re.compile(p)) for p in args.id_pattern]
+        paths = [re.compile(p) for p in DEFAULT_PATHS]
+        paths += option_patterns("--path-pattern", args.path_pattern)
+        self.shown = [("path", p) for p in paths]
+        self.shown += [("id", p) for p in option_patterns("--id-pattern", args.id_pattern)]
         # Not an empty one, which would allow an empty match, found again and again.
         self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
@@ -699,8 +714,10 @@ def main() -> int:
     args = ap.parse_args()
 
     repo = Path(args.repo)
+    if not os.path.isdir(repo):  # Path.is_dir() raises when a parent can't be read
+        stop(f"--repo is not a folder: {repo}")
     if run(["git", "rev-parse", "--git-dir"], repo)[0] != 0:
-        print(f"not a git repository: {repo}", file=sys.stderr)
+        print(f"not a git repository that you can read: {repo}", file=sys.stderr)
         return 2
     if run(["git", "rev-parse", "--is-shallow-repository"], repo)[1].strip() == "true":
         print("this clone is shallow. Run git fetch --unshallow, then scan again", file=sys.stderr)
