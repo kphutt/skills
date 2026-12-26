@@ -18,9 +18,10 @@ finding, `B-1` and so on, and a round without its reply is not a full review.
 
 `report` prints what happened in each round and refuses while a finding has no decision.
 
-A draft gets three answered rounds in all, not three for each run folder. `prepare` also counts
-the rounds in the folders next to the run folder from the last week, and refuses once this draft, or
-one that shares most of its long words, has had three.
+A draft gets three answered rounds in all, and a new run folder beside the old one doesn't add more.
+`prepare` also counts the rounds in the folders next to the run folder from the last week, and
+refuses once this draft, or one that shares most of its long words, has had three. A run folder kept
+elsewhere is not seen, and starts a new count.
 
 Every command first looks for the names on your private list, the file PUBLIC_READINESS_WORDS points
 at, in all it was given. If one is there, the command stops before the lint, which quotes the text,
