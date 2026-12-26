@@ -66,8 +66,21 @@ jobs:
           uv venv --python 3.13 "$RUNNER_TEMP/tests"
           uv pip install --python "$RUNNER_TEMP/tests/bin/python" --only-binary :all: -r "$RUNNER_TEMP/packages.txt"
 
+      # Some ship-text tests run the real Vale. The same release as in ci.yml, checked the same
+      # way. Without it those tests are skipped, and a mutant only they catch would survive.
+      - name: Install Vale
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSLO https://github.com/vale-cli/vale/releases/download/v3.26.0/vale_3.26.0_Linux_64-bit.tar.gz
+          echo "22aa69a556558e4a9dfc63c17030777383d8d3c48dcdfad655fa98e839d666ed  vale_3.26.0_Linux_64-bit.tar.gz" | sha256sum -c -
+          mkdir vale-bin
+          tar -xzf vale_3.26.0_Linux_64-bit.tar.gz -C vale-bin vale
+          echo "$RUNNER_TEMP/vale-bin" >> "$GITHUB_PATH"
+
       - name: Mutate the changed lines
         env:
+          # A missing Vale fails the run instead of skipping the tests that need it.
+          SHIP_TEXT_REQUIRE_VALE: "1"
           FILE: ${{ inputs.file }}
           TESTS: ${{ inputs.tests }}
         run: python scripts/mutation/mutate.py --python "$RUNNER_TEMP/tests/bin/python" --tests "$TESTS" -- "$FILE"
