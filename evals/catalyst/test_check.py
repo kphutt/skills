@@ -119,3 +119,8 @@ def test_a_cut_in_another_folder_does_not_excuse_a_change(records):
     (records / "cuts.json").write_text('{"other/rules.md": 1}', encoding="utf-8")
     (records / "lock" / "rules.md").write_text("changed", encoding="utf-8")
     refused(records, "rules.md")
+
+
+def test_the_locked_folder_wins_over_another_file_named_run(records):
+    (records / "run.py").write_text("raise SystemExit('the wrong run.py')", encoding="utf-8")
+    assert check(records).stdout.splitlines()[-1:] == ["the score"]
