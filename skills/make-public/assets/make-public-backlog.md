@@ -1,6 +1,6 @@
 # make-public backlog rows
 
-Rows to copy into a backlog, in the format from the [backlogs](../../backlogs/README.md) kit. Each row gets a real ID when it is copied, so `<ID>` stays a placeholder here. Delete a row that does not apply, and note why.
+Rows to copy into a backlog, in the format from the [backlogs](../../backlogs/README.md) kit. Each row gets a real ID when it is copied, so `<ID>` stays a placeholder here. Don't copy a row that does not apply.
 
 Each row is one component from the [README](../README.md). Pick the rows you want, in any combination. Going public needs every row in the first table.
 

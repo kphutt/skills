@@ -86,7 +86,7 @@ No personal data and no private people's names in files, commit messages or any 
 
 - Needs: none.
 - Adds: A private terms file kept outside the repository (`--words FILE`). People appear only by their public handle.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`. If you kept history, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change.
 
 ### Employer-name scrub
@@ -95,7 +95,7 @@ No employer names (past or present) except in places the maintainer chose.
 
 - Needs: none.
 - Adds: Employer names go on the same private terms file as the personal data scrub. The file lives outside the repository.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list. If you kept history, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change. Describe the work, not where it was done.
 
 ### Private path scrub
@@ -104,7 +104,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several. If you kept history, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -113,7 +113,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 - Needs: none.
 - Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`. List your tracker's real prefixes, for example `--id-pattern "\b(?:ABC|XYZ)-\d+\b"`. A pattern for any prefix, such as `[A-Z]+-\d+`, also matches public IDs and names like `UTF-8`, so the real findings get lost.
-- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`.
+- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`. If you kept history, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
 ### PR and issue text review
@@ -165,7 +165,7 @@ The same checks as the local ones, run on GitHub.
 
 A check on each commit you make, to help keep out the private text that the scrubs removed.
 
-[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path, a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
 
 - Needs: none.
 - Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
@@ -192,7 +192,7 @@ A check on each commit you make, to help keep out the private text that the scru
   ```
 
   To check your private names too, set the environment variable `PUBLIC_READINESS_WORDS` to the path of the terms file you pass to `--words`. Without it, the gate says those names were not checked and runs the rest.
-- Check: Put a made-up home folder path in a file (`/home/`, then a name you make up, then a slash) and try to commit it. Git refuses the commit, and the message names the file and line.
+- Check: Put a made-up home folder path in a file (`/home/`, then a name you make up, then a slash) and try to commit it. Git refuses the commit.
 - When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git rebase` or `git cherry-pick`.
 
 ### Dependabot
@@ -345,7 +345,7 @@ A finding from a scrub is fixed in the files, and in history too where the Histo
 
 Where the History decision kept history, the scan goes on reporting names, paths and tracker IDs that old commits hold, so those scrubs never print `clean`. Such a scrub is done when all three of these are true:
 
-- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag message, or in a pull request or issue. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. Search for each one, because the commit a finding names can be old while the text is still in the file.
 - The maintainer has accepted each finding that is left.
 - The history decision record says how many findings of each kind were accepted, without the private text.
 
