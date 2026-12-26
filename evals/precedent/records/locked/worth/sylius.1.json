@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig prints only the region code, so de_CH and fr_CH both read CH; checkout/complete/content/header/locale.html.twig:8 still passes the locale region to flag(), giving an empty flagpack icon name for region-less locales such as pl. The fix is cheap, uses the existing sylius_locale_name filter and completes the plan's decision. The claim about missing tests was not checked."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md says only 'relying solely on language names' and never says in which language; LocaleExtension.php defaults names to the current UI locale, so a user stuck in an unreadable language may not recognise their option. A short label rule using platform locale data is cheap and improves the switcher, though the advice misses the existing region-code labels and the checkout flag."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig:2-7 shows country codes, so en_US and es_US both show US, and checkout/complete/content/header/locale.html.twig:8 still renders a language flag. Both contradict plan.md's choice of language names without flags, and self-named labels with the region fix the ambiguity at low cost."
+ }
+}

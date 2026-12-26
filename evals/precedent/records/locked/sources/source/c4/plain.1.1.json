@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "implementations serializing content for blobs SHOULD use a canonical serialization",
+ "date": ""
+}

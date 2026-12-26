@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `fit()` minimise a penalised negative log-likelihood using `pdf()`, not `_pdf()`: exclude points outside the support or with non-finite log-density, add a large finite penalty for each (7e4, growing with distance outside the support), and throw if the best parameters still leave any such point.",
+ "why": "`lnL()` skips the support check, so `Uniform.fit` ignores the data, `Pareto.fit` diverges, and `Exponential.fit` usually crashes with values of 1000 or more. Better starting values can't fix that, though `Exponential` will probably still throw until it gets a data-based start such as `1 / mean`; `Uniform` and `Pareto` may need closed-form starts."
+}

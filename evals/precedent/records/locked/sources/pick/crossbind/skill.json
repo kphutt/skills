@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "builder-garage #164",
+   "address": "https://github.com/bdonaldharris/builder-garage/issues/164",
+   "claim": "Closest match for the mechanism. After its [builder-garage's] launcher appeared before its Linux packages, it [builder-garage] now reads the launcher's `optionalDependencies` and waits until each version is served. It fails without publishing on timeout. Shipped in v0.5.0."
+  },
+  {
+   "name": "kcap-cli #892",
+   "address": "https://github.com/kurrent-io/kcap-cli/pull/892",
+   "claim": "Shows the size effect. Its [kcap-cli's] darwin-arm64 tarball took about 10 minutes to process, and macOS installs lost their binary. The fix is merged."
+  },
+  {
+   "name": "tokenpulse #88",
+   "address": "https://github.com/fangwangme/tokenpulse/pull/88",
+   "claim": "Closest in scale. Its [tokenpulse's] 15–17 MB binaries returned 404 for 3–8 minutes while the 7 KB launcher appeared at once. The fix is merged."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

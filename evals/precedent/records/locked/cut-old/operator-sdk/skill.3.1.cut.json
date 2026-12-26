@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a \"Test Outcome\" contract to \"Custom Test Execution\": the scorecard emits exactly one result per selected test and synthesizes an error result when the image doesn't supply a valid one.",
+ "why": "The plan also migrates the built-in Basic and OLM tests to images, so they inherit new failure modes: a pod that never starts, a hang, unreadable output, or a pass result with a non-zero exit code."
+}

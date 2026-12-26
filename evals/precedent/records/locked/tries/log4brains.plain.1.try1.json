@@ -1,0 +1,226 @@
+{
+ "answer": "**Make the plan specify how each branch maps to an npm release channel, and fix the Lerna config to match.** The branch model itself is fine. But the plan's main benefit, safe betas from `develop` and stable releases from `stable`, doesn't work with the config in `repo/`.\n\nI checked your config against the Lerna 5.5.2 docs and source (your locked version), but didn't run a release:\n\n| The plan or `CONTRIBUTING.md` says | What the config does |\n|---|---|\n| Merging to `develop` publishes to `log4brains@beta` | `build.yml:254` sets no dist-tag, so Lerna uses `latest`. **A plain `npm install -g log4brains` would get the prerelease.** |\n| Those versions are betas | No `--preid` is set and the version is `1.0.1`, so the next one would be an `-alpha`. |\n| Stable releases are run from `stable` | `release.sh:20` requires `stable`, but `lerna.json:11` only allows `develop`. Lerna would refuse to run. |\n| Merging `develop` into `stable` gives a stable version | `release.sh:35` has no `--conventional-graduate`, so a prerelease version stays a prerelease. |\n\n**What others have done**\n- **[Tradeshift Elements](https://github.com/Tradeshift/elements/pull/855)** found the same problem in its own Lerna pipeline: \"a beta would have become `latest`\". It fixed this with `--pre-dist-tag`, `--preid beta` and `--conventional-graduate`.\n- **[TinaCMS](https://tina.io/docs/contributing/releasing)** documented a similar multi-branch flow, with explicit commands for prerelease and graduation. That page says it is now out of date.\n- **[SOPS](https://github.com/getsops/sops/issues/1238)** dropped its `develop`/`master` split, partly because contributors kept targeting the wrong branch. That's a real cost of your model, but not a reason to reverse the decision.\n\n**Add this to the plan, after \"Decision Outcome\":**\n\n```md\n### Release channels\n\n| Branch    | Version        | npm dist-tag | Trigger              | Who                |\n| --------- | -------------- | ------------ | -------------------- | ------------------ |\n| `develop` | `X.Y.Z-beta.N` | `beta`       | automatic on merge\\* | Canary Maintainers |\n| `stable`  | `X.Y.Z`        | `latest`     | `scripts/release.sh` | Core Maintainers   |\n\n\\* When the merge touches `packages/**` or `build.yml`.\n\n- A prerelease must never be published to `latest`.\n- After every stable release, `stable` is merged back into `develop`, so that\n  the next beta is numbered from the released version.\n- Stable releases remain manual for now; only beta releases are automated.\n```\n\n**Matching config changes:**\n- **`build.yml`:** add `--preid beta --pre-dist-tag beta`\n- **`release.sh`:** add `--conventional-graduate`\n- **`lerna.json`:** set `\"allowBranch\": [\"develop\", \"stable\"]`\n\nTry this on a fork or a throwaway registry first, since npm versions can't be reused once published. Also run `npm dist-tag ls log4brains` to see whether `latest` already points to a prerelease. I couldn't reach the npm registry, Discussion #108 or the upstream repo, so upstream may have already fixed some of this.\n\nDo you want me to draft these edits?\n\nSources: [Lerna publish docs](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/README.md), [Lerna version docs](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/README.md), [Lerna version source](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js), [Lerna publish source](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js), [Tradeshift PR #855](https://github.com/Tradeshift/elements/pull/855), [TinaCMS releasing](https://tina.io/docs/contributing/releasing), [SOPS #1238](https://github.com/getsops/sops/issues/1238)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/thomvaill/log4brains/discussions/108",
+    "prompt": "Summarize in detail the maintainer's stated problems, proposed workflow, and every commenter's suggestions, with quotes and dates."
+   },
+   "at": "2026-12-26T03:45:06+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "trunk-based vs develop branch open source npm monorepo canary prerelease from main changesets \"next\" dist-tag release PR"
+   },
+   "at": "2026-12-26T03:45:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "open source project dropped develop branch git flow moved to main only why maintainers contributors"
+   },
+   "at": "2026-12-26T03:45:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/README.md",
+    "prompt": "Quote verbatim the sections on --dist-tag, --pre-dist-tag, --canary, --preid. What dist-tag do prerelease versions get by default?"
+   },
+   "at": "2026-12-26T03:45:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/README.md",
+    "prompt": "Quote verbatim the sections on --allow-branch, --conventional-prerelease, --conventional-graduate, --preid. What happens when run from a branch not in allowBranch?"
+   },
+   "at": "2026-12-26T03:45:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/thomvaill/log4brains/develop/lerna.json",
+    "prompt": "Return the file verbatim."
+   },
+   "at": "2026-12-26T03:45:28+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/thomvaill/log4brains/develop/.github/workflows/build.yml",
+    "prompt": "Quote verbatim the 'on' trigger and the final release job's publish step."
+   },
+   "at": "2026-12-26T03:45:29+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://registry.npmjs.org/-/package/log4brains/dist-tags",
+    "prompt": "Return the JSON verbatim."
+   },
+   "at": "2026-12-26T03:45:30+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/getsops/sops/issues/1238",
+    "prompt": "Why did maintainers propose dropping the develop branch? Quote the reasons, objections, and outcome."
+   },
+   "at": "2026-12-26T03:45:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "lerna publish conventional-prerelease published to latest dist-tag pre-dist-tag beta allowBranch conventional-graduate stable release"
+   },
+   "at": "2026-12-26T03:45:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Tradeshift/elements/pull/855",
+    "prompt": "Quote what the PR says about betas being published to latest, --pre-dist-tag, --preid, and conventional-graduate. Is the PR merged or open? Dates?"
+   },
+   "at": "2026-12-26T03:45:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js",
+    "prompt": "Quote the code for: the default preid value, the allowBranch check (ENOTALLOWED), and how prereleaseId / conventionalGraduate / conventionalPrerelease determine whether a package already in prerelease stays prerelease."
+   },
+   "at": "2026-12-26T03:45:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js",
+    "prompt": "Quote the code of getDistTag, getPreDistTag and where the npm tag is chosen for each package."
+   },
+   "at": "2026-12-26T03:45:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://tina.io/docs/contributing/releasing",
+    "prompt": "Quote the release branch model, the prerelease commands, the graduation commands and hotfix process."
+   },
+   "at": "2026-12-26T03:45:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 305852,
+ "dollars": 1.0322224,
+ "seconds": 76,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:46:13+00:00"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "PrivacyNotes #497",
+   "address": "https://github.com/LifetimeLabsDev/PrivacyNotes.app/issues/497",
+   "claim": "An old editor overwrote a newer note. Fix: \"a save is refused when the note has changed underneath it.\" The reporter replied \"Confirmed fixed.\""
+  },
+  {
+   "name": "jot #1048",
+   "address": "https://github.com/hanzei/jot/issues/1048",
+   "claim": "Closest match [to the stale-page overwrite described in the answer]: it [the jot code] fetches a fresh version just before writing old content, \"so it always matches and the server never returns a 409.\""
+  },
+  {
+   "name": "know-it-all PR #87",
+   "address": "https://github.com/peteowen1/know-it-all/pull/87",
+   "claim": "\"A laptop tab left open never re-pulled, so its next save overwrote the phone's newer progress\". The merged fix refuses stale writes."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

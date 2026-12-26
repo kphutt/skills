@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a \"runner-owned verdict\" rule to Custom Test Execution: scorecard records at least one Test Result per selected test, enforces a per-test deadline itself (generous default, optional `timeout` override), and synthesizes a named non-pass for LaunchFailed, TimedOut, NoResult, InvalidResult or Contradictory (pass but non-zero exit), retaining those Pods for debugging. Skip this if tests with a bad image tag, endless sleep, silent exit 1, non-JSON output, and pass-then-exit-1 all already yield named non-passes in bounded time; just document that.",
+ "why": "Test images can't be trusted to report their own failure; otherwise hung tests may block runs and broken tests look never selected."
+}

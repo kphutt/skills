@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the number or percentage of Pods to remain in the old version; Pods on specific nodes whose labels could be matched with the selector; paused indicates that Pods updating is paused",
+ "date": "Dec 24, 2026"
+}

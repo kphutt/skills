@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does not say where logic should live, and repo/src/repo_man/cli.py repeats config loading in main and every command. But the command bodies are about 5-30 lines of simple parsing and printing that CliRunner can test directly, so a wrapper-plus-plain-function rule adds a layer for little gain and nearly meets the advice's own opt-out."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/repo_man/cli.py:110 evaluates click.Choice(get_valid_repo_types()) at import, reading repo-man.cfg from the current directory, so CliRunner tests that set up a temporary config later would see valid flavors rejected. repo/test/test_repoman.py only checks the import and repo/setup.cfg has fail_under 0. The fix is small and makes the plan's validation and testing claims hold together."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md requires a testable CLI, but repo/src/repo_man/cli.py:110 reads config at import and the checks in main() at lines 57-66 are skipped when CliRunner invokes cli. Loading config once at invocation and passing it through Click's context fixes both and removes the config loading repeated in each command, at modest cost in a small file."
+ }
+}

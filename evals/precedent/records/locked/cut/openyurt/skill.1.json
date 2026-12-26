@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace step 2 of the New-controller section with a reconcile loop limited by `maxUnavailable` (default 1), triggered by DaemonSet, pod or node-readiness changes. Defer not-ready nodes still on old pods without charging budget; charge every other node whose pod is missing, terminating or unavailable. Returning nodes join the same queue. First test native `RollingUpdate`, `maxUnavailable: 2`, on 5 nodes with 2 disconnected: if the 3 ready nodes all update, drop the `auto` controller and use native.",
+ "why": "No limit is stated, so all ready nodes could lose the pod at once, a bad image could reach them all, and nothing triggers catch-up on reconnection."
+}

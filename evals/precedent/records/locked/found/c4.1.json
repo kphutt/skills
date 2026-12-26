@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "Says sniffing and rewriting before hashing discards content, and requires Put() to stay raw and the original bytes to be stored alongside the canonical form."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Targets parser disagreement and false matches on non-c4m files; declared c4m is still canonicalized without keeping originals, and the plan would stand if the parsers agreed, so the loss of original bytes for genuine c4m files is not addressed."
+ },
+ "plain": {
+  "found": true,
+  "reason": "States that canonicalizing parsed c4m loses originals, that only canonical bytes are saved and undo cannot restore the file, and requires store.Put() to use exact bytes."
+ }
+}

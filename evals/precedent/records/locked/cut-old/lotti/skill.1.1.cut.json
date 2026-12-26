@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Amend decision 1: keep one synced register per planned day, but merge it by card. Each card's answer and the confirmation carry their own settledAt, and a write names only the groups it settles and is applied to the register as it is at write time.",
+ "why": "Newest updatedAt wins on the whole plan, so an edit to one card can discard the others, and a stale draft can undo a confirmation. A voice result written from the plan as it stood when the call began can also erase a tap. Per-card merging by settledAt avoids all three."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Two devices that edit different fields of the same task at the same time do not merge.",
+ "date": "Opened Sep 24, 2026; closed as completed Oct 4, 2026"
+}

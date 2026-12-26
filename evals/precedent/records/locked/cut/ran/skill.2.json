@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the base `_fitInit`, accept a random `(0, 5)` draw only if it validates and `lnL(data)` is finite. If 500 tries run out, throw, naming the distribution and saying it needs a data-aware `_fitInit` override. Don't change this if seeded samples across the 128 distributions, some well outside `(0, 5)`, show zero non-finite starts.",
+ "why": "The data is never consulted, so a plausible wrong fit can be returned silently. For `Uniform` data spanning 10 to 20, every draw has `b < 5`, giving zero likelihood; it would need an override immediately. This is inferred from the ADR text, not the implementation."
+}

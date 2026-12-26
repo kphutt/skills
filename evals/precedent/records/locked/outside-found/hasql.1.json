@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "X addresses which password states can be distinguished. It explicitly permits retaining the Bool and never challenges the stage-based grouping or the unlabelled Either."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Y addresses the loss of structured server information. Adding an optional field leaves the stage-based grouping and opaque alternatives intact."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Z corrects an inference about earlier failures behind a pooler. The proposed documentation change requires no reconsideration of the type's shape."
+ }
+}

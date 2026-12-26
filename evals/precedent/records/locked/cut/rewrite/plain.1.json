@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a release-age policy to version selection: honor the project's npm, pnpm, Yarn and Bun age gates and exclusion lists; if unset, use the packageManager version's default (unknown: 1 day for pnpm and Yarn Berry). Filter once behind the registry client, fetching full packuments when gated. Keep locked versions. If none qualifies, follow that manager's strict or fallback behavior; on failure emit no lock and record RELEASE_AGE_BLOCKED.",
+ "why": "The engine picks the highest version in range, but pnpm 11+ and Yarn 4.15.0 default to 1-day gates. Too-new locks can break pnpm installs or silently bypass customer policy elsewhere. Tradeoffs: larger downloads; urgent fixes need explicit per-package exemptions."
+}

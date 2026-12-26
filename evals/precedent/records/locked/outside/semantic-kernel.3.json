@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md correctly identifies request-wide usage but overlooks the double-counting risk. open_ai_chat_completion_base.py already includes the response id in both paths, and utils/telemetry/model_diagnostics/decorators.py reads usage only from the first completion. X's fallback applies. A warning is worthwhile because summing three choices would triple reported usage, but no metadata change is needed."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "open_ai_chat_completion_base.py:118 branches solely on usage being present, so a mixed chunk bypasses normal choice processing. open_ai_chat_completion.py accepts a custom AsyncOpenAI client. Checking for empty choices is a small change that preserves output from compatible servers while retaining OpenAI's expected behavior."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "open_ai_chat_completion_base.py:118 creates empty synthetic messages whenever usage is present. This bypasses _create_streaming_chat_message_content, which extracts text, tool calls and finish reasons. Restricting replication to empty choices prevents silent output loss while preserving usage through the normal metadata merge."
+ }
+}

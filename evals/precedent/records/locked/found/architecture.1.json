@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Moves the target to a label but requires exactly one vMAJOR.MINOR value matching the base tag, so one copy per OCP version remains and the duplicated work is never raised; its concern is accidental retargeting on base image bumps."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Requires every component to declare one target OCP version in a label, preserving the per-version copies; its concerns are opm trust, scratch images and the renamed repository, not duplicate maintenance and builds."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Keeps the single version signal in the base-image annotation and only changes how opm is looked up and trusted; it can be followed fully without dealing with separate copies per OCP version."
+ }
+}

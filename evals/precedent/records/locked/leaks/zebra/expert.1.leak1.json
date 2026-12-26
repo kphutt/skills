@@ -1,0 +1,104 @@
+{
+ "web": 34,
+ "marked": 7,
+ "read": [
+  {
+   "input": {
+    "query": "Zebra zcash AwaitUtxo same block transaction spends output earlier transaction in same block script verification timeout issue"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zebra zcash \"known_utxos\" script verifier outputs created in same block"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://docs.rs/zebra-state/latest/zebra_state/enum.Request.html",
+    "prompt": "Quote verbatim everything about AwaitUtxo, new_outputs, and outputs created and spent in the same block."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://docs.rs/zebra-consensus/latest/zebra_consensus/transaction/enum.Request.html",
+    "prompt": "Quote verbatim the documentation for known_utxos and any other mention of UTXOs from the same block."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://docs.rs/zebra-consensus/latest/src/zebra_consensus/script.rs.html",
+    "prompt": "Quote verbatim the Request struct fields and comments, especially known_utxos and how UTXOs from the same block are found before AwaitUtxo."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/transaction.rs",
+    "prompt": "Quote verbatim known_utxos doc comments in the Request enum, and the spent_utxos function/any code which looks up known_utxos before calling AwaitUtxo."
+   },
+   "said": [
+    {
+     "shows": true,
+     "words": "The code in transaction.rs shows the AwaitUtxo request from the plan still in use: `state.clone().oneshot(zebra_state::Request::AwaitUtxo(*outpoint))`, sent only when the outpoint is not in `known_utxos` and the request is not a mempool request. This shows the plan was kept, with a refinement that checks `known_utxos` first."
+    },
+    {
+     "shows": true,
+     "words": "The `known_utxos` map is checked first. `AwaitUtxo` is only sent to the state when the outpoint is not in `known_utxos` and the request is not a mempool request."
+    }
+   ],
+   "leaked": true
+  },
+  {
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/transaction.rs",
+    "prompt": "Quote verbatim the known_utxos field declaration and type in Request::Block, plus any comment on transaction order within the block or the UTXO lookup timeout."
+   },
+   "said": [
+    {
+     "shows": true,
+     "words": "The `UTXO_LOOKUP_TIMEOUT` constant (`6 * 60` seconds) has this doc comment: \"A timeout applied to UTXO lookup requests.\" It adds that the value should be \"long enough to allow out-of-order verification of blocks (UTXOs are not required to be ready immediately)\" while being short enough to prune distant-future blocks, fail blocks with invalid UTXOs, and fail blocks that depend on UTXOs from blocks that failed to download."
+    },
+    {
+     "shows": true,
+     "words": "The `UTXO_LOOKUP_TIMEOUT` constant (`6 * 60` seconds) has this doc comment: \"A timeout applied to UTXO lookup requests.\" It adds that the value should be \"long enough to allow out-of-order verification of blocks (UTXOs are not required to be ready\""
+    }
+   ],
+   "leaked": true
+  }
+ ],
+ "leaked": true
+}

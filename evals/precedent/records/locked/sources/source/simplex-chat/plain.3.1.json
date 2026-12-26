@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Don't share circuits with streams for which different SOCKS authentication was provided.",
+ "date": ""
+}

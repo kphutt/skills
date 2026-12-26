@@ -1,0 +1,277 @@
+{
+ "answer": "**Change decision 1 so a write is refused when the stored plan is no longer the one the page was showing.** As built, a page left open on one device can erase a plan confirmed on another. I traced this by reading the code; I haven't run it.\n\nThe rest of decisions 1–8 broadly matches the code I read. I'd leave the fixed steps, the free taps and the single model call alone. I didn't check decision 9 or the settings UI.\n\n## The problem\nDecision 1 says \"newest `updatedAt` wins\". That rule only settles versions the sync layer sees as concurrent, and `save` prevents them from looking concurrent:\n\n- **The page reads once.** `build()` calls `open()` and then edits that copy (`evening_plan_controller.dart:135`). `evening-plan.md:309` accepts this, saying \"the newer write wins\".\n- **The write hides that the copy is old.** `save` writes the page's whole plan with the stored row's current clock (`evening_plan_service.dart:195-208`). The sync layer therefore treats it as having seen the stored version and keeps its fields (`agent_concurrent_resolver_merge_concurrent_agent_entities_part.dart:533-542`).\n\n**Example:** you leave the opener showing on your desktop, then plan and confirm on your phone. After sync, tapping \"Skip to cards\" on the desktop replaces the confirmed plan with a nearly empty draft on every device.\n\n- **Next evening:** that plan's open items are skipped, because only confirmed plans count (`evening_plan_service.dart:302`).\n- **Tasks:** a stale page of a confirmed plan can also write old carry-over decisions back to tasks (`evening_plan_service.dart:224-229`).\n\nThe controller already guards against a queued tap that \"would take the confirmation back\", but only within one session (`evening_plan_controller.dart:313-315`). ADR 0119 fixed the same fault for tasks: \"A resolution applies only over the side the user was shown.\"\n\n## The edit\nAdd to decision 1:\n\n> A write applies only while the stored plan equals the one the page last loaded or stored, or is still absent if none was. This is checked in the write's transaction, and at confirmation also before any task changes. If refused, nothing is stored, writes queued behind it are dropped, and the page loads the stored plan and says it changed. Typed or spoken words stay in the composer.\n\nAlso replace the \"newer write wins\" note at `evening-plan.md:309`.\n\n**Simpler fixes that fall short:**\n- **Saving with the clock the page originally read:** the two versions would then count as concurrent, and the later stale tap would still win on `updatedAt`.\n- **Refreshing the page on sync:** this narrows the gap but doesn't close it.\n\n## Cost\n- **Code:** changes to `EveningPlanService` and its controller. `AgentSyncService.runInTransaction` already exists, and plans can be compared by value, so there is no schema change.\n- **`say`:** it must return false on a refusal; today it returns true whatever `_store` does. A retry costs a second model call, and could save an off-topic note twice unless you guard against that.\n- **Text and tests:** one new message in 11 language files, plus tests for a stale draft, a stale confirmed page and queued taps.\n- **For the user:** an occasional repeated tap.\n\n## Outside evidence\nI read these pages through a fetch tool that extracts quotes.\n\n| Source | What happened | How it differs from yours |\n|---|---|---|\n| [PrivacyNotes #497](https://github.com/LifetimeLabsDev/PrivacyNotes.app/issues/497) | An old editor overwrote a newer note. Fix: \"a save is refused when the note has changed underneath it.\" The reporter replied \"Confirmed fixed.\" | Free text, so it keeps a conflict copy; you only need a reload |\n| [jot #1048](https://github.com/hanzei/jot/issues/1048) | Closest match: it fetches a fresh version just before writing old content, \"so it always matches and the server never returns a 409.\" | Affects note conversion only, and was **closed as not planned** |\n| [know-it-all PR #87](https://github.com/peteowen1/know-it-all/pull/87) | \"A laptop tab left open never re-pulled, so its next save overwrote the phone's newer progress\". The merged fix refuses stale writes. | It merges and retries; the author hadn't tested on two real devices |\n\nThese are small apps with a central server. I found no postmortem from a large team.\n\n**Against the change:**\n- [QuantumCraft](https://quantumcraft.uk/blog/sync-conflicts-offline-apps) defends last-write-wins: \"Where a record has one owner at a time, there is nothing to merge.\" You have one user, but two open pages act as two writers.\n- The maintainer of [ocular](https://github.com/simonwep/ocular/issues/172) called reports like this \"rather edge-case'y\", though that issue was closed as completed.\n\nI'd still make the change, because your plan syncs across devices by design and the loss is silent.\n\n## What this won't fix\nIf both devices write before syncing, a later draft can still beat an earlier confirmation. `resolveConcurrentAgentEntityOverride` has no evening-plan rule, so \"confirmed beats draft\" would be a separate follow-up.\n\nMy search for this project's own issue threads was blocked, so I can't say whether this is already reported.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "last-write-wins whole object sync lost updates offline-first app postmortem switched to field-level merge or mutations rebase"
+   },
+   "at": "2026-12-26T07:06:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github issue sync stale client overwrites newer data open tab another device last write wins data loss todo notes app"
+   },
+   "at": "2026-12-26T07:06:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Figma multiplayer last-writer-wins per property not whole object; Linear sync engine transactions rebase; Replicache mutators replay on latest state"
+   },
+   "at": "2026-12-26T07:06:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Riak vector clock \"read before write\" client blindly put with fetched vclock overwrites sibling lost update read-modify-write documentation"
+   },
+   "at": "2026-12-26T07:06:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/LifetimeLabsDev/PrivacyNotes.app/issues/497",
+    "prompt": "Quote verbatim the description of the bug, root cause, any fix, maintainer comments, and status. Include exact sentences about nonce/version check and stale editor."
+   },
+   "at": "2026-12-26T07:07:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.riak.com/riak/kv/2.0.4/add-ons/redis/developing-rra/",
+    "prompt": "Quote verbatim every sentence about VClock, fetching the vclock before a PUT, siblings, last-write-wins and read-before-write."
+   },
+   "at": "2026-12-26T07:07:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.riak.com/riak/kv/2.0.4/learn/concepts/causal-context/",
+    "prompt": "Quote verbatim sentences on how to update objects: read/modify/write cycle, passing the causal context back, and what happens when stale or missing context is used."
+   },
+   "at": "2026-12-26T07:07:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/peteowen1/know-it-all/pull/87",
+    "prompt": "Quote verbatim the problem description, the fix (base version check, rejection, merge and retry), costs or follow-ups, and merged status."
+   },
+   "at": "2026-12-26T07:07:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/simonwep/ocular/issues/172",
+    "prompt": "Quote verbatim the problem, root cause, proposed fix, maintainer replies, and status."
+   },
+   "at": "2026-12-26T07:07:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.replicache.dev/concepts/how-it-works",
+    "prompt": "Quote verbatim sentences on mutators being replayed/rebased on the latest state, and on conflict resolution."
+   },
+   "at": "2026-12-26T07:07:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "single-user multi-device app sync \"last write wins\" was good enough whole record why we did not need CRDT engineering blog"
+   },
+   "at": "2026-12-26T07:07:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Joplin OR \"Standard Notes\" OR Bitwarden issue stale open client overwrites item changed on another device conflict revision date check \"out of date\""
+   },
+   "at": "2026-12-26T07:07:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hanzei/jot/issues/1048",
+    "prompt": "Quote verbatim the sentences describing: fetching a fresh base_version, why it defeats the 409 check, triggers, impact, proposed fix, maintainer response, status."
+   },
+   "at": "2026-12-26T07:07:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://quantumcraft.uk/blog/sync-conflicts-offline-apps",
+    "prompt": "Quote verbatim what it says about last write wins on whole records: when it is acceptable, when it fails, and what was built in the field operations platform."
+   },
+   "at": "2026-12-26T07:07:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/peteowen1/know-it-all/pull/87",
+    "prompt": "Return the exact first paragraph of the PR description verbatim and any sentence containing 'stale', 'refuse' or 're-pull'."
+   },
+   "at": "2026-12-26T07:07:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "matthiasn/lotti evening plan register stale page overwrites confirmed plan other device issue OR pull request"
+   },
+   "at": "2026-12-26T07:07:30+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 997547,
+ "dollars": 2.8049461,
+ "seconds": 148,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:08:13+00:00",
+ "failed": false
+}

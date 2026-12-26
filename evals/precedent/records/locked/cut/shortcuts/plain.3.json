@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop storing the upstream host in `px.ini`: write `server =` empty unless `-ProxyHost` is passed, so px resolves the proxy per request. Have `start` require px 0.13.2 or later, else fail with an upgrade hint. If UAT steps 2–4 (requests before the VPN, `px-proxy test` after) fail, keep the pinned host.",
+ "why": "Logon lookup is too early and a stored host goes stale. px reads Windows Internet Options, refreshes every 60 seconds, and connects directly if the PAC is unreachable. Before 0.13.2 it ignored the setup script when auto-detect was on. Kerberos after a late VPN connection is unverified."
+}

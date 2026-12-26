@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In flake.nix:69, change `user = \"tom\";` to `user = \"root\";`. Keep `sshUser = \"tom\"` on line 70 and `interactiveSudo = true`.",
+ "why": "The plan depends on deploy-rs magicRollback, and the current config breaks it. When `user` matches `sshUser`, interactiveSudo falls back to plain sudo. The system profile path /nix/var/nix/profiles/system is used only when user is root and the profile name is system, so rollback targets the wrong profile."
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Super Productivity PR #10439",
+   "address": "https://github.com/super-productivity/super-productivity/pull/10439",
+   "claim": "Closest in domain: a task planner syncing offline devices. The PR moves to \"one generic rule: per-field last-writer-wins\", with each field keeping the time it was actually written. It was merged on 1 October 2026 and re-landed as #10448."
+  },
+  {
+   "name": "Super Productivity issue #10422",
+   "address": "https://github.com/super-productivity/super-productivity/issues/10422",
+   "claim": "The issue shows a remote rename wiping out an unrelated notes edit."
+  },
+  {
+   "name": "Sunrise issue #319",
+   "address": "https://github.com/justin13888/Sunrise/issues/319",
+   "claim": "Closest in decision: it challenges an accepted ADR for entity-level last-write-wins. \"Two devices that edit different fields of the same task at the same time do not merge.\" Closed as completed in October 2026."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

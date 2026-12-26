@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the decision, but change ADR 12's rollout rule: add each new SubmitApplication field as optional, logging when missing; have the UI send it in production; make it required once logs show no omissions and the UI rollback window has passed. Define what a missing value does meanwhile; keep any replaced JsonLogic rule as fallback until then. Leave the four existing fields alone if already live in both services.",
+ "why": "A missing required field returns a 400, so applications would fail until the UI caught up. UI types regenerate only after api.yml reaches main, pushing API-first releases."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "its last block is more than max_sync_lag (default 15 s) behind the newest block any protocol reported Ready.",
+ "date": "2026-10-20"
+}

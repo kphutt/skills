@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:150-158 marks whole-closure work Implemented on the strength of chosen fixtures. In repo/rewrite-javascript/src/test/.../lock/*LockRegenTest.java every live real-package-manager test is @Disabled, and the recipe parity tests in src/integTest use only npm and skip if it is absent. No real package manager judges emitted locks on real projects, so a bounded pilot with a stop rule is worth it for a no-fallback, fleet-scale engine."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:115-121 and NpmGraphBuilder.java:174-176 pick the highest satisfying version, NpmRegistryClient.java reads only the abbreviated packument, and a search found no release-age handling anywhere. Goldens target pnpm 11.2.2, where an age gate is on by default. Fresh versions could therefore break installs or bypass policy, and one filter behind the registry client that keeps locked versions is a sound fix despite the effort."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:115-118 does say 'else max-satisfying', NativeLockEngine.java and NpmGraphBuilder.java implement it with no age cutoff, and PnpmAddLockRegenTest.java confirms the pnpm 11.2.2 target. Choosing what the package manager would pick and failing with a clear reason serves the plan's own byte-equivalence and fail-loud contract, and it is a focused change that avoids locks reported as successful but rejected on install."
+ }
+}

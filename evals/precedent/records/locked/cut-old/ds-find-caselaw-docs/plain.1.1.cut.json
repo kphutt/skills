@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop building the permanent identifier from the citation. Give each judgment an opaque ID at ingest and use it under /id/, keeping the citation URLs as the readable public address.",
+ "why": "The plan calls Work URIs the canonical identifier but builds them from the same court, year and number as the page URL (lines 57–65). A late neutral citation or a corrected court, year or number changes the identifier, breaking stored references. All services share one database (ADR 3)."
+}

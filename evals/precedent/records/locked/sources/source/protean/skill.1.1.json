@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "elif ca.type is not None: msg = f\"Type annotation and type argument cannot both be present for '{name}'.\" raise ValueError(msg)",
+ "date": ""
+}

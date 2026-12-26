@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "func init() { managed.RegisterDriver(etcd.NewETCD()) }",
+ "date": ""
+}

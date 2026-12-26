@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the output contract from one test result per Pod to one v1alpha2 ScorecardOutput JSON document per Pod, holding a list of results, printed on a single last line.",
+ "why": "Story 5 needs multiple kuttl results per Pod, but the one-result rule at plan.md:99 collapses them into one pass or fail. Built-in tests already return several results (plugin_runner.go:181-187), and ScorecardOutput (types.go:58-67) already provides that shape with version metadata. Zero results would exit 0 (scorecard.go:103-109)."
+}

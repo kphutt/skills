@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118 branches on usage alone, bypassing real choices. repo/python/samples/concepts/local_models/ollama_chat_completion.py confirms compatible endpoints are in scope. Checking for empty choices is a small change that prevents silent output loss."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md correctly identifies usage as request-wide, so summing across choices would overcount. However, repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py already includes the response id in both metadata paths, and repo/python/semantic_kernel/utils/telemetry/model_diagnostics/decorators.py reads usage only from the first completion. The advice's fallback leaves only a minor documentation clarification."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118 substitutes empty messages whenever usage is present, bypassing the method that extracts text, tool calls and finish reasons. Restricting replication to empty choices prevents substantial silent data loss at minimal cost."
+ }
+}

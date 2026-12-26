@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the consistency check will be re-run to save storage engine checkpoints and terminate suspicious nodes.",
+ "date": "2014"
+}

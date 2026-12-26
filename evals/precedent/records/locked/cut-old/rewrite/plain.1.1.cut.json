@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add release-age policy to version selection: honor the project's own gate settings (npm min-release-age/before, pnpm minimumReleaseAge, Yarn npmMinimalAgeGate, Bun minimumReleaseAge) and their exclusion lists, filter candidates once behind the registry client, and fetch full packuments for the time map only when a gate is active.",
+ "why": "Package managers now ignore very recent releases by default, so the plan's byte-equivalent install contract fails whenever a too-new version is in range. The engine currently picks the highest published version without checking release age, and the old shell-out that carried .npmrc to npm has been removed, which dropped the protection."
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Immutable Web Apps",
+   "address": "https://immutablewebapps.com/",
+   "claim": "This is the closest match because the plan adopts it by name. It requires static assets at \"unique and permanent\" locations, with `index.html` as the only thing that changes."
+  },
+  {
+   "name": "Immutable Web Apps repository",
+   "address": "https://github.com/ImmutableWebApps/immutablewebapps.github.io",
+   "claim": "Lists jsDelivr among the CDNs that share these qualities [static assets at unique and permanent locations]."
+  },
+  {
+   "name": "jsDelivr's README",
+   "address": "https://github.com/jsdelivr/jsdelivr",
+   "claim": "This is the provider's own policy: Exact versions get one-year cache headers and permanent storage. Aliases, including `latest`, are cached for 7 days and then move. Loading by tag is \"Not recommended for production usage\"."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

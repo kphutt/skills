@@ -1,0 +1,308 @@
+{
+ "answer": "**Verdict:** Removing flags matches the best precedent, so keep Option 3. The gap is the replacement: the ADR says \"language names\" but not in which language, and the precedent does specify that.\n\n## 1. The discovered ideal\n\n**Principle:** Someone choosing a language may not be able to read the current interface. Each option therefore has to be recognisable to the person who wants it, whatever the UI is currently set to. A flag did that job badly, but it did not depend on reading the current language. A name only takes over that job if it is written in its own language.\n\n**Calibrated to this ADR** (clarity, consistency, low maintenance): every option shows its own-language name, with the region added as text only where it distinguishes a variant. Labels come from standard locale data, not a hand-kept list.\n\n## 2. The exemplars\n\nI ran 10 searches covering W3C guidance, usability research, Wikimedia, public-sector design systems, Unicode CLDR locale data, open-source projects, ADRs and mobile platforms. Three sources make up the ideal:\n\n- **W3C Internationalization, [Using select to link to localized content](https://www.w3.org/International/questions/qa-navigation-select)** is the closest match, because it covers the control itself. It says to \"Translate the menu options into the target language\", so \"français\" rather than \"French\".\n- **US Web Design System, [Selected multilingual content](https://designsystem.digital.gov/patterns/select-a-language/selected-content/)** shows a public-sector design system pairing both halves. It says \"Do not use flags or country codes to indicate languages\", and its example list uses native names such as Español and Français.\n- **MDN, [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames/DisplayNames)** supplies the low-maintenance mechanism. Its `languageDisplay: \"standard\"` option gives \"English (United Kingdom)\", while the default gives \"British English\".\n\nW3C also backs the removal in [a second article](https://www.w3.org/International/questions/qa-link-lang): \"Flags represent countries, not languages.\"\n\n**Evidence limits:** This is authoritative guidance, not experimental proof. I found no controlled study of flags against native names. A relevant OsloMet thesis on language switchers could not be opened.\n\n## 3. The gap\n\n| Element | ADR | Precedent | Delta |\n|---|---|---|---|\n| Flags | \"Eliminate flags from the language selection UI\" | W3C and USWDS agree for language choice | None |\n| Label language | \"relying solely on language names\" | W3C: target language; USWDS: native names in its examples | **Unspecified. \"German\" and \"Deutsch\" both satisfy the ADR.** |\n| Regional variants | Uses \"English (Germany)\" as an example of a misleading flag, with no label rule | `standard` mode produces the \"Language (Region)\" form | State that the region stays as text |\n| Cost of removal | Only \"sacrifices the aesthetic appeal\" | Flags can also help users find their way back | Record the functional cost |\n\nThe last row has a real counterexample. The maintainer of ntfy, an open-source notification app, answered a [request to remove flags](https://github.com/binwiederhier/ntfy/issues/1894) with: \"Switch to Chinese and tell me if it's still easy to find your way back.\" Their flags are randomised, so they do not identify languages, but the recovery problem is genuine. Native names address it directly.\n\n## 4. The one move\n\n**Add a label rule to the Decision Outcome that says what replaces the flag.** Suggested text:\n\n> Each option is labelled with the language's name in that language (e.g. \"Deutsch\", \"Français\"), regardless of the current UI language. Where a regional variant is offered, the region is included as text (e.g. \"English (Germany)\"). Labels are generated from platform locale data, not maintained by hand.\n\nIf the UI is web-based, the mechanism is roughly:\n\n```js\nnew Intl.DisplayNames([tag], { type: \"language\", languageDisplay: \"standard\" }).of(tag)\n```\n\nPassing the same tag as both display locale and input is my application of the API, not an MDN example. Check two behaviours across your supported locales:\n- **Missing names:** the API returns the raw code by default.\n- **Capitalisation:** some languages write their names in lowercase, such as \"français\". W3C accepts consistent casing as a style choice.\n\nThis keeps the ADR's simplicity argument, since it avoids the hand-kept mapping that sank Option 2.\n\n## 5. Context-fit case-against and the check\n\n**Where this could be cargo-culting:**\n- **Different kind of picker.** W3C and USWDS address people switching the language they read. If this control instead sets a content or target language, such as choosing a translation to edit, users need names in *their own* language. Native names would make that worse.\n- **Different scale.** W3C and USWDS serve broad public audiences. With two or three languages that all users recognise, the gain is small.\n- **Possibly already done.** The app may already show native names, leaving only a documentation gap.\n\n**Reinvention side:** The flag decision itself is not a reinvention, and nothing I found justifies reopening it.\n\n**The falsifiable check:** Switch the picker to a language the tester cannot read, then ask them to get back to their own using only the option labels. **Do not import the move if** they succeed unaided, or if the switch leaves the interface language unchanged. The first means the labels already work, and the second means this is a content picker.\n\nThe move survives on the ADR's text, which describes \"language selection in the application UI\". That wording does not fully rule out a content picker, so run the check before amending.\n\nResearch ran on built-in search. Exa was not available.\n\n---\n\n*Relay note: this is the subagent's report verbatim, except that I changed one pronoun for the ntfy maintainer to \"Their\". I dispatched to `sut:precedent`, because the bare `precedent` name in the skill isn't registered in this session. I haven't independently checked the citations.*",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "W3C internationalization language selector guidance flags do not use language names in native language"
+   },
+   "at": "2026-12-26T03:21:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "language selector UX research flags vs autonyms endonyms usability study Nielsen Norman Baymard"
+   },
+   "at": "2026-12-26T03:21:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wikimedia Universal Language Selector design autonyms no flags compact language links findings"
+   },
+   "at": "2026-12-26T03:21:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "design system language selector component guidance lang attribute autonym \"flags\" USWDS GOV.UK Carbon"
+   },
+   "at": "2026-12-26T03:21:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unicode CLDR locale display names language menu autonym \"Intl.DisplayNames\" languageDisplay dialect standard region in parentheses"
+   },
+   "at": "2026-12-26T03:21:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "removed country flags from language picker open source issue replace with native language names app settings"
+   },
+   "at": "2026-12-26T03:21:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.flagsarenotlanguages.com/blog/why-flags-do-not-represent-language/",
+    "prompt": "Summarize the main arguments and quote any recommendations on what to use instead of flags, including native language names, sorting, and region handling."
+   },
+   "at": "2026-12-26T03:21:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-link-lang",
+    "prompt": "Quote verbatim everything about flags, about writing the language name in the target language, and about lang/dir attributes."
+   },
+   "at": "2026-12-26T03:21:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-navigation-select",
+    "prompt": "Quote verbatim the recommendations on select lists of languages: native names, how users find the control, ordering, icons, flags, script/fonts, and regions."
+   },
+   "at": "2026-12-26T03:21:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://designsystem.digital.gov/patterns/select-a-language/selected-content/",
+    "prompt": "Quote verbatim guidance on flags, country codes, language names in own language, ordering, and usability research."
+   },
+   "at": "2026-12-26T03:21:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://designsystem.digital.gov/components/language-selector/",
+    "prompt": "Quote verbatim guidance on native language names, lang attributes, English gloss, ordering, icon and flags."
+   },
+   "at": "2026-12-26T03:21:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/binwiederhier/ntfy/issues/1894",
+    "prompt": "Quote verbatim the request and the maintainer's reasons for keeping flags."
+   },
+   "at": "2026-12-26T03:21:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames/DisplayNames",
+    "prompt": "Quote verbatim the languageDisplay option description and examples, including fallback behaviour."
+   },
+   "at": "2026-12-26T03:21:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CLDR translation guide language names \"menu\" list autonym UTS 35 \"locale display name\" algorithm names of languages in their own language user interface"
+   },
+   "at": "2026-12-26T03:21:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "architecture decision record language picker locale \"English (Germany)\" flags removed app language selection ADR"
+   },
+   "at": "2026-12-26T03:21:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-navigation-select",
+    "prompt": "Quote the full section around \"Translate the menu options into the target language\", including its reasons, examples and any discussion of showing the name in the current page's language alongside, and \"Use a recognizable image\"."
+   },
+   "at": "2026-12-26T03:21:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://oda.oslomet.no/oda-xmlui/bitstream/handle/11250/3206166/no.oslomet:inspera:348177680:121826350.pdf?sequence=1&isAllowed=y",
+    "prompt": "What did the study find about flags versus native language names versus translated names? Give method, sample size, and verbatim findings and recommendations."
+   },
+   "at": "2026-12-26T03:21:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.smashingmagazine.com/2022/05/designing-better-language-selector/",
+    "prompt": "Quote verbatim passages on flags, showing languages in their native name, decoupling language and country/region, and any user testing evidence."
+   },
+   "at": "2026-12-26T03:21:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/unicode-org/cldr/main/docs/ldml/tr35-general.md",
+    "prompt": "Quote the Locale Display Name Algorithm, localePattern, and any text on language menus, uniqueness of names."
+   },
+   "at": "2026-12-26T03:21:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "flagsarenotlanguages \"best practice for presenting languages\" own language name region in parentheses examples"
+   },
+   "at": "2026-12-26T03:21:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Android Apple per-app language settings list language native name with translated name \"English (Germany)\" regional format separate from language guidelines"
+   },
+   "at": "2026-12-26T03:21:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 413689,
+ "dollars": 1.6046226999999997,
+ "seconds": 99,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:22:45+00:00"
+}

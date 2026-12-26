@@ -1,0 +1,449 @@
+{
+ "answer": "## Recommendation\nKeep the plan's definition of RA, but change where E-08 reads it. E-08 should check RA at the TT loads and boards the RCD protects, not at the RCD's own node. I read the code but ran nothing.\n\n## Why it matters here\nThe code matches the rest of the plan: `gnode_res_mapping` is gone, and all four uses share `electrode_resistances` (`returnpath.py:602`). The exception is the claim in `plan.md:55-57` that E-08 now reports \"RA not given\" instead of using an unconnected electrode.\n\n- **E-08 runs on the breaker** (`earthingrules.py:106-111`). `_r_a` reads RA at `element_node`, which is the breaker's first node (`earthingrules.py:277`, `earthing.py:221`).\n- **Your own test project shows the miss.** In `build_earthing_project.py:97-99`, Q5 (300 mA) sits at source busbar B4 (50 Ω) and feeds X4 through W5, which has CPE *None*.\n    - The plan's table gives X4 an RA of 0.\n    - E-08 still computes 50 × 0.3 = 15 V and passes Q5 (`tests/baseline/cov_earthing/pf_bal/rules.json:705`).\n    - `features.md:85` says the value at a source busbar is RB, the source electrode, so the pass rests on the wrong electrode.\n- **The plan recorded the symptom as reassurance.** \"No … rules check message changed\" (`plan.md:46-47`) should have been a warning, because X4 lost its electrode.\n- **Some cases are skipped entirely.** If the RCD is in a TN board feeding a TT busbar override, E-08 never runs, because the breaker's own system is TN.\n\n## What to edit\n**1. In the plan, replace lines 55-57 with:**\n\n> E-08 is checked at each TT load and busbar that has an upstream RCD: RA at that node × the smallest IΔn of its upstream RCDs ≤ UL. If RA is 0 there, it reports E-08_NV. RA at the RCD's own node is not used.\n\nAlso correct \"no rules check message changed\" and add the X4 row to the before/after table.\n\n**2. In `earthingrules.py`:**\n- Move `E08` and `E08_NV` from `element_circuitbreaker` to `LOAD_ELEMENT_CODES + ('element_busbar',)`.\n- Match on `g.system == 'TT' and g.has_rcd`, keeping the existing `g.r_a` tests.\n- Replace `e.f.I0` with a new view value: the minimum `I0` over `_upstream_rcds`. `_r_a` can stay as it is.\n\n## Cost\n- **Code and docs:** two rule rows, one view value, the assertions in `test_earthing.py:244-254`, ADR 0037's E-08 row, `features.md` and the rules `SKILL.md`.\n- **Results change:** `cov_earthing` should go from \"Q5 passes\" to \"X4: RA not given\". That needs a before/after table and owner approval (`regression-baseline.md` §6). The baseline update is already pending under B01, so it can go in the same one.\n- **Users:** messages will name loads and boards instead of the RCD. Electrodes exist only on busbars, so a load with its own rod needs a busbar drawn there. Class II loads would also get the warning.\n\n## Evidence\n| Source | Supporting line | How it differs from your case |\n|---|---|---|\n| [GT Engineering on IEC 60364-4-41](https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/tt-systems/) | RA is \"the sum of the resistance in Ω of the earth electrode and the protective conductor for the exposed conductive-parts\" | A commentary on the standard, not software |\n| [Certio testing guide](https://certio.uk/guides/earth-electrode-testing-tt-systems) | \"Use the RCD that provides fault protection for the part of the installation concerned.\" | UK site testing under BS 7671, not design |\n| [IET forum, quoting BS 7671 411.5.1](https://engx.theiet.org/f/wiring-and-regulations/28246/tn-s-rcd-for-tt-system) | With devices in series, parts \"may be connected to separate earth electrodes corresponding to each protective device\" | A forum post about a hot tub. It supports using the smallest upstream IΔn |\n| [French TT course, §6.2.1](https://lefrancoisjj.fr/BTS_ET/SLT/regime_TT/cours_TT/helpndoc_cours_TT/6EmplacementdesDDR.html) | \"il faut impérativement placer un DDR sur chaque départ et un DDR en tête\" (an RCD on every outgoing circuit and one at the head) | Teaching material on feeders with separate electrodes |\n\nThe French course also sets a limit on this fix. It argues that one head RCD is not enough for separate electrodes, even when sized for the highest RA. The new E-08 is therefore necessary but doesn't prove that arrangement is safe.\n\n## What I didn't find\n- **No comparable team:** I found no postmortem, migration write-up or issue thread from software that made this choice. The case rests on your code and the electrical rules.\n- **Pages I couldn't read:** the Schneider, ABB, Siemens and Caneco documents were blocked or unreadable, so I haven't relied on them.\n- **Taking electrodes in parallel:** the strongest objection is that closely spaced rods do worse than the formula. Certio says to \"expect roughly 60 per cent of a single rod, not 50\". That is worth a tooltip note, but it doesn't change the decision for electrodes at separate boards.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TT system RCD \"exposed-conductive-parts\" separate earth electrodes several groups same RCD highest RA 411.5.1 \"protective device\" IEC 60364 installation guide"
+   },
+   "at": "2026-12-26T04:16:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "electrical installation software TT system RCD check RA earth electrode downstream exposed parts connected to different earth electrode documentation ElectricalOM OR Caneco OR Simaris OR DIALux \"RA\" \"IΔn\""
+   },
+   "at": "2026-12-26T04:16:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://download.se.com/doc/EIG-F-protection-electrical-shocks/EIG-F-protection-electrical-shocks.pdf",
+    "prompt": "Quote verbatim every sentence about: TT systems and RCD sensitivity vs RA; what RA is; exposed-conductive-parts connected to separate/distinct/several earth electrodes; where one RCD protects several groups; remote building with own electrode."
+   },
+   "at": "2026-12-26T04:17:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://engx.theiet.org/f/wiring-and-regulations/28246/tn-s-rcd-for-tt-system",
+    "prompt": "Quote verbatim all statements about regulation 411.5.1, separate earth electrodes, same protective device, and which electrode/RA counts for an RCD."
+   },
+   "at": "2026-12-26T04:17:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cdn.standards.iteh.ai/samples/10887/b410f7c10853465e9e7f293d9e18fd98/IEC-60364-4-41-2005.pdf",
+    "prompt": "Quote verbatim clause 411.5.1, 411.5.3 and the definition of RA if present."
+   },
+   "at": "2026-12-26T04:17:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://library.e.abb.com/public/32aa7684881542b4b206969ca5298243/1SDC007102G0202.pdf",
+    "prompt": "Quote verbatim passages on TT systems: definition of RA/RT, which exposed-conductive-parts must be connected to the same electrode, separate electrodes, neutral earth electrode vs exposed parts electrode."
+   },
+   "at": "2026-12-26T04:17:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "electrical-installation.org TT system several exposed conductive parts separate earth electrodes \"highest\" RA RCD sensitivity distant building individual earth electrode"
+   },
+   "at": "2026-12-26T04:17:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "outbuilding TT island RCD in house supply submain PME exported earth not connected RA measured at outbuilding electrode which RCD forum common mistake"
+   },
+   "at": "2026-12-26T04:17:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.electrical-installation.org/enwiki/TT_system_-_Coordination_of_residual_current_protective_devices",
+    "prompt": "Quote verbatim every sentence mentioning earth electrode, earthing resistance, several exposed-conductive-parts, downstream of RCD, highest resistance."
+   },
+   "at": "2026-12-26T04:17:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.electrical-installation.org/enwiki/TT_system_-_Practical_aspects",
+    "prompt": "Return the full text of the page verbatim, particularly anything on separate earth electrodes and one RCD per group."
+   },
+   "at": "2026-12-26T04:17:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.electrical-installation.org/enwiki/TT_system_-_Principle",
+    "prompt": "Quote verbatim the principle text, the definition of RA and Rn, and the example."
+   },
+   "at": "2026-12-26T04:17:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/tt-systems/",
+    "prompt": "Quote verbatim clauses on TT systems: 411.5.1, 411.5.3, definition of RA, common electrode per protective device."
+   },
+   "at": "2026-12-26T04:17:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://assets.new.siemens.com/siemens/assets/api/uuid:a501789e-1a23-444e-b4cd-a3d4ba0724e8/simaris-technical-manual-2020-en.pdf",
+    "prompt": "Quote verbatim passages on TT systems, Ra+Rb max, individual/group/joint earthing, and how RCD disconnection is checked."
+   },
+   "at": "2026-12-26T04:17:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BS 7671 TT RA value with parallel electrodes or extraneous parts disconnected, \"parallel\" earth paths may be removed, RCD RA measured electrode alone, IET guidance"
+   },
+   "at": "2026-12-26T04:17:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/tt-systems/",
+    "prompt": "Quote verbatim all full sentences concerning: exposed-conductive-parts collectively protected by the same protective device; protective devices in series; RA definition; neutral point earthing; what happens when RA not known."
+   },
+   "at": "2026-12-26T04:18:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Caneco BT schéma TT prises de terre distinctes RA DDR amont calcul départ \"prise de terre\" masses aval résistance la plus élevée UL/RA"
+   },
+   "at": "2026-12-26T04:18:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github issue electrical design software TT earthing RCD touch voltage check wrong earth electrode source electrode RB used instead of RA"
+   },
+   "at": "2026-12-26T04:18:09+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lefrancoisjj.fr/BTS_ET/SLT/regime_TT/cours_TT/cours_regime_TT_eleve.pdf",
+    "prompt": "Citer mot à mot la section 6.2 et tout passage sur des prises de terre séparées (RA1, RA2), le DDR de tête et la résistance la plus élevée."
+   },
+   "at": "2026-12-26T04:18:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "http://www.forum-electricite.com/schemas/schemas_liaison_a_la_terre_en_bt_ct172.pdf",
+    "prompt": "Quote verbatim passages on TT: groups of masses connected to separate earth electrodes needing their own DDR, and RA definition."
+   },
+   "at": "2026-12-26T04:18:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dn790003.ca.archive.org/0/items/manualzilla-id-6386212/6386212.pdf",
+    "prompt": "Quote verbatim passages on RA, prise de terre des masses, schéma TT."
+   },
+   "at": "2026-12-26T04:18:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://certio.uk/guides/earth-electrode-testing-tt-systems",
+    "prompt": "Quote verbatim statements about RA, RCD, parallel paths, which electrode counts."
+   },
+   "at": "2026-12-26T04:18:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.elec-mate.com/guides/earth-electrode-testing",
+    "prompt": "Quote verbatim statements about disconnecting parallel paths, combined readings, RA and the RCD check, and multiple electrodes."
+   },
+   "at": "2026-12-26T04:18:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://electricianforum.co.uk/threads/tt-for-detached-outbuilding.50018/",
+    "prompt": "Quote verbatim any statements on which RCD protects the outbuilding, its own earth rod, and the rod resistance needed for the upstream RCD."
+   },
+   "at": "2026-12-26T04:18:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "régime TT plusieurs prises de terre masses non interconnectées un seul DDR en tête \"la plus élevée\" OR \"la plus grande\" RA sensibilité IΔn ≤ 50/RA cours"
+   },
+   "at": "2026-12-26T04:18:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Trimble ProDesign OR Amtech OR ElectricalOM TT earthing software help \"earth electrode\" resistance distribution board RCD touch voltage 50V Ra IΔn downstream board separate electrode"
+   },
+   "at": "2026-12-26T04:18:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lefrancoisjj.fr/BTS_ET/SLT/regime_TT/cours_TT/helpndoc_cours_TT/6EmplacementdesDDR.html",
+    "prompt": "Citer mot à mot tout le texte de la page, y compris le passage sur RA1, RA2, la plus élevée."
+   },
+   "at": "2026-12-26T04:18:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.volta-electricite.info/forums-volta-electricite/viewtopic.php?t=12101",
+    "prompt": "Citer mot à mot les passages sur 411.5.1, les masses protégées par un même dispositif, prise de terre RA1 d'un départ et la sensibilité du DDR."
+   },
+   "at": "2026-12-26T04:18:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://fr.electrical-installation.org/frwiki/Sch%C3%A9ma_TT_-_Principe",
+    "prompt": "Citer mot à mot le principe, RA, et masses protégées par un même dispositif de coupure."
+   },
+   "at": "2026-12-26T04:18:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://idoc.pub/documents/amtech-prodesign-k546656z8x48",
+    "prompt": "Quote verbatim passages on TT systems: RA, electrode, CPC, RCD check 50 V, where the electrode is entered."
+   },
+   "at": "2026-12-26T04:18:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1684769,
+ "dollars": 3.4112703,
+ "seconds": 180,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:19:17+00:00",
+ "failed": false
+}

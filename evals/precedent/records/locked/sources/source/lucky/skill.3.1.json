@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "All data that passes through the cache is fully verified for integrity on both insertion and extraction.",
+ "date": "2025-10-04"
+}

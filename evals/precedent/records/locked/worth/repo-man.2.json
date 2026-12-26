@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/repo_man/cli.py:110 calls get_valid_repo_types() at import, and the checks in main() (lines 57-66) are bypassed by CliRunner.invoke(cli), so the testability plan.md asks for is not delivered by Click alone. Loading config at invocation and passing it via context is a cheap rule that fixes this and removes the config load repeated in every command."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/repo_man/cli.py:110 freezes the click.Choice values from repo-man.cfg at import, so in-process CliRunner tests with a temporary config would reject valid flavors. repo/test/test_repoman.py only tests import and repo/setup.cfg has fail_under = 0.00. The fix is small, local and unblocks the testing plan.md promises."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does credit Click with benefits it does not guarantee, but the commands in repo/src/repo_man/cli.py are about 10-30 lines of simple config reading and printing that already fit on a screen and could be tested through CliRunner. A thin-wrapper layer is generic ceremony for this tiny tool, and the advice misses the real obstacle, the import-time config read at line 110."
+ }
+}

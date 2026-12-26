@@ -1,0 +1,160 @@
+{
+ "answer": "**Make the canonical `/id/` URI an opaque, permanent identifier that you mint, and turn the neutral-citation URL into an alias that resolves to it.** At the moment both are built from the citation, so the \"canonical identifier\" is only as stable as the citation.\n\n## Why this one\n- **The plan breaks its own identifier.** A judgment with no citation gets `/id/ewfc/2021/2021-11-03/num/2`. If it later receives a citation, the scheme gives it a different canonical ID. The same happens if a citation, court or date is corrected. The plan has no rule for either case.\n- **It is expensive to fix later.** [ADR 3](repo/doc/adr/0003-coordinate-around-a-shared-database.md) has several services sharing one document store. If they key on these URIs, a changed citation means changing references everywhere, as well as breaking outside links.\n\n## What others do\n- **CourtListener** uses a numeric ID plus a readable name, such as `/opinion/2812209/obergefell-v-hodges/`. It offers [citation lookup separately](https://www.courtlistener.com/help/api/rest/case-law/).\n- **ECLI** has an `isReplacedBy` field linking an old identifier to its successor, so renumbering is an expected event ([2019 Council Conclusions](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A52019XG1024%2801%29&from=EN); I saw search excerpts only).\n- **W3C** advises [keeping changeable information out of URIs](https://www.w3.org/Provider/Style/URI).\n- **The counterexample is legislation.gov.uk**, your model, which [puts type, year and number in `/id/`](https://www.legislation.gov.uk/developer/uris). It still needs 301s for secondary numbers, and a title search when the number is unknown. Your no-citation cases make that approach a weaker fit.\n\n## Suggested text for \"Works\"\n\n> Each judgment is assigned an opaque identifier on ingest: `/id/{document-id}`. It is never changed or reused, and encodes no court, date or citation. Services must use it as the document key.\n>\n> Neutral citations and `num` references are stored as attributes of the document. `/id/{document-id}` returns a 303 to the current expression URL: the citation URL if one exists, otherwise the `num` URL.\n>\n> When a citation is added or corrected, the previous URL redirects to the current one. If a citation matches more than one judgment, return a 300 listing the candidates.\n\nReaders keep the same hackable citation URLs. The cost is a lookup table and a small exception to \"invent as little of our own as we can\", though `tna-ordinal-number` is already an invented identifier.\n\nThis ADR is marked Accepted, so I'd record the change in a new ADR that supersedes this section. If URLs are already live, keep the existing `/id/{court}/…` forms as redirects.\n\n## What I couldn't check\nThe National Archives' Find Case Law documentation and my searches for it were blocked here. From memory, the live service has since moved towards opaque document IDs, with citations held separately. **Check that first**, because it would be the strongest precedent and might give you an ID format to adopt.\n\nI haven't edited any files.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "National Archives Find Case Law document URI identifiers \"d-\" uuid tna. identifier slug neutral citation change public API documentation"
+   },
+   "at": "2026-12-26T11:27:42+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives ds-find-caselaw-docs ADR identifiers document URI neutral citation decouple MarkLogic"
+   },
+   "at": "2026-12-26T11:27:43+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ECLI URI persistent identifier case law versions corrected judgment no neutral citation BAILII CanLII AustLII URL scheme design"
+   },
+   "at": "2026-12-26T11:27:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nationalarchives.github.io/ds-find-caselaw-docs/public",
+    "prompt": "Quote everything about document URIs, identifiers, neutral citations, slugs, whether URIs can change, and guidance not to infer URI from citation."
+   },
+   "at": "2026-12-26T11:27:44+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A52019XG1024%2801%29&from=EN",
+    "prompt": "Quote the rules on: ECLI format and ordinal number, what happens when an ECLI changes or is replaced (isReplacedBy, Replaces), versions/ECLI-XL, decisions without a national number, and whether an ECLI may be reused."
+   },
+   "at": "2026-12-26T11:27:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/Provider/Style/URI",
+    "prompt": "Quote what it says to leave out of URIs and why, and what information is safe to include, such as creation date."
+   },
+   "at": "2026-12-26T11:27:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote how identifier, document and representation URIs work, redirects (303/301), versions/point in time, and what happens with documents lacking a number."
+   },
+   "at": "2026-12-26T11:28:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CourtListener URL structure opinion cluster numeric ID slug permanent citation lookup redirect"
+   },
+   "at": "2026-12-26T11:28:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CanLII neutral citation \"CanLII\" identifier assigned decisions without neutral citation later replaced URL parallel citation"
+   },
+   "at": "2026-12-26T11:28:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "judgment neutral citation number corrected reissued wrong neutral citation duplicate England Wales High Court"
+   },
+   "at": "2026-12-26T11:28:01+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 156889,
+ "dollars": 0.7371022999999999,
+ "seconds": 69,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:28:46+00:00"
+}

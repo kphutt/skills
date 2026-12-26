@@ -1,0 +1,447 @@
+{
+ "answer": "# Precedent: ADR 5, \"Use Click for CLI parsing\"\n\n**Verdict:** Keep Click; the closest precedent supports the choice. The ADR's gap is that it credits Click with outcomes that Click alone doesn't deliver: commands you can reason about in isolation, on one screen, and test. Projects that get those outcomes add a structural rule, and that rule is worth pulling in.\n\n**Problem as framed:** a Python tool outgrowing `argparse`. It needs subcommands, common validations with little duplication, commands readable on one screen, and testable behavior. The ADR states nothing about tool size, dependency limits or plugins, and I did not inspect any code.\n\n## 1. The discovered ideal\n\n**Principle:** the parser library should be an edge detail. A command declares its interface and hands off to a plain function that knows nothing about the parser.\n\n**Calibrated to this ADR's bar:**\n- Each command is its decorators, a docstring, and a short handoff.\n- Behavior lives in an ordinary function, tested by calling it.\n- `CliRunner` checks only the wiring: option names, validation, exit codes and help.\n- An option used by several commands is defined once and reused.\n\n## 2. The exemplars\n\n| Source | Named reason | What it shows |\n|---|---|---|\n| [HERMES ADR 0010, \"Use click for CLI commands\"](https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html) (2022) | Closest match: same decision, same document type | Compared argparse, click and typer, then chose click for its features at a small dependency cost |\n| dbt-core's [`main.py`](https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/main.py) and [`params.py`](https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/params.py) | Proves the structure in a widely used tool | Commands build a task object, run it and interpret the results. Options are defined once at module level. |\n| [ghswarm issue #25](https://github.com/toyama0919/ghswarm/issues/25) (completed 2026) | Proves the technique at small scale | \"Each click command stays a thin wrapper that calls an `args`-independent plain function\" |\n\ndbt-core also made the same move from argparse to Click. Its [v1.5 upgrade guide](https://docs.getdbt.com/docs/dbt-versions/core-upgrade/Older%20versions/upgrading-to-v1.5) credits the change with \"a more legible codebase.\"\n\n**The choice does get reversed:**\n- **HERMES:** its ADR still reads \"accepted\", but its [current CLI](https://raw.githubusercontent.com/softwarepub/hermes/main/src/hermes/commands/cli.py) imports `argparse`, and click is not in its [dependencies](https://raw.githubusercontent.com/softwarepub/hermes/develop/pyproject.toml). I found no recorded reason.\n- **tmuxp:** [moved from click to argparse](https://github.com/tmux-python/tmuxp/pull/830) in 2022, citing downstream packaging and awkward context passing.\n- **pdm:** [did the same](https://github.com/pdm-project/pdm/pull/73) in 2020, citing plugin extension and missing `nargs=\"?\"` support.\n\n**Search breadth:** I ran nine searches covering CLI library comparisons, Click ADRs, ADR templates, testing and structure, and migrations in both directions. I read most pages through a summarizing fetch tool, so check quotes against the source before reusing them. I could not find a dbt-core decision record.\n\n## 3. The gap\n\n| Element | The ADR says | The source shows | Delta |\n|---|---|---|---|\n| Readability | \"written in a compact form that just about fits on a screen\" | dbt's `build` stacks many option decorators over a short body. [Seedcase](https://decisions.seedcase-project.org/why-cyclopts/) faulted Click for needing \"a lot of decorators, one for each CLI argument/option\". | Click makes the interface visible, but nothing here keeps the body short |\n| Testability | \"`CliRunner` can be used for testing\" | ghswarm tests behavior through plain functions and keeps `CliRunner` tests minimal. [Click's docs](https://click.palletsprojects.com/en/stable/testing/) say its test tools \"change the entire interpreter state\" and are not thread-safe. | The ADR names a tool, not what to test with it |\n| Duplication | \"supplied in short forms with minimal duplication\" | dbt defines each option once in `params.py` | `click.Choice` shortens a validation but doesn't share it across commands |\n| Trade-offs | Five consequences, all positive | HERMES lists the learning curve and added dependencies. [[cut: a passage]'s original ADR article](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) asks for all consequences, \"not just the 'positive' ones.\" | No costs or rejected alternatives recorded |\n\nThe last row is a real but secondary gap. Fixing it improves the record, not the CLI.\n\n## 4. The one move\n\n**Extend the Decision from \"use Click\" to \"use Click only at the edge.\"** Suggested text:\n\n> Use the Click package for command-line parsing. Each command is a thin wrapper: it declares its options and arguments, calls one plain function that does not depend on Click, and turns the result into output and an exit code. Test behavior by calling that function; use `CliRunner` to test option wiring, validation, exit codes and help. Define an option once when more than one command uses it.\n\nThis one rule covers three of the ADR's goals: readability, testability and low duplication. It also limits the cost of a later reversal, since replacing the parser would mostly touch the wrappers.\n\n## 5. Context-fit case-against, and the check\n\n**Is this cargo-culting?**\n- **Scale:** dbt-core has many commands and also offers a Python entry point. A tool with three short commands could end up with pass-through functions that make readers jump between two places, which hurts the \"fits on a screen\" goal. For that reason, don't copy dbt's task classes, context-loading decorators or environment-variable tracking.\n- **Validation can be bypassed:** checks such as `click.Choice` and `click.Path(exists=True)` run only when input comes through Click. dbt has an [open bug](https://github.com/dbt-labs/dbt/issues/12028) where such a check clashes with programmatic calls. Any rule that must always hold belongs in the plain function.\n\n**Is this reinvention?** Typer and Cyclopts derive the interface from type hints, and Seedcase chose Cyclopts for that in 2026. That doesn't justify reopening an accepted 2023 decision. One [comparison](https://github.com/kevinconka/seascape/issues/44) still recommended Click because it had no further runtime dependencies in that setup.\n\nThe move survives because it adds a boundary, not a framework. It should apply only to commands that contain real logic.\n\n**The falsifiable check:** take the longest command in the tool and extract its body into a plain function. If the result is only a few lines that no test or other caller would want to use directly, don't adopt the rule. The ADR is then sufficient on structure as written.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Architecture decision record Python CLI \"Use Click\" OR \"Use Typer\" argparse alternatives considered"
+   },
+   "at": "2026-12-26T07:01:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Typer vs Click vs argparse vs Cyclopts type hints Python CLI comparison"
+   },
+   "at": "2026-12-26T07:01:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Click documentation \"Why Click\" argparse comparison composable nested commands"
+   },
+   "at": "2026-12-26T07:01:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MADR markdown architectural decision records considered options confirmation consequences good bad template"
+   },
+   "at": "2026-12-26T07:01:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Click CLI best practice thin command functions separate business logic from CLI layer testing CliRunner large project"
+   },
+   "at": "2026-12-26T07:01:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Python project migrated from argparse to Click lessons OR migrated from Click to argparse why dependency startup time"
+   },
+   "at": "2026-12-26T07:01:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decisions.seedcase-project.org/why-cyclopts/",
+    "prompt": "Quote verbatim the context, decision drivers, considered options (all pros/cons for argparse, Click, Typer, Fire, Cyclopts), decision outcome and consequences, and the date."
+   },
+   "at": "2026-12-26T07:01:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://click.palletsprojects.com/en/stable/why/",
+    "prompt": "Quote verbatim the reasons for Click, and the \"Why not argparse\" section, and any limitations or tradeoffs stated."
+   },
+   "at": "2026-12-26T07:01:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://click.palletsprojects.com/en/stable/testing/",
+    "prompt": "Quote verbatim what CliRunner is for, its limitations and warnings, thread safety, and the basic example."
+   },
+   "at": "2026-12-26T07:01:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/adr/madr/4.0.0/template/adr-template.md",
+    "prompt": "Return the template text verbatim, especially Considered Options, Decision Outcome, Consequences and Confirmation."
+   },
+   "at": "2026-12-26T07:01:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/toyama0919/ghswarm/issues/25",
+    "prompt": "Quote verbatim the plan: motivation, structure of commands and run_* functions, testing approach, risks, status open/closed."
+   },
+   "at": "2026-12-26T07:01:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kevinconka/seascape/issues/44",
+    "prompt": "Quote verbatim the motivation, options compared, measurements, decision, hazards, and status open/closed."
+   },
+   "at": "2026-12-26T07:01:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions",
+    "prompt": "Quote verbatim what the Context, Decision, Status and Consequences sections should contain, especially regarding negative consequences."
+   },
+   "at": "2026-12-26T07:01:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ADR \"Use Click\" command-line parsing \"CliRunner\" doc/adr python package decision record subcommands"
+   },
+   "at": "2026-12-26T07:01:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dbt-core OR Flask OR Black Click CLI architecture decision record adopt click replace argparse"
+   },
+   "at": "2026-12-26T07:01:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html",
+    "prompt": "Return everything: context, considered options, outcome, consequences, pros and cons of each option, quoting verbatim."
+   },
+   "at": "2026-12-26T07:02:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dbt-labs/dbt-core/tree/main/docs/arch",
+    "prompt": "List all ADR filenames, particularly those on CLI, click or API."
+   },
+   "at": "2026-12-26T07:02:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dbt-core docs/arch adr click CLI \"argparse\" \"auto-complete\" decision consequences python click typer"
+   },
+   "at": "2026-12-26T07:02:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dancing-bear-show/dancing-bear/pull/361",
+    "prompt": "Why was Click dropped? Quote verbatim."
+   },
+   "at": "2026-12-26T07:02:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.getdbt.com/docs/dbt-versions/core-upgrade/Older%20versions/upgrading-to-v1.5",
+    "prompt": "Quote verbatim everything about the CLI, click, argparse, and programmatic invocations."
+   },
+   "at": "2026-12-26T07:02:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/softwarepub/hermes/main/src/hermes/commands/cli.py",
+    "prompt": "Which CLI library is imported (argparse or click)? Quote the imports and the main function verbatim."
+   },
+   "at": "2026-12-26T07:02:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/softwarepub/hermes/develop/pyproject.toml",
+    "prompt": "Quote dependencies and scripts. Is click listed?"
+   },
+   "at": "2026-12-26T07:02:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "softwarepub hermes replace click with argparse pydantic settings CLI refactor pull request ADR"
+   },
+   "at": "2026-12-26T07:02:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dbt-labs/dbt-core/main/core/dbt/cli/main.py",
+    "prompt": "Quote verbatim the full `clean` and `build` command definitions including decorators and bodies, and the dbtRunner class. How many decorators does build have, and how long are command bodies?"
+   },
+   "at": "2026-12-26T07:02:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dbt-labs/dbt/issues/12028",
+    "prompt": "Summarise the bug: cause, how Click type checks interact with programmatic invocation. Quote key lines and status."
+   },
+   "at": "2026-12-26T07:02:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/main.py",
+    "prompt": "Quote verbatim the `clean` and `build` command definitions including decorators and bodies."
+   },
+   "at": "2026-12-26T07:02:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tmux-python/tmuxp/pull/830",
+    "prompt": "Quote verbatim the reasons for moving click to argparse, and status/date."
+   },
+   "at": "2026-12-26T07:02:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pdm-project/pdm/pull/73",
+    "prompt": "Quote verbatim the reasons for moving to argparse, and status/date."
+   },
+   "at": "2026-12-26T07:02:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/params.py",
+    "prompt": "Describe how options are defined as reusable module-level click.option objects; quote 2 or 3 short examples, including one with click.Path or click.Choice."
+   },
+   "at": "2026-12-26T07:02:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.software-metadata.pub/en/stable/api/hermes/commands/base/index.html",
+    "prompt": "Which CLI parser do HermesCommand methods accept? Quote signatures."
+   },
+   "at": "2026-12-26T07:02:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Click documentation invoking other commands from a command \"discouraged\" context invoke forward plain function"
+   },
+   "at": "2026-12-26T07:02:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 536164,
+ "dollars": 1.83631145,
+ "seconds": 132,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:03:38+00:00"
+}

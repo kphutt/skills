@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "node.dev && this.#omitDev ||\n node.optional && this.#omitOptional ||\n node.devOptional && this.#omitOptional && this.#omitDev",
+ "date": ""
+}

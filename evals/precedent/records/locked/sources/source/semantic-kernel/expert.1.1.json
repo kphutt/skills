@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "no separate usage-only chunk is emitted: the statistics ride on the last content chunk",
+ "date": ""
+}

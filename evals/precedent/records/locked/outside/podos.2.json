@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/apps/index.html loads the executable module from jsDelivr without integrity verification, and repo/core/src/authentication/index.ts supplies authenticated requests. A compromised CDN could act with the user's Pod permissions. Removing that trust dependency is worthwhile given the potential harm and existing build artifacts."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md omits the versioning requirement. Although repo/.github/workflows/ci-cd.yml already deploys an exact release version, repo/apps/Readme.md recommends latest for manual builds. Explicitly requiring fixed versions would preserve reproducibility and rollback across deployment methods at little cost."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/src/authentication/index.ts confirms the authenticated session, and repo/apps/index.html trusts externally supplied executable code. repo/.github/workflows/ci-cd.yml already saves elements/dist as an artifact, while repo/apps/Makefile supports URL substitution through envsubst. Serving versioned assets locally would materially reduce exposure with modest deployment changes."
+ }
+}

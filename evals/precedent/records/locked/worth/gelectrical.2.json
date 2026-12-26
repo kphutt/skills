@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "returnpath.py electrode_resistances only parallels electrodes and omits PE conductor resistance, though the ADR quotes 411.5 as including it. The omission is a fraction of an ohm against electrodes of 10-100 ohm, negligible with RCDs, and matters only for E-18 with overcurrent devices near 1 ohm. A nodal solve plus a comparison study is much effort for a likely one-sentence caveat."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "earthingrules.py E-08 matches circuit breakers and reads g.r_a at element_node, the breaker's first node (earthing.py). In cov_earthing Q5 is on B4 with the 50 ohm source electrode, while load X4 behind a CPE None cable has RA 0, yet tests/baseline/cov_earthing rules.json still lists Q5 under E-08. The false pass the ADR set out to remove remains in a safety check, and moving the check to the loads fixes it."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "build_earthing_project.py confirms B4 r_grid 50, Q5 0.3 A and W5 with CPE None to X4, so E-08 in earthingrules.py passes at 15 V although the plan gives X4 RA 0. Checking at loads and busbars with the smallest upstream IΔn and reporting E-08_NV at RA 0 is concrete, correct and cheap, since upstream_rcds already exists in earthing.py. It delivers the E-08_NV result the plan promised."
+ }
+}

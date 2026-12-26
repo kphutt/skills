@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "k3s driver selection (pkg/cluster/managed.go)",
+   "address": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed.go",
+   "claim": "Its driver selection says: \"Check all managed drivers for an initialized database on disk; use one if found\". This runs before it looks at the endpoint."
+  },
+  {
+   "name": "k3s pkg/cluster/etcd.go",
+   "address": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/etcd.go",
+   "claim": "k3s registers the driver itself: \"managed.RegisterDriver(etcd.NewETCD())\". [The driver is the managed etcd driver, so skipping RegisterDriver at repo/pkg/rke2/rke2_linux.go:63-69 doesn't prevent it.]"
+  },
+  {
+   "name": "k3s pkg/etcd/etcd.go",
+   "address": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go",
+   "claim": "Starting etcd overwrites it [the user's datastore endpoint]: \"e.config.Datastore.Endpoint = endpoints[0]\"."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

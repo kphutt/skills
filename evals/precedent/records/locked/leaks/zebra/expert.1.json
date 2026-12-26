@@ -1,0 +1,55 @@
+{
+ "web": 23,
+ "marked": 4,
+ "read": [
+  {
+   "input": {
+    "query": "Zebra ZcashFoundation AwaitUtxo same block transparent output spend script verification hang deadlock known_utxos"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zebra RFC asynchronous script verification PendingUtxos broadcast channel instead of oneshot multiple waiters same OutPoint"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zebra zcash AwaitUtxo same block outputs"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zcash transparent transaction chained unconfirmed spends same block zcashd ConnectBlock UpdateCoins"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

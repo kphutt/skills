@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "HookExecutionStrategy.ts drops errors when onError is absent, HookContext.ts setProperty resolves dependencies inside the hook, and Provider.ts caches the resulting half-built singleton. Requiring a handler is a small change in an already breaking API and prevents hidden injection failures."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "HookExecutionStrategy.ts execute returns void, onScopeDisposed.ts discards completion, and Container.ts dispose clears state immediately, so async cleanup cannot be awaited centrally. plan.md itself recommends ParallelAsync for disposal, so an additive disposeAsync fills a real shutdown gap while leaving dispose unchanged."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "HookExecutionStrategy.ts silently drops sync throws without onError, while SequentialSync.ts ignores returned promises, so their rejections go unhandled. Rethrowing from a timer surfaces failures without breaking resolve or dispose, as plan.md wants; the crash risk is real but is disclosed and has a trial and a fallback."
+ }
+}

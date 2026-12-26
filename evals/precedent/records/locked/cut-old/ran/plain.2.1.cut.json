@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make fit() minimise a penalised negative log-likelihood, where each point outside the support adds a large finite penalty, and have lnL() return -Infinity when any point has zero density.",
+ "why": "fit() can return confident nonsense because lnL() skips the support check. Uniform.fit ignores the data, Pareto.fit diverges, and Exponential.fit crashes when any value is 1000 or more."
+}

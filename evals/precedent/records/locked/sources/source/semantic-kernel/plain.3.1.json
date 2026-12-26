@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "unconditionally `continue` after extracting a chunk's `usage`, which skips any choices in that chunk; reproduction using synthetic OpenAI SDK chunks",
+ "date": "2026-10-29"
+}

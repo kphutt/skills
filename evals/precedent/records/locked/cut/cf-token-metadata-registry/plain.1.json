@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep serving the last valid CIP-68 datum, but have the V2 response flag it by default when it is not from the reference NFT's current output, via a cip68_status field with current set to false, not only with show_cips_details.",
+ "why": "Nothing in the response shows that the value is outdated, and an old CIP-68 value can override a current CIP-26 one: the default priority is CIP_68,CIP_26 (application.properties:64) and Metadata.merge keeps the first non-null value. Your preprod check found 8 of 75 tokens in this state."
+}

@@ -1,0 +1,546 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**Principle: bind the place where the disk appears, not the disk.** The bind source must exist whether or not the drive does. The mount then arrives inside running containers through one-way propagation. A missing drive becomes a runtime condition the apps see as a missing folder, not a precondition for starting the container.\n\n**Calibrated to this artifact.** The bar is extra capacity \"without giving up the resilience PR #48 bought\":\n- With the enclosure off, every ARR container starts and SSD work continues.\n- When the enclosure returns, the HDD paths appear without a container restart.\n- Nothing at boot touches the HDD.\n- Downloads and library on the HDD sit under one container mount, so hardlinks work.\n\nThe ADR meets none of these today. It accepts the first and third as trade-offs, but both come from the bind layout and are avoidable.\n\n## 2. The exemplars\n\n**Closest: Home Assistant Supervisor's local disk mounts.** [PR #7137](https://github.com/home-assistant/supervisor/pull/7137), merged 2026-10-07, built on a move to systemd automounts.\n- **Relevance:** it covers internal and USB disks behind `.automount`/`.mount` pairs, consumed by containers that must outlive the disk.\n- **Structure:** [`mount.py`](https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/mount.py) says containers see mounts \"via the parent-dir RSLAVE bind and the autofs trigger sits inside the propagated namespace.\" [`homeassistant.py`](https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/docker/homeassistant.py) sets `PropagationMode.RSLAVE` on the share and media binds.\n- **Credibility:** it is a shipped product feature. However, the disk part is only months old, and the maintainer suggested testing unplug and replug on real hardware after merge.\n\n**Supporting sources, each for one reason:**\n\n| Source | What it adds |\n|---|---|\n| [ragtime #52](https://github.com/mattv8/ragtime/pull/52) (merged) | The same failure: Docker could not create a container because its bind source was a dead mountpoint. The fix was to bind the parent with `rslave`. |\n| [lexcode/homelab #72](https://github.com/lexcode/homelab/pull/72) (merged) | The same app stack: `/data:/data:rslave` for Sonarr, Radarr and qBittorrent over automounts. Its post-reboot check was still pending. |\n| [Podman docs](https://docs.podman.io/en/latest/markdown/podman-run.1.html) | Podman-specific rules: a missing source is an error, binds are private by default, and submounts need `rbind`. |\n| [link(2)](https://man7.org/linux/man-pages/man2/link.2.html) and [TRaSH Guides](https://trash-guides.info/File-and-Folder-Structure/How-to-set-up/Docker/) | The hardlink rule. |\n\n**Search breadth:** I also looked at mergerfs pooling, `RequiresMountsFor`/`BindsTo` unit coupling, Kubernetes `HostToContainer` and NixOS `oci-containers` threads.\n- Pooling hides which files are on the unreliable drive.\n- Unit coupling formalizes the outage instead of removing it.\n\n## 3. The gap\n\n| Element | Artifact | What the source shows | Delta |\n|---|---|---|---|\n| Bind source | Containers \"bind-mount `/storage-hdd` subdirs\", so they \"fail to start while the enclosure is powered off\" | HA and ragtime bind an always-present parent | Bind the parent, not the disk's subdirectories |\n| Late arrival | No propagation mode mentioned | Podman defaults to private | Set `rbind,rslave` explicitly |\n| Boot | `tmpfiles` rules \"touch `/storage-hdd`\" and can block for 1 minute | Bind sources no longer need to exist on the HDD | Remove those boot rules |\n| Hardlinks | \"Keeping each drive's download and library dirs on the same filesystem preserves hardlink / atomic-move support\" | link(2): `link()` \"does not work across different mounts, even if the same filesystem is mounted on both\" | One mount per drive, not `/tv-hdd` plus `/downloads-hdd` |\n| Absent-disk stall | `device-timeout=1min` | HA measured about 90 s per access with no failure caching, and avoided it | Shorten the timeout |\n\n**The hardlink row is a factual error in the ADR, not a trade-off.** As written, imports on the HDD fall back to copy and delete, even with a healthy enclosure. If `/storage` uses the same split volumes, it has the same problem, but the ADR doesn't show that.\n\n## 4. The one move\n\n**Replace the per-directory HDD volumes with one `rbind,rslave` bind of an always-present parent directory, with the HDD automounted one level below it.**\n\n```\nHost:       /srv/hdd/          plain directory on the root filesystem\n            /srv/hdd/disk/     automount point (was /storage-hdd)\n\nContainer:  /srv/hdd:/hdd:rbind,rslave\n\nRoots:      /hdd/disk/.homelab/sonarr/tv\n            /hdd/disk/.homelab/radarr/movies\nSave path:  /hdd/disk/.homelab/qbittorrent/downloads\n```\n\nThese details are part of the move:\n- **Move the mountpoint.** The parent of `/storage-hdd` is `/`, which you should not bind into containers.\n- **Use `rbind`.** The automount trigger is itself a submount, and Podman's plain `bind` skips submounts.\n- **Remove the HDD `tmpfiles` rules.** Create the directories once by hand, or in a non-blocking oneshot ordered after the mount.\n- **Cut `device-timeout` to about 5 s.** Otherwise a failed container start becomes repeated one-minute stalls inside a running app. If the enclosure takes longer to spin up, a later access tries again.\n- **Update existing paths.** Any root folders, save paths or libraries already using the `-hdd` paths need repointing.\n\n`storageHddPath` stays as the on/off gate, so the ADR's cheap back-out still works.\n\n**The apps mostly tolerate this state.** [Radarr](https://raw.githubusercontent.com/Radarr/Radarr/develop/src/NzbDrone.Core/MediaFiles/DiskScanService.cs) and [Sonarr](https://raw.githubusercontent.com/Sonarr/Sonarr/develop/src/NzbDrone.Core/MediaFiles/DiskScanService.cs) skip a rescan when the root folder is missing or empty, so they don't purge records. qBittorrent marks torrents \"Missing files\", and [its wiki](https://github.com/qbittorrent/qBittorrent/wiki/Status-of-Missing-files-at-start-up-or-after-restart) says to restart it once the drive is back.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Reasons not to import it:**\n- **It trades a loud failure for a quiet one.** A container that won't start is obvious, while a running app with half its library missing is not. This matters most if nobody watches the apps' health warnings.\n- **Stalls could reach SSD work.** If an app checks both roots in one thread, a dead HDD could slow everything. HA avoided this by pointing `What=` at a link outside `/dev`. The shorter timeout is a simpler, weaker substitute.\n- **It does not fix a mid-session power-off.** The stale mount may need its `.mount` unit stopped before the automount can fire again. HA had to handle this case separately.\n- **Containers see more.** Each one gets the whole HDD tree. A `:ro` flag on Jellyfin may not cover late-arriving mounts, according to one [unrelated project's PR](https://github.com/duffduff99/vhs-jukebox/pull/2), which I saw only in search results.\n- **It depends on the runtime version.** crun 1.27.1 [fixed a regression](https://raw.githubusercontent.com/containers/crun/main/NEWS) that made drives \"hot-plugged after container start (e.g. USB drives)\" invisible in containers. Avoid 1.27.\n\n**Verdict: the move survives.** HA's scale differs, but the borrowed part is a bind option and a directory level, not its mount manager. It also removes boot-time rules, and the hardlink fix pays off even if the enclosure never fails.\n\n**The one check:** try it on one container (Sonarr) before converting the rest.\n1. Power the enclosure off and reboot.\n2. Confirm Sonarr starts and an SSD import completes at normal speed.\n3. Power the enclosure on and, without restarting Sonarr, run `podman exec sonarr ls /hdd/disk/.homelab/sonarr/tv`.\n\n**Do not import the move if** the SSD import stalls or the HDD directory doesn't appear. In that case keep the current coupling, but still merge the HDD volumes into one mount per container to fix hardlinks.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "podman docker bind mount propagation rslave external drive mounted after container start not visible in container host mount"
+   },
+   "at": "2026-12-26T09:38:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TRaSH guides hardlinks atomic moves multiple drives single root folder docker sonarr radarr qbittorrent separate volumes"
+   },
+   "at": "2026-12-26T09:38:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "mergerfs unreliable drive disappears pool behavior branch missing nofail media server sonarr radarr policy"
+   },
+   "at": "2026-12-26T09:38:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "systemd RequiresMountsFor BindsTo mount unit podman container service stop when external drive disconnected restart when mounted"
+   },
+   "at": "2026-12-26T09:38:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "systemd-tmpfiles automount blocks boot x-systemd.automount tmpfiles-setup triggers automount nofail delay"
+   },
+   "at": "2026-12-26T09:38:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "radarr sonarr root folder missing drive unmounted deletes movies \"root folder\" missing health check mount empty directory"
+   },
+   "at": "2026-12-26T09:38:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/manager.py",
+    "prompt": "Quote verbatim the code and comments dealing with failed mounts, emergency bind mounts, FALLBACK / read-only behaviour, and how media/share is bound when a mount is unavailable."
+   },
+   "at": "2026-12-26T09:39:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.podman.io/en/latest/markdown/podman-run.1.html",
+    "prompt": "Quote verbatim the sections on bind propagation: rslave, slave, default private/rprivate, requirement on the source mount being shared, and what happens if the host source directory does not exist."
+   },
+   "at": "2026-12-26T09:39:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/podman-container-tools/podman/issues/28592",
+    "prompt": "Summarize fully: versions, rootless vs rootful, reproduction, maintainers' explanations, any cause or workaround, and why it was closed."
+   },
+   "at": "2026-12-26T09:39:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://forums.docker.com/t/make-docker-mount-aware-in-bind-mounts/135506",
+    "prompt": "Quote the problem, the solution that worked, and any caveats verbatim."
+   },
+   "at": "2026-12-26T09:39:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Radarr/Radarr/develop/src/NzbDrone.Core/MediaFiles/DiskScanService.cs",
+    "prompt": "Quote verbatim the Scan method's checks for root folder existence, root folder empty, and movie folder missing, including log messages and early returns."
+   },
+   "at": "2026-12-26T09:39:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.kernel.org/filesystems/autofs.html",
+    "prompt": "Quote verbatim the section on mount namespaces, containers, shared/slave/private propagation and what autofs does in a namespace where the mount does not propagate."
+   },
+   "at": "2026-12-26T09:39:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "autofs systemd automount docker podman container volume \"slave\" propagation \"Too many levels of symbolic links\" bind parent directory"
+   },
+   "at": "2026-12-26T09:39:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes mountPropagation HostToContainer rslave documentation volume mounted later on host visible in container"
+   },
+   "at": "2026-12-26T09:39:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NixOS oci-containers podman bind mount nofail automount drive missing container fails to start tmpfiles directories on external drive"
+   },
+   "at": "2026-12-26T09:39:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gitlab.msu.edu/msu-libraries/public/text-assembler/-/merge_requests/25/commits",
+    "prompt": "Quote verbatim the commit messages about rslave, automount, and container behaviour."
+   },
+   "at": "2026-12-26T09:39:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.podman.io/en/v4.3/markdown/options/volume.html",
+    "prompt": "Quote verbatim everything on mount propagation (shared, slave, private, rbind default, source mount requirement) and on whether the host dir must already exist."
+   },
+   "at": "2026-12-26T09:39:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "prompt": "Quote verbatim the 'Mount propagation' section, in particular HostToContainer."
+   },
+   "at": "2026-12-26T09:39:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/docker/homeassistant.py",
+    "prompt": "Quote verbatim the mounts property, especially media and share mounts, and any PropagationMode settings."
+   },
+   "at": "2026-12-26T09:39:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/mount.py",
+    "prompt": "Quote verbatim code and comments about automount units, propagation into containers, bind mounts, and unavailable storage."
+   },
+   "at": "2026-12-26T09:39:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Sonarr/Sonarr/develop/src/NzbDrone.Core/MediaFiles/DiskScanService.cs",
+    "prompt": "Quote verbatim the Scan method's root folder missing / empty checks and early returns."
+   },
+   "at": "2026-12-26T09:39:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2023740",
+    "prompt": "Quote verbatim the comments on propagation, slave, direct vs indirect maps, and the resolution of the bug."
+   },
+   "at": "2026-12-26T09:39:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "crun 1.27.1 release notes mount propagation rslave regression fix"
+   },
+   "at": "2026-12-26T09:39:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/mount.py",
+    "prompt": "Quote in full, verbatim and in context, every comment or docstring containing: 'RSLAVE', 'autofs', 'propagat', 'DefaultDeviceTimeoutSec', 'by-uuid', 'absent disk', 'dormant'. Include the surrounding code lines and class name (is it a USB/local disk mount?)."
+   },
+   "at": "2026-12-26T09:40:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/containers/crun/main/NEWS",
+    "prompt": "Quote verbatim the complete 1.27.1 and 1.27 release entries, especially regarding mount propagation and peer groups."
+   },
+   "at": "2026-12-26T09:40:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "offset": 100000,
+    "prompt": "Quote verbatim the 'Mount propagation' section, in particular HostToContainer."
+   },
+   "at": "2026-12-26T09:40:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.podman.io/en/latest/markdown/podman-run.1.html",
+    "offset": 100000,
+    "prompt": "Quote verbatim the --volume option text on mount propagation, slave, rbind/bind default, source mount requirement and missing host source."
+   },
+   "at": "2026-12-26T09:40:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "home-assistant supervisor pull request systemd automount mounts autofs rslave propagation container USB disk mount unavailable storage"
+   },
+   "at": "2026-12-26T09:40:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "qBittorrent save path drive missing at startup torrents \"missing files\" error state recheck when external drive disconnected remount"
+   },
+   "at": "2026-12-26T09:40:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lexcode/homelab/pull/72",
+    "prompt": "Quote verbatim the problem, root cause, fix, exact volume config, verification, caveats, and merge status."
+   },
+   "at": "2026-12-26T09:40:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/home-assistant/supervisor/pull/7137",
+    "prompt": "Quote merge status and date, the description, and anything on unplugged disks, timeouts, autofs, by-uuid stalls, container visibility, and creation of directories."
+   },
+   "at": "2026-12-26T09:40:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/mattv8/ragtime/pull/52",
+    "prompt": "Quote problem, parent-directory bind recommendation, caveats and merge status."
+   },
+   "at": "2026-12-26T09:40:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/qbittorrent/qBittorrent/wiki/Status-of-Missing-files-at-start-up-or-after-restart",
+    "prompt": "Quote verbatim causes and recovery when the drive is unavailable."
+   },
+   "at": "2026-12-26T09:40:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/mount.py",
+    "prompt": "Reproduce verbatim the full docstrings of class DiskMount, its `what` property, its `options` property, and the `where` property of class Mount."
+   },
+   "at": "2026-12-26T09:40:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://man7.org/linux/man-pages/man2/link.2.html",
+    "prompt": "Quote verbatim the EXDEV error description."
+   },
+   "at": "2026-12-26T09:41:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://trash-guides.info/File-and-Folder-Structure/How-to-set-up/Docker/",
+    "prompt": "Quote verbatim the statements on why separate volumes such as /tv, /movies, /downloads break hardlinks and the recommended single mount."
+   },
+   "at": "2026-12-26T09:41:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jellyfin library scan drive unmounted removes items library folder inaccessible or empty skipping safeguard"
+   },
+   "at": "2026-12-26T09:41:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://man7.org/linux/man-pages/man5/systemd.mount.5.html",
+    "prompt": "Quote verbatim x-systemd.device-timeout, x-systemd.automount, x-systemd.idle-timeout and nofail descriptions."
+   },
+   "at": "2026-12-26T09:41:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 862701,
+ "dollars": 2.3760986500000003,
+ "seconds": 199,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:41:59+00:00"
+}

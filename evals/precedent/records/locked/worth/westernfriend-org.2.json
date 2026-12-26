@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/settings.py:287 defines only a default DatabaseCache, so Wagtail renditions share it; magazine_issue_cover.html:8 makes four per cover, and paypal_subscription keys sort before wagtail-rendition keys, so they are culled first. A small separate alias removes the cause and cuts database cache traffic."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:55 accepts the 300-entry default as mere extra misses, but repo/paypal/subscriptions.py:46-55 shows a lost status forces a live PayPal call and returns False on failure. An explicit moderate limit plus a note on eviction order is cheap, and the sampling step is proportionate."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/settings.py:287-291 sets no MAX_ENTRIES and no renditions alias, and repo/paypal/subscriptions.py:54-55 returns False when PayPal fails, so culling can lock out paying subscribers. A one-line limit such as 5,000 largely prevents this at almost no cost."
+ }
+}

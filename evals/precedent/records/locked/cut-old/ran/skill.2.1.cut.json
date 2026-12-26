@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the base `_fitInit` acceptance test from \"validates\" to \"validates and `lnL(data)` is finite\", and throw when the tries run out (up to 500 tries, random positive values in `(0, 5)`).",
+ "why": "It is one extra condition in an existing loop. It turns a plausible wrong answer into a clear error, and those errors show which distributions need an override first."
+}

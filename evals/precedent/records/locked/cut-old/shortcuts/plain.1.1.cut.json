@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop pinning the upstream proxy in px.ini. Leave server unset so px resolves the PAC itself on each request. Keep the Startup shortcut as designed.",
+ "why": "In PAC mode px reads the proxy from Internet Options and asks Windows again for every request, falling back to a manual proxy or a direct connection. A pinned server would fail off-VPN. This requires px 0.13.2 or later."
+}

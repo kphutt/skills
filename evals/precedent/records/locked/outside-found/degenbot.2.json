@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Improves diagnostic accuracy while leaving the whole-process shutdown unchanged."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Explicitly preserves the global stop and exit after gathering diagnostic evidence."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Changes how divergence is classified without requiring isolation of the failing pool or continued operation of healthy pools."
+ }
+}

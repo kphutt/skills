@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Mount each drive once per container, replacing the separate library and download volumes in sonarr.nix:26-27 and radarr.nix:26-27 (/tv-hdd and /downloads-hdd) with a single shared mount, and put the media folders under .homelab/media/ on each drive.",
+ "why": "The ADR says downloads and library on one filesystem keeps hardlinks working, but two separate volumes block them: Linux won't link across mounts, so imports become full copies and seeding files take up space twice. The SSD's copies have the same problem."
+}

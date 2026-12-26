@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make resolve_fieldspecs in src/protean/fields/spec.py compare the written annotation with the FieldSpec before overwriting it, and raise IncorrectUsageError if they disagree, warning for one release before raising.",
+ "why": "Protean currently drops the user's annotation without telling them, so a declaration that states the same fact twice silently picks one. attrs raises ValueError at class creation on this conflict."
+}

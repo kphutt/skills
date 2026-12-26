@@ -1,0 +1,384 @@
+{
+ "answer": "**Change one thing: call `ValidateLayout()` in `UIRoot.Draw()`, immediately before `Desktop.Draw()`.** The call in `RunFrame` is correct but too early. I read the code but ran nothing, and the `MGUI` submodule isn't checked out here, so I read its source on GitHub.\n\n## Where the plan and code disagree\n\n`plan.md:9-10` says the frame is drawn right after `RunFrame`. In fact, all gameplay runs in between (`CasaEngineGame.cs`):\n\n1. View UIs and the window UI update, \"BEFORE gameplay so the UI has first-chance input\" (lines 626-639).\n2. World-space UIs update (line 653).\n3. `GameManager.UpdateWorld` runs (line 656).\n4. Game components update (lines 658-674).\n5. `Draw` runs later.\n\nChanges made in steps 3 and 4 miss the new layout pass. The engine has several such paths:\n- **Cutscenes:** the `OpenScreen` and `PlayVideo` actions push a screen from coroutines (`GameManager.cs:343-366`, `WorldRuntimeSystems.cs:95`).\n- **First screen:** it opens inside `UpdateWorld` (`GameManager.cs:198`).\n- **Gameplay code:** it can call `PlayerController.AddScreenToHUD` (`PlayerController.cs:58`).\n- **Dialogue:** `DialogueScreen` refreshes on a presenter event, not in `Update`. It still needs its own immediate layout (`DialogueScreen.cs:320-351`).\n\nSo \"Screens no longer need a workaround\" (`plan.md:27-28`) holds only for changes made inside `IUIScreen.Update`. The task file tells games to remove their workarounds after the merge (`ui-layout-before-draw-tasks.md:159`). Any that cover gameplay-driven changes would bring the bug back.\n\nThe rest matches: `RunFrame` already has the call (`UIRoot.cs:195`), and its test covers only a change made in a screen's `Update`.\n\n## Outside evidence\n\n- **[MGUI source at your pinned commit](https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGDesktop.cs)** describes the method as \"For a host that changes elements after Update and draws next\". Gameplay changes break the \"draws next\" part. This is your own dependency, so there is no difference in situation.\n- **[Unity](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases)**, the plan's own precedent, describes the hook as \"called before Canvas is rendered\". That supports a call at draw time, not at the end of the UI update. Unity has a built-in render event; here `UIRoot.Draw` would play that role.\n- **[RmlUi's main loop](https://mikke89.github.io/RmlUiDoc/pages/cpp_manual/main_loop.html)** says that after its update \"we should no longer change any elements, or submit input or other events until\" rendering is done. RmlUi expects the application to change elements before that update. You can't adopt that order without losing first-chance input.\n- **[benilla-wotlk #1898](https://github.com/Onixaz/benilla-wotlk/issues/1898)** shows the same failure when UI writes land after layout: \"A cover or tip shown or moved this paint is laid out and shown next frame.\" It is a Bevy project with scheduled systems, so its fix doesn't transfer.\n\nI found no evidence against a layout pass before drawing, only against running it this early.\n\n## The edit\n\nIn `plan.md`, replace the first Decision bullet with:\n\n> `UIRoot.Draw` calls `Desktop.ValidateLayout()` immediately before `Desktop.Draw()`. The order is desktop update, screens, gameplay and components, layout, draw. `RunFrame` keeps its call, so code that reads bounds later in the same update sees the screens' changes.\n\nThen make these matching changes:\n- **Context (`plan.md:9-10`):** say that gameplay runs between `RunFrame` and the draw.\n- **\"No extra layout\" (`plan.md:29`):** a window changed by both its screen and gameplay is laid out twice that frame.\n- **Code:** add one line in `UIRoot.Draw`. This also covers the window UI and world-space UI, since both draw through it (`CasaEngineGame.cs:768`, `WorldUIComponent.cs:112`).\n- **Test:** move and show an element after `RunFrame`, then check its bounds after the draw path. `UIRoot` needs a graphics device, so extract a small static `DrawFrame(MGDesktop)` and run it from the existing GPU harness (`DesktopFrameGpuAllocationTests.cs`).\n\n## Cost\n\n- **Runtime:** when nothing is invalid, it adds one more walk over the windows. [`MGWindow`](https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGWindow.cs) skips valid ones with `if (IsLayoutValid && !QueueLayoutRefresh)`, and MGUI documents the call as \"Allocates nothing.\"\n- **Hover:** it still works, because `LaidOutSinceLastUpdate` carries over to the next update.\n- **Behaviour risk:** layout callbacks can now run during a draw. A layout exception there would be logged by the catch in `CasaEngineGame.Draw` (line 772), and the rest of that frame's drawing skipped.\n- **Still not covered:** popups and the editor's own desktop, which the task file already leaves out (O1 and O2).\n\nMake this change before the author's acceptance check (T1.3), and add a cutscene-opened screen to that check.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "WebFetch",
+  "Grep",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/develop/MGUI.Core/UI/MGDesktop.cs",
+    "prompt": "Quote verbatim any code/comments for ValidateLayout, and the full Draw(...) methods and the summary comments of Update. Say if ValidateLayout is absent."
+   },
+   "at": "2026-12-26T10:28:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity3d.com/ScriptReference/Canvas-willRenderCanvases.html",
+    "prompt": "Quote the description verbatim."
+   },
+   "at": "2026-12-26T10:28:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unity UI layout one frame late LateUpdate Canvas.willRenderCanvases layout rebuild ForceUpdateCanvases after all scripts \"one frame\" position wrong"
+   },
+   "at": "2026-12-26T10:28:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "game UI layout pass runs before gameplay systems change UI one frame lag bug fix run layout after update before render bevy ui_layout_system PostUpdate github issue"
+   },
+   "at": "2026-12-26T10:28:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/develop/Docs/layout-architecture.md",
+    "prompt": "Quote verbatim passages on frame order, ValidateLayout, Update vs Draw, and constraints on when layout may run."
+   },
+   "at": "2026-12-26T10:28:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases",
+    "prompt": "Quote the description verbatim."
+   },
+   "at": "2026-12-26T10:28:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mikke89.github.io/RmlUiDoc/pages/cpp_manual/main_loop.html",
+    "prompt": "Quote verbatim sentences about the order of Context::Update, Context::Render, input and application changes to elements between Update and Render."
+   },
+   "at": "2026-12-26T10:28:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Onixaz/benilla-wotlk/issues/1898",
+    "prompt": "Quote verbatim the root cause, the symptom and the fix concerning UI layout order and a frame of lag."
+   },
+   "at": "2026-12-26T10:28:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RmlUi Context::Update Context::Render \"Update\" must be called after changes before Render layout elements changed between update and render issue"
+   },
+   "at": "2026-12-26T10:28:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGWindow.cs",
+    "prompt": "Find \"ValidateLayout\" and \"LaidOutSinceLastUpdate\". Quote the method body and comments in short pieces.",
+    "offset": 95000
+   },
+   "at": "2026-12-26T10:29:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xcasadio/MGUI/tree/develop/Docs/decisions",
+    "prompt": "Give the file name of ADR 0041 and any later ADR about layout or hover."
+   },
+   "at": "2026-12-26T10:29:18+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/develop/Docs/layout-architecture.md",
+    "prompt": "Quote verbatim, in French, the single full sentence that contains \"avant `MGDesktop.Draw`\" and the sentence before it."
+   },
+   "at": "2026-12-26T10:29:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mikke89.github.io/RmlUiDoc/pages/cpp_manual/main_loop.html",
+    "prompt": "Quote verbatim the full code comment starting \"At this point, we should no longer change any elements\"."
+   },
+   "at": "2026-12-26T10:29:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Onixaz/benilla-wotlk/issues/1898",
+    "prompt": "Quote verbatim the full sentence containing \"laid out and shown next frame\" and the sentence before it. What kind of project is it, is the issue open or closed?"
+   },
+   "at": "2026-12-26T10:29:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Unity-Technologies/uGUI/2019.1/UnityEngine.UI/UI/Core/CanvasUpdateRegistry.cs",
+    "prompt": "Quote the constructor subscribing to willRenderCanvases and the PerformUpdate layout loop, and comments on doing layout."
+   },
+   "at": "2026-12-26T10:29:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGWindow.cs",
+    "prompt": "Find \"ValidateLayout\" and \"LaidOutSinceLastUpdate\". Quote the method body and comments in short pieces, with its conditions.",
+    "offset": 135000
+   },
+   "at": "2026-12-26T10:29:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/needle-mirror/com.unity.ugui/master/Runtime/UGUI/UI/Core/CanvasUpdateRegistry.cs",
+    "prompt": "Quote the constructor subscribing to willRenderCanvases and the layout loop in PerformUpdate."
+   },
+   "at": "2026-12-26T10:29:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGDesktop.cs",
+    "prompt": "Find the XML doc remarks of ValidateLayout. Quote every sentence of the remarks in short pieces, especially about when to call it (after Update, before Draw).",
+    "offset": 90000
+   },
+   "at": "2026-12-26T10:29:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MonoGame fixed time step Update called multiple times before Draw IsRunningSlowly documentation Game.Draw skipped"
+   },
+   "at": "2026-12-26T10:29:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGWindow.cs",
+    "prompt": "Find the method \"internal void ValidateLayout\" and \"LaidOutSinceLastUpdate\". Quote body and comments in short pieces, with conditions guarding the layout.",
+    "offset": 70000
+   },
+   "at": "2026-12-26T10:29:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGDesktop.cs",
+    "prompt": "Find ValidateLayout's XML doc. Quote each sentence of summary and remarks in short pieces, especially when a host should call it.",
+    "offset": 50000
+   },
+   "at": "2026-12-26T10:29:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unity uGUI CanvasUpdateRegistry source \"Canvas.willRenderCanvases += PerformUpdate\" m_LayoutRebuildQueue Rebuild layout before render"
+   },
+   "at": "2026-12-26T10:29:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.monogame.net/articles/getting_to_know/whatis/game_loop/index.html",
+    "prompt": "Quote verbatim the sentence about calling Update again without calling Draw in between."
+   },
+   "at": "2026-12-26T10:29:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1127997,
+ "dollars": 2.7175819000000003,
+ "seconds": 168,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:30:27+00:00",
+ "failed": false
+}

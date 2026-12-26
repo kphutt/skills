@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move `ValidateLayout()` from the end of `UIRoot.RunFrame` to the start of `UIRoot.Draw`, just before `Desktop.Draw()`. If a layout handler changes graphics state, instead validate all UI roots at the top of `CasaEngineGame.Draw` and handle `WorldUIComponent` separately.",
+ "why": "Gameplay scripts, cutscenes and components run between `RunFrame` and `Draw`, so their UI changes would still draw with bounds a frame old. Layout would now run with the view's render target active. The current test only calls `RunFrame`, so it will fail after the move. This comes from reading code; nothing was run, and the `MGUI` submodule was missing."
+}

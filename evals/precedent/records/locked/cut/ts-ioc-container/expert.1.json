@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `onError` required on every strategy before this ships. Replace \"Failures go to `onError`, or nowhere\" (`plan.md:86-93`) so each strategy names its failure policy: rethrow to fail the resolve, or pass an empty handler to drop failures.",
+ "why": "Here hooks also do injection: `injectProp` resolves inside the hook (`HookContext.ts:45-48`), so a missing dependency is silently dropped. `Provider.ts:55-57` then caches the half-built instance, and `onConstruct.spec.ts:113-132` can hang. Requiring a handler beats defaulting to a throw, since `Container.dispose()` sets `isDisposed` before running hooks (`Container.ts:181-204`)."
+}

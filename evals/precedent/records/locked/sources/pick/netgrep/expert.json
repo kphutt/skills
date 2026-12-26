@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Cargo #12516",
+   "address": "https://github.com/rust-lang/cargo/issues/12516",
+   "claim": "(open): a Cargo maintainer says \"while the Cargo team tries not to break this workflow, we have not endorsed this.\" They also say \"We are unlikely to change the relative paths because of the benefits.\" Difference: the original report is about two different workspaces, but the thread also covers worktrees."
+  },
+  {
+   "name": "rust-dos #818",
+   "address": "https://github.com/dividebysandwich/rust-dos/issues/818",
+   "claim": "a branch build in a second worktree \"finished in 0.46 s and produced a byte-identical exe.\" Difference: it is a native app with several crates. We have one WASM crate, but the same freshness check [Cargo's mtime-based check for deciding whether to rebuild] applies."
+  },
+  {
+   "name": "dassie PR #159",
+   "address": "https://github.com/justmoon/dassie/pull/159",
+   "claim": "(merged) chose the simpler option [a separate target/ per worktree]: \"A worktree's own `target/` costs disk space and a cold first build, but it is correct.\" Difference: its scripts also hard-code `target/`, which ours don't."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

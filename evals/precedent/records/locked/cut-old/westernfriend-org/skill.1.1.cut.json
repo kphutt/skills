@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Set MAX_ENTRIES explicitly in the default cache's OPTIONS, starting at 2,000.",
+ "why": "The default 300-entry limit is a gap. Django culls by key order, so once live entries exceed 300, the 24-hour paypal_subscription statuses are evicted before the 5-minute renditions."
+}

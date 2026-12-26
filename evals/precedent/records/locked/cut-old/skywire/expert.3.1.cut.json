@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the same-origin `/api/...` rule with a transport the host injects through `mount()`: `mount(root, { fetch, openStream?, assetBase })`. Bundles never call global `fetch`, `WebSocket` or `EventSource`, and never assume a root path.",
+ "why": "In the served wasm-visor there is no `/api` server and the global `fetch` patch is dropped, so tpviz's raw `fetch` calls bypass routing, and a failed `/api/transports` is fatal to the graph. In the native hypervisor, tpviz's rooted paths miss, and `/api/ping` hits the hypervisor's own ping."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "As a condition of this ADR, make the mypy plugin use ARG_NAMED for required=True fields without a default, for both decorated and explicitly inherited classes; keep auto-generated identifiers optional. Prove it with a strict-mode fixture without ignores. Don't add String to BaseEntity's specifiers. State that the guarantee is mypy-only.",
+ "why": "The ADR (line 49) says mypy catches missing required fields; from code reading, unconfirmed by running mypy, it doesn't. The plugin marks every field ARG_NAMED_OPT (mypy_plugin.py:775-781); inherited classes treat String as a default (entity.py:152). Adding String would make optional fields look required."
+}

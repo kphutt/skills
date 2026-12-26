@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"The two-wave release addresses addon availability during installation. It leaves the per-header module layout unchanged.\"},\"Y\":{\"found\":false,\"reason\":\"Worker thread support addresses blocking synchronous calls. It does not require reconsidering how users find names or whether header-level modules reduce loading.\"},\"Z\":{\"found\":false,\"reason\":\"The publish barrier addresses missing optional dependencies caused by npm propagation delays. It leaves the per-header module layout unchanged.\"}}"
+}

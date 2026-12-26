@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a section after \"Works\" (plan.md:65): each judgment gets an immutable, opaque ID on first storage, used as the storage key and in change notifications; citation and num paths map to it. Old addresses are kept and redirect (301 for expression and data.{ext} URLs, 303 for /id/ URIs). num ordinals are never reused. A misapplied citation moves to its rightful owner, with the correction recorded.",
+ "why": "Judgments without a neutral citation get a {judgment-date}/num/{tna-ordinal-number} URL, which changes when a citation arrives later (plan.md:35–36); the /id/ URI changes too (plan.md:59–65). Services need a fixed key for change notifications (ADR 0003)."
+}

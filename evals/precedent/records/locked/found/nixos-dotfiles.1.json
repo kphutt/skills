@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Addresses boot failure after a successful deploy (boot counting) and the root user fix; nothing about hosts unreachable at push time never converging or going unreported."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Addresses activation privileges, rollback profile and a drill on a reachable host; it even says deploy-rs-only holds up, so the missed-host gap is not raised."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only changes the deploy-rs user to root so rollback targets the system profile; acting on it would not involve offline hosts or missing convergence reporting."
+ }
+}

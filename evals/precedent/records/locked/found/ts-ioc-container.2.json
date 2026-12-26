@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only asks for a required onError failure policy on each strategy; acting on it leaves the ordered-vs-parallel choice on the shared object, so members of one class still cannot differ."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Is about making async hooks awaitable and adding disposeAsync; it never touches where the ordering choice is set or that it applies to every member alike."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Changes only the default error handling to a rethrow and explicitly keeps the strategy split, so the shared per-strategy ordering setting remains unaddressed."
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "web": 16,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "What version, URL, bin and shortcuts does this manifest have?"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

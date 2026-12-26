@@ -1,0 +1,920 @@
+{
+ "architecture": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "crossplane": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "pipecd": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "repo-man": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "log4brains": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "ds-find-caselaw-docs": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "skywire": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "crossbind": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "mapsui": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "halcyon": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "hasql": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "nixos-dotfiles": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "nixos": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "netgrep": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "westernfriend-org": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "boxel": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "lctk": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "lucky": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "c4": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cf-token-metadata-registry": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "manuals": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "hexlet-basics": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "protean": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "degenbot": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "casaenginemonogame": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "lotti": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "ran": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "algonaut": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "shortcuts": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "gelectrical": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cdviz": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "ts-ioc-container": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "feos": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "rewrite": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "di-account-management-backend": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "simplex-chat": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "operator-sdk": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "contour": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "epic-stack": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "submit-social-housing-lettings-and-sales-data": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "parsec-cloud": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "semantic-kernel": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "zebra": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "openyurt": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "sigsum": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "hydrogen": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "sylius": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "beis-report-official-development-assistance": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "rke2": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "smithy-rs": {
+  "known": true,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   true,
+   false
+  ]
+ },
+ "platform": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "podos": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "hmpps-approved-premises-api": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "pepr": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ }
+}

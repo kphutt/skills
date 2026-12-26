@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision, after 'The docs teach this style', state that for ValueObject, HasMany, HasOne and Reference the annotation informs the type checker only and the descriptor in the class namespace wins. BaseEntity and BaseProjection must drop the annotation for those names before Pydantic collects fields. Until that ships with tests, docs keep the assignment style for these four.",
+ "why": "The typed form passes mypy but breaks at runtime on aggregates and entities. HasMany makes items a required Pydantic field (entity.py:448-452), and Pydantic deletes ValueObject's descriptor, dropping its columns (fields/base.py:184-186, sqlalchemy.py:605-609). Nothing catches it today, and about 26 docs_src files would be affected."
+}

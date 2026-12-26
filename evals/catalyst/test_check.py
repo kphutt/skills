@@ -28,7 +28,7 @@ def settled():
 def unchanged():
     raise SystemExit("run.unchanged was called")
 """
-SCORE = "import run\n\nif __name__ == '__main__':\n    run.unchanged()\n    print('the score')\n"
+SCORE = "import run\n\nif __name__ == '__main__':\n    assert run.unchanged() is None\n    print('the score')\n"
 LOCKED = {
     "run.py": RUN,
     "score.py": SCORE,
@@ -64,10 +64,13 @@ def cut(records, *names):
         (records / "lock" / name).write_text("[cut: a passage]", encoding="utf-8")
 
 
-def check(records):
+def check(records, folder="lock", place=None):
     # -B, so no __pycache__ changes what the folder holds between two runs.
     return subprocess.run(
-        [sys.executable, "-B", "check.py", "lock"], cwd=records, capture_output=True, text=True
+        [sys.executable, "-B", str(records / "check.py"), folder],
+        cwd=place or records,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -90,6 +93,24 @@ def test_it_says_which_files_were_cut_or_left_out(records):
         "  memory.json differs, because we cut something out of it before publishing",
         "the score",
     ]
+
+
+def test_a_slash_after_the_folder_name_changes_nothing(records):
+    cut(records, "memory.json")
+    done = check(records, "lock/")
+    assert (done.returncode, done.stderr) == (0, "")
+    assert done.stdout == check(records).stdout
+
+
+@pytest.mark.parametrize("inside", [True, False])
+def test_it_reads_the_folder_you_name_and_not_the_one_beside_it(records, inside):
+    shutil.copytree(records / "lock", records / "copy" / "lock")
+    place, name = (records / "copy", "lock") if inside else (records, "copy/lock")
+    assert check(records, name, place).stdout == check(records).stdout != ""
+    (records / "copy" / "lock" / "rules.md").write_text("changed", encoding="utf-8")
+    done = check(records, name, place)
+    said = "rules.md doesn't match its code, and we didn't cut anything there"
+    assert (done.returncode, done.stdout, done.stderr.strip()) == (1, "", said)
 
 
 def refused(records, name):

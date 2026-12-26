@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Changing the default error handler leaves the shared ordering policy untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Making hook completion awaitable works with either execution order and does not require choosing order per member."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Requiring an explicit failure policy per strategy leaves the shared choice of sequential or parallel execution unchanged."
+ }
+}

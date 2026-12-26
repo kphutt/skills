@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:116-124 and repo/docs/img/xxx-controller.png specify unbounded deletion and only a DaemonSet watch. A budgeted reconcile loop addresses both rollout safety and reconnection. Testing native behavior is worthwhile, although one successful scenario alone would not establish equivalence."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:124 and the identical repo/docs/proposals/20220718-workload-update-model.md leave deletions unlimited. repo/pkg/controller/util/node/controller_utils.go:129-131 confirms autonomous nodes can retain stale pod readiness. A Ready-node budget materially improves safety, though replacement pod availability must still gate further deletions."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:122-124 specifies OnDelete without a rollout limit or replacement availability check. Counting failed replacements even after disconnection prevents a bad rollout from repeatedly freeing its budget, while exempting disconnected old pods preserves Story 2's intended progress."
+ }
+}

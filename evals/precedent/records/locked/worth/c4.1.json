@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/c4m/decoder.go applies patch sections via ApplyPatch while decoding and keeps Base as a separate field, so the decode/re-encode in repo/cmd/c4/helpers.go discards patch history. repo/reconcile/distribute.go:204-223 hashes raw bytes, then calls Put and ignores the returned ID, so a canonicalizing Put would leave manifest IDs absent from the store. Keeping Put raw and canonicalizing only named .c4m files, with the original also stored, keeps the plan's goal and avoids silent loss."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's Detection and Impact sections require parse-based sniffing with silent raw fallback in five language implementations, so any parser disagreement gives different IDs for the same bytes. looksLikeC4m in repo/cmd/c4/helpers.go checks only one leading character before trying a parse, and only canonical bytes are stored. Declared-only canonicalization with a raw Put and an error on parse failure is a cheaper, more predictable design to choose before the pending rollout."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/c4/id.go:248-266 stores only canonical bytes and changes the entry ID. repo/reconcile/plan.go:52 hashes raw bytes, so an unchanged non-canonical file looks modified. repo/reconcile/apply.go:266-277 saves through Put and then deletes the file, so the planned canonicalizing Put would lose the original and store it under an ID undo does not look for. Exact bytes by default prevents real restore failures."
+ }
+}

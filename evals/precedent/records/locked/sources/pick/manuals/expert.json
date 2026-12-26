@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Godot web export docs",
+   "address": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html",
+   "claim": "\"The `.wasm` file is a binary WebAssembly module implementing the engine\", while \"The `.pck` file is the Godot main pack containing your game.\" Single-threaded export has been supported \"Since Godot 4.3\"."
+  },
+  {
+   "name": "Mechapilot",
+   "address": "https://github.com/aallbrig/mechapilot/issues/2",
+   "claim": "\"The engine wasm is nearly all of it, and our `.pck` stays small.\" It [Mechapilot] also needs \"no COOP/COEP headers, no SharedArrayBuffer, no PWA service worker.\""
+  },
+  {
+   "name": "badams-homepage",
+   "address": "https://github.com/BigFancyBen/badams-homepage/pull/163",
+   "claim": "\"The Godot export took about 15 s and 22.6 MB before a visitor could do anything.\" Three.js took about 0.63 s and 1.56 MB on a local server."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

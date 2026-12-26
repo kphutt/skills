@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "UIRoot.cs:195 validates at the end of RunFrame, while CasaEngineGame.cs:651-674 then runs world UI, UpdateWorld and components before UIRoot.Draw, which only calls Desktop.Draw(). World-driven UI changes are therefore drawn on the old layout, a cost docs/audits/mgui-gaps-from-xaml-screens.md records as G12. The move is about one line, covers views, window UI and WorldUIComponent, and it rightly warns that UIRootRunFrameLayoutTests.cs, which only calls RunFrame, would fail. The fallback for graphics state is extra but conditional."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "CasaEngineGame.cs:629-674 confirms that world and component updates follow RunFrame, and docs/audits/mgui-gaps-from-xaml-screens.md G12 records the measured 20 ms lag and asks for a layout pass after the world update. Validating in UIRoot.Draw is a tiny change that meets the ADR's stated aim of laying out just before drawing. The advice also sensibly warns that bindings are applied in Desktop.Update, so G12 should not be called closed without a bound-screen test."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "CasaEngineGame.cs:656 and 658-674 run after the UI update. GameManager.cs:311-414 pushes cutscene screens during the world update, and DialogueScreen.cs:320 refreshes on a presenter event, so these changes miss the pass at UIRoot.cs:195. Adding a second call before Desktop.Draw() fixes the late layout, keeps the existing RunFrame test green, and costs only a walk over valid windows according to plan.md."
+ }
+}

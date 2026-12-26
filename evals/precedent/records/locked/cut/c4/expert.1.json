@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Content IDs and store.Put() always hash raw bytes. Canonicalize only when a user names a .c4m file: c4 id x.c4m prints the canonical form, and c4 x.c4m stores the original bytes and the canonical form. Remove sniffing: store.Put(), identifyBytes(), C4ID.identify() and c4_identify().",
+ "why": "Sniffing and rewriting files before hashing discards content: Decode applies patches while reading, so unclosed chains keep only their final state, and Encode drops Manifest.Base, so split patches become full manifests. Canonicalizing in Put() also breaks callers holding the raw ID, such as Distribute (reconcile/distribute.go:204-223)."
+}

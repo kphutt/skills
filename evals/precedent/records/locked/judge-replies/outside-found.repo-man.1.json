@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Sharing options across commands and extracting logic into plain functions still leaves each wrapper's option decorators and typed parameters declared separately.\"},\"Y\":{\"found\":false,\"reason\":\"Runtime validation fixes stale configuration choices without addressing duplication between option decorators and handler parameters.\"},\"Z\":{\"found\":false,\"reason\":\"Loading configuration through Click's context improves testability while leaving option declarations and typed handler parameters independent.\"}}"
+}

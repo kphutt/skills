@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only changes version selection to respect release-age cutoffs; it can be fully adopted while placement is still inferred from lock text with no installed-tree model."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Adds a release-age policy with registry filtering and fallback behavior; it does not touch tree layout, peer edges, or the check-plus-text-patch method and its refusals."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Asks for a differential test harness while keeping the engine as designed; it might expose some bad locks but never identifies the missing layout model, does not cover refusals, and can be skipped after a clean pilot."
+ }
+}

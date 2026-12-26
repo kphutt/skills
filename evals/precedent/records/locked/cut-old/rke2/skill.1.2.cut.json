@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"Other changes needed\" prose with a conflict table for `--datastore-endpoint`, with one startup test per row. Fatal: `--disable-etcd`, `--disable-apiserver`, user-set `--cluster-init`, `--cluster-reset`, `--cluster-reset-restore-path`, existing etcd data on disk (name the path, say it is not migrated). Fatal or loud warning: explicitly set `--etcd-snapshot-*`, `--etcd-s3*`, `--etcd-arg`. Trigger only on user-set values, never defaults. Link to checks inherited from k3s; rows beyond the first two flags need maintainer review.",
+ "why": "The ADR never lists which flags conflict and silently overrides `--cluster-init`. Leftover etcd data matters most: startup could fail or show an apparently empty cluster (unverified)."
+}

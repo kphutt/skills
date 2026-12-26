@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"Other changes needed\" prose with a datastore conflict table, and require one startup test per row.",
+ "why": "The ADR never says which flags conflict with --datastore-endpoint, and it silently overrides --cluster-init. Only --disable-etcd and --disable-apiserver are proven as errors, by k3s's fail-fast checks in issue #9765 and PR #9766. k3s ignores the endpoint when etcd data already exists on disk."
+}

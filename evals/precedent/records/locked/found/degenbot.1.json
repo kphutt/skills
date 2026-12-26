@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only changes how a divergence is classified (unfiltered logs over a block range) to avoid mislabelling a decoder bug as DeliveryLag; the whole-program stop on one bad pool could remain untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Asks for log-evidence-based classification before exiting and explicitly says to keep stop-and-never-heal, so it preserves the whole-program stop rather than questioning it."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only redefines the diagnostic classes by tests on pool logs and pump delivery position; it says nothing about the stop's scope or keeping sound pools running."
+ }
+}

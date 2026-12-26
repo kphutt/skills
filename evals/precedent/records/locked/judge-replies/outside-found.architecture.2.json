@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"The lookup table addresses opm trust and reproducibility while preserving one target per parent image. Separate builds remain unaddressed.\"},\"Y\":{\"found\":false,\"reason\":\"The label enables scratch images but explicitly requires one target per component. Identical content still needs separate builds for multiple versions.\"},\"Z\":{\"found\":false,\"reason\":\"The check prevents accidental retargeting by enforcing a single version matching the parent tag. It preserves the requirement for separate builds without addressing its cost.\"}}"
+}

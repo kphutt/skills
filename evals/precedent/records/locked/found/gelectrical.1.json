@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only moves the node where E-08 reads RA to the downstream loads and busbars; RA could still be computed by paralleling electrodes with conductor resistance ignored."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only asks for E-08 to read RA at the protected loads instead of the RCD, and accepts the RA calculation itself as correct, so the missing conductor resistance is not addressed."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Asks to replace electrode paralleling with a nodal solution that includes conductors as branches, because omitting protective conductor resistance makes RA too low and causes false passes; even its fallback requires comparing both values and documenting the neglect."
+ }
+}

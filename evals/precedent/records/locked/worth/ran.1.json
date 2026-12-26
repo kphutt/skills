@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/dist/_distribution.js: lnPdf() calls _pdf(), bypassing the support check in pdf(), and fit() minimises -lnL. uniform.js returns 1/range for any x and pareto.js's density grows with xmin, so fits collapse or diverge. The fix is small, handles the -Infinity summing problem, and the penalty copes with starts that exclude data."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/dist/_distribution.js: the objective ignores support, so Uniform is rewarded for zero width. The crash is also real: large data underflows to log(0), repo/src/algorithms/neumaier.js returns NaN for several -Infinity terms, and nelder-mead.js returns vertices[-1], giving a TypeError. One penalised score with a clear error fixes both while keeping the public lnL() clean."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/dist/_distribution.js and plan.md Decision 2: raw -lnL ignores support, and roughly 35 files in repo/src/dist appear to have parameter-dependent bounds. It correctly warns that swapping in pdf() alone gives NaN in neumaier.js, and that default starts in (0,5) cannot cover data reaching 10, so the Uniform and Pareto overrides are needed. repo/test/dist.js fits only Normal and Exponential. Concrete and well worth doing."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a rule to plan.md's Decision Outcome and its ADR copy: language labels must never be derived from the locale's region. The switcher shows each locale's name in its own language via sylius_locale_name(code); checkout shows the locale name without a flag. Keep country and address flags. Add tests for two locales sharing a region and for checkout with a region-less locale.",
+ "why": "The switcher shows region codes, so de_CH, fr_CH and it_CH all read CH; the checkout flag comes from the region and probably breaks checkout for pl or es_419; tests miss both."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "sshUser = \"admin\"; user = \"root\";",
+ "date": "2020 (SPDX copyright line; no commit date shown)"
+}

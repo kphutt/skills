@@ -1,0 +1,523 @@
+{
+ "answer": "**Keep the kine design, but make RKE2 refuse to start when `--datastore-endpoint` is set on a server that already holds etcd data.** The plan assumes the flag stops etcd from starting. On a node with existing etcd data, it doesn't. I traced this through the source but haven't run it.\n\n## Where the code breaks the plan's assumption\n`plan.md:16` says setting `cluster-init=false` avoids starting the etcd part of k3s. That holds on a fresh node. On an existing etcd server, the pinned k3s (`repo/go.mod:104`) and RKE2 choose different datastores:\n\n1. **k3s picks etcd.**\n   - Its [driver selection](https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed.go) says: \"Check all managed drivers for an initialized database on disk; use one if found\". This runs before it looks at the endpoint.\n   - Skipping `RegisterDriver` at `repo/pkg/rke2/rke2_linux.go:63-69` doesn't prevent this, because [k3s registers the driver itself](https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/etcd.go): \"managed.RegisterDriver(etcd.NewETCD())\".\n2. **k3s then drops the user's endpoint.** Starting etcd [overwrites it](https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go): \"e.config.Datastore.Endpoint = endpoints[0]\". For etcd endpoints, [kine returns early](https://raw.githubusercontent.com/k3s-io/kine/v0.11.7/pkg/endpoint/endpoint.go) (\"if driver == ETCDBackend {\"), so it never creates `kine.sock`.\n3. **RKE2 still points the API server at kine.** `repo/pkg/podexecutor/staticpod.go:269-273` forces `--etcd-servers` to `kine.sock`, and lines 320-323 mount that socket.\n\nThe likely result is that etcd runs but the API server can't start, with no clear error.\n\n## The edit\nAdd this to `plan.md` after line 17:\n\n> `--datastore-endpoint` is supported only on servers with no embedded etcd data. If `<data-dir>/server/db/etcd/member/wal` exists, RKE2 exits with an error before changing any static pods. RKE2 does not migrate etcd data to kine. To go back, remove the flag.\n\nThen add the check at the top of the kine branch, `repo/pkg/rke2/rke2_linux.go:63`:\n\n```go\nwal := filepath.Join(dataDir, \"server\", \"db\", \"etcd\", \"member\", \"wal\")\nif _, err := os.Stat(wal); err == nil {\n    return nil, fmt.Errorf(\"--datastore-endpoint cannot be used: embedded etcd data exists at %s; migration is not supported\", wal)\n} else if !os.IsNotExist(err) {\n    return nil, err\n}\n```\n\n- **Placement:** `setup()` calls `initExecutor` at `rke2.go:139`, before it removes the etcd manifest at line 180. Failing here leaves the existing manifests alone.\n- **Don't check `etcd/name` instead:** k3s writes that file in kine mode too, so the check would block healthy kine nodes on restart.\n\n## Why it matters\n- **Someone has asked for this switch.** In [k3s discussion #9530](https://github.com/k3s-io/k3s/discussions/9530), a user wanted to move existing etcd to MySQL. The maintainer replied: \"Not directly, no. You would have to manually migrate your data from etcd to kine using 3rd party etcd clients.\"\n- **How they differ:** that was k3s, which doesn't have RKE2's hard-coded socket rewrite. It supports \"no migration\", not this exact failure.\n- **It fits the plan's own rule.** Lines 30-33 already choose a clear error over silently ignored flags. This case involves leftover data rather than a conflicting flag, so that rule misses it.\n\n## Cost\n- About six lines of code, an `os` import, and two cases in `Test_UnitInitExecutor` (WAL present and absent).\n- Anyone deliberately reusing an old etcd node must first move its etcd directory aside.\n- One end-to-end run on an existing etcd node would confirm the failure. No current test sets a datastore endpoint.\n\n## Evidence against kine itself\nNone of this overturns an opt-in feature that leaves etcd as the default:\n\n- **Slow Postgres:** [k3s #9256](https://github.com/k3s-io/k3s/issues/9256) had \"2 servers, 6 nodes\" and frequent `kubectl` timeouts. The maintainer's advice was \"The answer is to reduce load or improve database performance.\" That is one k3s cluster under heavy load, and the cause was never confirmed.\n- **Stalled watches:** [kine-repro](https://github.com/thomastaylor312/kine-repro) shows \"every watch on a k3s server goes permanently silent while writes keep committing normally\". It uses a synthetic conflict storm on kine v0.17.1 and v0.16.1, while this repo pins v0.11.7, so I can't say it applies here.\n\n## What I couldn't check\nThe linked k3s PR #9572, the RKE2 external datastore docs and two RKE2-focused searches were blocked in this session. Check whether any of them already covers existing etcd nodes before you make the edit.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rke2 kine external datastore --datastore-endpoint issue apiserver TLS unixs panic"
+   },
+   "at": "2026-12-26T06:34:52+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kine postgres mysql performance problems k3s external datastore migrate to etcd compaction postmortem"
+   },
+   "at": "2026-12-26T06:34:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/pull/9572",
+    "prompt": "Quote the PR description, linked issues, and all review comments about kine TLS, etcd-only flags, disable-etcd, error vs ignore, snapshots."
+   },
+   "at": "2026-12-26T06:35:14+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rancher/rke2 GitHub issue external database datastore-endpoint support kine experimental"
+   },
+   "at": "2026-12-26T06:35:15+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/issues/9256",
+    "prompt": "Quote verbatim cluster size, symptoms, maintainer responses, root cause, and resolution."
+   },
+   "at": "2026-12-26T06:35:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rke2.io/datastore/external",
+    "prompt": "Quote verbatim any warnings, supported versions, experimental status, migration limits, prepared statement notes."
+   },
+   "at": "2026-12-26T06:35:16+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cli/server/server.go",
+    "prompt": "Quote verbatim every code block that mentions Datastore.Endpoint, DatastoreEndpoint, DisableETCD, ClusterInit, ClusterReset, KineTLS, or \"invalid flag use\"."
+   },
+   "at": "2026-12-26T06:35:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed.go",
+    "prompt": "Quote verbatim the full functions testClusterDB, start, assignManagedDriver, setupEtcdProxy and any code about Datastore.Endpoint or IsInitialized."
+   },
+   "at": "2026-12-26T06:35:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/cluster.go",
+    "prompt": "Quote verbatim the full Start and startStorage functions, and all code mentioning KineTLS, managedDB, Datastore.Endpoint."
+   },
+   "at": "2026-12-26T06:35:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go",
+    "prompt": "Quote verbatim every function that references the etcd \"name\" file: nameFile, setName, getName, and their callers. Also any init() or RegisterDriver."
+   },
+   "at": "2026-12-26T06:35:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore",
+    "prompt": "Quote verbatim supported datastores, prepared statement notes, and statements on migrating between datastores or limitations."
+   },
+   "at": "2026-12-26T06:35:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/thomastaylor312/kine-repro",
+    "prompt": "Quote verbatim setup scale, the failure, root cause, kine version, latency numbers, and fix."
+   },
+   "at": "2026-12-26T06:35:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "k3s \"datastore-endpoint\" switch existing cluster embedded etcd to external database data not migrated maintainer discussion"
+   },
+   "at": "2026-12-26T06:35:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed.go",
+    "prompt": "List the import lines, and any line containing RegisterDriver, init(), managed.Registered, SetControlConfig, managed.Default. For each say which function it is in, and the exact order of steps in assignManagedDriver."
+   },
+   "at": "2026-12-26T06:36:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed/drivers.go",
+    "prompt": "Quote all lines about drivers slice, RegisterDriver, Registered, Default, init."
+   },
+   "at": "2026-12-26T06:36:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/issues/8744",
+    "prompt": "Quote verbatim the maintainer explanation of why the etcd db dir and name file are created with an external datastore, versions affected, the fix and linked PR."
+   },
+   "at": "2026-12-26T06:36:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/discussions/9530",
+    "prompt": "Quote verbatim brandond's replies about migrating etcd to mysql."
+   },
+   "at": "2026-12-26T06:36:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/cluster.go",
+    "prompt": "Quote lines that build the Listener for endpoint.Listen (unixs, kine.sock, ServerTLSConfig CertFile KeyFile), all import lines, and any init/RegisterDriver."
+   },
+   "at": "2026-12-26T06:36:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "k3s source \"managed.RegisterDriver(&etcd.ETCD{})\" file location"
+   },
+   "at": "2026-12-26T06:36:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/daemons/executor/embed.go",
+    "prompt": "Quote build tags, the init function, and any line containing RegisterDriver or etcd.ETCD."
+   },
+   "at": "2026-12-26T06:36:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/etcd.go",
+    "prompt": "Quote everything."
+   },
+   "at": "2026-12-26T06:36:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cli/server/server.go",
+    "prompt": "List import lines containing etcd, managed or cluster. Quote any line containing RegisterDriver or etcd.ETCD. Quote the lines around EtcdDisableSnapshots."
+   },
+   "at": "2026-12-26T06:36:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/bootstrap.go",
+    "prompt": "Quote Bootstrap and shouldBootstrapLoad code mentioning managedDB, assignManagedDriver, KineTLS, etcd name file, or etcd.NewETCD / SetControlConfig. Explain what happens when managedDB is nil and Datastore.Endpoint is set."
+   },
+   "at": "2026-12-26T06:36:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go",
+    "prompt": "Quote the lines of SetControlConfig, IsInitialized, dbDir, NewETCD, and say whether SetControlConfig checks Datastore.Endpoint before writing the name file."
+   },
+   "at": "2026-12-26T06:36:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/daemons/control/server.go",
+    "prompt": "Quote all lines referencing etcdReady, ETCDReadyChan, StartupHooks, executor.APIServer, cluster.New, cluster.Bootstrap, cluster.Start, SkipAPIServer in order."
+   },
+   "at": "2026-12-26T06:36:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/etcd.go",
+    "prompt": "Quote the first five lines, in particular any go:build or +build constraint lines. If none, say none."
+   },
+   "at": "2026-12-26T06:36:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go",
+    "prompt": "Quote short lines in Register that set e.config.Datastore (Endpoint, BackendTLSConfig). List every function in the file that calls SetControlConfig or setName or writes a file under dbDir."
+   },
+   "at": "2026-12-26T06:37:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/bootstrap.go",
+    "prompt": "In reconcileEtcd and any other function, quote lines calling etcd.NewETCD or SetControlConfig, and the condition under which reconcileEtcd is called."
+   },
+   "at": "2026-12-26T06:37:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/etcd/etcd.go",
+    "prompt": "Quote the walDir function body line, the lines of IsInitialized, and the lines in Start (method on *ETCD) in order that check isInitialized, call startClient, or call e.cluster / e.newCluster / e.join. Which function calls startClient?"
+   },
+   "at": "2026-12-26T06:37:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/managed.go",
+    "prompt": "Quote verbatim each comment line above and inside assignManagedDriver and the 'if ok' statement with its two following lines. Also quote the last lines of start() which call managedDB.Start."
+   },
+   "at": "2026-12-26T06:37:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/cluster.go",
+    "prompt": "In Start, after the DisableETCD block, quote the calls in order: c.start, c.testClusterDB, c.startStorage. Is startStorage called when managedDB is non-nil?"
+   },
+   "at": "2026-12-26T06:37:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/kine/v0.11.7/pkg/endpoint/endpoint.go",
+    "prompt": "Quote the start of Listen: the ETCDBackend check and what it returns, and the lines defining the default socket path and unixs scheme. Does Listen create a socket for an etcd backend?"
+   },
+   "at": "2026-12-26T06:37:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "prompt": "Quote the hostPath type table row for Socket."
+   },
+   "at": "2026-12-26T06:37:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/5d69d6e782d0/pkg/cluster/bootstrap.go",
+    "prompt": "In reconcileEtcd: quote the lines setting EtcdConfig / temporary endpoints. Does reconcileEtcd call startStorage or endpoint.Listen with the user's Datastore.Endpoint? In Bootstrap, for an initialized managedDB with clusterReset false and no JoinURL, list calls in order."
+   },
+   "at": "2026-12-26T06:37:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "offset": 20000,
+    "prompt": "Quote the hostPath type table row for Socket."
+   },
+   "at": "2026-12-26T06:37:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1093235,
+ "dollars": 1.9469169999999993,
+ "seconds": 206,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:38:09+00:00"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "we do not allow adding new features that require polling and hit the database",
+ "date": ""
+}

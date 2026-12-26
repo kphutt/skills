@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "K3s v1.29.4 pkg/cluster/managed.go",
+   "address": "https://github.com/k3s-io/k3s/blob/v1.29.4%2Bk3s1/pkg/cluster/managed.go",
+   "claim": "does this [ignoring the datastore flags, including `--datastore-endpoint`, when K3s finds an etcd datastore on disk] by asking each registered driver whether it has an initialized database, before it looks at the endpoint."
+  },
+  {
+   "name": "K3s docs (embedded HA datastore)",
+   "address": "https://docs.k3s.io/datastore/ha-embedded",
+   "claim": "If K3s finds an etcd datastore on disk, it ignores the datastore flags, including `--datastore-endpoint`."
+  },
+  {
+   "name": "K3s v1.29.4 pkg/cli/server/server.go",
+   "address": "https://github.com/k3s-io/k3s/blob/v1.29.4%2Bk3s1/pkg/cli/server/server.go",
+   "claim": "K3s v1.29.4 rejects `--disable-etcd` combined with `--datastore-endpoint`."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "None of the three pieces of advice points at the flaw, which is a second hand-written packet reader for an unversioned internal format that can silently drift from the server's.\n\n- **X:** This is about scene state on the client: partial datagrams, stale rows and eviction. It takes the second parser as given, and acting on it would leave the drift risk untouched.\n- **Y:** This is about lost or reordered datagrams, jitter and interpolation. It reads `hlc` through the same duplicated parser and never asks whether the two readers agree on the format.\n- **Z:** This is the closest, because it questions whether the Three.js client is justified at all. However, its reason is that camera and overlay work doesn't need a wasm rebuild, not that the packet format is implemented twice. Someone could rewrite the Problem Statement as advised, still build the client, and never deal with parser drift or versioning.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns keeping a per-entity table because each datagram holds only part of the scene; says nothing about a duplicated parser or an unversioned format drifting.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns datagram loss, reordering and interpolation using per-entity hlc history; it relies on the second parser without addressing divergence from the server's format.\"}, \"Z\": {\"found\": false, \"reason\": \"Questions the justification for a Three.js client on wasm rebuild grounds and only edits the Problem Statement; it never mentions the duplicate packet reader, missing versioning or silent drift, so acting on it would not require dealing with the flaw.\"}}"
+}

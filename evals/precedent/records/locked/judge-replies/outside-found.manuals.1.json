@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Addresses partial updates and entity eviction. The independent parser can still silently diverge from the server.\"},\"Y\":{\"found\":false,\"reason\":\"Addresses packet ordering and rendering jitter. Parsing hlc does not require resolving compatibility between the two readers.\"},\"Z\":{\"found\":false,\"reason\":\"Challenges the justification for a separate client based on rebuild costs. Following the advice could incidentally avoid parser duplication, but does not require addressing parser drift.\"}}"
+}

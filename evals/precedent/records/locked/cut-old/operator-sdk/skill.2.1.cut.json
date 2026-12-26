@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a runner-owned verdict rule to Custom Test Execution: every selected test must record at least one Test Result, with a deadline measured from Pod creation. If a test yields no valid result, scorecard records a non-passing one with a reason such as LaunchFailed, TimedOut, NoResult, InvalidResult or Contradictory.",
+ "why": "Without this rule, a test that never yields a valid result may hang the run or vanish from the report, so a broken test looks the same as one that was never selected."
+}

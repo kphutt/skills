@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a Release channels section to plan.md: develop publishes x.y.z-beta.N to npm tag beta, never latest; only stable publishes to latest by graduating the tested beta; merge stable back into develop after each stable release. Match the config: build.yml:254 add --preid beta --dist-tag beta; lerna.json:11 allowBranch [develop, stable]; release.sh:36 add --conventional-graduate.",
+ "why": "Betas currently publish under latest, reaching every user, and the stable release fails because lerna.json:11 only allows develop."
+}

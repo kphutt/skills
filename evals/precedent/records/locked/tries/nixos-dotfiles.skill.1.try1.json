@@ -1,0 +1,464 @@
+{
+ "answer": "# Precedent: ADR-0001, fleet push-deploy with deploy-rs\n\n**Verdict:** The core choice is sound. deploy-rs `magicRollback` is the real NixOS version of a proven pattern, confirm or revert. But it only covers the live switch. The next reboot has no equivalent guard, and your pinned nixpkgs already ships one.\n\n**Fix first:** The deploy config appears unable to activate a system at all (see Prerequisites).\n\nI read the repo as well as the ADR, because fit depended on your bootloader, lockfile and deploy config.\n\n## 1. The discovered ideal\n\n> **Any step that can make a host unreachable should be provisional. It reverts by itself unless something proves the new state is good.**\n\nFor this fleet there are two such steps:\n- **Live switch:** SSH, network or firewall breaks. `magicRollback` covers this.\n- **Next boot:** the kernel, initrd or early userspace breaks. Nothing in the ADR covers this.\n\n## 2. The exemplars\n\n| Source | Why it is included |\n|---|---|\n| [systemd Automatic Boot Assessment](https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/), via NixOS [`boot.loader.systemd-boot.bootCounting`](https://github.com/NixOS/nixpkgs/blob/afe3d8ac4395617bdcdac9f188ac8717a062e014/nixos/modules/system/boot/loader/systemd-boot/systemd-boot.nix) | **Closest fit.** It targets the missing half, on your bootloader. It is in your locked nixpkgs revision and has an upstream [VM test](https://github.com/NixOS/nixpkgs/blob/master/nixos/tests/systemd-boot.nix) that boots a failing generation and checks the fallback. |\n| [Junos `commit confirmed`](https://www.juniper.net/documentation/us/en/software/junos/cli/topics/topic-map/junos-configuration-commit.html) | Shows the principle is long established: unconfirmed changes revert, with a 10-minute default. I saw this in search results and did not open the page. |\n| [deploy-rs `activate.rs`](https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs) at your locked revision | Shows where the existing guard stops. |\n\n**Search breadth:** I also looked at comin, Colmena, `nixos-rebuild --target-host`, nixos-cli, dead-man-switch timers and Fedora's greenboot. None justified replacing deploy-rs.\n\n## 3. The gap\n\n| Element | What the sources show | What the artifact does | Delta |\n|---|---|---|---|\n| Bad live switch | deploy-rs reverts if the deployer can't confirm | \"Failed activate bricks SSH\" → \"magicRollback\" | None in principle |\n| Bad next boot | A new entry gets a limited number of tries. When they run out, an older generation boots. | Not in the threat model | **The gap** |\n| `--boot` deploys | Confirmation runs only `if magic_rollback && !boot` | \"Documented rollback path via deploy-rs magicRollback\" | That path does not cover boot deploys |\n| Proof of a good boot | Reaching `boot-complete.target` removes the counter | The boot module enables systemd-boot with `configurationLimit = 10`, without counting | One option is missing |\n\nThis matters because you track `nixpkgs-unstable`, so lockfile updates will regularly bring new kernels. A kernel change can pass confirmation today and fail at a reboot weeks later.\n\n## 4. The one move\n\n**Turn on boot counting fleet-wide, and record it in the ADR as the second half of the rollback design.**\n\nIn `repo\\features\\nixos\\boot\\default.nix`, which all three hosts import through `profiles\\base.nix`:\n\n```nix\nboot.loader.systemd-boot.bootCounting.enable = true;  # tries defaults to 3\n```\n\nAdd this threat-model row:\n\n| Threat | Mitigation |\n|---|---|\n| Confirmed generation fails at next boot | Boot counting falls back to an older generation; a hung boot needs a reset to use up a try |\n\nIt adds no new tool or second activator, so it respects \"deploy-rs only\". The edit is about two lines and would take me seconds. The deploys, reboots and test below are yours to run.\n\n## 5. Case against, and the check\n\n**Why it might not fit:**\n- **You may be next to the machines.** These look like personal desktops. If you are always at the console, picking an older entry in the boot menu does the same job.\n- **Hangs are not handled alone.** A stuck boot uses no further tries until something resets it. [One NixOS project](https://github.com/nixidae/nixidae/issues/1097) recommends pairing it with a watchdog.\n- **It does not judge health.** A host that boots without working SSH can still be marked good. I would not add a network health gate yet, since an outage could then demote a good generation.\n- **deploy-rs edits the same file.** It deletes `default` lines from `loader.conf`. Boot counting writes the chosen entry as [`preferred`](https://github.com/NixOS/nixpkgs/blob/afe3d8ac4395617bdcdac9f188ac8717a062e014/nixos/modules/system/boot/loader/systemd-boot/systemd-boot-builder.py), which should survive, but I found no test of the two together.\n- **Garbage collection can remove the fallback.** Your weekly job deletes generations older than 30 days.\n\nIt survives because it costs one option and covers a failure nothing else here does.\n\n**Falsifiable check:** On one host with console access:\n1. Use deploy-rs to push a generation with a oneshot unit that exits 1, ordered before and `RequiredBy` `boot-complete.target`.\n2. Reboot until its three tries are used up, then once more.\n\n**If the host does not then boot an older good generation unaided, do not import this.** Also skip it if every reboot happens with you at the console.\n\n## Prerequisites found along the way\n\nThese are defects in the existing plan, not extra moves.\n\n1. **Deploys appear to run without root.** `repo\\flake.nix` sets both `user` and `sshUser` to `tom`. deploy-rs [adds sudo only when they differ](https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/lib.rs), so `interactiveSudo` has no effect and the profile is `tom`'s, not the system's. `user` should be `\"root\"`. I read this from source and did not run it.\n2. **`magicRollback` may fail on each host's first deploy.** Rollback runs `deploy-rs-activate` from the previous generation, and generations built by other tools don't contain it. [Issue #86](https://github.com/serokell/deploy-rs/issues/86) reports a host losing its network this way and is still open. After fixing `user`, make the first deploy to each host a no-change one, with console access.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "deploy-rs magicRollback limitations confirmation timeout reboot kernel boot failure does not rollback"
+   },
+   "at": "2026-12-26T11:24:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NixOS deployment tools comparison deploy-rs colmena comin nixos-rebuild small fleet rollback"
+   },
+   "at": "2026-12-26T11:24:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NixOS automatic boot assessment systemd-boot boot counting rollback failed generation"
+   },
+   "at": "2026-12-26T11:24:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "comin NixOS GitOps testing branch switch-to-configuration test rollback reboot deploy"
+   },
+   "at": "2026-12-26T11:24:27+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "commit confirmed network configuration automatic rollback remote lockout Junos precedent NixOS deploy"
+   },
+   "at": "2026-12-26T11:24:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/serokell/deploy-rs",
+    "prompt": "Quote verbatim everything about magicRollback, autoRollback, confirmTimeout, activationTimeout, tempPath, dry-activate, --boot, checks (deployChecks), remoteBuild, sshUser, and any limitations. Also note maintenance status and last commit."
+   },
+   "at": "2026-12-26T11:24:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/serokell/deploy-rs/issues/86",
+    "prompt": "Quote the full issue and all comments, including open/closed state, dates, and any fix."
+   },
+   "at": "2026-12-26T11:24:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/src/bin/activate.rs",
+    "prompt": "Explain with verbatim code: how activate, deactivate (rollback), activation_confirmation, magic_rollback, boot and dry_activate interact. Does --boot skip magic rollback confirmation? When is the confirmation done relative to activation, and is there anything protecting a later reboot?"
+   },
+   "at": "2026-12-26T11:24:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/flake.nix",
+    "prompt": "Quote verbatim the activate.nixos definition and the custom activation: what commands run for switch, boot, dry-activate, and any bootloader-related fallback."
+   },
+   "at": "2026-12-26T11:24:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/master/nixos/modules/system/boot/loader/systemd-boot/systemd-boot.nix",
+    "prompt": "Quote verbatim the bootCounting options, their description, defaults, assertions, and related services."
+   },
+   "at": "2026-12-26T11:24:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/",
+    "prompt": "Quote the key principle, the boot-complete.target semantics, tries counter, and how to plug in custom health checks; also any note on hangs/watchdog."
+   },
+   "at": "2026-12-26T11:24:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nlewo/comin",
+    "prompt": "Quote everything about testing branches, rollback, confirmation, what happens on reboot, and local/multiple remotes."
+   },
+   "at": "2026-12-26T11:24:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://serokell.io/blog/deploy-rs",
+    "prompt": "Quote verbatim the section on magic rollback: how it works, motivating cases, and what it does not cover."
+   },
+   "at": "2026-12-26T11:24:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/master/nixos/modules/system/boot/loader/systemd-boot/systemd-boot-builder.py",
+    "prompt": "Quote verbatim how loader.conf 'default' is written, how bootCounting tries are put in filenames, and how existing entries/counters are treated on re-run."
+   },
+   "at": "2026-12-26T11:25:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/serokell/deploy-rs/issues/31",
+    "prompt": "What was the issue and why does deploy-rs remove the default line from loader.conf? Quote."
+   },
+   "at": "2026-12-26T11:25:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "comin NixOS pull deployment testing branch \"switch-to-configuration test\" main branch switch howto"
+   },
+   "at": "2026-12-26T11:25:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NixOS remote switch systemd-run timer automatic rollback dead man's switch nixos-rebuild target-host confirm"
+   },
+   "at": "2026-12-26T11:25:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "greenboot health check rollback Fedora IoT boot-complete.target red green scripts; Android A/B update mark boot successful rollback"
+   },
+   "at": "2026-12-26T11:25:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nlewo/comin/blob/main/docs/howtos.md",
+    "prompt": "Quote verbatim the sections on testing branches and anything on test vs switch, boot entry, profiles, and migrating off comin."
+   },
+   "at": "2026-12-26T11:25:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nixpkgs pull request systemd-boot boot counting merged \"bootCounting\" release notes 26.11"
+   },
+   "at": "2026-12-26T11:25:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/master/nixos/tests/systemd-boot.nix",
+    "prompt": "Quote verbatim the boot counting tests (systemd-boot-counting or similar), including the testScript."
+   },
+   "at": "2026-12-26T11:25:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/src/lib.rs",
+    "prompt": "Quote verbatim the code computing the sudo command (user vs ssh_user comparison) and the profile path / ProfileInfo for user root vs non-root. If user == ssh_user, is sudo used?"
+   },
+   "at": "2026-12-26T11:26:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/src/bin/activate.rs",
+    "prompt": "Quote verbatim the get_profile_path function and the code in deactivate that re-activates the previous generation, including the command path and error handling if deploy-rs-activate is missing."
+   },
+   "at": "2026-12-26T11:26:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.freedesktop.org/software/systemd/man/latest/loader.conf.html",
+    "prompt": "Quote the 'default' and 'preferred' settings descriptions, including boot assessment behaviour and version added."
+   },
+   "at": "2026-12-26T11:26:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/afe3d8ac4395617bdcdac9f188ac8717a062e014/nixos/modules/system/boot/loader/systemd-boot/systemd-boot.nix",
+    "prompt": "Does this file define a bootCounting option (enable, tries)? Quote it. If absent, say absent."
+   },
+   "at": "2026-12-26T11:26:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/afe3d8ac4395617bdcdac9f188ac8717a062e014/nixos/modules/system/boot/loader/systemd-boot/systemd-boot-builder.py",
+    "prompt": "Quote write_loader_conf's handling of default / preferred and bootCounting."
+   },
+   "at": "2026-12-26T11:26:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/flake.nix",
+    "prompt": "Quote the activate.nixos script's sed command on loader.conf and switch-to-configuration lines exactly."
+   },
+   "at": "2026-12-26T11:26:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "systemd-boot loader.conf \"preferred\" setting boot counting skips entry no tries left versus default systemd release notes"
+   },
+   "at": "2026-12-26T11:26:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nixidae/nixidae/issues/1097",
+    "prompt": "Quote what is said about hangs, watchdog, what boot counting does and does not catch, and health gating."
+   },
+   "at": "2026-12-26T11:26:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/lib.rs",
+    "prompt": "Quote the sudo computation comparing user and login user/ssh_user. If user equals ssh_user, is sudo applied?"
+   },
+   "at": "2026-12-26T11:26:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs",
+    "prompt": "Is activation_confirmation skipped for boot? Does deactivate run {profile}/deploy-rs-activate of the previous generation with no fallback? Quote short lines."
+   },
+   "at": "2026-12-26T11:26:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 734263,
+ "dollars": 2.1902813500000002,
+ "seconds": 199,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:27:32+00:00"
+}

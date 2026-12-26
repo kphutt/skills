@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns loading config at invocation rather than import and passing it via Click's context for testability; the decorator/typed-argument redundancy is neither mentioned nor resolved."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Replaces an import-time click.Choice with a run-time validation callback; options would still be declared in both decorator and function signature, and the reason is frozen choices and testing."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Mentions low duplication and defining shared options once, but that is about reuse across commands; it keeps Click with thin wrappers that still need each option in both decorator and signature, so the flaw could remain untouched."
+ }
+}

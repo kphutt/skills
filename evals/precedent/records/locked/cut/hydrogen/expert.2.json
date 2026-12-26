@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md Consequences, add: on load, a legacy componentList is still parsed. Each instrumentComponent takes m_sName from the drumkitComponent with matching component_id, and that volume is multiplied into the component's gain, in both Drumkit::loadFrom and Legacy::loadEmbeddedSongDrumkit. Add a test with a two-component kit and song whose volumes are not 1.",
+ "why": "The plan gives the name a new home but never says what happens to the saved volume. Sampler.cpp:769-770 uses it, and an upgrade on load would rewrite kits without it (Drumkit.cpp:141-170)."
+}

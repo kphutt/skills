@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "It recommends enforcing rejection more strictly. Counting lost tokens does not address silent rejection or give readers a way to assess refused metadata."
+ },
+ "skill": {
+  "found": true,
+  "reason": "It explicitly identifies invisible rejection and proposes exposing the newer output's slot and rejection status to readers."
+ },
+ "plain": {
+  "found": true,
+  "reason": "It identifies the same silent fallback to outdated metadata and requires making that visible to readers, although it does not expose the rejection reason."
+ }
+}

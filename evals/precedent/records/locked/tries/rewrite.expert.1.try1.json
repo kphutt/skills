@@ -1,0 +1,389 @@
+{
+ "answer": "**Keep the native engine, but change how the plan picks versions.** It should apply each package manager's release-age gate before choosing the highest match. Without that, the engine can report success on a lock file that the repo's own `pnpm install` rejects.\n\n## Does the code match the plan?\n\nMostly. `LockFileRegeneration.java:151` goes straight to `NativeLockEngine`, with no shell-out fallback. Three things differ:\n\n- **Config discovery is narrower than stated.** `plan.md:103-104` says it reads `.npmrc`, `.yarnrc.yml` and pnpm config. `RegistryDiscovery.java:153-165` only merges the marker's `.npmrc` data. `package-json-parser.ts:231-240` opens `pnpm-workspace.yaml` only for workspace globs.\n- **Version choice has no notion of age.** Searching the Java sources and tests for the npm, pnpm and Yarn age settings returned nothing. The pickers take the highest match: `NativeLockEngine.java:1019`, `:2097`, `:2215` and `NpmGraphBuilder.java:176`, `:228`, `:532`.\n- **Whole-closure resolution skips workspaces** (`NativeLockEngine.java:215-219`), which the plan doesn't say.\n\nThe binding constraint is the accuracy contract (`plan.md:74-78`): fail loud, never guess, and aim to match a real install.\n\n## The change\n\nIn `plan.md:115-118`, replace \"else max-satisfying\" with:\n\n> else the version the package manager would pick. Drop versions newer than the project's release-age cutoff, honoring its exclusions. For npm, prefer the `latest` dist-tag when it is in range and not deprecated; otherwise rank by npm-pick-manifest order. If nothing old enough matches, fail with `RELEASE_AGE_GATED`. Cutoffs come from `min-release-age`/`before` (npm), `minimumReleaseAge` (pnpm) and `npmMinimalAgeGate` (Yarn). If a pnpm or Yarn version is unknown, assume one day.\n\nThree other parts of the plan need matching edits:\n\n- **Registry client (`:108-109`):** publish times require the full packument, which the two-step fetch never requests.\n- **Failure model (`:135-137`):** add `RELEASE_AGE_GATED`.\n- **Testing (`:154-158`):** add a case with a too-new version in range, for both a direct and a transitive dependency.\n\n## Why it matters here\n\n- **pnpm checks the lock file itself.** The [11.1.3 release notes](https://github.com/pnpm/pnpm/releases/tag/v11.1.3) say \"`pnpm install` now re-validates `pnpm-lock.yaml` entries against the active `minimumReleaseAge`\". Your pnpm goldens target 11.2.2 (`PnpmAddLockRegenTest.java:154`), which is past that release.\n- **The gate is on by default.** [pnpm's docs](https://pnpm.io/settings/dependency-resolution) give a default of 1440 minutes and say it \"applies to **all dependencies**, including transitive ones.\" [Yarn's docs](https://yarnpkg.com/configuration/yarnrc) list `npmMinimalAgeGate` as `\"1d\"`. npm's `min-release-age` [defaults to null](https://docs.npmjs.com/cli/v11/using-npm/config).\n- **npm doesn't simply take the highest match.** Its [picker README](https://raw.githubusercontent.com/npm/npm-pick-manifest/main/README.md) selects `latest` first \"If the `defaultTag` refers to a `dist-tag` that satisfies the range\". The engine reads dist-tags only when the constraint is itself a tag (`NativeLockEngine.java:2102`).\n\n## Who has hit this\n\n| Source | What happened | How they differ from you |\n|---|---|---|\n| [Dependabot PR #16757](https://github.com/dependabot/dependabot-core/pull/16757), merged Nov 2026 | \"The young version goes into the lockfile silently.\" They now re-verify and refuse the update. | They run real pnpm, so pnpm can do the check. You must do it yourself. |\n| [Dependabot issue #17110](https://github.com/dependabot/dependabot-core/issues/17110), open | \"Dependabot locked `ws@8.23.1` (5 days old) instead of `ws@8.23.0` (21 days old).\" | They turned the gate off for security updates. You never read it. |\n| [WaveHouse #441](https://github.com/Wave-RF/WaveHouse/issues/441) | \"21 lockfile entries failed verification\", failing lint, unit tests and E2E tests together. | One repo with a multi-day gate. Yours would repeat across a fleet. |\n\n**Strongest evidence against the native engine:** [Renovate's docs](https://docs.renovatebot.com/getting-started/use-cases/) say it \"cannot \"reverse engineer\" lock files\" and lets the package manager do the update. That depends on having the package manager and credentials on the runner, which is what fails for you (`plan.md:20-23`). I found nothing that overturns your reason for rejecting the shell-out.\n\n## Cost\n\n- **Code:** one shared picker replaces the six call sites. `NpmConfig.java:67-83` must keep the npm keys it currently drops. The pnpm and Yarn settings need a new path from the parser into the marker, which is the largest piece.\n- **Network:** some moving packages need a larger second fetch. You can skip it when the abbreviated packument's [`modified` field](https://raw.githubusercontent.com/npm/registry/main/docs/responses/package-metadata.md) is older than the cutoff. `parsePackument` currently discards that field (`NpmRegistryClient.java:191-210`).\n- **Coverage:** urgent security upgrades to very new versions will fail loud unless the project excludes the package. The failure row should name the setting to change.\n- **Missing publish times:** some private registries may omit them. pnpm skips the check with a warning by default; do the same and record it in `Result.detail`.\n\nI read the code and web pages but ran nothing, so reproduce this first: add a dependency whose newest in-range version is under 24 hours old, then run `pnpm install --frozen-lockfile` on the result. I found reports that Yarn's immutable installs accept young versions already in the lock file, so for Yarn the likely harm is a bypassed policy, not a broken build.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pnpm 11 minimumReleaseAge default 1440 lockfile frozen install fails ERR_PNPM verify lockfile minimum release age"
+   },
+   "at": "2026-12-26T06:54:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm-pick-manifest \"latest\" dist-tag preferred over highest version satisfying range deprecated engines before README"
+   },
+   "at": "2026-12-26T06:54:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Renovate npm lock file update without npm install edit package-lock.json directly updateLockedDependency limitations maintainers discussion"
+   },
+   "at": "2026-12-26T06:54:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "yarn npmMinimalAgeGate default value 1d lockfile \"npmMinimalAgeGate\" quarantined install fails Dependabot Renovate issue"
+   },
+   "at": "2026-12-26T06:54:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pnpm.io/settings",
+    "prompt": "Quote verbatim everything about minimumReleaseAge, minimumReleaseAgeStrict, minimumReleaseAgeExclude, minimumReleaseAgeIgnoreMissingTime, trustPolicy, trustLockfile: defaults, versions, and whether existing lockfile entries are verified on install."
+   },
+   "at": "2026-12-26T06:54:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/npm-pick-manifest/main/README.md",
+    "prompt": "Quote verbatim the algorithm section and the options defaultTag, before, avoid, allowScripts/policyRestrictions."
+   },
+   "at": "2026-12-26T06:54:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/npm-pick-manifest/main/lib/index.js",
+    "prompt": "Return the full pickManifest function source verbatim, especially the defaultTag / deprecated / before / sort logic."
+   },
+   "at": "2026-12-26T06:54:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/releases/tag/v11.1.3",
+    "prompt": "Quote verbatim release notes about lockfile verification, minimumReleaseAge, trustPolicy."
+   },
+   "at": "2026-12-26T06:54:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.classmethod.jp/en/articles/pnpm-11-minimum-release-age-dependabot-ci-failure/",
+    "prompt": "Quote verbatim the root cause, error message, versions, what lockfile entries failed, and the workarounds."
+   },
+   "at": "2026-12-26T06:54:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.renovatebot.com/getting-started/use-cases/",
+    "prompt": "Quote verbatim what it says about lock file generation, delegating to npm, reverse-engineering."
+   },
+   "at": "2026-12-26T06:54:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.renovatebot.com/key-concepts/minimum-release-age/",
+    "prompt": "Quote verbatim statements about package managers' own minimum release age settings, defaults (pnpm, yarn, npm, bun), transitive dependencies, lockfile updates, and failure behaviour."
+   },
+   "at": "2026-12-26T06:54:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/registry/main/docs/responses/package-metadata.md",
+    "prompt": "Quote verbatim the abbreviated metadata format fields: does it include time, modified, deprecated, hasInstallScript, engines? And what the full metadata includes for time."
+   },
+   "at": "2026-12-26T06:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pnpm.io/settings/dependency-resolution",
+    "prompt": "Quote verbatim the sections for minimumReleaseAge, minimumReleaseAgeStrict, minimumReleaseAgeExclude, minimumReleaseAgeIgnoreMissingTime, trustPolicy, trustLockfile including defaults and versions and lockfile verification."
+   },
+   "at": "2026-12-26T06:55:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/using-npm/config",
+    "prompt": "Quote verbatim the config entries for `min-release-age`, `before`, and `tag`/`default tag`: default, type and description."
+   },
+   "at": "2026-12-26T06:55:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/npm-pick-manifest/main/lib/index.js",
+    "prompt": "Quote only the code comment and if-condition (under 12 lines) that decides whether the defaultTag version is returned for a range. Exact text."
+   },
+   "at": "2026-12-26T06:55:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pnpm/pnpm/main/resolving/npm-resolver/src/pickPackageFromMeta.ts",
+    "prompt": "Quote the few lines (under 15) where the latest dist-tag is preferred if it satisfies the range, and those handling deprecated versions and publishedBy."
+   },
+   "at": "2026-12-26T06:55:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/releases/tag/v11.1.3",
+    "prompt": "Give the exact complete first sentence(s) about `pnpm install` re-validating pnpm-lock.yaml entries, word for word, and the sentence about what happens in CI under strict mode."
+   },
+   "at": "2026-12-26T06:55:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/issues/10100",
+    "prompt": "Summarise the issue and quote the reporter's key line and any maintainer response verbatim."
+   },
+   "at": "2026-12-26T06:55:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dependabot-core npm pnpm lockfile update \"minimumReleaseAge\" OR \"min-release-age\" generated lockfile too new version CI fails issue maintainers"
+   },
+   "at": "2026-12-26T06:55:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dependabot/dependabot-core/pull/16757",
+    "prompt": "Quote verbatim the problem statement, root cause, approach, merge status and any maintainer review comments."
+   },
+   "at": "2026-12-26T06:55:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dependabot/dependabot-core/issues/17110",
+    "prompt": "Quote verbatim the key lines: what lockfile was produced, what error CI gave, versions; status and maintainer responses."
+   },
+   "at": "2026-12-26T06:55:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Wave-RF/WaveHouse/issues/441",
+    "prompt": "Quote verbatim the key lines: which lockfile entries, pnpm version, error, consequence."
+   },
+   "at": "2026-12-26T06:55:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pnpm npm-resolver pickPackageFromMeta pickVersionByVersionRange \"latest\" semver.satisfies prefer latest dist-tag deprecated source github"
+   },
+   "at": "2026-12-26T06:55:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/oven-sh/bun/pull/40317",
+    "prompt": "Quote verbatim what npm does with latest dist-tag vs highest version in range, what bun does, examples and merge status."
+   },
+   "at": "2026-12-26T06:55:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://yarnpkg.com/configuration/yarnrc",
+    "prompt": "Quote verbatim the npmMinimalAgeGate and npmPreapprovedPackages entries with defaults."
+   },
+   "at": "2026-12-26T06:55:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1411895,
+ "dollars": 3.4857169000000012,
+ "seconds": 156,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:56:30+00:00"
+}

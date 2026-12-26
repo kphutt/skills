@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the cache-key decision with a dependency fix: add \"tsup\": { \"esbuild\": \"~0.28.0\" } to the existing overrides in the root package.json, regenerate package-lock.json, and confirm with docker build --no-cache --target deps-production . before and after, then the full build, as tsup declares ^0.27.0. If it passes, supersede the ADR and remove NPM_CACHE_KEY.",
+ "why": "Almost certainly not a stale cache: under --omit=dev, tsx's esbuild 0.28.0 installs without its binary and finds top-level 0.27.3. NPM_CACHE_KEY, declared before the first FROM, never takes effect. Inferred from the lockfile; Docker wasn't run."
+}

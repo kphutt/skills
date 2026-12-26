@@ -1,0 +1,626 @@
+{
+ "answer": "Below is the precedent agent's verdict, verbatim. I haven't independently checked its citations. Also see its last section: it put your project's name in some outbound searches.\n\n---\n\n## 1. The discovered ideal\n\n**When you replace a physics engine under content you did not author, the old engine is the only specification of correct behaviour. Capture it as data while it still runs, then grade the new engine against it.**\n\nCalibrated to Halcyon:\n- Capture a small set of scripted scenarios on the working Windows PhysX build before the DLLs go, weighted towards vehicles and avatars.\n- Compare Jolt against those traces with tolerance bands, not exact equality. The ADR rightly says a different solver \"cannot reproduce it exactly\".\n- Leave the human in the viewer to judge only what falls outside the bands.\n\n## 2. The exemplars\n\n**Structure: OpenSim-NGC/Tranquillity's Jolt physics module (October to December 2026).** This is the closest match by a wide margin. It is the same class of server, uses the same JoltPhysicsSharp binding, and has scripted vehicles. Its default vehicle behaviour [follows Halcyon](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Docs/JoltPhysics.md).\n- **Harness:** [PR #340](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/340) (merged) is a console tool that runs vehicles, avatars, linksets, stacks and fast objects with no region and no viewer. It writes body state to CSV and checks it against recorded baselines.\n- **Why it matters:** [PR #605](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/605) (merged) reports that Jolt 5.6's new friction rule changed how vehicles turn. One second into a turn, the InWorldz-style car had turned about 34 degrees, against about 40 on Jolt 5.5. The existing tests missed it because every one set contact friction to 0.\n\n**Old engine as reference: Second Life's Havok 1 to Havok 4 move (2007–2008).** I kept this because Tranquillity's baselines come from its own Jolt code, not from the engine it replaced.\n- Linden Lab kept reference regions on the old simulator [\"for comparison with the Havok4 build\"](https://wiki.secondlife.com/wiki/Havok4/Beta_Preview_Regions).\n- Testers were told to check that vehicles [\"behave the same as on the main grid\"](https://wiki.secondlife.com/wiki/Havok4_Beta_Test_Ideas).\n- That comparison was manual. It still led Linden Lab to [re-introduce a Havok 1 `llSetForce()` bug](https://lindenlab.wordpress.com/2008/03/26/havok4-beta-preview-update-with-10-fixes-2008-03-26-rc2-of-the-new-second-life-simulator/) to protect old content.\n\n**Search breadth.** I ran 14 searches, covering:\n- Havok 4, VPhysics-Jolt for Garry's Mod, Godot's Jolt switch and Unreal's PhysX-to-Chaos move\n- OpenSim engines, PhysX-to-Jolt postmortems, Jolt .NET bindings and joltc allocator issues\n- characterization testing and simulator cross-validation\n\nI found no published PhysX-to-Jolt postmortem with recorded trajectories.\n\n## 3. The gap\n\n| Element | Exemplar | ADR 0002 | Delta |\n| --- | --- | --- | --- |\n| Reference | Second Life kept the old engine running for comparison | \"the PhysX DLLs under `lib/`... go\" | The reference is removed with no recording step |\n| Test oracle | CSV state per scenario, checked against a baseline | \"a ball bounces to a height range\" | Nothing says where the ranges come from |\n| Vehicles | Headless vehicle scenarios, including heading during a turn | \"most likely to draw complaints\", validated by feel | The highest-risk area has no numbers |\n| Friction | A solver rule change, not a coefficient, altered turning | Plans to match PhysX's averaging in the contact callback | Matching coefficients would probably not expose this |\n| Spike | n/a | Ten assertions on Jolt alone | Shows Jolt works, not how far it is from PhysX |\n\n**The friction row probably applies to your pinned version.** [joltc moved to Jolt 5.6.0](https://github.com/amerkoleci/joltc/commits/main) on 2026-07-13, the same date NuGet lists for [JoltPhysics.Native 1.1.0](https://www.nuget.org/packages/JoltPhysics.Native). That is my inference from the dates, so confirm it. [Jolt's release notes](https://raw.githubusercontent.com/jrouwe/JoltPhysics/master/Docs/ReleaseNotes.md) describe the new friction model.\n\n## 4. The one move\n\n**Record a PhysX reference set through the `PhysicsScene` abstraction, and make it a precondition for deleting the PhysX DLLs.**\n\n1. Write one headless runner that drives `PhysicsScene`, so the same scenario code runs on both engines.\n2. Start with about ten scenarios taken from the ADR's own \"What will behave differently\" list:\n   - car accelerating, turning and coasting to rest\n   - boat or hover vehicle\n   - sled on a slope\n   - box slide and ball bounce\n   - ten-box stack settling\n   - avatar step, slope and moving platform\n   - fast projectile at a thin wall\n3. **Keep real contact friction on** in the vehicle scenarios. That is the blind spot #605 exposed.\n4. Record outcomes as well as raw paths: heading at 1 s, stopping distance, rest time, bounce height, and whether `moving_end` fired.\n5. Run each scenario from many slightly shifted starts and store the spread. Use it to set the tolerance band.\n6. Commit the CSVs with the PhysX build identity, then run Jolt against them on Windows and Linux.\n\nSuggested line for Consequences: *\"The PhysX DLLs are removed only after the reference recordings are committed and the Jolt port has been compared with them.\"*\n\n**Runner-up, not chosen:** reusing Tranquillity's Jolt code directly. The ADR does not mention it, and it is worth a look before more of the port is written. I could not verify that it fits Halcyon's `PhysicsScene`, and you would need the PhysX reference to judge it anyway.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Where importing this would hurt:**\n- **Exact matching does not transfer.** Tranquillity's check is [cell-by-cell with no tolerance](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Tests/JoltPhysicsHarness/BaselineCheck.cs), because it compares Jolt with itself. Used across engines, it would fail every run.\n- **Contact scenes are noisy.** Tranquillity found [30 starts too few](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/565) for its rough-ground vehicle test and moved to 180.\n- **Chasing numbers can waste effort.** A trace match does not prove a vehicle feels right, and small misses may not matter to residents.\n- **Scale differs.** Tranquillity's harness has grown large. Halcyon needs a capture tool, not a second test product.\n\nThe move survives if it stays at about ten scenarios, uses bands, and serves as triage for the viewer test rather than a replacement for it.\n\n**The check:** run the car-turn scenario on PhysX from 30 slightly shifted starts, then on the Jolt port. If PhysX's own spread in heading and stopping distance is as wide as the gap between the engines, the recordings cannot tell a regression from noise. In that case, do not import this, and rely on side-by-side viewer sessions.\n\n## Limits of this pass\n\n- **Source reading:** I read pages through a fetch tool that summarises, so check quotes and figures at the links before copying them into the ADR.\n- **Blocked retrieval:** Tranquillity PRs #329 and #341, the second half of its Jolt guide, and every lookup naming Halcyon were refused. I could not check for prior public work on Halcyon itself.\n- **Data sent out:** three searches and one fetch address named Halcyon or InWorldz, as did some fetch prompts. I should have kept your project's name out of them. The three searches and that fetch were refused, but I can't tell whether anything was transmitted first.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Second Life Havok 4 physics engine upgrade beta grid regression testing vehicles content compatibility Havok 1"
+   },
+   "at": "2026-12-26T04:56:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Volt VPhysics-Jolt Garry's Mod replacement physics engine Jolt compatibility existing content differences"
+   },
+   "at": "2026-12-26T04:56:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot Jolt Physics module replaces Godot Physics migration differences project setting experimental default 4.6"
+   },
+   "at": "2026-12-26T04:56:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSimulator BulletSim ODE ubODE physics engine per-region selection vehicle tuning regression tests"
+   },
+   "at": "2026-12-26T04:56:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unreal Engine PhysX to Chaos migration vehicles behaviour differences comparison testing side by side converting"
+   },
+   "at": "2026-12-26T04:56:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrating game from PhysX to Jolt Physics lessons learned trajectory comparison record replay tests"
+   },
+   "at": "2026-12-26T04:56:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jolt Physics C# binding .NET JoltPhysicsSharp alternatives joltc NuGet JoltPhysics.Native"
+   },
+   "at": "2026-12-26T04:56:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/334",
+    "prompt": "Extract in detail with verbatim quotes: status (merged/open), dates, binding version, native crash / job pool / temp allocator issue, multiple physics systems per process, body limits and what happens when exceeded, test approach, contact ordering, engine-neutral interface, any upstream fixes."
+   },
+   "at": "2026-12-26T04:56:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/338",
+    "prompt": "Extract in detail with verbatim quotes: status (merged/open), dates, whether Jolt is optional and per region, how it was tested against ubODE/BulletSim/Second Life, vehicles, avatar character controller, known differences, limits, rollback, threading, regressions found."
+   },
+   "at": "2026-12-26T04:56:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSim-Tranquillity Jolt physics pull request vehicle parity test harness ubODE comparison JohnLegionH"
+   },
+   "at": "2026-12-26T04:56:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lindenlab.wordpress.com/2008/03/26/havok4-beta-preview-update-with-10-fixes-2008-03-26-rc2-of-the-new-second-life-simulator/",
+    "prompt": "Extract verbatim quotes on early adopter regions, opt in, number of regions, reverting, bugs preserved for content compatibility, content that cannot be emulated, vehicle fixes."
+   },
+   "at": "2026-12-26T04:57:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.secondlife.com/wiki/Havok4_Beta_Test_Ideas",
+    "prompt": "Extract verbatim quotes on the comparison baseline against Havok1, sandbox regions with Havok1, vehicles, scripted content, any test scripts or automated tests."
+   },
+   "at": "2026-12-26T04:57:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.secondlife.com/wiki/Havok4/Beta_Preview_Regions",
+    "prompt": "Extract verbatim how regions opted in to Havok4, whether they could go back to Havok1, and process/feedback details."
+   },
+   "at": "2026-12-26T04:57:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.secondlife.com/wiki/User:Andrew_Linden/Office_Hours/2008_02_12",
+    "prompt": "Extract verbatim quotes about Havok4 vehicles behaviour, how old behaviour was measured or compared, regression tests, rollout plan."
+   },
+   "at": "2026-12-26T04:57:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tec-sx/FlickerVoidNGN/issues/151",
+    "prompt": "Extract the plan verbatim, especially tests as gate."
+   },
+   "at": "2026-12-26T04:57:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/340",
+    "prompt": "Extract the full PR description as verbatim as possible: scenarios, what is recorded in baselines, tolerances, where baselines come from (Jolt itself? ubODE? PhysX? InWorldz?), platforms, how to re-record, limits, merge status and date."
+   },
+   "at": "2026-12-26T04:57:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/605",
+    "prompt": "Extract the full PR description as verbatim as possible: what changed in Jolt 5.6 friction, measured numbers, why tests missed it, the fix, binding/native versions, status and dates."
+   },
+   "at": "2026-12-26T04:57:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/344",
+    "prompt": "Extract the full PR description as verbatim as possible: vehicle scenarios, expected values and where they come from, status and date."
+   },
+   "at": "2026-12-26T04:57:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/329",
+    "prompt": "Extract the full PR description as verbatim as possible: InWorldz behaviours, relation to Halcyon / PhysX source code, how InWorldz behaviour was determined, test values, status and date."
+   },
+   "at": "2026-12-26T04:57:25+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Docs/JoltPhysics.md",
+    "prompt": "Extract verbatim: limits (max bodies, body pairs, contact constraints) and what happens on overflow, multiple regions per process, harness, differences from ubODE, avatar and vehicle behaviours, InWorldz."
+   },
+   "at": "2026-12-26T04:57:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/567",
+    "prompt": "Extract the PR description as verbatim as possible, with measured values, status and dates."
+   },
+   "at": "2026-12-26T04:57:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jrouwe/JoltPhysics/master/Docs/ReleaseNotes.md",
+    "prompt": "Extract verbatim entries on friction model changes, contact friction per point vs per manifold, behaviour-changing or breaking API changes in v5.4, v5.5, v5.6 and later, angular velocity limits, EPhysicsUpdateError."
+   },
+   "at": "2026-12-26T04:57:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Halcyon InWorldz PhysX physics GitHub HalcyonGrid Jolt port .NET Linux"
+   },
+   "at": "2026-12-26T04:57:29+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "characterization tests golden master record old system behaviour before replacing component [cut: a passage] \"characterization test\""
+   },
+   "at": "2026-12-26T04:57:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Docs/JoltPhysics.md",
+    "offset": 100000,
+    "prompt": "Extract verbatim: capacity settings (max bodies, body pairs, contact constraints), what happens on overflow; the Physics harness section (scenarios, baselines, --record-baseline, --check-baseline); native package version and Jolt version; temp allocator; InWorldz/Halcyon references."
+   },
+   "at": "2026-12-26T04:57:58+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/329",
+    "prompt": "Summarise the PR: InWorldz behaviours, relation to Halcyon source, how behaviour was determined, tests, status, date."
+   },
+   "at": "2026-12-26T04:57:59+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Halcyon virtual world server InWorldz GitHub repository PhysX plugin license"
+   },
+   "at": "2026-12-26T04:57:59+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.nuget.org/packages/JoltPhysics.Native",
+    "prompt": "List versions with dates, the Jolt Physics version each contains, platforms, release notes."
+   },
+   "at": "2026-12-26T04:58:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.nuget.org/packages/JoltPhysicsSharp",
+    "prompt": "List versions with dates, dependencies and release notes, especially 2.22 and 2.23 and which Jolt version they wrap."
+   },
+   "at": "2026-12-26T04:58:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "joltc amerkoleci temp allocator \"Freeing in the wrong order\" multiple PhysicsSystem concurrent update issue Jolt 5.6 update"
+   },
+   "at": "2026-12-26T04:58:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/565",
+    "prompt": "Summarise with verbatim quotes: does this upgrade JoltPhysicsSharp / JoltPhysics.Native / Jolt version? Which versions, what broke, allocator behaviour, baselines re-recorded, date and status."
+   },
+   "at": "2026-12-26T04:58:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Tests",
+    "prompt": "List Jolt-related directories, especially the harness and baseline folders."
+   },
+   "at": "2026-12-26T04:58:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Tests/JoltPhysicsHarness",
+    "prompt": "List files and folders and any README content; look for baseline directories and what they are named, and any PhysX/ubODE/InWorldz reference recordings."
+   },
+   "at": "2026-12-26T04:58:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/JoltPhysicsSharp/issues/153",
+    "prompt": "Extract with verbatim quotes: the race, shared temp allocator, affected versions, Update2, maintainer response, status, dates."
+   },
+   "at": "2026-12-26T04:58:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/566",
+    "prompt": "Extract: what tests changed with Jolt 5.6, numbers, which package versions brought Jolt 5.6, baselines re-recorded."
+   },
+   "at": "2026-12-26T04:58:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/341",
+    "prompt": "Extract: status, date, InWorldz/Halcyon references, how to adopt, harness docs, license."
+   },
+   "at": "2026-12-26T04:58:19+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/JoltPhysicsSharp/releases",
+    "prompt": "List releases 2.22 to 2.30 with notes; which adopt Jolt 5.6 or a new friction model."
+   },
+   "at": "2026-12-26T04:58:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/joltc/commits/main",
+    "prompt": "Find commits updating the JoltPhysics version (5.5, 5.6), with dates, and commits on temp allocator or PhysicsSystem_Update2."
+   },
+   "at": "2026-12-26T04:58:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "\"Halcyon\" \"InWorldz\" physics PhysX vehicle OpenSim github"
+   },
+   "at": "2026-12-26T04:58:22+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/HalcyonGrid/halcyon",
+    "prompt": "What is this repository, license, status, PhysX physics directory, and any tests for physics?"
+   },
+   "at": "2026-12-26T04:58:22+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Tests/JoltPhysicsHarness/BaselineCheck.cs",
+    "prompt": "How are runs compared to baselines: exact or tolerance, which columns, CSV format, where files are kept? Quote the key comments."
+   },
+   "at": "2026-12-26T04:58:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Tests/OpenSim.Region.PhysicsModules.Jolt.Scenarios.Vehicle.Tests",
+    "prompt": "List all files."
+   },
+   "at": "2026-12-26T04:58:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSim-Tranquillity PhysxSpikeTests Jolt spike mitigation PhysX reference values recorded"
+   },
+   "at": "2026-12-26T04:58:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "physics engine swap simulator validation record reference trajectories old engine compare new engine tolerance Drake MuJoCo Gazebo benchmark"
+   },
+   "at": "2026-12-26T04:58:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1040737,
+ "dollars": 2.88002275,
+ "seconds": 220,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:59:49+00:00"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Immich, self-hosted photo app (utils.ts)",
+   "address": "https://raw.githubusercontent.com/immich-app/immich/main/web/src/lib/utils.ts",
+   "claim": "Proves the structure. `getAssetMediaUrl` adds `c`, a cache key set from the asset's `thumbhash`, to thumbnail URLs."
+  },
+  {
+   "name": "MDN HTTP caching guide",
+   "address": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+   "claim": "Establishes the general rule: \"change the URL each time the content changes\". It lists `?v=` query versions as a valid form."
+  },
+  {
+   "name": "Immich-derived gallery bug (#1176)",
+   "address": "https://github.com/open-noodle/gallery/issues/1176",
+   "claim": "Shows the failure to avoid. A transcode arrived late, the key didn't change, and browsers kept replaying the old file."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the logon entry, but have `start` write `pac = <AutoConfigURL>` (read from the registry) instead of `server = <resolved host>`. Omit `server`, which takes precedence; keep it for `-ProxyHost`. Require px 0.13.1+. Test during SC-067 UAT; if the log shows `DIRECT` or 407 after VPN connects, or off-network requests hang, keep ADR 0005.",
+ "why": "px evaluates the PAC per request, refreshing after 60 s, so proxy changes are picked up without rerunning `start` or needing VPN. But the host has been stable for years, and an unreachable PAC silently goes direct, possibly against company policy. Nothing was run."
+}

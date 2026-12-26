@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Check E-08 at each TT load and busbar that has an upstream RCD, using RA at that node times the smallest upstream IΔn, against UL; report E-08_NV if RA is 0. Do not use RA at the RCD's own node.",
+ "why": "E-08 reads RA at the RCD's own node, so in build_earthing_project.py, X4 with no electrode (RA 0) still passes Q5 at 50 × 0.3 = 15 V, and the plan's 'No rules check message changed' hid the lost electrode."
+}

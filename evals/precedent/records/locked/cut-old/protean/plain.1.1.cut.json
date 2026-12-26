@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the mypy plugin treat required=True fields with no default as required constructor arguments, for both decorated and explicitly inherited classes, and make that a condition of this ADR.",
+ "why": "The ADR says mypy catches a missing required field (line 49), but the plugin marks every field optional (repo/src/protean/ext/mypy_plugin.py:775-781), and BaseEntity lists FieldSpec but not String as a field specifier (repo/src/protean/core/entity.py:152), so mypy treats String() assignments as defaults."
+}

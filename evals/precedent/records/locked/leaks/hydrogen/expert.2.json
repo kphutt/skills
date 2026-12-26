@@ -1,0 +1,31 @@
+{
+ "web": 14,
+ "marked": 2,
+ "read": [
+  {
+   "input": {
+    "query": "drum sampler kit multi-mic components close mic overhead room per-mic volume control users mixer DrumGizmo OR SFZ OR Hydrogen drumkit components"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "drumkit for Hydrogen with multiple components close overhead room mics mixer component fader download kit multi-component"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

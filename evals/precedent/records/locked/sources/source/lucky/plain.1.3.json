@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Its platform binary `@esbuild/linux-x64` is marked `dev`, so npm omits it.",
+ "date": "2026-10-30"
+}

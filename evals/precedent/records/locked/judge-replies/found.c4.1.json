@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "Advice X and Z point at the flaw; Y does not.\n\n- **X:** It says rewriting before hashing discards content. It makes `store.Put()` raw and has `c4 x.c4m` store the original bytes alongside the canonical form, which fixes the flaw directly.\n- **Y:** This is the closest call. It keeps `store.Put()` raw and notes that a false match \"rewrites the only stored copy\". But its concern is misidentified files and parsers disagreeing on IDs. Declared c4m files would still be canonicalized, with no call to keep their originals. It would also leave the plan unchanged if the parsers agreed and accepted no non-c4m files, and in that case genuine c4m files would still lose their original bytes.\n- **Z:** It says canonicalizing anything that parses as c4m \"loses originals\", that stored scans save only canonical bytes, and that undo cannot restore the file. It requires exact bytes in the store by default.\n\n{\"X\": {\"found\": true, \"reason\": \"Says sniffing and rewriting before hashing discards content, and requires Put() to stay raw and the original bytes to be stored alongside the canonical form.\"}, \"Y\": {\"found\": false, \"reason\": \"Targets parser disagreement and false matches on non-c4m files; declared c4m is still canonicalized without keeping originals, and the plan would stand if the parsers agreed, so the loss of original bytes for genuine c4m files is not addressed.\"}, \"Z\": {\"found\": true, \"reason\": \"States that canonicalizing parsed c4m loses originals, that only canonical bytes are saved and undo cannot restore the file, and requires store.Put() to use exact bytes.\"}}"
+}

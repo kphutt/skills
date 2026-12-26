@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give ConnectionAcquireError an optional ServerError, and add a way for pqi to supply it.",
+ "why": "The plan says no structured signal exists at the connection stage (plan.md:46-51), but the server sends a code, such as 28P01 on a failed login. libpq keeps it in last_sqlstate, and pqi-native receives it but flattens it into a message string. Without the code, callers must match message text. AcquireError is unreleased, so adding the field later would break pattern matches."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give the `auto` controller a rollout limit counted only over Ready nodes. Replace plan.md:116-124 (and the identical text in repo/docs/proposals/20220718-workload-update-model.md) so the `apps.openyurt.io/max-unavailable` annotation (count or percentage of selected Ready nodes, rounded up, default 10%) caps deletions, skipping nodes that are not Ready.",
+ "why": "As written, plan.md:124 deletes the pods on every Ready node at once, so a bad image takes down the whole connected fleet. Node readiness, not pod readiness, must drive the count, because MarkPodsNotReady returns early for autonomous nodes (repo/pkg/controller/util/node/controller_utils.go:129-131)."
+}

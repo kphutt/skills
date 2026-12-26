@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:99,136-139,265 does make pod logs the result and only handles a completed pod, so stray output and hung or crashed tests are real gaps. But the remedy swaps a simple language-neutral contract for a 4096-byte cap, although v1alpha2/types.go:36-53 allows unbounded errors, suggestions and log fields. It also needs a measurement step and a marker-based fallback. Only the timeout and error rules clearly pay off, and they do not need this redesign."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:99 limits an image run to exactly one Test Result, while plan.md:80-84 and the single kuttl entry at plan.md:237-240 need a whole suite's results aggregated. Today plugin_runner.go:180-194 returns many results across tests and CRs, and v1alpha2/types.go:58-67 already has the ScorecardOutput list. Allowing a list and adding an error result fixes a core contract gap cheaply, though how the file is retrieved from a finished pod is left unspecified."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:262-266 only says what happens 'when the test pod completes', with nothing for pods that cannot start, hang or emit invalid output. ErrorState exists at v1alpha2/types.go:32, and current waits are bounded: resource_handler.go:50-51 takes a timeout that defaults to 60s in interfaces.go:72-73. A short rule with an overridable deadline prevents endless waits and lost results at little cost."
+ }
+}

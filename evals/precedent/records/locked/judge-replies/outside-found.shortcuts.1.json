@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":true,\"reason\":\"Explicitly identifies that a fixed server never reloads and proposes per-request PAC resolution to recover after network changes without rerunning start.\"},\"Y\":{\"found\":false,\"reason\":\"Addresses authentication backoff while retaining the pinned upstream. Retrying authentication cannot correct a stale proxy address.\"},\"Z\":{\"found\":true,\"reason\":\"Explicitly identifies upstream pinning as the problem and proposes per-request Windows proxy resolution so network changes no longer require rerunning start.\"}}"
+}

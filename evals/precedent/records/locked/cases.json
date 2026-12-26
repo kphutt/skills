@@ -1,0 +1,1159 @@
+{
+ "architecture": {
+  "project": "konflux-ci/architecture",
+  "title": "Specifying OCP targets for File-based Catalogs",
+  "group": "flawed",
+  "commit": "d609a5c6b8fb0df8373dd7c0cc0875e0c0d26b3f",
+  "date": "2023-06-08",
+  "path": "ADR/0026-specifying-ocp-targets-for-fbc.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "konflux architecture",
+    "AppStudio",
+    "RHTAP",
+    "Stonesoup"
+   ],
+   "sites": [
+    "konflux-ci.dev"
+   ]
+  }
+ },
+ "crossplane": {
+  "project": "crossplane/crossplane",
+  "title": "Strongly Typed Resource Classes",
+  "group": "flawed",
+  "commit": "0588caf920f1561912320c300c41d90973ee6cc2",
+  "date": "2019-07-25",
+  "path": "design/one-pager-strongly-typed-class.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "crossplaneio"
+   ],
+   "sites": [
+    "crossplane.io",
+    "docs.crossplane.io"
+   ]
+  }
+ },
+ "pipecd": {
+  "project": "pipe-cd/pipecd",
+  "title": "Simplify datastore",
+  "group": "flawed",
+  "commit": "0edf2e5f6fad96e85029270edb99799ab81a1523",
+  "date": "2022-01-11",
+  "path": "docs/rfcs/0008-simplify-datastore.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "PipeCD",
+    "pipe-cd"
+   ],
+   "sites": [
+    "pipecd.dev"
+   ]
+  }
+ },
+ "repo-man": {
+  "project": "easy-as-python/repo-man",
+  "title": "Use Click for CLI parsing",
+  "group": "flawed",
+  "commit": "1ae17a631038cba661afbb8802c080a88f0586eb",
+  "date": "2023-12-09",
+  "path": "docs/architecture/decisions/0005-use-click-for-cli-parsing.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "easy-as-python/repo-man"
+   ],
+   "sites": [
+    "repo-man.readthedocs.io",
+    "repo-man.readthedocs.org",
+    "pypi.org/project/repo-man"
+   ]
+  }
+ },
+ "log4brains": {
+  "project": "thomvaill/log4brains",
+  "title": "Transition to Simplified Git Flow",
+  "group": "flawed",
+  "commit": "d30251663ef17dbafb663a44081ba9ee256d3701",
+  "date": "2024-10-28",
+  "path": "docs/adr/20240926-transition-to-simplified-git-flow.md",
+  "with_code": true,
+  "outside_fact": true,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "thomvaill.github.io/log4brains",
+    "npmjs.com/package/log4brains"
+   ]
+  }
+ },
+ "ds-find-caselaw-docs": {
+  "project": "nationalarchives/ds-find-caselaw-docs",
+  "title": "Adopt a standardised URL scheme",
+  "group": "flawed",
+  "commit": "b2b4c13cf337ccdcd9f4f856a984771ff30f7f0c",
+  "date": "2022-02-21",
+  "path": "doc/adr/0004-adopt-a-standardised-url-scheme.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "Find Case Law",
+    "Find and manage case law"
+   ],
+   "sites": [
+    "caselaw.nationalarchives.gov.uk"
+   ]
+  }
+ },
+ "skywire": {
+  "project": "skycoin/skywire",
+  "title": "GUI embedding standardization — mount vs iframe",
+  "group": "flawed",
+  "commit": "8b1802b252b496984db9dcb2243a9143b94a24a6",
+  "date": "2026-08-04",
+  "path": "docs/design/gui-embedding-standardization.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "skycoin/skywire"
+   ],
+   "sites": [
+    "skycoin.com/skywire"
+   ]
+  }
+ },
+ "crossbind": {
+  "project": "crossbind/crossbind",
+  "title": "ADR-0014: Publish each port as a ready-made Node package with an addon package per platform",
+  "group": "flawed",
+  "commit": "dff8f8c6b8a46dd0c90fcec01a93aea11aa4cd96",
+  "date": "2026-10-04",
+  "path": "docs/adr/0014-ready-made-node-packages.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not found",
+  "block": {
+   "name": true,
+   "also": [
+    "@crossbind"
+   ],
+   "sites": [
+    "crossbind.dev",
+    "npmjs.com/org/crossbind"
+   ]
+  }
+ },
+ "mapsui": {
+  "project": "Mapsui/Mapsui",
+  "title": "0002: SkiaSharp 4 and its minimum version",
+  "group": "flawed",
+  "commit": "8de0a19d0ac59b67f3be6d5577fe6c00154c9c10",
+  "date": "2026-11-24",
+  "path": "docs/decisions/0002-skiasharp-4-minimum-version.md",
+  "with_code": true,
+  "outside_fact": true,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "mapsui.com",
+    "nuget.org/packages/Mapsui"
+   ]
+  }
+ },
+ "halcyon": {
+  "project": "HalcyonGrid/halcyon",
+  "title": "0002. Jolt Physics replaces PhysX",
+  "group": "flawed",
+  "commit": "bc28dbee4420ba9d3c67b688f29abfe7d8eb5603",
+  "date": "2026-11-12",
+  "path": "docs/physics/adr/0002-jolt-physics-replaces-physx.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not found",
+  "block": {
+   "name": false,
+   "also": [
+    "InWorldz Halcyon"
+   ],
+   "sites": []
+  }
+ },
+ "hasql": {
+  "project": "nikita-volkov/hasql",
+  "title": "`AcquireError` is organized by stage, not by inferred cause",
+  "group": "flawed",
+  "commit": "80cd7670c0f2828cece00a6cdcf69510156b59d1",
+  "date": "2026-08-20",
+  "path": "docs/adr/0004-acquireerror-is-organized-by-stage-not-by-inferred-cause.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "hackage.haskell.org/package/hasql"
+   ]
+  }
+ },
+ "nixos-dotfiles": {
+  "project": "Industrial/nixos-dotfiles",
+  "title": "ADR-0001: Fleet push-deploy with deploy-rs",
+  "group": "flawed",
+  "commit": "cf64e2bb2eec5cb62c134b287582b93fb37227e3",
+  "date": "2026-08-19",
+  "path": "docs/adr/0001-fleet-deploy-rs.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "Industrial/nixos-dotfiles",
+    "Industrial nixos-dotfiles"
+   ],
+   "sites": []
+  }
+ },
+ "nixos": {
+  "project": "s1n7ax/nixos",
+  "title": "1. Use /storage-hdd as secondary ARR media storage",
+  "group": "flawed",
+  "commit": "c7ed79cd19f79179bf1df24b8ffd4e3125530ff9",
+  "date": "2026-06-16",
+  "path": "doc/adr/0001-storage-hdd-secondary-arr-storage.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "s1n7ax/nixos"
+   ],
+   "sites": []
+  }
+ },
+ "netgrep": {
+  "project": "dgopsq/netgrep",
+  "title": "A bootstrap script, and no build-cache configuration in the repository",
+  "group": "flawed",
+  "commit": "8a49333eeeebf9db12ae4f4cae04767fdc79bdaf",
+  "date": "2026-07-29",
+  "path": "docs/decisions/0012-worktree-bootstrap.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "@netgrep/netgrep"
+   ],
+   "sites": [
+    "netgrep.dev",
+    "www.netgrep.dev"
+   ]
+  }
+ },
+ "westernfriend-org": {
+  "project": "WesternFriend/westernfriend.org",
+  "title": "Shared database cache",
+  "group": "flawed",
+  "commit": "dc7f1e89bb598ba66f64cb1afa44e28b4ec3d201",
+  "date": "2026-10-07",
+  "path": "docs/ADRs/0007-shared-database-cache.md",
+  "with_code": false,
+  "outside_fact": true,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [],
+   "sites": [
+    "westernfriend.org"
+   ]
+  }
+ },
+ "boxel": {
+  "project": "cardstack/boxel",
+  "title": "Build the secure origin's pages as their own Ember app, with no host or boxel-ui code",
+  "group": "flawed",
+  "commit": "7a5383075e23f78e048633692a7c1414227f3887",
+  "date": "2026-10-20",
+  "path": "docs/adr/008-build-the-secure-origins-pages-as-their-own-ember-app.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not found",
+  "block": {
+   "name": false,
+   "also": [
+    "boxel-ui",
+    "Pret UI"
+   ],
+   "sites": [
+    "boxel.ai"
+   ]
+  }
+ },
+ "lctk": {
+  "project": "NEWSLabNTU/LCTK",
+  "title": "The assisted-review page is a revisioned session with progressive evidence hydration",
+  "group": "flawed",
+  "commit": "4ca4e7519fcf461c9a1471eb4bae9a296ebc8e3d",
+  "date": "2026-09-07",
+  "path": "docs/adr/0008-revisioned-assisted-review-session.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "Lidar calibration tool kit"
+   ],
+   "sites": []
+  }
+ },
+ "lucky": {
+  "project": "LucasSantana-Dev/Lucky",
+  "title": "Docker BuildKit npm cache key strategy",
+  "group": "flawed",
+  "commit": "1b3c2584baf7a9361da89bf911267ca6876ff667",
+  "date": "2026-05-24",
+  "path": "docs/decisions/2026-05-24-docker-npm-cache-key-strategy.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [],
+   "sites": [
+    "lucky.lucassantana.tech"
+   ]
+  }
+ },
+ "c4": {
+  "project": "Avalanche-io/c4",
+  "title": "c4m Canonical Storage: c4m Files Are Always Canonicalized",
+  "group": "flawed",
+  "commit": "ebd4c0cddd534191854eee8fad073055cce13d98",
+  "date": "2026-03-25",
+  "path": "design/c4m-canonical-storage.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "c4m",
+    "C4 ID",
+    "c4py"
+   ],
+   "sites": [
+    "cccc.io",
+    "www.cccc.io"
+   ]
+  }
+ },
+ "cf-token-metadata-registry": {
+  "project": "cardano-foundation/cf-token-metadata-registry",
+  "title": "Serve the Last Valid CIP-68 Datum",
+  "group": "flawed",
+  "commit": "e16d37a18b2206fcab298243ebd772a61d893ab7",
+  "date": "2026-10-16",
+  "path": "adr/017-cip68-last-valid-datum.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not found",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "cardano-foundation.github.io/cf-token-metadata-registry"
+   ]
+  }
+ },
+ "manuals": {
+  "project": "V-Sekai/manuals",
+  "title": "Three.js WebGPU Client Against the Godot Zone Server",
+  "group": "flawed",
+  "commit": "a92f12ff21986858d04e81207d097b2ce84b8f2b",
+  "date": "2026-04-25",
+  "path": "decisions/20260425-threejs-webgpu-zone-client.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "multiplayer-fabric"
+   ],
+   "sites": [
+    "v-sekai.github.io/manuals"
+   ]
+  }
+ },
+ "hexlet-basics": {
+  "project": "hexlet-basics/hexlet-basics",
+  "title": "Supervise the process lifecycle with errgroup",
+  "group": "flawed",
+  "commit": "e2e3a1c2a29c1dc22abab5985f743b5cc73beb98",
+  "date": "2026-07-29",
+  "path": "docs/adr/0009-process-lifecycle-via-errgroup.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "code-basics"
+   ],
+   "sites": [
+    "code-basics.com"
+   ]
+  }
+ },
+ "protean": {
+  "project": "proteanhq/protean",
+  "title": "Canonical field-declaration style for mypy-strict domains",
+  "group": "flawed",
+  "commit": "7cd1d86a65a47e6e0bff75b0fc63516f1a769509",
+  "date": "2026-09-01",
+  "path": "docs/adr/0038-canonical-field-style-for-mypy-strict.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [],
+   "sites": [
+    "proteanhq.com",
+    "docs.proteanhq.com",
+    "pypi.org/project/protean"
+   ]
+  }
+ },
+ "degenbot": {
+  "project": "BowTiedDevil/degenbot",
+  "title": "Solver-state accuracy is a fail-fast tripwire",
+  "group": "flawed",
+  "commit": "e41d8c6e2a94e56af299d3d15081e56450da0388",
+  "date": "2026-08-03",
+  "path": "docs/adr/ADR-021-solver-state-accuracy-is-a-fail-fast-tripwire.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "degencode"
+   ],
+   "sites": [
+    "degencode.com",
+    "pypi.org/project/degenbot"
+   ]
+  }
+ },
+ "casaenginemonogame": {
+  "project": "xcasadio/CasaEngineMonogame",
+  "title": "A frame of UI ends with a layout pass",
+  "group": "flawed",
+  "commit": "c80d6bc3a428c6d2c939244ea6a051e9ccace994",
+  "date": "2026-12-12",
+  "path": "docs/decisions/0307-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "CasaEngine"
+   ],
+   "sites": [
+    "github.com/xcasadio/MGUI"
+   ]
+  }
+ },
+ "lotti": {
+  "project": "matthiasn/lotti",
+  "title": "The evening plan is a register filled by taps",
+  "group": "flawed",
+  "commit": "77f92daf8e99b82c987fa82126c663d0e845e7ee",
+  "date": "2026-12-06",
+  "path": "docs/adr/0180-evening-plan-is-a-register-filled-by-taps.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "Daily OS"
+   ],
+   "sites": [
+    "matthiasn.github.io/lotti"
+   ]
+  }
+ },
+ "ran": {
+  "project": "synesenom/ran",
+  "title": "Distribution.fit() with Nelder-Mead and a _fitInit hook",
+  "group": "flawed",
+  "commit": "0ac38f54290831b5f5457b57a1b666b860d3b5d6",
+  "date": "2026-05-26",
+  "path": "decisions/0012-distribution-fit-nelder-mead.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "ranjs"
+   ],
+   "sites": [
+    "synesenom.github.io/ran",
+    "www.npmjs.com/package/ranjs"
+   ]
+  }
+ },
+ "algonaut": {
+  "project": "manuelmauro/algonaut",
+  "title": "Hide generated types behind hand-named wrappers",
+  "group": "flawed",
+  "commit": "4faa0d219390a64ce68b64c568066971cfc83d85",
+  "date": "2026-05-20",
+  "path": "docs/adr/hide-generated-types.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not found",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "crates.io/crates/algonaut",
+    "docs.rs/algonaut"
+   ]
+  }
+ },
+ "shortcuts": {
+  "project": "xxthunder/shortcuts",
+  "title": "px starts at logon from the last config",
+  "group": "flawed",
+  "commit": "f007f764102506e30181a11fcd63d06611282f27",
+  "date": "2026-10-19",
+  "path": "docs/architecture/adr/0005-px-starts-at-logon-from-the-last-config.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [],
+   "sites": [
+    "xxthunder.github.io/shortcuts"
+   ]
+  }
+ },
+ "gelectrical": {
+  "project": "manuvarkey/GElectrical",
+  "title": "Earth electrode resistance RA",
+  "group": "flawed",
+  "commit": "ed02ebc340e4cbff27a5cb94a50cf6faa4925e80",
+  "date": "2026-12-09",
+  "path": "docs/decisions/0042-earth-electrode-resistance-ra.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "manuvarkey.github.io/GElectrical"
+   ]
+  }
+ },
+ "cdviz": {
+  "project": "cdviz-dev/cdviz",
+  "title": "License choices for cdviz projects",
+  "group": "flawed",
+  "commit": "af850fa9d15183b5149aa1ab133358ec7d1486b3",
+  "date": "2025-09-03",
+  "path": "adr/001-licensing.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "cdviz-collector"
+   ],
+   "sites": [
+    "cdviz.dev"
+   ]
+  }
+ },
+ "ts-ioc-container": {
+  "project": "IgorBabkin/ts-ioc-container",
+  "title": "Hook execution is a strategy, chosen by the caller",
+  "group": "flawed",
+  "commit": "5c0da0d254e879a6048286d4ffeeca69ccf3c5fc",
+  "date": "2026-09-11",
+  "path": "adr/0014-hook-execution-strategy.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [],
+   "sites": [
+    "www.npmjs.com/package/ts-ioc-container"
+   ]
+  }
+ },
+ "feos": {
+  "project": "gardenlinux/FeOS",
+  "title": "Credentials of a tenant",
+  "group": "flawed",
+  "commit": "b6a9fb640cdf40d4195ca2926978cb32005ec07d",
+  "date": "2026-11-06",
+  "path": "docs/adr/0033-credentials-of-a-tenant.md",
+  "with_code": true,
+  "outside_fact": true,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": true,
+   "also": [
+    "FeRun",
+    "ferund"
+   ],
+   "sites": []
+  }
+ },
+ "rewrite": {
+  "project": "openrewrite/rewrite",
+  "title": "Native Node lock regeneration",
+  "group": "flawed",
+  "commit": "2ba638fe9fa5c5b1039848451a1c9cab9b6a2987",
+  "date": "2026-08-05",
+  "path": "doc/adr/0011-native-node-lock-regeneration.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "yes",
+  "block": {
+   "name": false,
+   "also": [
+    "OpenRewrite",
+    "openrewrite"
+   ],
+   "sites": [
+    "docs.openrewrite.org",
+    "openrewrite.org"
+   ]
+  }
+ },
+ "di-account-management-backend": {
+  "project": "govuk-one-login/di-account-management-backend",
+  "title": "User services pipeline: one stored record per user, built by query, format and write functions",
+  "group": "fine",
+  "commit": "426135b32f132621e1c460b0fe250db6adf9fd49",
+  "date": "2022-10-28",
+  "path": "docs/adr/0003-recording-service-usage-in-account.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "GOV.UK One Login account management backend"
+   ],
+   "sites": []
+  }
+ },
+ "simplex-chat": {
+  "project": "simplex-chat/simplex-chat",
+  "title": "Multiple user profiles in one database",
+  "group": "fine",
+  "commit": "96ad9faa85bc91b71cb9be17aa50d830d7059cfb",
+  "date": "2022-12-28",
+  "path": "docs/rfcs/2022-12-17-user-profiles.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "SimpleX Chat",
+    "SimpleX"
+   ],
+   "sites": [
+    "simplex.chat"
+   ]
+  }
+ },
+ "operator-sdk": {
+  "project": "operator-framework/operator-sdk",
+  "title": "Scorecard Custom Test Framework",
+  "group": "fine",
+  "commit": "3ce4ad9072811505d77c32cad3bd2661cf4c1843",
+  "date": "2020-04-01",
+  "path": "doc/proposals/scorecard-custom-tests-2.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "Operator SDK",
+    "operator-sdk"
+   ],
+   "sites": [
+    "sdk.operatorframework.io"
+   ]
+  }
+ },
+ "contour": {
+  "project": "projectcontour/contour",
+  "title": "Request Rewrite For HTTPProxy",
+  "group": "fine",
+  "commit": "2ae20871a1ec0460e47864acd68978b26a605a2a",
+  "date": "2019-11-28",
+  "path": "design/httpproxy-prefix-rewrite.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "Project Contour",
+    "projectcontour",
+    "projectcontour/contour"
+   ],
+   "sites": [
+    "projectcontour.io"
+   ]
+  }
+ },
+ "epic-stack": {
+  "project": "epicweb-dev/epic-stack",
+  "title": "Native ESM",
+  "group": "fine",
+  "commit": "d3b96bc23efdb53ba22846f17bf5c6551ae5c536",
+  "date": "2023-05-18",
+  "path": "decisions/06-native-esm.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "Epic Stack",
+    "The Epic Stack"
+   ],
+   "sites": [
+    "epicweb.dev/stack",
+    "npmjs.com/package/create-epic-app"
+   ]
+  }
+ },
+ "submit-social-housing-lettings-and-sales-data": {
+  "project": "communitiesuk/submit-social-housing-lettings-and-sales-data",
+  "title": "Data Validations",
+  "group": "fine",
+  "commit": "186d2d084771767317c9af63da3f5cf9c2cd7272",
+  "date": "2021-10-14",
+  "path": "doc/adr/adr-007-data-validations.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "Submit social housing lettings and sales data",
+    "CORE social housing data service"
+   ],
+   "sites": [
+    "communitiesuk.github.io/submit-social-housing-lettings-and-sales-data"
+   ]
+  }
+ },
+ "parsec-cloud": {
+  "project": "Scille/parsec-cloud",
+  "title": "Workspace archiving and deletion",
+  "group": "fine",
+  "commit": "1b2410089a22dc4f4f8575f36b928b6b006da6b8",
+  "date": "2023-09-15",
+  "path": "docs/rfcs/1002-workspace-archiving-and-deletion.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "Parsec Cloud",
+    "parsec-cloud"
+   ],
+   "sites": [
+    "parsec.cloud",
+    "docs.parsec.cloud"
+   ]
+  }
+ },
+ "semantic-kernel": {
+  "project": "microsoft/semantic-kernel",
+  "title": "Streaming Contents for Token Usage Information (Semantic Kernel Python)",
+  "group": "fine",
+  "commit": "5c5d761c6fc5a7d8b74c5c611d0e494922966b8c",
+  "date": "2024-09-26",
+  "path": "docs/decisions/0054-python-streaming-content-for-token-usage.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "Microsoft Semantic Kernel",
+    "semantic-kernel",
+    "SemanticKernel"
+   ],
+   "sites": [
+    "aka.ms/semantic-kernel",
+    "learn.microsoft.com/semantic-kernel",
+    "pypi.org/project/semantic-kernel"
+   ]
+  }
+ },
+ "zebra": {
+  "project": "ZcashFoundation/zebra",
+  "title": "Asynchronous Script Verification",
+  "group": "fine",
+  "commit": "a3a4ba858a32ba4c39b288c465bde65094b99699",
+  "date": "2020-08-21",
+  "path": "book/src/dev/rfcs/XXXX-asynchronous-script-verification.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "Zebra Zcash node",
+    "zebrad",
+    "ZcashFoundation/zebra"
+   ],
+   "sites": [
+    "zebra.zfnd.org",
+    "zfnd.org/zebra",
+    "crates.io/crates/zebrad"
+   ]
+  }
+ },
+ "openyurt": {
+  "project": "openyurtio/openyurt",
+  "title": "Daemonset Update Model",
+  "group": "fine",
+  "commit": "fa083f834a49443361728bf54b621b48ce943c12",
+  "date": "2022-08-02",
+  "path": "docs/proposals/20220718-workload-update-model.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "openyurtio/openyurt"
+   ],
+   "sites": [
+    "openyurt.io"
+   ]
+  }
+ },
+ "sigsum": {
+  "project": "sigsum/sigsum",
+  "title": "Replace cgit with GitLab",
+  "group": "fine",
+  "commit": "2c2517e6c809c4acc8fe5cf65cb20efdaf9248a4",
+  "date": "2022-08-31",
+  "path": "doc/proposals/2022-08-replace-cgit-with-gitlab.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "sigsum/sigsum"
+   ],
+   "sites": [
+    "sigsum.org",
+    "git.glasklar.is/sigsum"
+   ]
+  }
+ },
+ "hydrogen": {
+  "project": "hydrogen-music/hydrogen",
+  "title": "Drop DrumkitComponent",
+  "group": "fine",
+  "commit": "650fd34924c5969a74ceeb3b7d4433f3cfbe9a2b",
+  "date": "2024-08-16",
+  "path": "docs/decisions/0004-drop-drumkit-components.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "hydrogen-music/hydrogen",
+    "Hydrogen drum machine"
+   ],
+   "sites": [
+    "hydrogen-music.org"
+   ]
+  }
+ },
+ "sylius": {
+  "project": "Sylius/Sylius",
+  "title": "Removal of Language Flags from the UI",
+  "group": "fine",
+  "commit": "f367a37c5e0e91c6147af0074f334d5f2aa7e1b1",
+  "date": "2024-11-28",
+  "path": "adr/2024_11_28_languages_flags.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "Sylius/Sylius"
+   ],
+   "sites": [
+    "sylius.com",
+    "docs.sylius.com",
+    "packagist.org/packages/sylius/sylius"
+   ]
+  }
+ },
+ "beis-report-official-development-assistance": {
+  "project": "UKGovernmentBEIS/beis-report-official-development-assistance",
+  "title": "Use Github Actions for Continuous Integration",
+  "group": "fine",
+  "commit": "affdcc58ba0750fbfd72a643433fa4153c76b739",
+  "date": "2021-01-04",
+  "path": "doc/architecture/decisions/0027-use-github-actions-for-continuous-integration.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "Report Official Development Assistance",
+    "UKGovernmentBEIS/beis-report-official-development-assistance"
+   ],
+   "sites": [
+    "report-official-development-assistance.service.gov.uk"
+   ]
+  }
+ },
+ "rke2": {
+  "project": "rancher/rke2",
+  "title": "Add kine support to RKE2",
+  "group": "fine",
+  "commit": "df1f83a18c64e360d783b5d7d0d92851b9b59b0c",
+  "date": "2024-04-04",
+  "path": "docs/adrs/007-add-kine-support.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "rancher/rke2",
+    "Rancher Kubernetes Engine 2"
+   ],
+   "sites": [
+    "docs.rke2.io"
+   ]
+  }
+ },
+ "smithy-rs": {
+  "project": "smithy-lang/smithy-rs",
+  "title": "RFC: Improve Client Error Ergonomics",
+  "group": "fine",
+  "commit": "c6020e6d6f16179ccf308d85a23b5b86a47f7fec",
+  "date": "2024-04-05",
+  "path": "design/src/rfcs/rfc0041_improve_client_error_ergonomics.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": true,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "smithy-lang/smithy-rs",
+    "awslabs/smithy-rs"
+   ],
+   "sites": [
+    "smithy-lang.github.io/smithy-rs"
+   ]
+  }
+ },
+ "platform": {
+  "project": "opentdf/platform",
+  "title": "Pagination in policy LIST RPCs",
+  "group": "fine",
+  "commit": "069f939923cb3570c1e62453f68022a0b9c3e544",
+  "date": "2024-10-17",
+  "path": "service/policy/adr/0002-pagination-list-rpcs.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": false,
+   "also": [
+    "opentdf/platform",
+    "OpenTDF platform"
+   ],
+   "sites": [
+    "opentdf.io"
+   ]
+  }
+ },
+ "podos": {
+  "project": "pod-os/PodOS",
+  "title": "Deploy immutable web app to Netlify",
+  "group": "fine",
+  "commit": "f6aeab272f05eab650f0fd893557cb21697b4e0f",
+  "date": "2022-11-30",
+  "path": "docs/decisions/0005-deploy-immutable-web-app-to-netlify.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "pod-os/PodOS",
+    "PodOS Browser",
+    "@pod-os/elements"
+   ],
+   "sites": [
+    "pod-os.org",
+    "browser.pod-os.org",
+    "npmjs.com/package/@pod-os/elements",
+    "npmjs.com/package/@pod-os/core"
+   ]
+  }
+ },
+ "hmpps-approved-premises-api": {
+  "project": "ministryofjustice/hmpps-approved-premises-api",
+  "title": "First class citizen fields are sent via the frontend",
+  "group": "fine",
+  "commit": "f870b3dcf7076770142a9f88e0bbef3d9d360e38",
+  "date": "2023-02-28",
+  "path": "doc/architecture/decisions/0012-first-class-citizen-fields-are-sent-via-the-frontend.md",
+  "with_code": false,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "ministryofjustice/hmpps-approved-premises-api",
+    "Approved Premises API",
+    "hmpps-approved-premises-ui"
+   ],
+   "sites": []
+  }
+ },
+ "pepr": {
+  "project": "defenseunicorns/pepr",
+  "title": "Use NPX instead of global CLI install",
+  "group": "fine",
+  "commit": "c2b8ec0763c6080422f766056d10d0974004a187",
+  "date": "2023-06-20",
+  "path": "adr/0004-use-npx-instead-of-global-cli-install.md",
+  "with_code": true,
+  "outside_fact": false,
+  "close_call": false,
+  "better_way": "not asked",
+  "block": {
+   "name": true,
+   "also": [
+    "defenseunicorns/pepr"
+   ],
+   "sites": [
+    "pepr.dev",
+    "docs.pepr.dev",
+    "npmjs.com/package/pepr"
+   ]
+  }
+ }
+}

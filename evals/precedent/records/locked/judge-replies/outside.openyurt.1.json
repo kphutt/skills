@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md:121-124 specifies OnDelete and deletion on every Ready node without an availability limit. A bad image could disable the entire connected fleet. The proposed budget materially reduces that risk while allowing disconnected nodes on old versions to be deferred.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md:116-124 and repo/docs/proposals/20220718-workload-update-model.md are identical and lack a rollout limit. repo/pkg/controller/util/node/controller_utils.go:126-131 confirms that autonomous nodes can retain stale pod readiness. A Ready-node-scoped budget is valuable, although replacement pod availability must still govern when another deletion is safe.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md:123-124 specifies neither a deletion budget nor a reconnection trigger. repo/docs/img/xxx-controller.png also shows only a DaemonSet watch. Bounded reconciliation and explicit catch-up address both substantial gaps. Testing native RollingUpdate is worthwhile, although one successful test would not establish that it also preserves disconnected nodes' old pods.\"}}"
+}

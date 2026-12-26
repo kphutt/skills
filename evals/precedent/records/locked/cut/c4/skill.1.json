@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Canonicalize only where a caller declares c4m (`.c4m` filename or a flag such as `--c4m`), not wherever content parses. Keep `store.Put()` and `identifyBytes()` always raw, add `--raw`, and make declared c4m that fails to parse an error. Don't change if, on a test corpus, all five parsers accept no non-c4m file and agree on every accept/reject and ID.",
+ "why": "Sniffing lets parser disagreement silently split IDs, and a false match rewrites the only stored copy. The cost, undeclared c4m getting a raw ID, is visible and fixable with a flag. C4's published spec and code were not checked."
+}

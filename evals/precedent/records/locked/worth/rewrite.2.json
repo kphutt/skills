@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:117 and NativeLockEngine.java:2093-2108 choose the highest satisfying version with no release-age check, and a search of plan.md and repo/ finds no mention of age gates. PnpmAddLockRegenTest.java targets pnpm 11.2.2, whose default gate (general knowledge, not in the files) can reject such a lock, which breaks the fail-loud and byte-equivalence contract. The one-day default is wrong for npm but conservative."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Same real gap in plan.md:115-118 and NativeLockEngine.java:2093-2108. NpmRegistryClient.java:42 requests only the abbreviated packument, which lacks publish times, so the advice to fetch full packuments when gated is needed. Filtering once behind the client and following each manager's defaults and fallback is a contained change that avoids rejected or policy-violating locks across a fleet."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:150-158 marks Phase B Implemented on chosen goldens. The live checks in the *LockRegenTest.java files are @Disabled, and the parity test I read, UpgradeDependencyVersionTest.java, skips without npm and mostly asserts package.json edits. ADR 0010 (0010-native-uv-lock-delta-resolution.md:204-212) treats a differential harness as a prerequisite costing about 2-3 days, so a pilot-first harness is worth it for risky whole-closure edits."
+ }
+}

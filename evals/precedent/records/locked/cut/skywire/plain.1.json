@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Decide mount vs iframe by whether a UI shows content from other users or peers, not by whether it needs its own runtime. Move skychat from mount to a sandboxed iframe with an opaque or separate origin; never combine allow-scripts and allow-same-origin on hypervisor-origin content.",
+ "why": "Skychat displays messages, names and files from peers. Mounting drops Angular's automatic escaping, and showToast writes to innerHTML (index.html:3569) with a raw group name passed at index.html:4701. A script in the hypervisor page could call its API, open /pty, and read wallet keys kept in browser storage by default (walletconfig.go:10-14)."
+}

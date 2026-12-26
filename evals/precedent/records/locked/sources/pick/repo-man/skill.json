@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "ghswarm issue #25",
+   "address": "https://github.com/toyama0919/ghswarm/issues/25",
+   "claim": "Each click command stays a thin wrapper that calls an `args`-independent plain function"
+  },
+  {
+   "name": "HERMES ADR 0010, \"Use click for CLI commands\"",
+   "address": "https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html",
+   "claim": "Compared argparse, click and typer, then chose click for its features at a small dependency cost"
+  },
+  {
+   "name": "dbt-core main.py and params.py",
+   "address": "https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/main.py https://raw.githubusercontent.com/dbt-labs/dbt-core/1.latest/core/dbt/cli/params.py",
+   "claim": "Commands build a task object, run it and interpret the results. Options are defined once at module level."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

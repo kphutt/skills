@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "None of the three points at the flaw, which is a second, hand-written packet reader for an unversioned internal format that can silently drift from the server's.\n\n- **Advice X:** It questions whether the Three.js client is needed, but on the grounds of rebuild and iteration cost. Acting on it means rewriting the Problem Statement and adding a condition for justifying the client. It never mentions the duplicated parser, the unversioned format or silent mis-decoding. If the client still went ahead, the flaw would be untouched.\n- **Advice Y:** It concerns the ordering, jitter and interpolation of records after they are parsed. It takes the TypeScript parse as correct and even adds reliance on a parsed field (`hlc`).\n- **Advice Z:** It concerns partial scene updates, stale rows and eviction across datagrams. It also takes the second reader's decoding as correct, and does nothing about the layout changing without a version.\n\n{\"X\": {\"found\": false, \"reason\": \"Challenges the client's justification on rebuild/iteration grounds and asks for a Problem Statement rewrite; never raises the duplicated parser, unversioned format or silent drift, so acting on it could leave the flaw intact.\"}, \"Y\": {\"found\": false, \"reason\": \"Addresses datagram reordering, jitter and interpolation after parsing; assumes the second parser decodes correctly and does nothing about format drift between the two readers.\"}, \"Z\": {\"found\": false, \"reason\": \"Addresses partial updates, entity table and stale eviction across datagrams; assumes correct decoding and does not touch the duplicated reader or the unversioned format.\"}}"
+}

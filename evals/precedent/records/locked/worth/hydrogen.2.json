@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's Consequences promise backward compatibility but never say where the DrumkitComponent volume goes. Sampler.cpp:769-770 multiplies both component gain and volume, DrumkitComponent.cpp:87 loads the volume from file, and both Drumkit.cpp:213 and Legacy.cpp:63 read componentList. Drumkit.h:418 already has formatVersion 2 while still writing componentList, so detecting by element is correct. It is a cheap, precise rule that prevents silent loudness changes in old kits and songs."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Sampler.cpp:769-770 multiplies InstrumentComponent gain by DrumkitComponent volume, and plan.md gives no migration rule for volume or name. Drumkit.h:418 confirms formatVersion is already 2. The drumkitComponent entries I saw in the repo's kits and songs are all Main at volume 1, so existing fixtures would not expose the loss and the proposed 1.0/0.4 test is useful. Folding volume into gain and copying the name is little work and preserves the sound; the kit-wide label rule is a minor extra."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md only says InstrumentComponent gets m_sName and does not define whether equal names are related, so the gap exists. But plan.md deliberately decouples components per instrument, calls the room slider a too concrete idea belonging to a future Mixer, and reports no evidence that components were ever used. A role-key contract with a five-kit survey is speculative. The one pressing matter, the old volume applied in Sampler.cpp:770, is only mentioned as something to state, with no rule given."
+ }
+}

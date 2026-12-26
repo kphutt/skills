@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the container image doesn't exist (often due to a typo), DaemonSet rollout won't progress.",
+ "date": "August 24, 2023 (last modified)"
+}

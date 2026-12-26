@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Specify how each branch maps to an npm release channel: `develop` publishes `X.Y.Z-beta.N` to `beta`, `stable` publishes `X.Y.Z` to `latest`; merge `stable` back into `develop` after each stable release. Match the config: `build.yml` add `--preid beta --pre-dist-tag beta`; `release.sh` add `--conventional-graduate`; `lerna.json` set `\"allowBranch\": [\"develop\", \"stable\"]`.",
+ "why": "The config breaks the plan's main benefit: `build.yml:254` sets no dist-tag, so a plain `npm install -g log4brains` would get the prerelease, versioned alpha; `lerna.json:11` only allows `develop`, so Lerna would refuse stable releases; without graduation, prereleases stay prereleases."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add to the Decision Outcome that every CDN URL in a deployed index.html names an exact, published version (@x.y.z), never a range, tag, branch or latest.",
+ "why": "jsDelivr serves moving URLs as well as fixed ones, and the plan doesn't say which to use. With a moving URL, restoring an old index.html can still load new code, so the rollback benefit the plan cites is lost."
+}

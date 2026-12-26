@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add an 'Identifier changes and aliases' rule to the Decision section: each judgment has one canonical Work URI, built from the neutral citation where one exists; any other or superseded identifier returns 301 Moved Permanently to it; TNA ordinal numbers are never reused; one identifier matching several judgments returns 300 Multiple Choices.",
+ "why": "The num/{tna-ordinal-number} fallback has no rule for when a neutral citation arrives later, so the canonical URI can change without the old one redirecting. The ADR calls Work URIs canonical, yet nothing covers two valid identifiers or one identifier matching two documents."
+}

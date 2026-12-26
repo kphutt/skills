@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give each judgment an opaque ID when first stored, used as the MarkLogic key. Its Work URI becomes /id/{opaque-id}, which sends a 303 to the current expression URL. Citation and ordinal paths become stored aliases: a corrected citation gets a 301 to the new path, and an ambiguous match returns a disambiguation page. Replace plan.md:57-65.",
+ "why": "Work URIs are built from court, year and citation, which are editable, so a correction changes the identifier several services rely on. The plan has no rule for changed citations. A later version of this service moved to random document IDs."
+}

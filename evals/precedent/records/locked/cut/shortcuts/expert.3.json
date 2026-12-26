@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In ADR 0005, make px 0.13.1 or newer a prerequisite for the logon start; do not use 0.13.0.",
+ "why": "Older versions can lock themselves out of the proxy until px is restarted, and this plan removes the routine restart."
+}

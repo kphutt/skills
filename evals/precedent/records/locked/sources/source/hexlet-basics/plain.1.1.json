@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "controls how long running jobs have to finish normally (soft stop) before their work contexts are cancelled (hard stop)",
+ "date": ""
+}

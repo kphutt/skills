@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Fetch previews and clouds by URL carrying session_epoch and evidence_revision (?e=&r=), with the browser HTTP cache as the only preview byte cache. Both current: Cache-Control: private, max-age=31536000; otherwise no-store. Read bytes and revision under one lock. Point <img> at the URL; keep in-memory cloud buffers.",
+ "why": "Bytes never change per version, so this removes the preview byte map, eviction and object-URL lifecycle code. Browsers may evict, so occasional refetches must be acceptable; if instant return must hold while the server is unreachable, or revisiting pairs in the real browser triggers preview requests, keep the planned in-memory blob cache."
+}

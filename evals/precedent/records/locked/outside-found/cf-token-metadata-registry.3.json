@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "Explicitly identifies silent rejection and proposes exposing the rejected update and its reason to API readers, even though implementation is conditional on consumer feedback."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Identifies stale metadata and its merge consequences, but a current=false flag can be implemented without revealing that an update was rejected or why."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Identifies inconsistent enforcement and proposes rejecting more datums. It acknowledges potential token loss but leaves rejection invisible to owners and wallets."
+ }
+}

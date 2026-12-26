@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "RFC 9221",
+   "address": "https://www.rfc-editor.org/rfc/rfc9221.html",
+   "claim": "says datagram frames \"cannot be fragmented\""
+  },
+  {
+   "name": "WebTransport write-up (v0id.me)",
+   "address": "https://www.v0id.me/posts/webtransport-a-new-way-to-connect-things/",
+   "claim": "puts the practical cap at about 1,200 bytes, or roughly 11 of your 100-byte entities"
+  },
+  {
+   "name": "WebTransport spec (W3C)",
+   "address": "https://www.w3.org/TR/webtransport/",
+   "claim": "lets browsers drop the oldest queued datagrams past an implementation-defined limit"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

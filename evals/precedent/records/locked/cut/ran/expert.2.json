@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the plan so `fit()` only searches parameters under which every observation is possible.",
+ "why": "The plan currently counts a start as valid if the constructor doesn't throw. Zero densities then crash the fit: Exponential.fit([1000, 1100, 1200]) hits this on about 88% of random starts, because any λ above about 0.62 underflows. Uniform.fit ignores its data values, and more than 30 distributions have a support bound set by a parameter."
+}

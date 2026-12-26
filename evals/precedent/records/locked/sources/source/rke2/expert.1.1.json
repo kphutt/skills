@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Check all managed drivers for an initialized database on disk; use one if found",
+ "date": ""
+}

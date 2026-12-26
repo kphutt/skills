@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": false,
+ "words": "Opinion URLs on the CourtListener website contain a `cluster_id`, not an `opinion_id`. The `citations` field will contain a list of parallel citations",
+ "date": ""
+}

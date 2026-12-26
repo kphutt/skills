@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the presence of `typing.Optional[]` (or its equivalent) within the Mapped type annotation will be used to determine nullability",
+ "date": "December 4, 2026"
+}

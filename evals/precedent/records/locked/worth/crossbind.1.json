@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "scripts/release/publish-workspace-release.mjs:122-128 publishes all packages and only then verifies; scripts/release/npm-registry.mjs:8-11 records npm lag of ten to thirty minutes. The addons are only optionalDependencies (ports/curl/node/package.json:32), so bindings can go live and install without their addon. Splitting the loop into two waves with the existing verifyOne is a small change that prevents broken installs."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "core/embind-napi/cpp/src/node_api_module.cpp:97-101 does refuse a second environment, but docs/adr/0011-native-node-addons.md:66-68 already documents this as a deliberate limit with a clear error. Lifting it means reworking the process-wide jsRuntime used throughout core/embind-jsi/cpp/src/emscripten/bind.h and bind.cpp, a large separate project that should not block first publication of useful packages."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "scripts/release/publish-workspace-release.mjs:122-128 has no wait between addons and bindings, and scripts/scaffold-node-packages.mjs:67 makes the addons optionalDependencies, so npm can skip one it does not serve yet. scripts/release/npm-registry.mjs:8-11 confirms the long lag for beta 58. A barrier is cheap with the existing verification code and protects the plan's promise of a working npm install."
+ }
+}

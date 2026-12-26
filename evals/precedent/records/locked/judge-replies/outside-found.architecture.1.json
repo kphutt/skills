@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"It addresses accidental target changes and explicitly enforces one target per image, leaving duplicate builds unaddressed.\"},\"Y\":{\"found\":false,\"reason\":\"It addresses scratch compatibility and trusted opm selection while still requiring one target per component. Separate builds remain necessary.\"},\"Z\":{\"found\":false,\"reason\":\"It addresses repository trust and opm reproducibility while retaining the single target derived from the base image. It leaves duplicate builds unaddressed.\"}}"
+}

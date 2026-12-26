@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "btcd",
+   "address": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+   "claim": "\"some of the inputs in this block [the block being validated] could be referencing other transactions earlier in this block [the block being validated] which are not yet in the chain\""
+  },
+  {
+   "name": "Bitcoin Core #31132",
+   "address": "https://github.com/bitcoin/bitcoin/pull/31132",
+   "claim": "\"Inputs spending outputs of an earlier transaction in the same block won't be in the cache or the db.\""
+  },
+  {
+   "name": "zcashd",
+   "address": "https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp",
+   "claim": "`UpdateCoins(tx, view, …)` runs inside the per-transaction loop"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

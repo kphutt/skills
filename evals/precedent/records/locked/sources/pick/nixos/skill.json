@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Home Assistant Supervisor local disk mounts (PR #7137)",
+   "address": "https://github.com/home-assistant/supervisor/pull/7137",
+   "claim": "merged 2026-10-07, built on a move to systemd automounts. It covers internal and USB disks behind `.automount`/`.mount` pairs, consumed by containers that must outlive the disk."
+  },
+  {
+   "name": "mount.py (Home Assistant Supervisor)",
+   "address": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/mounts/mount.py",
+   "claim": "containers see mounts \"via the parent-dir RSLAVE bind and the autofs trigger sits inside the propagated namespace.\""
+  },
+  {
+   "name": "homeassistant.py (Home Assistant Supervisor)",
+   "address": "https://raw.githubusercontent.com/home-assistant/supervisor/main/supervisor/docker/homeassistant.py",
+   "claim": "sets `PropagationMode.RSLAVE` on the share and media binds."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

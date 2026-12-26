@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Take the pinned `server =` line out of the generated `px.ini` and let px find the proxy itself.",
+ "why": "The ADR assumes the proxy must be looked up before px starts. With no `server` set, px reads the Windows Internet Options itself, asking on every request in auto-detect and PAC modes. 0.13.2 (2026-11-18) fixed ignored setup scripts."
+}

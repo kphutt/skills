@@ -1,0 +1,248 @@
+{
+ "answer": "**The most valuable change is to stop building the permanent identifier from the citation.** Give each judgment an opaque ID when it is ingested and use that under `/id/`. Keep the citation URLs exactly as planned, as the readable public address.\n\n## Why this one\nThe plan calls Work URIs \"the canonical identifier\", but builds them from the same court, year and number as the page URL (lines 57–65). If those details change, the identifier changes too:\n\n- **A citation arrives late.** A judgment at `/id/ewfc/2021/2021-11-03/num/2` later gets a neutral citation. Under the plan's rules its canonical ID becomes `/id/ewfc/2021/{n}`, and stored references to the old one break.\n- **A citation, court or date is corrected.** The same thing happens. If a number was given to the wrong case, the old ID can end up pointing at a different judgment.\n\nThe plan has no rule for either case. All your services share one database (ADR 3), so any that store these URIs would be affected.\n\n## What others do\n- **CourtListener** puts its own ID in the URL (`/opinion/2812209/obergefell-v-hodges/`) and [stores citations as a list on the record](https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law). Its [citation lookup](https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup) returns 300 when a citation matches several cases.\n- **ECLI**, which you want to map to, expects renumbering. It has an [`isReplacedBy` field](https://en.wikipedia.org/wiki/European_Case_Law_Identifier) for it.\n- **W3C** advises [leaving out of URIs anything that may change](https://www.w3.org/Provider/Style/URI).\n- **legislation.gov.uk**, your model, does [put `/id/` in front of a 303 redirect](https://www.legislation.gov.uk/developer/uris). Your plan copies that pattern, but it only helps here if the ID is more stable than the page URL.\n\n## Suggested text for \"Works\"\n> Each judgment is assigned an opaque identifier at ingest: `/id/{opaque-id}`. It never changes and is never reused. It returns a 303 to the current expression URL.\n>\n> Neutral citations, ECLIs and `num` ordinals are attributes of the judgment, and it may have several over time. Expression URLs are built from the preferred one.\n>\n> When the preferred one changes, the old expression URL returns a 301 to the new one, unless the old citation now belongs to another judgment. In that case it serves that judgment.\n>\n> Services must store and exchange the opaque identifier, not the expression URL.\n\nThe cost is a lookup table and one invented identifier, which bends your \"invent as little of our own as we can\" goal (line 18). `num/{tna-ordinal-number}` already does that. If citation-based `/id/` URIs are already live, keep them as redirects and record this as a new ADR that supersedes this one.\n\n## What I couldn't check\n- **The live service:** The National Archives' site and documentation, and web search, were blocked here. From memory, they later moved towards opaque document IDs, so ask that team first.\n- **The full URI specification:** the plan refers to it but doesn't include it, so check whether it already covers changed citations.\n\nSeparately, three example URLs need fixing: `ewch` should be `ewhc` (line 97), `2019-13-14` isn't a valid date (line 101), and line 105 puts a 2015 date under 2018.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "National Archives Find Case Law API document URI identifiers \"tna.\" FCLID slug neutral citation change document uri permanent identifier"
+   },
+   "at": "2026-12-26T10:09:15+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives ds-caselaw architecture decision record identifiers document URI UUID neutral citation github"
+   },
+   "at": "2026-12-26T10:09:16+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nationalarchives.github.io/ds-find-caselaw-docs/public",
+    "prompt": "Quote everything about document URIs, identifiers, slugs, FCLID, neutral citations, press summaries, permanence, and how URLs may change."
+   },
+   "at": "2026-12-26T10:09:16+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-public-access-service/tree/main/doc/adr",
+    "prompt": "List all ADR filenames and any links."
+   },
+   "at": "2026-12-26T10:09:17+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote how identifier URIs, document URIs and representation URIs work, including redirects, versions/point in time, and handling of missing or ambiguous numbers."
+   },
+   "at": "2026-12-26T10:09:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/Provider/Style/URI",
+    "prompt": "Quote the advice on what to leave out of URIs, and why URIs change."
+   },
+   "at": "2026-12-26T10:09:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/case-law/",
+    "prompt": "Quote how clusters/opinions are identified (ids, slugs, absolute_url), and how multiple/parallel citations are handled, including merged or changed clusters."
+   },
+   "at": "2026-12-26T10:09:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/citation-lookup/",
+    "prompt": "Quote how citations resolve to cases, including status codes for ambiguous citations (300) and missing ones (404)."
+   },
+   "at": "2026-12-26T10:09:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://en.wikipedia.org/wiki/European_Case_Law_Identifier",
+    "prompt": "Quote the ECLI format and rules on uniqueness, ordinal number, and changes."
+   },
+   "at": "2026-12-26T10:09:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://en.wikipedia.org/wiki/Neutral_citation",
+    "prompt": "Quote what is said about England and Wales/UK neutral citations: when introduced, retrospective assignment, duplicates or errors, courts not covered."
+   },
+   "at": "2026-12-26T10:09:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://caselaw.nationalarchives.gov.uk/ewfc/2015/8",
+    "prompt": "Report the page title, neutral citation, and all links including download links and any identifiers."
+   },
+   "at": "2026-12-26T10:09:36+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law",
+    "prompt": "Quote how clusters/opinions are identified (ids, slugs, absolute_url), and how multiple/parallel citations are handled, including merged or changed clusters."
+   },
+   "at": "2026-12-26T10:09:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup",
+    "prompt": "Quote how citations resolve to cases, including status codes for ambiguous citations (300) and missing ones (404)."
+   },
+   "at": "2026-12-26T10:09:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:52011XG0429(01)",
+    "prompt": "Quote the ECLI rules on format, uniqueness, isReplacedBy, renumbering and persistence."
+   },
+   "at": "2026-12-26T10:09:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.bailii.org/bailii/citation.html",
+    "prompt": "Quote how neutral citations are assigned, retrospective BAILII-assigned citations, duplicates, errors and corrections."
+   },
+   "at": "2026-12-26T10:09:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/cooluris/",
+    "prompt": "Quote guidance on 303 redirects, stability, and what identifiers should be based on."
+   },
+   "at": "2026-12-26T10:09:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 288068,
+ "dollars": 0.44877839999999997,
+ "seconds": 64,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:10:13+00:00"
+}

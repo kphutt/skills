@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 promises separate transport connections per profile, but the Design has no mechanism: line 33 subscribes all users and line 94 loads servers for all users into one agent. repo/src/Simplex/Chat.hs:145 creates that single smpAgent with no user passed. Settling this before subscribing everyone protects a core privacy goal, and the active-only fallback is practical."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/Simplex/Chat.hs:851-878 (AddContact, Connect, CreateMyAddress) name no user and run under currentUser via withUser (Chat.hs:3585-3592). plan.md adds APISetActiveUser but only asks about specifying User for notifications (line 76). An explicit UserId with a mismatch error is a modest change that prevents exposing the wrong identity after a switch."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 states the separate-connections goal but no section says how to reach it, and repo/src/Simplex/Chat.hs:145 shows one shared smpAgent created without user information. The advice gives a concrete agent-level design for the plan's main privacy promise, asks to check the pinned agent first, and states the costs and IP limit."
+ }
+}

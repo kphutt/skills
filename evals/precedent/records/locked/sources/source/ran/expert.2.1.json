@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "cond0 = ~self._support_mask(x, *args)\n n_bad = np.count_nonzero(cond0)\n return -total + n_bad * _LOGXMAX * 100",
+ "date": "2002-2011 (author header; the file is from the v1.14.1 tag, with no release date on the page)"
+}

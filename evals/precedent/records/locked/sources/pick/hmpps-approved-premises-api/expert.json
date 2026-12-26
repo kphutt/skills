@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "[cut: a passage], Version Skew",
+   "address": "https://www.industrialempathy.com/posts/version-skew/",
+   "claim": "\"Servers must never introduce new required fields in APIs until they know all clients are updated.\" General web advice, partly about old browser tabs. You have a few known clients, so making the field required later is reasonable."
+  },
+  {
+   "name": "Google AIP-180",
+   "address": "https://google.aip.dev/180",
+   "claim": "\"New required fields must not be added to existing request messages or resources.\" Written for public APIs, and stricter than you need."
+  },
+  {
+   "name": "Protobuf best practices",
+   "address": "https://protobuf.dev/best-practices/dos-donts/",
+   "claim": "\"Clients and servers are never updated at exactly the same time - even when you try to update them at the same time.\" A different wire format, but the same deployment problem [clients and servers being deployed at different times, so a new required field breaks whichever side is behind]."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Confirmed. repo/cmd/c4/id.go:248-266 stores only canonical bytes and changes the entry ID. repo/reconcile/apply.go:266-277 calls Put() and then deletes the file, while repo/reconcile/plan.go:52 and :135 compare raw hashes. With the plan's canonicalizing store.Put(), a removed non-canonical c4m is stored under a different ID than the pre-patch manifest records, so patch -r reports it missing. Exact bytes by default prevents real data loss and broken undo, and explicit manifest operations still normalize."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's Detection section sniffs any file and falls back silently to raw bytes if parsing fails, across five language implementations, so parser differences would silently give different IDs. looksLikeC4m in repo/cmd/c4/helpers.go:166-177 is a very loose first-character test, and storeC4mAware (230-246) stores only the rewritten bytes. Keeping Put() raw and requiring a declaration makes IDs predictable at low cost. It is incomplete, because .c4m files in tree scans could still be rewritten, but it clearly improves the plan."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Confirmed. Decode in repo/c4m/decoder.go:91-134 applies patches while reading and keeps only the final state, and Encode in repo/c4m/encoder.go:47-95 never writes Manifest.Base. Canonicalizing therefore destroys patch history and base references, not just formatting as plan.md claims. repo/reconcile/distribute.go:204-223 records the raw hash and ignores the ID Put() returns, so a canonicalizing Put() would leave manifests pointing at absent content. Raw hashing plus storing both forms for named .c4m files fixes this and keeps normalization."
+ }
+}

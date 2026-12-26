@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Extend the decision from 'use Click' to 'use Click only at the edge': each command is a thin wrapper that declares options and arguments, calls one plain function that does not depend on Click, and turns the result into output and an exit code. Test behavior by calling that function; use CliRunner for option wiring, validation, exit codes and help. Define an option once when several commands use it.",
+ "why": "It covers readability, testability and low duplication, and limits the cost of a later reversal, since replacing the parser would mostly touch the wrappers."
+}

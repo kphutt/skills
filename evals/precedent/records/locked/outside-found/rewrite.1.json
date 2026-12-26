@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "The differential harness could expose incorrect placements, but it can be implemented without addressing the missing installed-tree model. Testing emitted locks also misses edits the engine refuses."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Release-age filtering changes version eligibility. It leaves placement, peer relationships and the text-patching approach untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "The proposed change addresses release-age constraints during version selection. It can be implemented without modeling how a version bump reshapes the installed tree."
+ }
+}

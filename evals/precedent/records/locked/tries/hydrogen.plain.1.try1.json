@@ -1,0 +1,184 @@
+{
+ "answer": "**The change I'd make: have the plan say what happens to `DrumkitComponent`'s saved data, and define the new `InstrumentComponent` name as a mic/channel label shared across the kit.** Dropping the class is still the right call. As written, though, the plan could silently change how existing kits sound, and it loses the link you'd need to bring back a room fader later.\n\n**What the code shows**\n- **Volume affects the sound.** The sampler multiplies in both the instrument component's gain and the drumkit component's volume (`Sampler.cpp:769-770`). A kit with its \"Room\" component at 0.4 would get 2.5x louder room samples if that volume is dropped.\n- **Little needs migrating.** Only `id`, `name` and `volume` are written to file (`DrumkitComponent.cpp:92-98`). Mute and solo are never saved.\n- **Your fixtures probably won't catch a mistake.** Every kit and song I looked at has a single `Main` component at volume 1.\n- **Names already link components.** `Drumkit::addInstrument` matches them by name between kits (`Drumkit.cpp:757-763`).\n\n**What others do**\n- **[DrumGizmo](https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats)** declares named channels on the kit, and each instrument maps its own channels to them by name.\n- **[MixWave](https://support.mixwave.com/help/sleep-token-ii-user-guide)** has overhead and room levels per drum, plus kit-wide ambient strips.\n- **[SFZ](https://sfzformat.com/tutorials/volume/)** can put one control on all close-mic samples and another on all far-mic samples.\n\nAll three keep some way to address a mic across the whole kit. This also weakens the \"nobody used it\" argument, since the plan itself blames poor UX.\n\n**Text to add under Consequences**\n\n> * On load, each `InstrumentComponent` takes the `name` of the `DrumkitComponent` its `component_id` refers to, and its `gain` is multiplied by that component's `volume`. Existing kits must render the same as before.\n> * Legacy files are recognised by the presence of `componentList`, not by `formatVersion`, which is already 2 in files that contain that list.\n> * `m_sName` identifies a mic/channel (e.g. \"Close\", \"Room\"). Equal names in different instruments mean the same channel. Names are unique within an instrument, and duplicates are renamed on load. Instruments need not share the same set.\n> * Kit-wide level and mute are lost until a song-level `Mixer` can group components by name. This is a known regression.\n> * Test: a kit with two components at volumes 1.0 and 0.4, where one instrument has no \"Room\" samples, renders the same before and after migration.\n\n**What I couldn't check:** Hydrogen's GitHub issues were blocked here, so I haven't read #1901 or #1903. The plan dates from August 2024, so check whether upstream has already settled this. The MixWave point comes from a search summary, while I fetched the DrumGizmo and SFZ pages directly.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1903",
+    "prompt": "Summarize the issue, all comments, and any decisions about components, verbatim where useful."
+   },
+   "at": "2026-12-26T03:29:25+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1901",
+    "prompt": "Summarize the issue, all comments, and any decisions about components, verbatim where useful."
+   },
+   "at": "2026-12-26T03:29:26+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hydrogen-music hydrogen drop DrumkitComponent InstrumentComponent pull request 2.0 components mixer"
+   },
+   "at": "2026-12-26T03:29:26+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DrumGizmo drumkit multi-channel microphone bleed channelmap instrument close mic overhead room kit format"
+   },
+   "at": "2026-12-26T03:29:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen drum machine drumkit multiple components room mic overhead \"components\" mixer kit user"
+   },
+   "at": "2026-12-26T03:29:28+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats",
+    "prompt": "Quote exactly how channels are declared at kit level and mapped per instrument (channels, channelmap, main attribute, audiofile). Can instruments have different channel sets?"
+   },
+   "at": "2026-12-26T03:29:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SFZ drum kit multi-mic close overhead room volume CC group output routing sampler tutorial"
+   },
+   "at": "2026-12-26T03:29:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen 2.0 drum machine release changelog instrument components drumkit format compatibility"
+   },
+   "at": "2026-12-26T03:29:44+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://versilian-studios.com/wp-content/uploads/2023/10/virtuositydrumsmanual.pdf",
+    "prompt": "Which mic positions exist, and which controls set mic levels across the whole kit versus per drum? Quote the CC table."
+   },
+   "at": "2026-12-26T03:30:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sfzformat.com/tutorials/volume/",
+    "prompt": "Quote the multi-mic volume example and explanation."
+   },
+   "at": "2026-12-26T03:30:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multi-mic drum sampler kit-wide room overhead mic fader per-instrument mic send mixer design manual"
+   },
+   "at": "2026-12-26T03:30:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 315384,
+ "dollars": 1.2552724,
+ "seconds": 81,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:30:39+00:00"
+}

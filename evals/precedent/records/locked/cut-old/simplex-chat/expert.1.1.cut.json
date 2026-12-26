@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a designed, blocking section for the SMP agent (`simplexmq`) that gives each profile its own agent connection, user ID and server sessions, placed before Subscriptions. Do not subscribe all profiles through the shared agent at `plan.md:33`.",
+ "why": "`plan.md:15` promises separate transport connections per profile, but nothing in Design delivers it. The single `smpAgent` in `Controller.hs:110` has no user concept, so one shared session lets a server correlate profiles' queues, and a later release cannot undo that."
+}

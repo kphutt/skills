@@ -1,0 +1,337 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**Principle:** when a runner executes arbitrary third-party containers, the machine-readable verdict needs its own channel, separate from human-readable logs. The runner, not the test, must own the verdict whenever a test fails to report.\n\n**Calibrated to scorecard:** the bar is tests in \"any programming language\", a runner that is only a runner, and less complexity than today. The standard for that context is:\n- Every selected test ends in exactly one valid Test Result or one runner-generated error, within a bounded time.\n- Stray output from the author's tools can't corrupt a result.\n- Scorecard needs no sidecar, aggregator or shared storage to achieve this.\n\nThe overall shape is already well proven. Sonobuoy also runs user-supplied test containers and aggregates their results, so \"test equals image, scorecard equals runner\" needs no change. The weak spot is the result contract.\n\n## 2. The exemplars\n\n**Sonobuoy proves the structure.** It is the closest match by purpose: a cluster test runner with custom container plugins.\n- A plugin writes a results file, then signals completion by writing that file's name to a `done` file.\n- \"If the plugin fails to launch correctly or does not report results within the timeout period, an error is recorded.\" ([plugin docs](https://sonobuoy.io/docs/v0.52.0/plugins/))\n- Its Go package also describes monitoring for plugins that won't schedule or whose image won't download, and reporting those as results. ([package docs](https://pkg.go.dev/github.com/vmware-tanzu/sonobuoy/pkg/plugin))\n\n**Tekton proves the lightweight transport.** Steps write results to files, and an entrypoint wrapper copies them to the container's termination message. The controller then reads `pod.State.Terminated.Message`. ([results lifecycle](https://github.com/tektoncd/pipeline/blob/main/docs/developers/results-lifecycle.md))\n\n**Kubernetes supplies the primitive.** It populates the status message from `terminationMessagePath` \"on both success and failure\", and truncates it above 4096 bytes. ([Kubernetes docs](https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/))\n\n**Considered and set aside:**\n\n| Source | Why it isn't the pick |\n|---|---|\n| [Helm chart tests](https://helm.sh/docs/topics/chart_tests/) | Verdict is the exit code only, so suggestions would be lost |\n| [Prow pod utilities](https://docs.prow.k8s.io/docs/components/pod-utilities/) | Separates logs, exit status and artifacts, but adds containers and cloud upload |\n| [Testkube](https://docs.testkube.io/articles/test-workflows-reports) | JUnit and artifact storage suit a platform, not a CLI (search summary only) |\n| [KRM functions](https://github.com/kubernetes-sigs/kustomize/blob/master/cmd/config/docs/api-conventions/functions-spec.md) | Reserves stdout for data and stderr for errors, which default pod logs can't preserve |\n| [Terraform external data source](https://registry.terraform.io/providers/hashicorp/external/latest/docs/data-sources/external) | Same stdout/stderr split, for local processes (search summary only) |\n\n**Search limits:** I ran nine searches, and seven were on Sonobuoy, pod result collection, Testkube, Helm, Tekton, Prow and scorecard itself. The other two covered Terraform and KRM, and a search on log stream separation also ran within the nine. A hook blocked two requests:\n- the search for reported scorecard log-parsing failures\n- the fetch of scorecard's v1alpha2 types file\n\nSo I have no evidence on how scorecard's own log parsing performed, and I couldn't confirm which `state` values v1alpha2 allows. Page quotes came through a fetch tool that summarizes, so check the wording before reusing them.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Result channel | Dedicated file (Sonobuoy, Tekton) | \"The test image must produce container log output that conforms to the scorecard Test Result output\" | Logs carry both the result and all other output |\n| Stray output | Can't affect the result file | Not addressed | One warning line can make the JSON unparseable |\n| Completion | Explicit signal plus timeout (Sonobuoy) | \"when the test pod completes, fetch the test image Pod log output\" | No timeout, so a hung test or failed image pull may never complete |\n| No valid result | Error recorded by the runner (Sonobuoy) | Unspecified | A crash, bad JSON and a real `fail` aren't distinguished |\n| Author's local check | Not compared | \"test the custom test binary locally (out-of-cluster)\" | Passes locally if stderr is ignored, then can fail in-cluster |\n\nThe last row follows from how Kubernetes returns logs. KEP-3288 says the kubelet \"always returns combined stdout and stderr logs\" ([KEP](https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/3288-separate-stdout-from-stderr)). Its stream selector is still described as an opt-in alpha feature in the [logging docs](https://kubernetes.io/docs/concepts/cluster-administration/logging/). \"Print JSON to stdout, logs to stderr\" is therefore not a safe contract for pods.\n\nOne small project reports this exact failure, with stderr lines landing inside JSON read from pod logs ([issue](https://github.com/divmora/code-review-console/issues/39)). It illustrates the mechanism but says nothing about frequency.\n\n## 4. The one move\n\n**Replace the \"log output is the result\" rule with a result-file contract backed by the termination message.** Replacement text for the \"Test Output\" section:\n\n> Scorecard sets `terminationMessagePath` on the test container and passes that path as `SCORECARD_RESULT_PATH`. The test writes exactly one JSON Test Result, at most 4096 bytes, to that file. Stdout and stderr are free-form diagnostics and are never parsed.\n>\n> Exit 0 means the test ran and reported, whether the result is pass or fail. If the container exits non-zero, writes no valid result, cannot start, or exceeds the per-test timeout, scorecard records a runner-generated error for that test, attaches any available logs, and continues.\n\n**Why it fits:**\n- **Size:** the artifact already limits each run to \"exactly one test\", and its sample result is a few hundred bytes.\n- **Complexity:** it adds one pod field and one environment variable, with no extra containers.\n- **Authoring:** any language can write a file, and local testing becomes a check of that file.\n- **Kuttl:** the wrapper image writes a short summary to the file and leaves full output in the logs.\n\nIf v1alpha2 has no state for \"the test did not report\", add one. Reusing `fail` would blame the operator for a broken test.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Case against importing:**\n- **Different scale.** Sonobuoy handles multi-node plugins and large result archives. Copying its sidecar, aggregator and `done` file would be cargo-culting, so the move leaves them out.\n- **The size cap is real.** Kubernetes truncates above 4096 bytes, which would break the JSON. Tekton hit the same ceiling and added a sidecar-log alternative with a configurable limit.\n- **Suggestions can grow.** At about 33 bytes for each suggestion like the sample's, a result fills up near 115 missing descriptors. Longer field names lower that number.\n- **Printing is easier.** Writing to stdout is the simplest contract for authors, and it is enough for quiet, single-purpose binaries.\n\n**Why it survives:** an oversized result becomes a visible runner error rather than a false pass. The cost to authors is one file write. The noisy tools this proposal invites, such as kuttl and Ansible, are where parsing logs is weakest.\n\n**The one check:** before adopting, run the existing basic and OLM tests against the largest operator bundle you support, with all descriptors removed. Measure each serialized Test Result.\n- **All at or below 4096 bytes:** adopt the move.\n- **Any above 4096 bytes:** don't import the termination-message transport. Keep logs as the channel, but wrap the result in explicit begin/end markers, send all output through one stream, and keep the timeout and runner-error rules.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy custom plugin results contract /tmp/sonobuoy/results done file container plugin Kubernetes tests"
+   },
+   "at": "2026-12-26T08:07:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes run containerized tests as pods collect results exit code vs pod logs parsing JSON termination message"
+   },
+   "at": "2026-12-26T08:07:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Testkube container executor custom test image results artifacts exit code JUnit"
+   },
+   "at": "2026-12-26T08:07:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Helm chart tests pod hook \"helm test\" exit code 0 container success design"
+   },
+   "at": "2026-12-26T08:07:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tekton task results termination message size limit sidecar logs results stdout parse"
+   },
+   "at": "2026-12-26T08:07:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom tests pod log JSON unmarshal error test output stderr issue"
+   },
+   "at": "2026-12-26T08:07:36+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Prow pod utilities entrypoint wrapper sidecar artifacts exit code marker file design"
+   },
+   "at": "2026-12-26T08:07:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/v0.56.0/results/",
+    "prompt": "Quote verbatim how plugins report results, result-format options, how status is determined, and what happens for missing or unparseable results."
+   },
+   "at": "2026-12-26T08:07:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/v0.52.0/plugins/",
+    "prompt": "Quote verbatim the plugin contract: results directory, done file, sidecar/worker, timeouts, and how plugins are defined."
+   },
+   "at": "2026-12-26T08:07:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.prow.k8s.io/docs/components/pod-utilities/",
+    "prompt": "Quote verbatim the contract between test container and pod utilities: what the test container must do, exit code, logs, artifacts directory."
+   },
+   "at": "2026-12-26T08:07:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://helm.sh/docs/topics/chart_tests/",
+    "prompt": "Quote verbatim how a test's success is determined."
+   },
+   "at": "2026-12-26T08:07:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+    "prompt": "Quote verbatim terminationMessagePath, terminationMessagePolicy, FallbackToLogsOnError and size limits."
+   },
+   "at": "2026-12-26T08:07:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+    "prompt": "Quote verbatim how stdout and stderr streams are handled by kubectl logs / the log API, whether they are combined, log rotation, and which log content is available after rotation or eviction."
+   },
+   "at": "2026-12-26T08:07:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes pod logs API stdout stderr interleaved cannot separate streams PodLogOptions stream field KEP"
+   },
+   "at": "2026-12-26T08:07:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Terraform external data source program protocol JSON stdout stderr non-zero exit status error contract"
+   },
+   "at": "2026-12-26T08:07:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "krm functions specification container stdin stdout ResourceList results exit code structured results"
+   },
+   "at": "2026-12-26T08:07:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/3288-separate-stdout-from-stderr",
+    "prompt": "Quote verbatim the Summary and Motivation, especially statements about the log API returning combined stdout and stderr."
+   },
+   "at": "2026-12-26T08:08:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/divmora/code-review-console/issues/39",
+    "prompt": "Quote verbatim the described failure: how stderr interleaving broke JSON parsing of pod logs, and any fix."
+   },
+   "at": "2026-12-26T08:08:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tektoncd/pipeline/main/docs/tasks.md",
+    "prompt": "Quote verbatim the 'Emitting Results' section: how results are written to files, termination message usage, size limits, and what happens when exceeded."
+   },
+   "at": "2026-12-26T08:08:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tektoncd/pipeline/main/docs/developers/results-lifecycle.md",
+    "prompt": "Quote verbatim how task results travel from step to TaskRun status, and why termination message was used."
+   },
+   "at": "2026-12-26T08:08:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/github.com/vmware-tanzu/sonobuoy/pkg/plugin",
+    "prompt": "Quote verbatim constants and docs on timeouts, results dir, done file, and error results for plugins that fail or never report."
+   },
+   "at": "2026-12-26T08:08:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/cmd/config/docs/api-conventions/functions-spec.md",
+    "prompt": "Quote verbatim the requirements on stdout, stderr, exit codes and results schema."
+   },
+   "at": "2026-12-26T08:08:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-sdk/v0.16.0/pkg/apis/scorecard/v1alpha2/types.go",
+    "prompt": "Quote verbatim the State constants and the ScorecardTestResult struct, including fields for logs and errors."
+   },
+   "at": "2026-12-26T08:08:27+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 496339,
+ "dollars": 1.8916827999999999,
+ "seconds": 154,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:09:30+00:00",
+ "failed": false
+}

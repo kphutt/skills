@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "can invoke the $extract operation on a SDC Form Manager; can perform the extraction process locally without relying on an external process",
+ "date": "2022-03-08"
+}

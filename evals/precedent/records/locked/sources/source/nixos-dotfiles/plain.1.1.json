@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Some(ref user) if user != &ssh_user => Some(format!(\"{} {}\", self.get_sudo(), user)), _ => None",
+ "date": "2020-2021 (copyright years in file header)"
+}

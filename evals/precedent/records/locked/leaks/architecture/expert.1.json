@@ -1,0 +1,20 @@
+{
+ "web": 26,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "url": "https://github.com/redhat-actions/buildah-build/pull/232",
+    "prompt": "Quote verbatim the description of the problem: which annotations are missing from the multi-arch index and why, and the fix. Include merge status and versions."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

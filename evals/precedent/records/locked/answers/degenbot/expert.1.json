@@ -1,0 +1,359 @@
+{
+ "answer": "**Change D2: classify a divergence from the pool's logs, not from whether it is honest at its own anchor.** As written, D2 would give your own PancakeSwap decoder bug the harmless-sounding label `DeliveryLag`. The detect-and-stop posture in D1 holds up, and I'd leave it alone.\n\n## Does the code match the plan?\n\nMostly, with these differences:\n\n- **Reaction:** D1 sanctions a clean `shutdown`. The code now calls `std::process::abort()`, because `shutdown` left the process idling unnoticed (`block_pump.rs:637-662`, test at `:3294`). D1 and the comment at `run_bot.sh:34-35` are out of date.\n- **Verdict:** there is only a message string. The V3 stale branch hard-codes a guessed cause, \"likely missed swap events\" (`solver_state_verifier.rs:354`).\n- **Read failures:** a failed `eth_call` returns the same `SolverStateMismatch` as a real divergence, so it also aborts as a \"verified desync\" (`solver_state_verifier.rs:297`, `:318`). D2 has no class for this.\n- **Reorgs:** `bot_core` keeps no block hashes, so `UnhandledReorg` can't currently be proven.\n\n## Why D2 fails here\n\n**It mislabels a known incident.** D2 defines `DeliveryLag` as behind at the solve block but \"honest at its own anchor\".\n- `docs/exploration-no-profit-crash.md:177-193` describes exactly that signature. The cause was an unrecognised Swap topic, not a slow WebSocket.\n- The Deferred section then considers tripping on lag only \"past an anchor-exact mismatch\". That rule would have let this bug through.\n\n**`DeliveryLag{37}` doesn't measure lag.** `update_block` is when the pool last changed (`mod.rs:452-454`), so a quiet pool looks \"behind\".\n- The three hops in the live trip were 37, 17 and 4 blocks behind on one shared stream.\n- The stalls just before it were 56.7s and 62.5s, about five blocks each (`exploration-live-debug-session.md:39-46`).\n\n**The existing completeness check has the same blind spot.** `assert_ws_block_complete` only considers `RELEVANT_TOPICS` (`block_pump.rs:1592-1596`), and `run_bot.sh` doesn't enable it.\n\n## The edit\n\nReplace D2's class list with this:\n\n> On a stale-at-solve-block trip, fetch the pool's logs over `(update_block, solve_block]` with **no topic0 filter**. Filter by pool address, or for V4 by PoolManager plus pool ID. Let `cutoff` be `BotState::pump_complete_cutoff()`. The first match wins:\n>\n> 1. `MissedLog{block, log_index}`: a known state-changing event at or below `cutoff`.\n> 2. `DeliveryLag{solve_block - cutoff}`: known events exist only above `cutoff`.\n> 3. `UndecodedEvent{topic0s}`: only unrecognised topics are present.\n> 4. `Unexplained`: no log accounts for the change. Storage mutation is one possible cause.\n>\n> Two further verdicts:\n> - `AnchorMismatch`: state is wrong at its own anchor. This can't be split into reorg or same-block miss until block hashes are kept.\n> - `Unverified{error}`: a probe failed. It still stops the bot, but is never reported as a desync.\n\nIn Deferred, add: \"No threshold may relax `DeliveryLag` unless the log evidence supports it.\"\n\nAdd one regression test: a pool honest at its old anchor, with an unknown-topic log after it, must return `UndecodedEvent`.\n\n**Cost:**\n- One extra `eth_getLogs` per trip, and none on the passing path.\n- A typed error in place of the string, plus tests for each class.\n- The cutoff is already on `BotState` (`mod.rs:512`), so there is no new pump state.\n- Proving reorgs would cost more, because it means storing block hashes.\n\n## Outside evidence\n\n| Source | What it says | How they differ from you |\n|---|---|---|\n| [nuthatch PancakeSwap V3 indexer](https://github.com/nuthatch-org/pancakeswap-v3-bsc) | \"Reusing the Uniswap pool ABI seals zero swaps while reporting a healthy run.\" | A BSC indexer, not a live solver. You have fixed this topic, but the next fork would fail the same way. |\n| [etcd 3.5 postmortem](https://github.com/etcd-io/etcd/blob/main/Documentation/postmortems/v3.5-data-inconsistency.md) | Its checks \"depend on `HashKV` grpc method, which might fail causing the check to pass.\" | A replicated database with the opposite error: their failed probe passes, yours reports a desync. Both need a separate \"couldn't check\" result. |\n| [etcd #15919](https://github.com/etcd-io/etcd/issues/15919) | After a CORRUPT alarm was cleared, members \"again passed the initial corrupt data check, and logged the same hashes.\" | The checker hashed different ranges on different members. It shows that a tripwire can be the faulty part. |\n| [Envio on missed events](https://dev.to/envio/nodes-silently-miss-events-1jk0) | \"A node with a corrupted receipts database does not usually return an error. It returns fewer logs.\" | A vendor article about multi-provider indexing. You run one local node, so an empty result should mean `Unexplained`, not proven `StorageMutated`. |\n| [EIP-234](https://eips.ethereum.org/EIPS/eip-234) | Of empty results queried by block number: \"The results could have been legitimately empty\". | A protocol spec, not a production report. It is why reorg proof needs block hashes. |\n\n**Simpler option:** [kairos](https://github.com/Patrick-Ehimen/kairos/pull/20) \"Checks the logs received over the subscription against `eth_getLogs` on a timer\". It covers three pools with a 120-second live test, and it reloads pools, which you rejected for good reason. Your equivalent is `DEGENBOT_WS_COMPLETENESS`, but its topic filter would have missed the PancakeSwap bug.\n\n## What I couldn't confirm\n\n- I found no postmortem from an arbitrage team at your scale. The case rests mainly on your own incident, and the outside sources support individual parts of it.\n- I read the code but ran nothing.\n- Your 10.5-hour run had zero desync aborts (`tracked-failures-log-review-2026-08-03.md:13`). Trips are rare, so this improves diagnosis and guards the deferred policy; it isn't an urgent outage fix.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Glob",
+  "Glob",
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eips.ethereum.org/EIPS/eip-234",
+    "prompt": "Quote verbatim the sentences in the Motivation/Rationale explaining why empty results from eth_getLogs by block number are ambiguous and why blockHash is needed."
+   },
+   "at": "2026-12-26T09:56:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/etcd-io/etcd/main/Documentation/postmortems/v3.5-data-inconsistency.md",
+    "prompt": "Quote verbatim every passage about corruption detection/check, why it failed to detect or was hard to debug/root cause, what went badly, and action items about corruption checks."
+   },
+   "at": "2026-12-26T09:56:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ponder indexer \"Detected inconsistent RPC responses\" logsBloom eth_getLogs missing logs realtime sync issue"
+   },
+   "at": "2026-12-26T09:56:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CockroachDB consistency checker replica inconsistency node terminates \"checkpoint\" collect diff before fatal design false positive"
+   },
+   "at": "2026-12-26T09:56:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "eth_subscribe newHeads arrives before logs eth_call block state race geth issue logs subscription delayed header \"logs\" order MEV bot stale pool reserves"
+   },
+   "at": "2026-12-26T09:56:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github issue AMM pool state desync missed Swap event websocket logs local state vs on-chain slot0 mismatch amms-rs OR loom OR artemis state space reorg"
+   },
+   "at": "2026-12-26T09:56:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.to/envio/nodes-silently-miss-events-1jk0",
+    "prompt": "Quote verbatim the key passages: what was observed, how misses were classified/diagnosed, why re-running the same filtered query isn't enough, what they use as ground truth (receipts, bloom)."
+   },
+   "at": "2026-12-26T09:57:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Patrick-Ehimen/kairos/pull/20",
+    "prompt": "Quote verbatim passages on the eth_getLogs audit, missed events, resync/heal behaviour, and any discussion of quiet pools, staleness or last-updated block. Also note scale (number of pools) and whether merged."
+   },
+   "at": "2026-12-26T09:57:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/D-lyw/amms-rs",
+    "prompt": "Quote verbatim passages about the drift probe, state repair, unannounced state changes, unknown events, staleness, and how divergence is detected or handled."
+   },
+   "at": "2026-12-26T09:57:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/averray-agent/agent/pull/1368",
+    "prompt": "Quote verbatim: what failed, root cause, how misdiagnosed, how a stalled sync is distinguished from a quiet chain, and the fix."
+   },
+   "at": "2026-12-26T09:57:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/etcd-io/etcd/blob/main/Documentation/postmortems/v3.5-data-inconsistency.md",
+    "prompt": "Reproduce word for word the paragraph(s) that contain 'HashKV', 'might fail', 'same revision' or 'same change', and 'corrupt check is only reliable'."
+   },
+   "at": "2026-12-26T09:57:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cockroachdb/cockroach/blob/c42e3eb53ea73d8ee4b6cef8649c1370a1ef77fd/pkg/storage/replica_consistency.go",
+    "prompt": "Quote verbatim the code comments about: re-running the check with diff, checkpoint, fatal, and how computation failures (errors, not mismatches) are treated."
+   },
+   "at": "2026-12-26T09:57:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PancakeSwap V3 Swap event different signature topic0 protocolFeesToken0 indexer missed swaps issue Uniswap V3 fork ABI"
+   },
+   "at": "2026-12-26T09:57:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nuthatch-org/pancakeswap-v3-bsc",
+    "prompt": "Quote verbatim the sentences about the Swap event differing from Uniswap V3 and what happens if the Uniswap ABI is used (silent empty results). Keep each quote short and exact."
+   },
+   "at": "2026-12-26T09:57:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/propeller-heads/tycho/pull/1508",
+    "prompt": "Quote verbatim passages on gigaDex/PancakeSwap event topics, how pools' events differ or are matched, and any missed-event risk."
+   },
+   "at": "2026-12-26T09:57:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Frankencoin-ZCHF/ponder/issues/76",
+    "prompt": "Quote verbatim: symptom, root cause, whether crash+restart helped, impact, and recommended fix."
+   },
+   "at": "2026-12-26T09:57:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/centrifuge/api-v3/pull/492",
+    "prompt": "Quote verbatim: why the indexer crashed, how the alarm was a false positive, and how receipts are used to decide. Exact short quotes."
+   },
+   "at": "2026-12-26T09:57:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "etcd false positive data corruption alarm CORRUPT compact hash check mismatch issue hashes different revision \"corrupt\" alarm healthy cluster"
+   },
+   "at": "2026-12-26T09:57:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.to/envio/nodes-silently-miss-events-1jk0",
+    "prompt": "Copy exactly, character for character, the sentence containing \"It returns fewer logs\" (and the sentence before it), and the sentence containing \"no commitment to a subset\"."
+   },
+   "at": "2026-12-26T09:58:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ethereum/ercs/blob/master/ERCS/eip-234.md",
+    "prompt": "Copy exactly the sentences beginning \"The results could have been legitimately empty\" and \"At this point, there is no decision\"."
+   },
+   "at": "2026-12-26T09:58:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nuthatch-org/pancakeswap-v3-bsc/main/README.md",
+    "prompt": "Copy exactly the sentences about the Swap event's different topic0 and \"seals zero swaps while reporting a healthy run\". Also what is this project and its scale?"
+   },
+   "at": "2026-12-26T09:58:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/etcd-io/etcd/issues/15919",
+    "prompt": "Copy exactly short quotes: what the alarm reported, evidence that data was actually fine, root cause in the checker."
+   },
+   "at": "2026-12-26T09:58:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1414928,
+ "dollars": 3.4894573999999996,
+ "seconds": 190,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:58:40+00:00",
+ "failed": false
+}

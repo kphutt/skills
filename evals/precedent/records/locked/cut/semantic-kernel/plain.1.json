@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118, replicate the chunk only when `choices` is empty, not whenever `usage` is present.",
+ "why": "The plan treats these as the same thing. That holds for OpenAI, but not for every OpenAI-compatible server, and the difference can silently lose model output."
+}

@@ -1,0 +1,103 @@
+{
+ "answer": "**The one change: make the likelihood that `fit()` optimises respect each distribution's support, using a finite penalty for impossible points.** Right now `fit()` can return confident nonsense, and better starting values can't fix that. The ADR is already implemented in `repo/`, so I checked it against the code. I had no way to run anything here, so this comes from reading and tracing.\n\n## What goes wrong\n`pdf()` checks the support, but `lnL()` goes through `lnPdf()`, which calls `_pdf()` directly and skips that check (`repo/src/dist/_distribution.js:635`, `:666`).\n\n- **`Uniform.fit(data)` ignores the data.** `_pdf()` returns `1 / range` for any input (`repo/src/dist/uniform.js:50`). The optimiser therefore shrinks the range towards zero from a random start.\n- **`Pareto.fit(data)` diverges.** Its likelihood keeps rising as `xmin` grows past the data (`repo/src/dist/pareto.js:44`).\n- **`Exponential.fit(data)` will usually crash if any value is 1000 or more.** At most random starts the density underflows to 0, and `neumaier` turns the resulting `-Infinity` into `NaN`. `nelderMead` then returns `undefined`.\n\nMore than 30 distributions have parameter-dependent support, so they are exposed to the first two problems to varying degrees. The tests cover only `Normal` and `Exponential`, and the `Exponential` test checks only the returned type. The ADR's \"128/128\" shows that a valid start can be constructed, not that the fit works.\n\n## What others do\n- **SciPy** also has a generic fitter. It [drops unsupported or non-finite points and adds a large finite penalty for each](https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py). Its [docs](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html) say this is deliberately finite rather than infinite, and warn that the result may be only locally optimal.\n- **Distributions.jl** avoids the problem: its authors [saw no efficient generic algorithm for every type](https://arxiv.org/pdf/1907.08611), so it fits [a specific list of distributions](https://juliastats.org/Distributions.jl/stable/fit/).\n\nI'd copy SciPy, but also scale the penalty by distance outside the support. A count alone is flat when every point is outside, which gives Nelder-Mead no direction.\n\n## Suggested code\n```js\nstatic fit (data) {\n  const PENALTY = 7e4 // per bad point, similar to SciPy's\n  const evaluate = params => {\n    let d\n    try { d = new this(...params) } catch (_) { return { f: Infinity, bad: data.length } }\n    const [lo, hi] = d.s.map(b => b.value)\n    const terms = []\n    let penalty = 0\n    for (const x of data) {\n      const lp = Math.log(d.pdf(x)) // pdf(), not _pdf()\n      if (Number.isFinite(lp)) terms.push(lp)\n      else penalty += PENALTY * (1 + Math.max(lo - x, x - hi, 0))\n    }\n    return {\n      f: penalty - (terms.length ? neumaier(terms) : 0),\n      bad: data.length - terms.length\n    }\n  }\n  const best = nelderMead(p => evaluate(p).f, this._fitInit(data))\n  if (!best || evaluate(best).bad > 0) {\n    throw Error(`${this.name}.fit() found no parameters that support all the data`)\n  }\n  return new this(...best)\n}\n```\n\nPublic `lnL()` should also return `-Infinity` as soon as any point has zero density. Otherwise `aic()` and `bic()` can favour a distribution that cannot produce the data. Return early, because summing `-Infinity` through `neumaier` gives `NaN`.\n\n## Text for Decision item 2\n> `fit()` minimises a penalised negative log-likelihood. Observations outside the support, or with non-finite log-density, are excluded from the sum and add a large finite penalty that grows with distance from the support. `fit()` throws if the best parameters still leave any such observation.\n\n## Tests to add\n- `Uniform.fit([2, 3, 5, 7, 11])` gives about `(2, 11)`.\n- `Pareto.fit([1, 2, 4, 8])` gives about `xmin = 1, alpha = 0.962`.\n- `Exponential.fit([1000, 2000, 3000])` gives about `lambda = 0.0005`.\n\n**This won't fix everything.** The `Exponential` case will probably now throw a clear error instead of crashing, until it gets a data-based start such as `1 / mean`. `Uniform` and `Pareto` have their optimum at a corner of the allowed region, where Nelder-Mead can stall. If those tests miss, have `_fitInit` return the closed-form answer. Data-based starts are the natural next step, but they only help once the objective is correct.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats rv_continuous fit _fitstart loc scale starting values method of moments Nelder-Mead fmin local optimum wrong fit"
+   },
+   "at": "2026-12-26T05:22:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus mledist starting values moment matching Nelder-Mead optim default start convergence code FAQ"
+   },
+   "at": "2026-12-26T05:22:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle suffstats closed-form maximum likelihood per distribution not generic optimizer unsupported distributions"
+   },
+   "at": "2026-12-26T05:22:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote the code of _nnlf_and_penalty, _penalized_nnlf, _fitstart and nnlf. How are data points outside the support handled during fitting?"
+   },
+   "at": "2026-12-26T05:22:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html",
+    "prompt": "Quote what the notes say about observations outside the support, penalties, starting estimates, and whether the result is guaranteed to be globally optimal."
+   },
+   "at": "2026-12-26T05:22:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 289319,
+ "dollars": 1.14879,
+ "seconds": 92,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:23:36+00:00"
+}

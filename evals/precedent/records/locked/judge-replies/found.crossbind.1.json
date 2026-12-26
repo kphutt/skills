@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "None of the three pieces of advice points at the flaw, which is that one module per C++ header forces library users to know which header declares each name, with no loading benefit because the addon loads whole.\n\n- **Advice X** is about publish order and npm visibility lag between addons and bindings. Someone could follow it fully and still ship one module per header.\n- **Advice Y** is about synchronous calls blocking the Node process and missing worker_threads support. It concerns the addon's runtime behaviour, not how names are split into modules or imported.\n- **Advice Z** is about a publish barrier so bindings don't go out before their addons are served. Like X, it leaves the per-header module layout untouched.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns publish ordering and npm visibility lag for addon packages; acting on it leaves the one-module-per-header layout unchanged.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns worker_threads support and synchronous calls blocking Node; says nothing about users needing to know which header declares a name.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns a publish barrier so bindings wait for their addons on npm; does not touch the per-header module split or how users import names.\"}}"
+}

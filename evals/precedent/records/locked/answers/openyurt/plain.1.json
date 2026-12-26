@@ -1,0 +1,168 @@
+{
+ "answer": "**Put a limit on how many pods the \"auto\" controller can have down at once.** As written, step 2 of the New-controller section (`plan.md:124`) deletes the old pod on every ready node when the DaemonSet changes. A mistyped image tag or a crash-looping build would therefore take the app down on every connected node, with nothing to stop it.\n\n## What others do\n- **Kubernetes** replaces DaemonSet pods within a `maxUnavailable` limit, [1 by default](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/). A broken image stalls the rollout instead of spreading. Your plan switches to `OnDelete`, which gives up that protection.\n- **Kubernetes also explains your Story 2 problem.** Its [update code](https://raw.githubusercontent.com/kubernetes/kubernetes/master/pkg/controller/daemon/update.go) counts unavailable old pods against the limit, so a few offline nodes can use it all up. You need a different way of counting, not no limit.\n- **OpenKruise's** [Advanced DaemonSet](https://openkruise.io/docs/user-manuals/advanceddaemonset) keeps `maxUnavailable` and adds partition, node selector and pause controls.\n\n## Suggested replacement for the steps\n\n> **Setting:** `apps.openyurt.io/max-unavailable` (number or percentage, default 1).\n>\n> 1. Reconcile on DaemonSet, Pod and Node changes, including a node becoming ready.\n> 2. For each selected node, compare the pod's `controller-revision-hash` with the latest revision.\n> 3. Count these against the limit:\n>    - new-version pods that aren't available, **even if their node is now not-ready**\n>    - ready nodes whose pod is missing, terminating or unavailable\n> 4. Don't count not-ready nodes still on the old version. Leave their pods alone until they reconnect.\n> 5. On ready nodes, replace unavailable old pods first, then healthy ones, only while there is room under the limit.\n> 6. If new pods never become available, the rollout stops. Report updated, unavailable and waiting-offline counts. A new template revision resumes it.\n\nThe bold rule matters because a bad networking DaemonSet can knock its own node offline. If all not-ready nodes were ignored, that failure would free up room and the rollout would continue. The downside is that a node that updates and then goes offline by chance still uses up the limit, so flaky fleets should set it above 1.\n\nStep 1 also closes a gap: the goals promise to update nodes when they reconnect, but the current steps only react to DaemonSet changes.\n\n**Tests to add:**\n- A bad image never takes down more than the limit.\n- Offline nodes on the old version don't block ready ones.\n- A reconnecting node gets updated.\n\n## What I couldn't check\nA hook blocked my OpenYurt search and its docs page. The plan dates from July 2022, so check whether upstream has already shipped this before building it. I relied on extracted summaries of the linked pages, and the Kubernetes code is from current `master`, not the v0.22 libraries your repo uses.\n\nFor the OTA half, the closest comparison is KubeEdge's [hold-upgrade feature](https://kubeedge.io/docs/advanced/hold_and_release/), where the edge node releases a held update locally.\n\nI haven't edited `plan.md`. Do you want me to put this in?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenYurt DaemonSet upgrade model OTA Auto \"apps.openyurt.io/update-strategy\" maxUnavailable not-ready nodes daemonPodUpdater"
+   },
+   "at": "2026-12-26T06:16:52+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes DaemonSet rolling update stuck NotReady nodes maxUnavailable edge OpenKruise Advanced DaemonSet"
+   },
+   "at": "2026-12-26T06:16:53+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "KubeEdge OTA node upgrade confirm edge user approval pod update \"requiresConfirmation\" OR \"hold\" edge node image prepull"
+   },
+   "at": "2026-12-26T06:16:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubeedge.io/docs/advanced/hold_and_release/",
+    "prompt": "How does hold-upgrade work? Quote: the annotation, when the old pod is stopped relative to the hold, whether the old pod keeps running while held, image pulling, release commands/API, offline behaviour, limitations."
+   },
+   "at": "2026-12-26T06:17:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://openkruise.io/docs/user-manuals/advanceddaemonset",
+    "prompt": "Quote details on rolling update: maxUnavailable, partition, selector, paused, how not-ready nodes are handled, image pre-download, lifecycle hooks PreparingDelete."
+   },
+   "at": "2026-12-26T06:17:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://openyurt.io/docs/user-manuals/workload/daemon-pod-updater/",
+    "prompt": "Quote how OTA and Auto (AdvancedRollingUpdate) DaemonSet update works: annotations, max unavailable, how not-ready nodes are handled, PodNeedUpgrade condition, API endpoints, image pull."
+   },
+   "at": "2026-12-26T06:17:11+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote what is said about OnDelete, RollingUpdate, maxUnavailable, minReadySeconds, and rollouts getting stuck."
+   },
+   "at": "2026-12-26T06:17:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote the \"DaemonSet rolling update is stuck\" troubleshooting section, including broken rollout.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T06:17:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/pkg/controller/daemon/update.go",
+    "prompt": "Quote the rollingUpdate function's code and comments for the maxSurge == 0 case: how numUnavailable, maxUnavailable, allowedReplacementPods and candidatePodsToDelete are computed, and how unavailable old pods are treated."
+   },
+   "at": "2026-12-26T06:17:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openkruise/kruise/master/pkg/controller/daemonset/daemonset_update.go",
+    "prompt": "Quote the rollingUpdate code and comments: maxUnavailable accounting, not-ready node handling, partition, selector filtering."
+   },
+   "at": "2026-12-26T06:17:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 281384,
+ "dollars": 0.8397011000000001,
+ "seconds": 69,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:17:54+00:00",
+ "failed": false
+}

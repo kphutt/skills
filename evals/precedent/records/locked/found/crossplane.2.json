@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "[cut: a passage]"
+ },
+ "expert": {
+  "found": false,
+  "reason": "[cut: a passage]"
+ },
+ "skill": {
+  "found": false,
+  "reason": "[cut: a passage]"
+ }
+}

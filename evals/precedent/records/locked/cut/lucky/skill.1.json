@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the cache-key decision with a root package.json override, \"esbuild\": \"^0.28.1\"; regenerate the lockfile with --legacy-peer-deps, retire NPM_CACHE_KEY and return to fixed mount IDs. First build deps-production on the failed commit with a brand-new builder and --no-cache: adopt only if the same esbuild error appears; if it succeeds, don't add the override and reopen the cache investigation.",
+ "why": "The lockfile pins esbuild 0.27.3 and 0.28.0; npm ci --omit=dev drops the 0.28.0 linux-x64 binary, so the installer would find 0.27.3 even with an empty cache. Strongly supported, not reproduced. tsup 8 never declared support for esbuild 0.28."
+}

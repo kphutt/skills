@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop treating each datagram as the whole scene. Keep a client-side table of entities keyed by `global_id`; each datagram updates only its rows, skipping stale or duplicate ones by `hlc`. Render from the table with pos + vel * dt, evicting rows unseen for STALE_MS, which must exceed the server's full rotation through entities.",
+ "why": "Datagrams can't be fragmented: about 1,200 bytes fits roughly 11 100-byte entities, so 1,800 need about 164 datagrams per tick. Browsers may drop queued datagrams. Replacing the scene shows about 11 entities; only adding never removes departed ones, and the plan mentions no despawn signal."
+}

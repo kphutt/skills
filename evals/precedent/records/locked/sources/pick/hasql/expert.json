@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "PgBouncer #1745",
+   "address": "https://github.com/pgbouncer/pgbouncer/issues/1745",
+   "claim": "reproduces the problem [that the first query can report a backend login failure]. After the database is dropped, a new client logs in and its query fails with: \"FATAL: 08P01: server login has been failing, cached error: database \"gone\" does not exist (server_login_retry)\". The issue says the check runs only \"for clients that are already logged in\"."
+  },
+  {
+   "name": "PgBouncer 1.17.0 changelog",
+   "address": "https://www.pgbouncer.org/changelog.html",
+   "claim": "This is deliberate [the check running only for clients that are already logged in]. The 1.17.0 changelog says: \"Don't apply fast-fail at connect time.\""
+  },
+  {
+   "name": "Paperclip #25890",
+   "address": "https://github.com/paperclipai/paperclip/pull/25890",
+   "claim": "hit the same cached-login error [the \"server login has been failing, cached error\" failure from PgBouncer #1745], and notes: \"The statement never reaches Postgres.\" It happens in production. Theirs is an application retrying its own queries, not a driver's setup query."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

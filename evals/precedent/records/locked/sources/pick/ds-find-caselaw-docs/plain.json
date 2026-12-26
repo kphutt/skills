@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "CourtListener",
+   "address": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law",
+   "claim": "puts its own ID in the URL (`/opinion/2812209/obergefell-v-hodges/`) and stores citations as a list on the record. Its citation lookup returns 300 when a citation matches several cases."
+  },
+  {
+   "name": "ECLI (European Case Law Identifier)",
+   "address": "https://en.wikipedia.org/wiki/European_Case_Law_Identifier",
+   "claim": "expects renumbering. It has an `isReplacedBy` field for it [renumbering]."
+  },
+  {
+   "name": "W3C (Style guide: Cool URIs don't change)",
+   "address": "https://www.w3.org/Provider/Style/URI",
+   "claim": "advises leaving out of URIs anything that may change."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

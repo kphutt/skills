@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only changes the onError default to surface errors and explicitly keeps the strategy split; ordering stays a shared setting for all members."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only makes hook completion awaitable and adds disposeAsync; it does not address ordered versus concurrent being chosen on a shared object rather than per member."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only makes onError required so each strategy states its failure policy; it does not address per-member ordering or its visibility where hooks are listed."
+ }
+}

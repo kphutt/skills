@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the target OCP version an explicit label on the catalog image, instead of working it out from the base image's tag. Keep the org.opencontainers.image.base.name annotation only as a consistency and trust check.",
+ "why": "The plan makes one string answer two questions: the target OCP version and which opm is trusted. Catalogs may no longer have a versioned base image (scratch final stage), and the trusted repository name changed from ose-operator-registry to ose-operator-registry-rhel9 from 4.15. IIB already reads the version from a label, com.redhat.index.delivery.version, on the index image."
+}

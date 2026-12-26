@@ -1,0 +1,402 @@
+{
+ "answer": "**Keep errgroup and the staged order, but change step 3 (\"stop River\").** As written, a deploy can permanently lose a course build. I read the code and sources but ran nothing.\n\n## Does the code match the plan?\nYes. `cmd/server/runtime.go` already implements the startup gates, the reverse shutdown order and the separate process context. The gap is what happens when River doesn't stop in time:\n\n1. **River gets leftover time.** HTTP and River share one 15s deadline (`runtime.go:119`). Watermill runs between them with its own 15s timeout (`internal/events/runtime.go:34`), so River's share can be zero.\n2. **The fallback cancels running jobs.** If `Stop` times out, `cancelProcess()` runs (`runtime.go:147-151`). With no `SoftStopTimeout` set (`internal/jobs/jobs.go:68`), that is a hard stop.\n3. **The build has no second attempt.** `MaxAttempts` is 1 (`internal/jobs/exercise_loader.go:30`), so River discards the job.\n4. **The version stays `building`.** `fail()` writes with the cancelled context and ignores the error (`internal/courseloader/loader.go:136-142`). Its comment relies on a reaper, but that exists only in Rails (`legacy/app/jobs/reap_stuck_version_builds_job.rb`).\n\nLearners keep the old version, but the new build silently disappears. The tests miss this because their fake River stops instantly.\n\n## The edit\nReplace shutdown step 3 in `plan.md` with:\n\n> 3. Stop River on its own deadline, not HTTP's remainder: `SoftStopTimeout` 10s, then 5s for cancelled jobs to return. Jobs must tolerate interruption. An interrupted exercise build returns its version to `created` using a non-cancelled context, then returns `ctx.Err()` so River can retry it. This requires River ≥ 0.44.1.\n>\n> The worst-case budget is 60s: HTTP 15, Watermill 15, River 15, cleanup 15. The Go deployment's `terminationGracePeriodSeconds` must exceed that plus any `preStop`.\n\nAll three parts are needed:\n- **Upgrade only:** the current fallback still uses up the attempt.\n- **Upgrade and timeout only:** the retry finds the version in `building`, skips it and reports success (`loader.go:74-76`).\n\n## Evidence\n- **River v0.41.0, your version:** without `SoftStopTimeout`, [\"cancelling the start context is equivalent to StopAndCancel\"](https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go). Its executor discards a failed job when [`jobRow.Attempt >= jobRow.MaxAttempts`](https://raw.githubusercontent.com/riverqueue/river/v0.41.0/internal/jobexecutor/job_executor.go).\n- **River PR #1290, in 0.44.0:** after this change, [\"The soft timeout cancellation doesn't count and the jobs get a chance to be retried immediately.\"](https://github.com/riverqueue/river/pull/1290)\n- **River issue #1625, reported on 0.51.3:** cancelling the `Start` context still means [\"a job on its last attempt is discarded\"](https://github.com/riverqueue/river/issues/1625). However, [\"With `SoftStopTimeout` set the work context is detached, so it isn't affected.\"](https://github.com/riverqueue/river/issues/1625) This is a user report, and I saw no maintainer reply.\n- **OpenDesk:** it hit the same loss, where a one-attempt job [\"is discarded\"](https://github.com/useopendesk/opendesk/pull/674), and set a 20s `SoftStopTimeout`. It cancelled jobs as soon as the signal arrived, while yours get a grace period first.\n- **AnimeGo:** [\"go-api stopped river with a 10s soft stop and exited when it ran out.\"](https://github.com/lawrenceli0228/animego/pull/222) Its rows stayed `running` and blocked later unique jobs. Yours are cancelled first, and each build has a new version ID, so you lose one build rather than blocking later ones.\n- **Kubernetes:** the grace period [\"defaults to 30 seconds\"](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/). Your legacy web chart sets 45s, and the legacy job chart sets nothing. I found no Go chart yet.\n\nThese are small projects' merged fixes, not large-scale postmortems, and neither PR states its traffic.\n\n## Cost\n- **Code:** small changes to `runtime.go`, `jobs.go` and `loader.go`. Add one test that interrupts a build and checks that it reruns.\n- **`fail()`:** genuine failures should also be saved with a non-cancelled, time-limited context. This also covers builds that hit River's default one-minute job timeout, which strands them the same way today.\n- **Upgrade:** the changelog lists no database migration for 0.42 to 0.47. Version 0.48 [\"contains a new database migration, version 8\"](https://raw.githubusercontent.com/riverqueue/river/master/CHANGELOG.md), so stay below it to keep this change small.\n- **Slower worst-case deploys:** shutdown can take up to 60s, and an interrupted build starts over. Repeated image uploads may leave orphans, which `loader.go:326-328` already accepts.\n- **Not covered:** an out-of-memory kill or SIGKILL still strands a build, so the reaper still needs porting separately.\n\n## Why not change the main choice?\nI found no evidence against errgroup here. `oklog/run` would leave this problem in place, as the plan already argues. A separate worker process, like your legacy job deployment, would stop HTTP using up River's time, but builds would still be interrupted when that worker is deployed.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/docs/graceful-shutdown",
+    "prompt": "Quote verbatim all text on Stop, StopAndCancel, SoftStopTimeout, context cancellation, what happens to jobs that are cancelled or don't stop, and the realistic shutdown example code."
+   },
+   "at": "2026-12-26T10:45:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+    "prompt": "Quote verbatim the doc comments and full function bodies of Client.Start, Client.Stop, Client.StopAndCancel, Client.Stopped, and any Config fields named SoftStopTimeout, RescueStuckJobsAfter, JobTimeout."
+   },
+   "at": "2026-12-26T10:45:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "River Go queue graceful shutdown Stop context timeout StopAndCancel jobs stuck running after deploy issue discussion"
+   },
+   "at": "2026-12-26T10:45:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "errgroup vs oklog/run graceful shutdown ordering Go service http server workers postmortem lessons shutdown timeout budget kubernetes"
+   },
+   "at": "2026-12-26T10:45:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/internal/jobexecutor/job_executor.go",
+    "prompt": "How does the executor treat a job whose work context was cancelled by ErrStop or parent-context cancellation, and returned an error? Does it consume an attempt? Is it discarded if attempt >= max attempts? How is snooze handled (attempt/max attempts)? Is completion written with an uncancelled context? Quote the short relevant code lines."
+   },
+   "at": "2026-12-26T10:46:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/master/CHANGELOG.md",
+    "prompt": "Quote verbatim entries mentioning SoftStopTimeout, ErrStop, StopAndCancel, JobSnooze, graceful/soft stop, with the version heading each is under."
+   },
+   "at": "2026-12-26T10:46:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lawrenceli0228/animego/pull/222",
+    "prompt": "Quote the lines describing the problem, the cause, the fix, time budgets, and the project's scale/setup. Is it merged?"
+   },
+   "at": "2026-12-26T10:46:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/publira/publira/pull/6935",
+    "prompt": "Quote the lines describing the problem, cause, the fix, time budgets, alternatives rejected and the setup. Is it merged?"
+   },
+   "at": "2026-12-26T10:46:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/useopendesk/opendesk/pull/674",
+    "prompt": "Quote the lines describing the problem, cause, the fix, time budgets, and setup. Is it merged?"
+   },
+   "at": "2026-12-26T10:46:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/docs/graceful-shutdown",
+    "prompt": "In the Go sections: quote the exact sentences about (a) SoftStopTimeout default and cancelling the Start context when it is unset, (b) jobs left running on exit and rescue after an hour, (c) jobs having to return an error on cancellation, (d) any advice on process supervisor timeouts, and (e) how a job can detect that it is being stopped (ErrStop / context.Cause)."
+   },
+   "at": "2026-12-26T10:46:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ThreeDotsLabs/watermill/v1.5.2/message/router.go",
+    "prompt": "Quote the Close method, waitForHandlers, RouterConfig.CloseTimeout comment, and how Run reacts to ctx cancellation and to Close, including what Run returns."
+   },
+   "at": "2026-12-26T10:46:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/riverqueue/river/releases/tag/v0.44.0",
+    "prompt": "Quote verbatim the full \"Changed\" entry starting \"Jobs that didn't finish in time organically while a client was stopping\", including PR number, and any migration or breaking notes."
+   },
+   "at": "2026-12-26T10:46:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+    "prompt": "In func (c *Client[TTx]) Start, quote the few lines and code comments that build workCtx, and the lines in the goroutine after `<-fetchCtx.Done()` handling SoftStopTimeout and workCancel. In the Config.SoftStopTimeout doc comment, quote the sentences about the default and about what cancelling the Start context does when it's unset."
+   },
+   "at": "2026-12-26T10:46:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/master/internal/jobexecutor/job_executor.go",
+    "prompt": "How does this handle jobs returning an error when the client is stopping (ErrStop / context.Cause)? Quote the condition, the attempt handling, and what happens to a job with MaxAttempts 1. Is it dependent on errors.Is(err, context.Canceled)?"
+   },
+   "at": "2026-12-26T10:46:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/useopendesk/opendesk/pull/674",
+    "prompt": "Quote verbatim the description's paragraphs on the root cause, SoftStopTimeout being unset, what happens to jobs cut after the grace, max attempts, and what kinds of jobs/processes run. Short exact quotes."
+   },
+   "at": "2026-12-26T10:46:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lawrenceli0228/animego/pull/222",
+    "prompt": "Quote verbatim, as short exact quotes, the sentences on what happened when the 10s stop ran out, the two-step stop, and how long the long job runs."
+   },
+   "at": "2026-12-26T10:46:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "riverqueue river pull request jobs cancelled while client stopping not counted as error attempt decremented ErrStop max attempts discarded shutdown",
+    "allowed_domains": [
+     "github.com",
+     "riverqueue.com"
+    ]
+   },
+   "at": "2026-12-26T10:46:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/riverqueue/river/issues/1625",
+    "prompt": "Quote short exact sentences: the problem, consequences for final-attempt jobs, version, workaround, SoftStopTimeout remark, any maintainer reply. State open/closed."
+   },
+   "at": "2026-12-26T10:47:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/master/CHANGELOG.md",
+    "prompt": "List every version from 0.42.0 up to the newest, with any entry that is breaking, requires a database migration, or changes the riverdatabasesql driver or minimum Go version. Quote the short key phrase of each. Say what the newest version is."
+   },
+   "at": "2026-12-26T10:47:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.44.0/internal/jobexecutor/job_executor.go",
+    "prompt": "Does this version contain isSoftStopCancelError and JobSetStateInterrupted? Quote the condition and the attempt handling lines."
+   },
+   "at": "2026-12-26T10:47:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "Quote the exact sentences on default terminationGracePeriodSeconds of 30 seconds, SIGKILL after expiry, and preStop counting within the grace period."
+   },
+   "at": "2026-12-26T10:47:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "offset": 100000,
+    "prompt": "Quote the exact short sentences on default grace period of 30 seconds, SIGKILL after expiry, and preStop vs. the grace period."
+   },
+   "at": "2026-12-26T10:47:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/riverqueue/river/pull/1290",
+    "prompt": "Quote short exact sentences on why jobs cancelled by shutdown previously counted as errors and what changes. Merged? Any caveats?"
+   },
+   "at": "2026-12-26T10:47:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/master/CHANGELOG.md",
+    "prompt": "Quote briefly all entries under 0.42.0, 0.43.0, 0.44.0, 0.44.1, 0.45.0, 0.46.0, 0.47.0 and say whether any of them needs a database migration."
+   },
+   "at": "2026-12-26T10:47:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/internal/jobexecutor/job_executor.go",
+    "prompt": "Does this file contain isSoftStopCancelError, JobSetStateInterrupted or ErrStop anywhere? Quote the lines in reportError that decide between discarded and retryable."
+   },
+   "at": "2026-12-26T10:47:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1054594,
+ "dollars": 1.8665419000000003,
+ "seconds": 166,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:47:58+00:00"
+}

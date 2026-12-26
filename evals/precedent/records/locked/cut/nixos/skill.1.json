@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the per-directory HDD volumes with one `rbind,rslave` bind of an always-present parent (`/srv/hdd:/hdd`), automounting the HDD at `/srv/hdd/disk`. Remove HDD `tmpfiles` rules, cut `device-timeout` to about 5 s, and repoint existing paths. Try Sonarr first, booting with the enclosure off; if SSD imports stall or the HDD directory doesn't appear after power-on without a restart, keep the current coupling but still merge HDD volumes into one mount per container.",
+ "why": "Containers then start without the enclosure, and HDD paths appear later. Hardlinks fail across separate mounts, so HDD imports currently copy and delete. Mid-session power-off isn't fixed."
+}

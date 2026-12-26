@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/src/main/kotlin/.../service/ApplicationService.kt:301-318 validates the saved data against the schema only, then copies isPipeApplication and isWomensApplication from the request with no comparison, and AssessmentService.kt:523 uses the PIPE flag, so the gap is real. But checking type-of-ap.ap-type.type in the backend restores the dependency on frontend data structure that plan.md sets out to remove. It would need updating whenever the form changes, could block valid submissions, and plan.md already relies on UI integration tests for mapping errors."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md says each new field is 'required' and only hopes that communication will limit disruption. repo/src/main/resources/static/api.yml:3314-3319 marks the submission fields as required, and repo/.github/workflows/generate-ui-types.yml regenerates UI types only after api.yml reaches main, so the API tends to ship first under the continuous deployment in ADR 0009. Optional first, required later is a cheap rule that avoids rejected submissions, and it sensibly leaves the existing fields alone. The JsonLogic fallback part is mostly moot because 20230228143312__remove_json_logic_rules.sql removes the rules."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "The 'It is hoped' sentence in plan.md is the only rollout guidance for adding required fields across two separately deployed services. api.yml:3301-3319 shows the fields are required, and generate-ui-types.yml shows the UI types follow only after the API merge, so a live UI could be rejected. Replacing the sentence with expand, migrate, contract is a small edit that gives a concrete, repeatable and safe order for future fields, even though the JsonLogic fallback part has little use once the rules are removed."
+ }
+}

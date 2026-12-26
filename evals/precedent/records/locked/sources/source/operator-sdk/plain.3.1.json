@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If a plugin fails to launch or doesn't report within the timeout, an error is recorded.",
+ "date": ""
+}

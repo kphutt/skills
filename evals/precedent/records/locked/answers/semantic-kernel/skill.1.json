@@ -1,0 +1,298 @@
+{
+ "answer": "**Verdict: keep Proposal 1, but put the response `id` next to the replicated usage and state that usage counts once per request.** Precedent supports both replication and overwrite-on-merge. It does not support the claim of \"no known risks\".\n\n## 1. The discovered ideal\n\n**Usage belongs to the request, not to a choice. If you copy it onto choices for convenience, the copies must be recognisable as copies.**\n\nFor this decision, that means:\n- Every choice can still carry the usage, so the change stays backward compatible and matches the non-streaming shape.\n- A consumer holding several choices can tell they share one bill, without knowing OpenAI's wire format.\n\n## 2. The exemplars\n\n**Primary: the stream accumulator in OpenAI's Python SDK** ([`_completions.py`](https://raw.githubusercontent.com/openai/openai-python/main/src/openai/lib/streaming/chat/_completions.py)). It is the closest match because it solves the same problem in the same language, against the same API.\n- It merges each choice by `choice.index`.\n- It sets usage once, on the whole completion: `completion_snapshot.usage = chunk.usage`. That overwrites; it does not add.\n\n**Supporting sources, each kept for one reason:**\n- **LangChain's OpenAI connector shows that replication is accepted practice.** Its non-streaming path assigns the same `token_usage` to every choice's message, but also keeps one result-level copy in `llm_output`. When streaming, it emits a single usage chunk for empty `choices` ([source](https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/partners/openai/langchain_openai/chat_models/base.py)).\n- **LiteLLM shows the risk.** It attached a placeholder choice to the usage chunk, and LangChain.js then counted tokens twice ([issue #28735](https://github.com/BerriAI/litellm/issues/28735), [PR #47109](https://github.com/BerriAI/litellm/pull/47109)). The PR page shows the fix as merged, although the issue page suggested otherwise.\n- **The OpenAI API reference supplies the key.** The last chunk's usage covers \"the entire request\", and \"Each chunk has the same ID\" ([reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/)).\n\n**Search breadth:** I ran seven searches, covering:\n- OpenAI `stream_options`\n- LangChain chunk merging\n- Microsoft.Extensions.AI usage\n- Vercel AI SDK usage\n- Double counting with `n > 1`\n- Semantic Kernel's own issues\n- OpenTelemetry GenAI conventions\n\n**What failed:** the Microsoft.Extensions.AI and Semantic Kernel searches were refused, as were fetches of Semantic Kernel's connector source and Microsoft's Agent Framework migration guide. I reached some Microsoft.Extensions.AI reference pages directly. I could not check what Semantic Kernel does today, so this verdict rests on the plan's text alone.\n\nThe sources are current, while the decision dates from September 2024. Some of this precedent may not have existed then.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Merging choices | By `choice.index` | \"concatenated by their `choice_index`\" | None |\n| Repeated usage values | Overwrite | `self.metadata \\| other.metadata` | None within one request |\n| Usage on every choice | LangChain does this when not streaming | \"Replicate the last chunk for each choice requested\" | None in shape |\n| Where the true total lives | One completion-level field | Only in per-choice metadata | No single authoritative copy |\n| Telling copies apart | Not needed, as there is one copy | Not addressed | **The gap** |\n| Risk statement | LiteLLM's reshaped usage chunk caused double counting | \"no breaking changes and known risks\" | Inaccurate |\n\nThe plan knows the hazard: it says usage is the \"**total**... regardless of the number of choices\". That fact never reaches the consumer. With `n=3`, summing usage across the three results reports three times the real tokens.\n\n## 4. The one move\n\n**Make the response `id` part of the usage contract: whenever `metadata` carries usage, it also carries the `id`, and consumers count usage once per `id`.**\n\n- **In the connector:** write `id` and `usage` together into each replicated chunk's metadata, and do the same on the non-streaming path. If `id` is already there, this step is only a guarantee and a test.\n- **In the decision record:** replace the \"no known risks\" line with: \"Usage is request-scoped and repeated on every choice. Do not sum across choices; deduplicate by response `id`.\"\n- **In tests:** stream with `n=3`, concatenate by `choice_index`, and assert that all three results share one `id` and that the total counted per `id` equals the API's total.\n\nThis borrows the accumulator's principle of one usage record per completion without its structure, which would need a new response-level type.\n\n## 5. Context-fit case against, and the check\n\n**Why this could be cargo-culting:**\n- **Different return type.** OpenAI's accumulator has a completion object to hold usage. Semantic Kernel's streaming path, as described, returns lists of per-choice messages. Adding a wrapper would recreate the breaking change the plan avoids, so I am not recommending one.\n- **The LiteLLM case is an analogy, not a match.** Its double count came from a client misreading a proxy's chunk, not from summing across `n` choices. I found no confirmed report of that exact bug.\n- **`n > 1` may be rare.** With one choice there is one copy and no hazard.\n- **Other providers may lack a stable `id`.** I verified this only for OpenAI, so the contract should be limited to that connector for now.\n\nThe move survives because it is small, additive and changes no types.\n\n**The falsifiable check:** search Semantic Kernel and its main consumers for code that reads usage from more than one choice of the same response, such as telemetry, cost tracking or filters. If nothing does, or `n > 1` is not a supported streaming case, **skip the metadata contract** and just correct the risk line.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAI stream_options include_usage last chunk empty choices array total token usage chat completion chunk"
+   },
+   "at": "2026-12-26T09:09:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LangChain AIMessageChunk usage_metadata streaming merge add_usage stream_usage empty choices chunk"
+   },
+   "at": "2026-12-26T09:09:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Microsoft.Extensions.AI ChatResponseUpdate UsageContent streaming usage ToChatResponse aggregate UsageDetails"
+   },
+   "at": "2026-12-26T09:09:11+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Vercel AI SDK streamText totalUsage finish part usage streaming onFinish token usage response-level"
+   },
+   "at": "2026-12-26T09:09:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "streaming LLM token usage double counting multiple choices n>1 usage duplicated per choice bug"
+   },
+   "at": "2026-12-26T09:09:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Semantic Kernel Python streaming token usage metadata choice_index StreamingChatMessageContent include_usage issue duplicate usage"
+   },
+   "at": "2026-12-26T09:09:13+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenTelemetry GenAI semantic conventions gen_ai.usage.output_tokens streaming multiple choices span attribute"
+   },
+   "at": "2026-12-26T09:09:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/partners/openai/langchain_openai/chat_models/base.py",
+    "prompt": "Quote verbatim the _convert_chunk_to_generation_chunk method, especially the branch where choices is empty, and any code in _create_chat_result dealing with token_usage across multiple choices."
+   },
+   "at": "2026-12-26T09:09:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/core/langchain_core/messages/ai.py",
+    "prompt": "Quote verbatim add_ai_message_chunks and add_usage, showing how usage_metadata is merged across chunks."
+   },
+   "at": "2026-12-26T09:09:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/",
+    "prompt": "Quote verbatim the descriptions of the choices field and the usage field of the chat completion chunk object, including anything about empty choices, n, and interrupted streams."
+   },
+   "at": "2026-12-26T09:09:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.usagecontent",
+    "prompt": "Quote the description of UsageContent and how it represents usage in chat responses and streaming updates."
+   },
+   "at": "2026-12-26T09:09:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/pull/38185",
+    "prompt": "Quote how n>1 streamed choices are rebuilt and how usage is treated across choices. State merge status."
+   },
+   "at": "2026-12-26T09:09:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/microsoft/semantic-kernel/main/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py",
+    "prompt": "Quote verbatim the code in _inner_get_streaming_chat_message_contents that handles chunks with empty choices and usage, and any metadata helpers for usage."
+   },
+   "at": "2026-12-26T09:09:34+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openai/openai-python/main/src/openai/lib/streaming/chat/_completions.py",
+    "prompt": "Quote verbatim the _accumulate_chunk code in ChatCompletionStreamState, especially how chunk.choices is looped, how choices are merged by index, and how usage is assigned to the completion snapshot (completion_snapshot.usage = chunk.usage)."
+   },
+   "at": "2026-12-26T09:09:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.chatresponse",
+    "prompt": "Quote the Usage property and Messages property descriptions and the class remarks, particularly about multiple choices or multiple messages."
+   },
+   "at": "2026-12-26T09:09:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/agent-framework/migration-guide/from-semantic-kernel/",
+    "prompt": "Quote anything about token usage, UsageContent, usage_details, streaming response types, or merging streaming and non-streaming types in Python."
+   },
+   "at": "2026-12-26T09:09:49+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/issues/28735",
+    "prompt": "Quote the described downstream harm from attaching a placeholder choice to the usage chunk, and the status of the issue."
+   },
+   "at": "2026-12-26T09:09:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/pull/47109",
+    "prompt": "Quote the description of double counting by LangChain.js caused by the usage chunk having a placeholder choice, and state merge status."
+   },
+   "at": "2026-12-26T09:09:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/",
+    "prompt": "Quote verbatim the description of the chunk's top-level id field, and whether each chunk has the same id. Also quote the description of the index field on a choice."
+   },
+   "at": "2026-12-26T09:10:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.chatresponseextensions.tochatresponse",
+    "prompt": "Quote the remarks on how updates are combined into a ChatResponse, including any mention of usage, message IDs, or response IDs."
+   },
+   "at": "2026-12-26T09:10:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 421254,
+ "dollars": 1.3554893,
+ "seconds": 119,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:10:44+00:00",
+ "failed": false
+}

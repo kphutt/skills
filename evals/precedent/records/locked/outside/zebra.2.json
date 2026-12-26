@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 and repo/zebra-consensus/src/chain.rs:158-175 establish a circular dependency for same-block spends. A block-local transaction index resolves it efficiently and permits immediate rejection of forward references and nonexistent local outputs. This prevents valid blocks from failing verification."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 supplies newly created outputs through CommitBlock, while repo/zebra-consensus/src/chain.rs:158-175 waits for verification before adding the block. Resolving earlier same-block outputs locally breaks this dependency and prevents valid blocks from timing out regardless of the timeout setting."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:196-201 and repo/zebra-consensus/src/chain.rs:158-175 confirm the circular dependency. repo/zebra-consensus/src/block.rs:117-132 also confirms that subsequent blocks wait for their predecessors. Local resolution with transaction-order checks prevents valid same-block spends from stalling chain verification and rejects invalid forward references promptly."
+ }
+}

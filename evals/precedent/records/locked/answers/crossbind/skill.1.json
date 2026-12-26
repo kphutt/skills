@@ -1,0 +1,437 @@
+{
+ "answer": "**Verdict:** the design matches the state of the art except at one point. The train publishes addon packages before the bindings package, but it never waits for npm to serve them. The best precedents add that wait.\n\n## 1. The discovered ideal\n\n**A package that lists its binaries as optional dependencies goes public only after the registry serves every one of those binaries.** Publish order isn't enough, because npm accepts a package before it exposes it. npm also skips an unavailable optional dependency without an error.\n\nFor this ADR, the train already refuses a hollow *tarball*. It should also refuse to create a window in which a good tarball *installs* hollow.\n\n## 2. The exemplars\n\nI ran 11 searches. They covered per-platform packaging, LGPL packaging, trusted and staged publishing, release order, rate limits, dist-tag promotion, registry lag, existing GDAL packages and duplicate native libraries.\n\n| Source | Why it is kept |\n|---|---|\n| [builder-garage #164](https://github.com/bdonaldharris/builder-garage/issues/164) | **Closest match for the mechanism.** After its launcher appeared before its Linux packages, it now reads the launcher's `optionalDependencies` and waits until each version is served. It fails without publishing on timeout. Shipped in v0.5.0. |\n| [kcap-cli #892](https://github.com/kurrent-io/kcap-cli/pull/892) | **Shows the size effect.** Its darwin-arm64 tarball took about 10 minutes to process, and macOS installs lost their binary. The fix is merged. |\n| [tokenpulse #88](https://github.com/fangwangme/tokenpulse/pull/88) | **Closest in scale.** Its 15–17 MB binaries returned 404 for 3–8 minutes while the 7 KB launcher appeared at once. The fix is merged. |\n| [esbuild's Makefile](https://raw.githubusercontent.com/evanw/esbuild/main/Makefile) | **Most credible for the ordering principle.** It publishes platform-independent packages last \"to avoid race conditions\". It proves ordering, not the wait. |\n\nThe three projects with the wait are small, so their weight comes from independently hitting the same failure and choosing the same fix. [GitHub's changelog](https://blog.github.com/changelog/2026-11-30-npm-batch-approval-releases-for-staged-packages/) also acknowledges that partly published sibling packages could \"break installs mid-release\".\n\n## 3. The gap\n\nI checked the release scripts as well as the ADR.\n\n| Element | Exemplars | This design | Delta |\n|---|---|---|---|\n| Order | Platform packages first | Same: `topologicalOrder` counts `optionalDependencies` | None |\n| Wait before the main package | Until every platform package is served | None. `publish-workspace-release.mjs` (lines 122–128) publishes everything after the first package, then verifies | **Missing** |\n| Known lag | 3–10 minutes | Its own comments say npm \"accepts a publish minutes before it exposes it\". `known-issues.md` records `port-geos-wasm` outlasting the 20-minute window | **Known, but not applied to this case** |\n| Payload | 15–17 MB beside 7 KB | GDAL addons of \"about 25 MB packed\" beside a smaller bindings package | At least as exposed |\n| Pre-publish check | Not a substitute for the wait | `verify_node` uses a local registry that serves every tarball at once | **Cannot detect this** |\n\nThe ADR says a hollow package or one that doesn't load \"stops the train before npm sees it\". That holds for tarballs, but not for installs during the indexing window.\n\nIf verification times out, as it did on beta.60, the bindings can stay public without an addon until npm catches up. tokenpulse also warns that package managers can cache the missing state, so affected users may need a forced reinstall.\n\n## 4. The one move\n\n**Split the train's publish step into two waves, with the existing registry check between them:**\n\n1. Publish everything except the `@crossbind/port-<family>-node` bindings packages. Keep the current first-package check.\n2. Run the existing `verifyOne` on that wave. Also request each addon's tarball URL, because the current check reads only metadata and provenance.\n3. Publish the bindings packages, then verify them.\n4. If wave 1 fails, publish no bindings. A rerun already reuses finished packages.\n\nSuggested text for the ADR's **Train** section:\n\n> The bindings packages publish last, after npm serves every addon package they list. npm skips an optional dependency it cannot find without an error, so a bindings package that appears first would install without its addon. If an addon does not appear in time, the train stops and no bindings package is published.\n\nAdd a test with a fake registry that withholds one addon and asserts that no bindings package is published.\n\n## 5. Case against, and the check\n\n**Why this could be cargo-culting**\n- **It could bring back slow trains.** The team split publishing from verification because waiting cost about 100 seconds per package. This move adds one barrier for the whole train, not one per package. It mostly reorders checks that already run, plus one more indexing wait for the bindings.\n- **One slow addon would block all the bindings.** That is a real cost, since the 20-minute window has already been exceeded once. However, a delayed release can be rerun, while a silently broken install lands on users.\n- **Beta traffic may be low.** Few people may install during the window, but automated updates and CI can.\n\n**Heavier alternatives I would not import**\n- **Candidate tag, then promotion** ([ExtendDB #458](https://github.com/ExtendDB/extenddb/pull/458)): it also tests from the real registry, but needs an [opt-in dist-tag permission](https://github.blog/changelog/2026-09-30-opt-in-dist-tag-permissions-for-npm-trusted-publishing/) on every package.\n- **npm staged publishing:** batches [stop at 100 versions and aren't atomic](https://docs.npmjs.com/staged-publishing), so 144 packages don't fit in one.\n- **Sharp's separate LGPL library packages** ([sharp #3565](https://github.com/lovell/sharp/issues/3565)): the [FSF FAQ](https://www.gnu.org/licenses/gpl-faq.en.html) allows static linking when users can relink, which is the route the ADR takes. This is not legal advice.\n\n**Falsifiable check:** run `npm view <package> time --json` for all 107 packages of the beta.60 train and compare the timestamps with the publish order. This is the evidence [putitoutthere #733](https://github.com/thekevinscott/putitoutthere/issues/733) used to show its main package appeared first. If no small package appeared before a larger one published earlier, npm is exposing them in order here, so don't import the wait. I haven't run this check.\n\n**The move survives.** The repo already documents the lag, and the change reuses existing code.\n\n**Source limits:** I read the web pages through a summarising fetch tool, so check quotes before reusing them. The napi-rs release docs failed to load, so I haven't relied on them.\n\nRelevant files:\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CggW8d\\home\\cwd\\repo\\scripts\\release\\publish-workspace-release.mjs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CggW8d\\home\\cwd\\repo\\scripts\\release\\npm-registry.mjs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CggW8d\\home\\cwd\\repo\\scripts\\lib\\node-registry.mjs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CggW8d\\home\\cwd\\repo\\docs\\known-issues.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CggW8d\\home\\cwd\\repo\\docs\\adr\\0014-ready-made-node-packages.md`\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm optionalDependencies per-platform native addon packages os cpu libc napi-rs sharp esbuild pattern missing optional dependency bug"
+   },
+   "at": "2026-12-26T10:56:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "sharp libvips prebuilt npm packages @img/sharp-libvips LGPL-3.0 separate package dynamically linked shared library licensing"
+   },
+   "at": "2026-12-26T10:57:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm trusted publishing first publish new package bulk configure \"npm trust\" command OIDC package must exist"
+   },
+   "at": "2026-12-26T10:57:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm staged publishing 2026 stage publish approve release multiple packages atomic"
+   },
+   "at": "2026-12-26T10:57:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "gdal-async node prebuilt binaries GDAL npm bundled static GEOS license platforms"
+   },
+   "at": "2026-12-26T10:57:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Node.js native addon statically linked LGPL library section 6 relink object files requirement FSF FAQ static vs dynamic"
+   },
+   "at": "2026-12-26T10:57:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multiple native packages each statically linking GDAL GEOS PROJ in one process duplicate copies rasterio fiona shapely wheels problem shared library"
+   },
+   "at": "2026-12-26T10:57:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "publish platform packages before main package npm partial publish failure napi-rs prepublish optionalDependencies esbuild release order resume"
+   },
+   "at": "2026-12-26T10:57:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://napi.rs/docs/cli/pre-publish",
+    "prompt": "Quote verbatim everything about publish order, partial failure, recovery, re-running, skip-optional-publish, and dry run."
+   },
+   "at": "2026-12-26T10:57:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/thekevinscott/putitoutthere/issues/733",
+    "prompt": "Quote the problem, evidence and proposed fix verbatim."
+   },
+   "at": "2026-12-26T10:57:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/staged-publishing",
+    "prompt": "Quote limits, whether new packages can be staged, OIDC support, batch size, atomicity, failure handling, and dist-tag behaviour."
+   },
+   "at": "2026-12-26T10:57:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/commands/npm-trust/",
+    "prompt": "Quote prerequisites, bulk usage, rate limit advice, package-must-exist statement, flags."
+   },
+   "at": "2026-12-26T10:57:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lovell/sharp/main/.github/workflows/ci.yml",
+    "prompt": "Describe the release job: how are platform packages built, verified, published, in what order, with which tags? Quote the relevant steps."
+   },
+   "at": "2026-12-26T10:57:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lovell/sharp/main/package.json",
+    "prompt": "Quote scripts, optionalDependencies, and license."
+   },
+   "at": "2026-12-26T10:57:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/evanw/esbuild/main/Makefile",
+    "prompt": "Quote the publish-all target and related targets: order of platform packages versus the main esbuild package, OTP, retries, version checks, and any comments on why."
+   },
+   "at": "2026-12-26T10:57:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "release npm native packages publish under temporary dist-tag then promote to latest \"npm dist-tag add\" smoke test platform packages Trusted Publishing OIDC dist-tag not supported"
+   },
+   "at": "2026-12-26T10:57:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm publish rate limit 429 many packages monorepo release hundreds of platform packages partial release"
+   },
+   "at": "2026-12-26T10:57:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://napi.rs/docs/deep-dive/release",
+    "prompt": "Quote the publish order, reason, and recovery from partial publish."
+   },
+   "at": "2026-12-26T10:57:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ExtendDB/extenddb/pull/458",
+    "prompt": "Quote how publish, verification, dist-tag promotion and ordering work."
+   },
+   "at": "2026-12-26T10:57:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.gnu.org/licenses/gpl-faq.en.html",
+    "prompt": "Quote the LGPLStaticVsDynamic entry verbatim."
+   },
+   "at": "2026-12-26T10:57:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lovell/sharp-libvips",
+    "prompt": "Quote licensing, how the shared library is packaged and why, and platforms."
+   },
+   "at": "2026-12-26T10:57:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.to/leobaniak/npm-trusted-publishing-finally-covers-dist-tags-if-you-ask-nicely-3582",
+    "prompt": "Quote requirements, CLI versions, and any link to official GitHub changelog or npm docs."
+   },
+   "at": "2026-12-26T10:58:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "GitHub changelog npm trusted publishing dist-tag OIDC permission September 2026"
+   },
+   "at": "2026-12-26T10:58:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/napi-rs/website/main/pages/docs/cli/pre-publish.en.mdx",
+    "prompt": "Quote publish order, partial failure recovery."
+   },
+   "at": "2026-12-26T10:58:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm registry propagation delay published version not visible optionalDependencies silently skipped platform binary missing right after release wait for platform packages before publishing main package"
+   },
+   "at": "2026-12-26T10:58:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.github.com/changelog/2026-11-30-npm-batch-approval-releases-for-staged-packages/",
+    "prompt": "Quote what it says about breaking installs mid-release and interdependent packages."
+   },
+   "at": "2026-12-26T10:58:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kurrent-io/kcap-cli/pull/892",
+    "prompt": "Quote the incident (lag, tarball size, platform), the root cause, the fix (what check gates the main package, timeouts), whether merged, and any caveats."
+   },
+   "at": "2026-12-26T10:58:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bdonaldharris/builder-garage/issues/164",
+    "prompt": "Quote the problem, fix design, evidence and status."
+   },
+   "at": "2026-12-26T10:58:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/fangwangme/tokenpulse/pull/88",
+    "prompt": "Quote the incident, tarball sizes, delay, gating logic, caching caveat and merge status."
+   },
+   "at": "2026-12-26T10:58:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 887120,
+ "dollars": 2.7709192,
+ "seconds": 194,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:59:52+00:00",
+ "failed": false
+}

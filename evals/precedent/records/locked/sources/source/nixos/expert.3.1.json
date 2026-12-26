@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Hardlinks work fine but they cannot work across different docker mounts. This is a docker limitation.",
+ "date": "2020-02-10"
+}

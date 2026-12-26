@@ -1,0 +1,561 @@
+{
+ "answer": "**Keep `DatabaseCache` as the shared cache, but give Wagtail's image renditions their own cache.** The plan treats the 300-entry limit as a future concern. Wagtail already writes renditions into that same table, and when it overflows, PayPal statuses are deleted first.\n\nI read the code and sources but ran nothing. How often the table overflows in production is unmeasured.\n\n## The edit\n\nIn `repo/core/settings.py:287`, inside `if CACHE_TABLE:`:\n\n```python\nCACHES = {\n    \"default\": {\n        \"BACKEND\": \"django.core.cache.backends.db.DatabaseCache\",\n        \"LOCATION\": CACHE_TABLE,\n    },\n    # Without this alias, Wagtail stores renditions in \"default\".\n    \"renditions\": {\n        \"BACKEND\": \"django.core.cache.backends.locmem.LocMemCache\",\n        \"LOCATION\": \"renditions\",\n        \"OPTIONS\": {\"MAX_ENTRIES\": 1000},\n    },\n}\n```\n\nAdd this to the ADR's Decision section: \"Image renditions use a per-process cache. They are cheap to look up again, and must not evict values that need sharing.\"\n\n## Why it matters here\n\n**1. Renditions are already in the shared table.**\n- You run Wagtail 8.0 and define no `renditions` alias. [Wagtail 5.1 release notes](https://docs.wagtail.org/en/7.1/releases/5.1.html): \"If no such cache exists, it will fall back to using the default cache.\"\n- Each magazine cover creates four entries (`magazine_issue_cover.html:8`), and the magazine index shows eight archive covers per page (`magazine/models.py:121`).\n- Renditions use Django's [300-second default timeout](https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/base.py). About 75 different covers viewed within five minutes would therefore fill the table.\n- A crawler paging through the archive could do that. Verified bots made 13,154 of your 23,550 daily origin requests (`docs/cloudflare-analytics.md:94-103`).\n\n**2. Overflow removes the wrong entries.**\n- After clearing expired rows, Django deletes by key order, not age. [Its culling query](https://raw.githubusercontent.com/django/django/6.1.1/django/db/backends/base/operations.py) is `SELECT {cache_key} FROM %s ORDER BY {cache_key} LIMIT 1 OFFSET %%s`, and rows below that key go.\n- `paypal_subscription_…` and `sitemap:…` sort before [`wagtail-rendition-…`](https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py). Each cull removes about 100 rows, starting with the PayPal ones.\n- A lost PayPal entry means two blocking PayPal calls on the next article view, each with a 30-second timeout (`paypal/auth.py:13`, `paypal/subscriptions.py:27`).\n- If PayPal fails, `subscription_is_active` returns `False` (`paypal/subscriptions.py:54`), so a paying subscriber can hit the paywall.\n\n**3. Caching renditions in PostgreSQL saves nothing.**\n- A cache hit costs one query, the same as looking up the rendition directly.\n- From the source, a cold four-size cover costs about 14 statements instead of one: two lookups, then a `COUNT`, `SELECT` and `INSERT` per size.\n- With `LocMemCache`, a hit costs no queries, as it did before #1219.\n\n## What others found\n\n| Source | Evidence | How they differ |\n|---|---|---|\n| [Wagtail PR #4883](https://github.com/wagtail/wagtail/pull/4883), which added rendition caching | The benefit \"will depend on the relative latencies of database and cache backends.\" | Measured with Redis on Heroku; no database cache tested |\n| [wodore-backend PR #344](https://github.com/wodore/wodore-backend/pull/344) | Django \"runs SELECT COUNT(*) before every set/add/touch\", at 15–20 ms each on staging | About 2,400 rows in dev and more on staging; yours stays near 300, so expect a much cheaper count |\n| [Django ticket #32785](https://code.djangoproject.com/ticket/32785) | \"COUNT queries were showing up in my slow query log\" | \"Very large DB cache\"; this is not a reason for you to leave `DatabaseCache` |\n| [wagtail.org settings](https://raw.githubusercontent.com/wagtail/wagtail.org/main/wagtailio/settings/base.py) | \"Use Redis or database as the cache backend\" | The database is only the fallback when Redis is absent |\n\nI found no postmortem of this exact failure at your scale. The case rests on your code and the Django and Wagtail source.\n\n## Cost\n\n- **Code:** one settings block, one test assertion and one ADR sentence. The existing cache tests should still pass, and no migration or new service is needed.\n- **Memory:** up to 1,000 small entries per worker.\n- **Staleness:** a deleted rendition may stay cached in other workers for up to five minutes, as before #1219.\n- **Why not only raise `MAX_ENTRIES`?** That makes eviction rarer but keeps the extra queries and the key-order deletion.\n\n## Where the code and plan disagree\n\n- **The setting is missing from the template.** `.do/deploy.template.yaml` runs `createcachetable` but never sets `DJANGO_CACHE_TABLE`. A new app built from it silently stays on `LocMemCache`. For the live app, use the check in `docs/deploy.md:152`.\n- **Multiple workers are assumed, not configured.** The repo sets no worker count, and [Gunicorn's](https://raw.githubusercontent.com/benoitc/gunicorn/master/gunicorn/config.py) fallback is: \"If it is not defined, the default is ``1``.\" I couldn't confirm whether DigitalOcean sets `WEB_CONCURRENCY`. Even with one worker, keeping PayPal statuses across restarts still justifies the shared cache.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+    "prompt": "Quote verbatim all code dealing with caching of renditions: cache_backend, construct_cache_key, find_existing_rendition, find_existing_renditions, get_rendition, get_renditions, cache.set / set_many calls, purge_from_cache."
+   },
+   "at": "2026-12-26T03:54:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/db.py",
+    "prompt": "Quote verbatim the _base_set method (first 40 lines including SELECT COUNT) and the entire _cull method."
+   },
+   "at": "2026-12-26T03:54:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.wagtail.org/en/stable/advanced_topics/performance.html",
+    "prompt": "Quote verbatim everything about cache, Redis, database cache, 'renditions' cache, image URLs, prefetching."
+   },
+   "at": "2026-12-26T03:54:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail renditions cache DatabaseCache slow queries culling \"renditions\" cache alias issue"
+   },
+   "at": "2026-12-26T03:54:55+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django DatabaseCache production problems _cull COUNT(*) slow MAX_ENTRIES 300 evicts alphabetical cache_key order ticket"
+   },
+   "at": "2026-12-26T03:54:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/6.1.1/django/db/backends/base/operations.py",
+    "prompt": "Quote the cache_key_culling_sql method: its docstring and return line."
+   },
+   "at": "2026-12-26T03:55:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/db.py",
+    "prompt": "In _cull, quote the individual short lines that: delete expired rows, compute cull_num, execute the culling SQL, and delete rows by cache_key comparison. Also in _base_set list the SQL statements executed in order."
+   },
+   "at": "2026-12-26T03:55:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://code.djangoproject.com/ticket/32785",
+    "prompt": "Quote key sentences from reporter and commenters about COUNT(*) slowness, scale, culling, and current status/resolution."
+   },
+   "at": "2026-12-26T03:55:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://code.djangoproject.com/ticket/37129",
+    "prompt": "Quote the summary, description's key sentences, status, resolution."
+   },
+   "at": "2026-12-26T03:55:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/unified-systems-com/tap/issues/2008",
+    "prompt": "Quote the sentences describing how Django's cull picks victims by cache_key and which live entries are lost, and describe the project's scale/config."
+   },
+   "at": "2026-12-26T03:55:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://forum.djangoproject.com/t/apparent-inexplicable-database-cache-culling/44045",
+    "prompt": "Quote what the original poster observed (symptoms, config MAX_ENTRIES, scale), and what the cause/resolution was."
+   },
+   "at": "2026-12-26T03:55:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.wagtail.org/en/stable/advanced_topics/images/renditions.html",
+    "prompt": "Quote verbatim any text on caching image renditions, the 'renditions' cache, default timeout, MAX_ENTRIES, and prefetching."
+   },
+   "at": "2026-12-26T03:55:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.wagtail.org/en/stable/advanced_topics/performance.html",
+    "prompt": "Quote verbatim the section 'Caching image renditions' in full, sentence by sentence, including the code sample settings."
+   },
+   "at": "2026-12-26T03:55:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "wagtail github issue rendition cache default cache backend \"renditions\" stale image rendition cache database query performance"
+   },
+   "at": "2026-12-26T03:55:34+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail site DatabaseCache createcachetable production PostgreSQL cache experience removed Redis switched to database cache Django"
+   },
+   "at": "2026-12-26T03:55:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/bakerydemo/main/bakerydemo/settings/production.py",
+    "prompt": "Quote the CACHES configuration, especially anything named renditions, with comments."
+   },
+   "at": "2026-12-26T03:56:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail.org/main/wagtailio/settings/base.py",
+    "prompt": "Quote the CACHES configuration, especially renditions or database cache, with comments."
+   },
+   "at": "2026-12-26T03:56:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/torchbox/wagtail-mongodb/master/mongodb_blog/settings/base.py",
+    "prompt": "Quote the CACHES configuration and its comments."
+   },
+   "at": "2026-12-26T03:56:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail CACHES \"renditions\" LocMemCache DatabaseCache settings github wagtail site production image renditions separate cache"
+   },
+   "at": "2026-12-26T03:56:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail image rendition cache database queries many images page slow pull request \"rendition\" cache default backend evict other keys"
+   },
+   "at": "2026-12-26T03:56:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CourtListener Free Law Project Django database cache slow moved to Redis culling [cut: a passage]"
+   },
+   "at": "2026-12-26T03:56:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.gunicorn.org/en/stable/settings.html",
+    "prompt": "Quote the 'workers' setting: default value and WEB_CONCURRENCY text. Also the 'timeout' default."
+   },
+   "at": "2026-12-26T03:56:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DigitalOcean App Platform Python buildpack gunicorn WEB_CONCURRENCY default workers"
+   },
+   "at": "2026-12-26T03:56:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+    "prompt": "In AbstractImage.find_existing_renditions: after checking prefetched renditions and the cache, what database query happens for not-found filters? Quote short lines. Does get_renditions call set_many for renditions found in the DB but not in cache? Any timeout argument passed?"
+   },
+   "at": "2026-12-26T03:56:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/base.py",
+    "prompt": "Quote set_many body; the default timeout and max_entries parameters in BaseCache.__init__."
+   },
+   "at": "2026-12-26T03:56:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/db.py",
+    "prompt": "List every method defined on DatabaseCache. Is set_many overridden? What SQL does get_many run, including for expired keys?"
+   },
+   "at": "2026-12-26T03:56:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/wagtail/wagtail/pull/4883",
+    "prompt": "Quote the PR description's motivation with numbers (150ms, 1-2ms, query counts), any comments saying database-backed caching gives no gain or was slower, and any comments on using the default cache vs a dedicated one."
+   },
+   "at": "2026-12-26T03:56:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/wodore/wodore-backend/pull/344",
+    "prompt": "Quote the measurements and reasoning about DatabaseCache write cost and COUNT, the project's cache config and scale, and what they changed."
+   },
+   "at": "2026-12-26T03:56:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/freelawproject/courtlistener/issues/1406",
+    "prompt": "Quote what is said about django_cache table size, cause, and the fix chosen."
+   },
+   "at": "2026-12-26T03:56:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gunicorn.org/en/stable/settings.html",
+    "prompt": "Quote the 'workers' setting default and WEB_CONCURRENCY text, and 'timeout' default. If absent say so."
+   },
+   "at": "2026-12-26T03:56:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail release notes image renditions cache fall back to \"default\" cache if \"renditions\" not configured prefetch_renditions"
+   },
+   "at": "2026-12-26T03:56:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.djangoproject.com/en/6.1/topics/cache/",
+    "prompt": "Quote the sentences under Database caching and Local-memory caching: performance suitability, expired-entry culling, LRU culling strategy of locmem, per-process private cache note, and MAX_ENTRIES default."
+   },
+   "at": "2026-12-26T03:56:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+    "prompt": "Is there an image or rendition signal handler or method that calls purge_from_cache? Also in the srcset / Picture path does it call get_renditions? Quote short lines."
+   },
+   "at": "2026-12-26T03:56:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.wagtail.org/en/7.1/releases/5.1.html",
+    "prompt": "Quote the passage about rendition caching being enabled by default / default cache."
+   },
+   "at": "2026-12-26T03:56:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/shortcuts.py",
+    "prompt": "Quote what get_renditions_or_not_found calls."
+   },
+   "at": "2026-12-26T03:56:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/signal_handlers.py",
+    "prompt": "Quote anything calling purge_from_cache and on which signal."
+   },
+   "at": "2026-12-26T03:56:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/benoitc/gunicorn/master/gunicorn/config.py",
+    "prompt": "Quote class Workers: default and WEB_CONCURRENCY text."
+   },
+   "at": "2026-12-26T03:56:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 997197,
+ "dollars": 2.4581909999999993,
+ "seconds": 184,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:57:14+00:00",
+ "failed": false
+}

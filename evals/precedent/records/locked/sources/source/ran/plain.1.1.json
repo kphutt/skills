@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "-total + n_bad * _LOGXMAX * 100; \"A large, finite penalty (rather than infinite negative log-likelihood)\"; docs: \"not guaranteed to be globally optimal\"",
+ "date": ""
+}

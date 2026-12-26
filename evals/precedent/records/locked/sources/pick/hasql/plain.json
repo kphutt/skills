@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "psycopg #1188",
+   "address": "https://github.com/psycopg/psycopg/issues/1188",
+   "claim": "a trace of a failed login shows `28P01` arriving"
+  },
+  {
+   "name": "libpq fe-connect.c",
+   "address": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+   "claim": "libpq keeps it [the server's SQLSTATE code] in a private field, `last_sqlstate`, and uses it internally to choose whether to try the next host"
+  },
+  {
+   "name": "pqi-native Connection.hs",
+   "address": "https://raw.githubusercontent.com/nikita-volkov/pqi-native/master/src/library/Pqi/Native/Connection.hs",
+   "claim": "On an `ErrorResponse` during startup, its connection code calls `failWith fields`, which flattens the fields into a message string"
+  }
+ ],
+ "clear": false,
+ "unsourced": true
+}

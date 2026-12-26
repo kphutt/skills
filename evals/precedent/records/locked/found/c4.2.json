@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "States that canonicalizing any bytes that parse as c4m loses the originals, shows undo cannot restore them, and requires store.Put() to keep exact bytes."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Says a match rewrites the only stored copy and requires store.Put() to stay always raw, which addresses the lost original bytes, though it focuses on false matches and its opt-out clause could leave genuine c4m files rewritten."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Says rewriting files before hashing discards content, requires store.Put() to use raw bytes, and stores the original bytes alongside the canonical form."
+ }
+}

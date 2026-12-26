@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define `m_sName` as a cross-instrument role key (e.g. \"Close\", \"Room\"). Components in different instruments with an identical name share that role, with no kit-level registry. Record this in the decision record before the 2.0 format freezes.",
+ "why": "It needs no new class or UI, keeps information that is hard to recover once kits are saved with arbitrary or blank names, and gives the deferred mixer something to select by."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Every resource lookup copied all durable resource state. | lookup, 300 holders (memory) | 25.8 ms | 0.18 ms | 146×",
+ "date": "2026-11-21"
+}

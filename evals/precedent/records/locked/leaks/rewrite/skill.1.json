@@ -1,0 +1,31 @@
+{
+ "web": 51,
+ "marked": 2,
+ "read": [
+  {
+   "input": {
+    "query": "turborepo lockfile prune Rust parser package-lock pnpm yarn berry bun test frozen lockfile validation real package manager lockfile-tests"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Renovate lockfile artifact update npm install --package-lock-only why not edit lock file directly lockfile maintenance \"artifact\" locked dependency update npm native parse"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "reads `dev.konflux-ci.fbc.openshift.versions` from the inspected image labels, validates every entry, and falls back to the base image tag only when the label is absent",
+ "date": "2026-12-03"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md:65-71 and plan.md:114-118, and the identical text in docs/adr/0004-…md, replace the claim that every earlier cause is ruled out with: \"InitializationAcquireError says the endpoint we connected to accepted the login and reported a supported version. If that endpoint is a pooler, the database behind it may still be unreachable, missing or rejecting the pooler's credentials. Do not treat this constructor as proof that those are fine.\"",
+ "why": "The plan says reaching initialization rules out every earlier cause. Behind PgBouncer, which hasql supports, that is false. With pqi-ffi, the text explaining the real cause would probably be lost too."
+}

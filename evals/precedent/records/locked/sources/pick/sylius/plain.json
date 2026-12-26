@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "W3C on selection lists",
+   "address": "https://www.w3.org/International/questions/qa-navigation-select",
+   "claim": "says to put each option in its target language, for example \"français\" rather than \"French\"."
+  },
+  {
+   "name": "W3C on language links",
+   "address": "https://www.w3.org/International/questions/qa-link-lang",
+   "claim": "says \"Flags represent countries, not languages\", which supports your decision [your decision = removing flags from the language switcher]."
+  },
+  {
+   "name": "The US Web Design System",
+   "address": "https://designsystem.digital.gov/components/language-selector/",
+   "claim": "wraps language links in a `span` with a `lang` attribute."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

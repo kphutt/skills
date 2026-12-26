@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace plan.md:59-63: every FBC component must declare one target OCP version in an image label, e.g. LABEL <agreed-key>=\"v4.12\", the only version source; pipelines fail if missing or malformed. Select opm from a platform-maintained map of OCP version to digest-pinned image. Keep org.opencontainers.image.base.name only as a check: repository allowlisted, tag matching label, skipped for scratch. Allow scratch at line 26.",
+ "why": "One string now decides both target version and trusted opm. Catalogs with a scratch final stage have no version tag, and the trusted repository became ose-operator-registry-rhel9 from 4.15, so trusting only the example repository rejects 4.15 and later."
+}

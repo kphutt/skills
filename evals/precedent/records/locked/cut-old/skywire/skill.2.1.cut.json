@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make a small host object a required argument of mount(), with api and stream methods, and ban direct fetch, EventSource and WebSocket calls inside mountable bundles.",
+ "why": "The plan's same-origin /api assumption fails in the wasm-visor: the Angular redirect is bypassed for mounted vanilla bundles, and tpviz's /api/transports, /api/uptimes and /api/services return 404 there."
+}

@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:59-63 does use the base tag for both the target version and opm, but this coupling is deliberate; a label forced to equal the tag is redundant and adds per-component, build and Enterprise Contract work for little gain."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:59-63 does derive both target and opm from one string, but plan.md:26-33 requires an OCP-specific parent with opm, so scratch is outside the design; the trusted repository is only a 'for example', and the 4.15 rename postdates the June 2023 plan. A label plus digest map is too heavy."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:61-63 does use the pullspec as version signal and opm source, but it already restricts execution to trusted repositories and fails otherwise; the repository is an extendable example, and a digest-pinned table adds ongoing upkeep for a problem that was mostly hypothetical then."
+ }
+}

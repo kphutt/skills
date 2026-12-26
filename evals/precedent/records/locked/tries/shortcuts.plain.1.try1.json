@@ -1,0 +1,310 @@
+{
+ "answer": "**Stop pinning the upstream proxy in `px.ini`. Leave `server` unset and let px resolve the PAC itself on each request.** Keep the Startup shortcut as designed.\n\nThe ADR assumes the lookup must happen either at `start` or at logon. px offers a third option that isn't among the alternatives: looking it up when a request arrives.\n\n## What px already does\n- **Discovery:** with no `server` set, px [reads the proxy from Internet Options](https://github.com/genotrance/px/blob/master/docs/configuration.md).\n- **Timing:** in PAC mode, the [current source](https://github.com/genotrance/px/blob/master/px/wproxy.py) asks Windows again for every request. If the PAC can't be downloaded, px uses the manual proxy if one is set, and otherwise connects directly.\n- **Recent fix:** [PR #291](https://github.com/genotrance/px/pull/291) fixed px ignoring the setup script when \"Automatically detect settings\" is on. It came after this ADR and is in [0.13.2 (2026-11-18)](https://github.com/genotrance/px/blob/master/docs/changelog.md), the version [Scoop now ships](https://github.com/ScoopInstaller/Main/blob/master/bucket/px.json).\n\n## Why this matters most\n- **Changed proxy:** px would follow it, so the \"requests fail until the user runs `start`\" consequence goes away. So does most of the case for the VPN-triggered scheduled task.\n- **Before the VPN is up:** the ADR misses this cost. `setProxy.ps1` targets px whenever it is running, and WSL can be set to use it permanently. With autostart and a pinned corporate host, those tools should fail off-VPN. With discovery, they should connect directly.\n\n## Suggested ADR text\n> `start` writes `px.ini` without a `server` line, unless `-ProxyHost` is given. px resolves the upstream per request from the Windows proxy settings. This requires px 0.13.2 or later.\n\nIn the code, this mainly changes `Write-PxConfig` and `Start-PxProxy` (`repo/tools/proxy/px-proxy.ps1:453` and `:572`). The klist guess and the prompt would no longer be part of a normal `start`.\n\n## Test before accepting\nI haven't run any of this. SC-067's reboot and VPN steps are also still unchecked.\n\n1. **Check the version.** Run `px --version`. SC-067 says your `pxw` comes from uv, so a Scoop update won't change it.\n2. **Start off-VPN.** Reboot, log on without the VPN, and run `px-proxy test`. Expect a direct connection.\n3. **Connect the VPN and test again, without restarting px.** This is the main risk: [another project](https://github.com/screenpipe/screenpipe/pull/8249) saw Windows keep failing PAC lookups after the script was reachable again.\n4. **Disconnect and test once more.**\n\nIf step 3 fails persistently, keep the pinned server and list this as a rejected alternative with the result. px also [uses only the first proxy](https://github.com/genotrance/px/blob/master/px/handler.py) a PAC returns, so it won't fail over to a second.\n\nI tried to check whether your published repo already revisits this ADR, but those fetches were blocked. PR #291 appears to come from the same GitHub account as this repo (as SC-092), so you may already have part of this in progress.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px",
+    "prompt": "Quote everything about: --pac option, PAC via config, multiple servers and fallback, --install (run at startup / registry), noproxy, what happens when no server is defined (Internet Options discovery), proxyreload, log options, pxw, Kerberos/SSPI auth, VPN behavior."
+   },
+   "at": "2026-12-26T05:49:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy PAC unreachable at startup VPN connected later proxyreload fallback direct issue"
+   },
+   "at": "2026-12-26T05:49:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Quote verbatim all text on: proxyreload (default), authretry, server/pac discovery when unset, order of precedence, pac_encoding, install at startup, log file locations, workingdir, px.ini lookup."
+   },
+   "at": "2026-12-26T05:49:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim, with version numbers and dates, every entry about: authretry / blocked proxy / auth failures, proxyreload, PAC failure, DIRECT, VPN, --install / startup / registry, pxw, WinHTTP auto-detect #112 #291, #225, #245."
+   },
+   "at": "2026-12-26T05:49:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/architecture.md",
+    "prompt": "Quote verbatim everything on proxy discovery modes, reload_proxy, proxyreload, authentication failure handling / blocked proxies / authretry, and what happens when upstream host cannot be resolved or connected."
+   },
+   "at": "2026-12-26T05:49:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/installation.md",
+    "prompt": "Quote verbatim everything about running at startup, --install, --uninstall, registry Run key, --force, pxw, and Windows service."
+   },
+   "at": "2026-12-26T05:49:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/wproxy.py",
+    "prompt": "Show verbatim the code for the _WproxyBase / Wproxy class constructors, mode selection when servers empty, the Windows WinHTTP/Internet Options handling, find_proxy_for_url, and any handling of failures (falling back to DIRECT)."
+   },
+   "at": "2026-12-26T05:49:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/wproxy.py",
+    "prompt": "For the Windows Wproxy class only: in MODE_PAC, is WinHttpGetProxyForUrl called on every find_proxy_for_url call, or is a result/failure cached at construction? What precisely is returned on error 12167 (unable to download autoproxy script) and 12180, and on other errors? Is fAutoLogonIfChallenged set? Give function names and short quotes."
+   },
+   "at": "2026-12-26T05:49:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/handler.py",
+    "prompt": "How does the handler use the result of find_proxy_for_url? What happens when the result is DIRECT, when it is an empty list, and when it names several proxies (does it fail over or only use the first)? How is authentication set for the proxy? Short quotes with function names."
+   },
+   "at": "2026-12-26T05:49:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote verbatim everything about running without a server or proxy configured, Internet Options / PAC discovery, proxyreload, changing networks, VPN, and startup at login."
+   },
+   "at": "2026-12-26T05:49:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px issue VPN connect disconnect proxy switch DIRECT PAC Internet Options \"px\" laptop home office proxyreload",
+    "allowed_domains": [
+     "github.com"
+    ]
+   },
+   "at": "2026-12-26T05:49:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WinHttpGetProxyForUrl PAC download failure cached error 12167 VPN connect network change WinHTTP autoproxy cache"
+   },
+   "at": "2026-12-26T05:50:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "What version is this manifest and which binaries/shims does it define?"
+   },
+   "at": "2026-12-26T05:50:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/291",
+    "prompt": "Summarize the problem, behaviour before/after, merge status/date and release version, tests done, caveats, any mention of laptop/VPN/off-network use, or of leaving server unset."
+   },
+   "at": "2026-12-26T05:50:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xxthunder/px/pull/2",
+    "prompt": "Summarize the problem, tests done, results, caveats, any mention of VPN/off-network, px-proxy, SC numbers, or leaving server unset."
+   },
+   "at": "2026-12-26T05:50:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/268",
+    "prompt": "Summarize symptoms, root cause, affected versions, fix version, and whether network change/VPN/sleep triggers it."
+   },
+   "at": "2026-12-26T05:50:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xxthunder/shortcuts/tree/develop/docs/architecture/adr",
+    "prompt": "List all ADR file names."
+   },
+   "at": "2026-12-26T05:50:31+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xxthunder/shortcuts/develop/docs/architecture/adr/0005-px-starts-at-logon-from-the-last-config.md",
+    "prompt": "What is the status, and is it superseded or amended? Quote the Status, Decision and Consequences."
+   },
+   "at": "2026-12-26T05:50:32+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xxthunder/shortcuts/develop/docs/backlog/sc-092.md",
+    "prompt": "Summarize fully: status, problem, scope decisions, UAT, and any mention of server unset, VPN, off-network, SC-067 or ADR 0005."
+   },
+   "at": "2026-12-26T05:50:33+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xxthunder/shortcuts/develop/docs/backlog/sc-067.md",
+    "prompt": "Quote status, and the UAT steps with their checkbox state and any outcomes; related items."
+   },
+   "at": "2026-12-26T05:50:34+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 557786,
+ "dollars": 1.3146110999999998,
+ "seconds": 107,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:50:52+00:00"
+}

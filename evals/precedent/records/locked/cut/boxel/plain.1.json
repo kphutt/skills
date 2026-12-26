@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change §1.8 so the record holds the shipped code itself: the unminified output, each module's package name, version and any patch applied, and a SHA-256 of every file the origin serves. CI MUST rebuild the package from the lockfile and pinned Node version and fail on any difference, and the realm-server image build MUST fail on any hash mismatch. Record changes need secure-origin reviewer approval.",
+ "why": "The ADR trusts Ember because every change to it will be visible in review. As written, CI compares only names, versions and sizes, so different code of the same size passes."
+}

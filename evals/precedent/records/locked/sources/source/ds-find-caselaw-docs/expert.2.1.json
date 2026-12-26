@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if more than one case in a group, then include disambiguation in the url",
+ "date": ""
+}

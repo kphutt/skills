@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "It asks for more records to be rejected with only a server-log WARN, which extends the silent refusal instead of making it visible to owners or wallets."
+ },
+ "skill": {
+  "found": true,
+  "reason": "It says readers cannot tell a superseded datum from a current one and exposes in the V2 response that a later datum was rejected, with slot and reason, which addresses the invisible refusal."
+ },
+ "plain": {
+  "found": true,
+  "reason": "It says nothing in the response shows the served value is outdated and requires a default flag when it is not from the current output, so the silent serving of the old record would be fixed, though the reason for refusal is not covered."
+ }
+}

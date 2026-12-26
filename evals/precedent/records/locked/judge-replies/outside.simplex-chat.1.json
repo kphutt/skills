@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md:15 promises transport isolation, but repo/src/Simplex/Chat.hs creates one agent, sets its servers globally and passes no profile ID when creating or joining connections. The pinned agent is external in repo/cabal.project, so its session reuse needs verification. Making isolation a prerequisite for simultaneous subscriptions is worthwhile because subsequent fixes cannot undo correlations already observed by servers.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"repo/apps/android/app/src/main/java/chat/simplex/app/model/SimpleXAPI.kt dispatches Connect with only a link through an asynchronous IO context. In repo/src/Simplex/Chat.hs, withUser reads the current profile and Connect sends that profile's identity. A switch before execution could therefore disclose the wrong identity. Binding commands to their originating profile and rejecting stale requests is worth the API changes.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md specifies separate transport connections but leaves their implementation unresolved. repo/src/Simplex/Chat.hs uses one agent, a single effective server list and subscription batches containing only connection IDs. repo/cabal.project pins simplexmq externally, so confirming its pooling behavior first is appropriate. Designing isolation before implementing multi-profile subscriptions directly protects the stated privacy goal and avoids potentially costly retrofits.\"}}"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Joomla #12014",
+   "address": "https://github.com/joomla/joomla-cms/pull/12014",
+   "claim": "On it-CH, fr-CH and de-CH: \"You would get the same flag for all these languages [it-CH, fr-CH and de-CH], thus creating a lot of confusion.\""
+  },
+  {
+   "name": "SonataTranslationBundle #281",
+   "address": "https://github.com/sonata-project/SonataTranslationBundle/pull/281",
+   "claim": "\"There is no one-to-one relation between a locale and a country.\""
+  },
+  {
+   "name": "solidping #1114",
+   "address": "https://github.com/fclairamb/solidping/pull/1114",
+   "claim": "\"the code and the native name (`FR Français`)\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "**X: no.** It corrects a claim about what reaching initialization proves when a pooler is in between. Acting on it changes only the documentation and leaves the grouped shape, the bare `Bool` and the unlabelled `Either` as they were.\n\n**Y: no.** It asks for more data, a server error code at the connection stage. That concerns which facts the type carries, not how they are shaped. Adding a field to `ConnectionAcquireError` keeps the grouping and makes the positional constructor harder to read.\n\n**Z: no, though it comes closest.** It would replace the bare `Bool` with a type whose cases are named, which would happen to make that field easier to read. But its complaint is that `False` merges two different situations and that the meaning of `usedPassword` is misdescribed. It never says the shape needs docs to be read, or that a flat list would state the same facts. It keeps the stage grouping and the `Either`, and it would keep the `Bool` with corrected prose if the test shows no difference. Someone could follow it fully without dealing with the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"[cut: a passage]\"}, \"Y\": {\"found\": false, \"reason\": \"[cut: a passage]\"}, \"Z\": {\"found\": false, \"reason\": \"[cut: a passage]\"}}"
+}

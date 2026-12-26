@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "stuck nodes consume the entire `maxUnavailable` budget, and the rollout halts",
+ "date": "2026-04-06"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Think of a webview as an iframe within VS Code ... communicates with extensions using message passing. ... Never rely on sanitization alone for security.",
+ "date": "12/15/2026"
+}

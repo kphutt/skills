@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "npmMinimalAgeGate: \"1d\", \"Require packages to be at least one day old\"; Default: \"1d\"",
+ "date": ""
+}

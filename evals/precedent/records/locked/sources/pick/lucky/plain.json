@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "agentic-notify #70",
+   "address": "https://github.com/pooriaarab/agentic-notify/pull/70",
+   "claim": "has the same flag mismatch under `--omit=dev` [the same as the lockfile flag mismatch in the table: tsx's nested `@esbuild/linux-x64` is flagged `dev` and dropped under `--omit=dev`, while its esbuild is installed]"
+  },
+  {
+   "name": "NAHJ #10",
+   "address": "https://github.com/ProfAlfailakawi/NAHJ/pull/10",
+   "claim": "has the same failing path in its production Docker stage, fixed by changing dependencies [the same failing path as the `Expected \"0.28.0\" but got \"0.27.3\"` error in `deps-production`]"
+  },
+  {
+   "name": "Docker's docs (Dockerfile reference)",
+   "address": "https://docs.docker.com/reference/dockerfile/",
+   "claim": "say such an `ARG` can't be used after a `FROM` [such an `ARG` is one declared before the first `FROM` and never redeclared in a stage, like `NPM_CACHE_KEY`]"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

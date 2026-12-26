@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Riak",
+   "address": "https://docs.riak.com/riak/kv/latest/developing/usage/conflict-resolution/",
+   "claim": "its [Riak's] docs say last-write-wins will \"necessarily drop some writes\" when updates are concurrent. They [Riak's docs] recommend resolving with the app's own rules."
+  },
+  {
+   "name": "Offline-first guidance",
+   "address": "https://progressivewebapps.com/architecture/offline-first/",
+   "claim": "one guide says to avoid whole-row last-write-wins and add preconditions where a record has rules to protect."
+  },
+  {
+   "name": "Rasa's flows",
+   "address": "https://rasa.com/docs/reference/primitives/flow-steps",
+   "claim": "work similarly [to the main design of the evening plan]: the model fills typed fields, and questions already answered are skipped."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

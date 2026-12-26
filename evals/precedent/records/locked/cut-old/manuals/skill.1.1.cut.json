@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Parse the hlc field at offset 40 into Entity, keep a per-entity sample history keyed on hlc, and render at a server tick delayed by three send intervals instead of calling updateScene on receipt.",
+ "why": "Datagrams are unreliable and unordered, so a late datagram moves an entity backwards and direct rendering turns network jitter into visible motion jitter. At 1800 entities of 100 bytes, about 150 datagrams carry each full update, so reordering and loss are likely."
+}

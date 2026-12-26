@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep citation URLs as public addresses, but stop using the citation as the document's identity. Give each document an opaque, permanent TNA-owned ID at ingestion, used for the `/id/` URI and MarkLogic key; citations become editable metadata resolving to it.",
+ "why": "Work URIs are built from editable metadata, so a late or corrected citation changes identity for every service. Changing is cheapest now, before services store citation-based keys. No documented duplicate or renumbered citation was found in England and Wales, but searches were blocked. If existing judgments show no missing, duplicate or corrected citations, and courts guarantee final citations before ingestion, leave the plan alone."
+}

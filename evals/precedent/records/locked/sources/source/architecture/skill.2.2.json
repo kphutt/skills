@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "IIB Build Logs for the build ID - 39926 - OCP version: v4.6 ... 'binary_image': 'registry-proxy.engineering.redhat.com/rh-osbs/openshift-ose-operator-registry:v4.6'",
+ "date": "Opened January 19, 2021; build logs dated 2021-01-18"
+}

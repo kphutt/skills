@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The `GraphiQL` component needs to know how to run operations against a GraphQL API",
+ "date": ""
+}

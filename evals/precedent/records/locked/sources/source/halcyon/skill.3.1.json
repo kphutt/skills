@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "console program, JoltPhysicsHarness, runs Jolt physics scenarios with no region and no viewer... CSV of the body's state... --check-baseline",
+ "date": "2026-10-20"
+}

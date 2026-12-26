@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "\"system\" => Ok(format!(\"{}/profiles/system\", nix_state_dir)),",
+ "date": "2021"
+}

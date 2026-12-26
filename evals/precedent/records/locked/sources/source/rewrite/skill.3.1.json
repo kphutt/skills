@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "a Node.js package manager written in Rust; \"updates your existing lockfile in place\"; reads and writes pnpm, npm, Yarn, and Bun text lockfiles",
+ "date": "27 October (year not shown on the release page)"
+}

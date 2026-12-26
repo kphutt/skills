@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep Proposal 1, but whenever metadata carries usage, also carry the response `id`, streaming and non-streaming, and count usage once per `id`. Limit this to the OpenAI connector for now. Replace the \"no known risks\" line with a warning not to sum across choices. If nothing reads usage from several choices of one response, or streaming `n > 1` is unsupported, skip the metadata contract and only correct the risk line.",
+ "why": "Usage covers the entire request but is copied onto every choice, unmarked; with `n=3`, summing reports three times the real tokens. Semantic Kernel's current behaviour was not checked."
+}

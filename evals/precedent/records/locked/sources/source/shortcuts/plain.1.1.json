@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "winhttp_find_proxy_for_url(url) on each call; error 12167/12180 returns None; falls \"back to the manual proxy or DIRECT\"",
+ "date": ""
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "WHERE (encode(policy, 'hex') || encode(name, 'hex')) = $1 ORDER BY d.tx_id DESC LIMIT 1",
+ "date": ""
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if self.wproxy.mode in (wproxy.MODE_CONFIG, wproxy.MODE_ENV): # Config file entries not reloaded",
+ "date": ""
+}

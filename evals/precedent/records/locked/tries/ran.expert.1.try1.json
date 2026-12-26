@@ -1,0 +1,266 @@
+{
+ "answer": "**Keep Nelder-Mead and `_fitInit`, but change what `fit()` optimizes.** The likelihood ignores each distribution's support, so `Uniform.fit()` and `Pareto.fit()` are driven to wrong answers. I found this by reading the code; I had no way to run anything here.\n\n## Where the code breaks the plan\nThe plan is already implemented, and `fit()` sits above the 1.25.0 heading in `CHANGELOG.md:11`, so it looks unreleased.\n\n- **Support is skipped.** `pdf()` returns 0 outside the support (`src/dist/_distribution.js:454-470`). `lnPdf()` calls `_pdf()` directly (`:635-637`), and `lnL()` and `fit()` inherit that.\n- **Uniform collapses.** `_pdf()` is `1 / range` for any x (`src/dist/uniform.js:50-52`). For data `[0, 10]`, the interval `(1, 4)` scores 2·ln 3 ≈ 2.20, beating the correct `(0, 10)` at 4.61 (lower wins). The optimizer keeps shrinking the interval.\n- **Pareto diverges.** Its density always rises with `xmin` (`src/dist/pareto.js:44-46`), so nothing stops `xmin` passing the data.\n- **The exposure is wide.** By my count, about 35 distribution files have parameter-dependent support. Some, such as Levy, give NaN outside it instead.\n- **Tests miss it.** They fit only Normal and Exponential (`test/dist.js:396-417`). The plan's \"128/128\" shows that starting parameters pass the constructor, not that they can explain the data.\n\n## The edit\nReplace Decision 2 in `plan.md` (and `decisions/0012-distribution-fit-nelder-mead.md`) with:\n\n> `fit(data)` minimises a support-aware `-lnL(data)`. Any observation outside the support makes `lnL` equal `-Infinity`. The default `_fitInit` accepts only starting points with finite `lnL(data)`. `fit()` throws if the final `lnL` is not finite.\n\nIn `_distribution.js`:\n\n```js\nlnPdf (x) { return Math.log(this.pdf(x)) }\n\nlnL (data) {\n  const terms = data.map(d => this.lnPdf(d))\n  return terms.includes(-Infinity) ? -Infinity : neumaier(terms)\n}\n\n// fit() objective, inside the existing try\nconst l = new Cls(...params).lnL(data)\nreturn Number.isFinite(l) ? -l : Infinity\n\n// _fitInit(), inside the existing try\nif (Number.isFinite(new this(...params).lnL(data))) return params\n```\n\nAlso add the final check in `fit()`, and tests that fitted Uniform and Pareto supports contain the data.\n\n**Don't change only `_pdf` to `pdf`.** With mixed finite and `-Infinity` terms, `neumaier()` computes `-Infinity - -Infinity`, which is NaN (`src/algorithms/neumaier.js:19-28`). If a NaN survives in the simplex, `indexOf(Math.min(...))` returns -1 and `nelderMead` returns `undefined` (`src/algorithms/nelder-mead.js:114-115`). `fit()` then crashes. Exponential can already hit this when large values underflow to zero density.\n\n## Outside evidence\n\n| Source | Supporting line | How they differ |\n|---|---|---|\n| [NumPyro #404](https://github.com/pyro-ppl/numpyro/issues/404): same defect, also on a Uniform | \"when evaluating the log_prob of a point outside the support, the returned value is not -inf\" | It surfaced through sampling, not fitting. Maintainers pointed to opt-in validation because checks on large arrays are costly. ranjs already does this check in `pdf()`. |\n| [SciPy's generic fit](https://raw.githubusercontent.com/scipy/scipy/v1.14.1/scipy/stats/_distn_infrastructure.py): counts and penalizes out-of-support points | `cond0 = ~self._support_mask(x, *args)`, then `return -total + n_bad * _LOGXMAX * 100` | SciPy adds loc/scale to every distribution and starts from the data. ranjs starts at random. |\n| [SciPy #2078](https://github.com/scipy/scipy/issues/2078): why an infinite penalty alone isn't enough | \"the optimizer is often not able to move towards the correct solution\" | They proposed a finite penalty per bad point. Requiring a finite start is a smaller change here, but gives less guidance near the boundary. |\n| [SciPy #17088](https://github.com/scipy/scipy/issues/17088): a mature library returned an impossible fit | \"`stats.rayleigh.fit` can return `loc` that is inconsistent with the data\" | The cause was a custom Rayleigh solver, not the generic optimizer. It supports the final check. |\n\n**A simpler option for some distributions:** fitdistrplus skips the optimizer for Uniform and \"[uses the explicit form of the MLE for this distribution](https://cran.isid.ac.in/web/packages/fitdistrplus/vignettes/FAQ.Rmd)\". Its FAQ also says a bounded numerical fit gives \"very similar results\", so this doesn't count against Nelder-Mead. Your plan already allows these overrides, and I'd do Uniform (`[min, max]`) and Pareto first.\n\n## Cost\n- **Size:** a small edit to one source file, plus tests and the ADR text.\n- **More explicit failures:** default starts are drawn from about 0–5. `Uniform.fit()` on data reaching 10 will therefore throw until it has an override, instead of returning a wrong fit.\n- **Public behavior change:** `lnL()` becomes `-Infinity`, and `aic()`/`bic()` become `Infinity`, for data outside the support. That is correct, but needs a changelog line.\n- **Runtime:** `_fitInit` may evaluate the likelihood up to 500 times, which could be slow for the noncentral distributions on large datasets.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats rv_continuous fit penalized nnlf data outside support \"FitError\" \"Optimization converged to parameters that are outside the range allowed by the distribution\" github issue"
+   },
+   "at": "2026-12-26T07:25:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy issue uniform.fit OR pareto.fit wrong result generic Nelder-Mead fmin override analytical MLE support depends on parameters github"
+   },
+   "at": "2026-12-26T07:25:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle generic optimizer not implemented issue \"fit_mle\" support depends on parameters insupport loglikelihood Optim discussion"
+   },
+   "at": "2026-12-26T07:25:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus FAQ mledist \"Nelder-Mead\" uniform distribution MLE fails likelihood support starting values error code 100 \"initial value\" not finite"
+   },
+   "at": "2026-12-26T07:25:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.1/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote verbatim the code of _nnlf_and_penalty, _penalized_nnlf, _fitstart, and the end of rv_continuous.fit (where FitError is raised and where vals is computed)."
+   },
+   "at": "2026-12-26T07:25:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/pull/26645",
+    "prompt": "Quote verbatim the PR description: the problem with default fit starts, examples, numbers, proposed fix, merge status, and maintainer comments."
+   },
+   "at": "2026-12-26T07:25:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/11782",
+    "prompt": "Quote verbatim the rationale for overriding the generic fit, anything about uniform, pareto, accuracy failures of the generic optimizer, and any closing status."
+   },
+   "at": "2026-12-26T07:25:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cran.r-project.org/web/packages/fitdistrplus/vignettes/FAQ.html",
+    "prompt": "Quote verbatim every passage about the uniform distribution, parameter-dependent support, likelihood outside the support, infinite likelihood, and choosing starting values for the optimizer."
+   },
+   "at": "2026-12-26T07:25:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/14505",
+    "prompt": "Quote verbatim the issue text and maintainer comments on why the check for parameters outside the allowed range / non-finite likelihood was added to fit."
+   },
+   "at": "2026-12-26T07:25:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats fit bug returned parameters data outside support zero likelihood \"nnlf\" inf penalty \"fit\" github issue added check \"np.isfinite\" fit result support pull request"
+   },
+   "at": "2026-12-26T07:25:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "log_prob does not check support returns finite value outside support Uniform MLE wrong github issue distributions validate_args (pytorch OR tensorflow probability OR numpyro)"
+   },
+   "at": "2026-12-26T07:25:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pyro-ppl/numpyro/issues/404",
+    "prompt": "Quote verbatim the issue description, code outputs, and every maintainer reply including the resolution."
+   },
+   "at": "2026-12-26T07:25:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/17088",
+    "prompt": "Quote verbatim the issue description, code outputs (loc, min, nnlf), maintainer replies, and the resolution."
+   },
+   "at": "2026-12-26T07:25:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/2078",
+    "prompt": "Quote verbatim the passages on nnlf returning inf, points outside the support, the finite penalty proposal, how the optimizer behaved with inf, and starting values."
+   },
+   "at": "2026-12-26T07:25:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.1/scipy/stats/_distn_infrastructure.py",
+    "offset": 100000,
+    "prompt": "Quote verbatim the end of rv_continuous.fit: the optimizer call, computing the objective at the result, the checks after it, and the FitError messages."
+   },
+   "at": "2026-12-26T07:25:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cran.isid.ac.in/web/packages/fitdistrplus/vignettes/FAQ.Rmd",
+    "prompt": "Quote verbatim the section on fitting the uniform distribution (why the MLE is min/max, likelihood discontinuity, numerical optimization results)."
+   },
+   "at": "2026-12-26T07:25:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 831096,
+ "dollars": 2.2180956,
+ "seconds": 133,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:26:40+00:00"
+}

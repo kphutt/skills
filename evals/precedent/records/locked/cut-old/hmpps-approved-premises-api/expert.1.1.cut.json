@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision, replace the plan to add a required sentenceType field straight away with: add it as optional first, have the UI send it in production, then make it required in a later API change.",
+ "why": "A missing non-null field returns a 400 (ExceptionHandling.kt:62-98, ProblemResponsesTest.kt:93-112), so submissions would fail until the UI catches up. UI types regenerate only after api.yml reaches main (generate-ui-types.yml:3-8), and the UI tests do not gate production (.circleci/config.yml:84-100)."
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Kubernetes DaemonSet update docs",
+   "address": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+   "claim": "replaces DaemonSet pods within a `maxUnavailable` limit, 1 by default. A broken image stalls the rollout instead of spreading."
+  },
+  {
+   "name": "Kubernetes DaemonSet controller update code (update.go)",
+   "address": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/pkg/controller/daemon/update.go",
+   "claim": "counts unavailable old pods against the limit, so a few offline nodes can use it all up. [its = Kubernetes's; the limit = maxUnavailable]"
+  },
+  {
+   "name": "OpenKruise Advanced DaemonSet",
+   "address": "https://openkruise.io/docs/user-manuals/advanceddaemonset",
+   "claim": "keeps `maxUnavailable` and adds partition, node selector and pause controls."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

@@ -1,0 +1,215 @@
+{
+ "answer": "**The change: make RKE2 refuse to start when `--datastore-endpoint` is set but the node already has etcd data on disk.** The plan never covers this case, and it's the one that could cost someone a cluster. I read the code but didn't run it.\n\n**What K3s does**\n- If K3s finds an etcd datastore on disk, it [ignores the datastore flags](https://docs.k3s.io/datastore/ha-embedded), including `--datastore-endpoint`.\n- The [v1.29.4 code](https://github.com/k3s-io/k3s/blob/v1.29.4%2Bk3s1/pkg/cluster/managed.go) does this by asking each registered driver whether it has an initialized database, before it looks at the endpoint.\n\n**What RKE2 does**\n- **The safeguard is skipped:** with an endpoint set, RKE2 never registers the etcd driver (`repo/pkg/rke2/rke2_linux.go:63-69`), so K3s has nothing to check.\n- **etcd is then removed:** RKE2 deletes the etcd manifest and stops its container (`repo/pkg/rke2/rke2.go:163`, `:224-243`).\n\nAdding one config line to a working server and restarting would therefore move it to the external database, which is probably empty. The old etcd files stay on disk, but the cluster would appear to have lost its state, with no error explaining why.\n\n**Suggested text for the plan**\n\n> ### Existing etcd clusters\n> Given a server with etcd data under `server/db/etcd`, when `--datastore-endpoint` is set, then we exit with an error before changing any static pods. The error names the data directory and the conflicting flag.\n>\n> We do not migrate data between etcd and an external datastore. To switch deliberately, the operator must first move the etcd directory aside.\n>\n> K3s ignores the endpoint in this case. We exit instead, because a silently ignored flag is unclear to the user.\n\nThis follows the plan's existing choice to exit with an error rather than ignore flags. The check belongs in `setup()`, before `removeDisabledPods`. Add a test that restarts an etcd server with the endpoint set and confirms `etcd.yaml` is untouched.\n\n**Check before relying on this feature:** a fresh kine install may not start.\n- The API server pod still requires the etcd `name` file unless `--disable-etcd` is set (`repo/pkg/podexecutor/staticpod.go:316`), and a missing file is fatal.\n- [K3s v1.29.4 rejects](https://github.com/k3s-io/k3s/blob/v1.29.4%2Bk3s1/pkg/cli/server/server.go) `--disable-etcd` combined with `--datastore-endpoint`.\n- Something else may create that file, so try a clean install. I found no mention of kine or the datastore flags in the repo's tests.\n\n**What I couldn't check:** web search, the K3s PR the plan links, the RKE2 docs and current RKE2 source were all blocked. The comparison is therefore with K3s only, and RKE2 may have fixed this since. Your `go.mod` also pins a K3s commit from shortly before v1.29.4, so confirm the behaviour there.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/pull/9572",
+    "prompt": "Summarise in detail what this PR changes, its status, review comments, problems found, and testing."
+   },
+   "at": "2026-12-26T06:38:20+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RKE2 external datastore kine --datastore-endpoint support experimental issues"
+   },
+   "at": "2026-12-26T06:38:21+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rancher/rke2 github issue kine datastore-endpoint etcd external database panic OR fails OR migrate"
+   },
+   "at": "2026-12-26T06:38:21+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rke2.io/datastore/external",
+    "prompt": "Quote what RKE2 says about external datastore / kine support: status, supported databases, limitations, prepared statements, TLS, HA, migration, snapshots."
+   },
+   "at": "2026-12-26T06:38:37+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore",
+    "prompt": "Quote supported external datastores and versions, limitations, prepared statement notes, flags, HA, and incompatibilities with etcd flags."
+   },
+   "at": "2026-12-26T06:38:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore",
+    "prompt": "Quote verbatim the full passage about when embedded etcd is automatically selected, including any statement on what happens to datastore-endpoint when etcd files are present on disk."
+   },
+   "at": "2026-12-26T06:38:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore/ha-embedded",
+    "prompt": "Quote verbatim what is said about existing clusters, converting between datastores, and migration."
+   },
+   "at": "2026-12-26T06:38:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rke2.io/reference/server_config",
+    "prompt": "Quote verbatim all datastore-* flags and any experimental or limitation notes about external datastores."
+   },
+   "at": "2026-12-26T06:38:56+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/master/pkg/cluster/managed.go",
+    "prompt": "Quote verbatim the assignManagedDriver function and its comments."
+   },
+   "at": "2026-12-26T06:38:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore/ha-embedded",
+    "prompt": "Quote the complete sentence containing \"datastore arguments\" and \"are ignored\", including its condition."
+   },
+   "at": "2026-12-26T06:39:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/v1.29.4%2Bk3s1/pkg/cluster/managed.go",
+    "prompt": "Does assignManagedDriver check registered drivers for an initialized database on disk before considering the datastore endpoint? Quote the key lines."
+   },
+   "at": "2026-12-26T06:39:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/v1.29.4%2Bk3s1/pkg/cli/server/server.go",
+    "prompt": "Quote every check or error involving Datastore.Endpoint, DisableETCD, DisableAPIServer, ClusterReset, ClusterInit or KineTLS."
+   },
+   "at": "2026-12-26T06:39:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/rancher/rke2/master/pkg/rke2/rke2_linux.go",
+    "prompt": "Quote how the current code handles DatastoreEndpoint, managed.RegisterDriver, ExternalDatabase and any check for existing etcd data on disk."
+   },
+   "at": "2026-12-26T06:39:10+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 273543,
+ "dollars": 0.7464869,
+ "seconds": 97,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:39:49+00:00"
+}

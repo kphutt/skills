@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Requiring an explicit failure policy leaves ordering shared across all members.\"},\"Y\":{\"found\":false,\"reason\":\"Awaiting every started hook addresses cleanup completion. It does not require choosing sequential or concurrent execution per member.\"},\"Z\":{\"found\":false,\"reason\":\"Changing the default error handler leaves the shared ordering strategy intact.\"}}"
+}

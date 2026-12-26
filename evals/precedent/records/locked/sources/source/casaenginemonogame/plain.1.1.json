@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Event that is called before Canvas is rendered. Use this event to delay the processing or updating of canvas-based elements until they are about to be rendered.",
+ "date": "No absolute date; page says 'Last updated 17 days ago' (Copyright © 2026)"
+}

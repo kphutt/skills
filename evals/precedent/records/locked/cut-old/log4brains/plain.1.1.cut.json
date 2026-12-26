@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the plan specify how each branch maps to an npm release channel, and fix the Lerna config to match.",
+ "why": "The branch model is fine, but the plan's main benefit, safe betas from `develop` and stable releases from `stable`, doesn't work with the config in `repo/`: `build.yml:254` publishes betas to `latest`, `release.sh:20` requires `stable` while `lerna.json:11` only allows `develop`, and `release.sh:35` lacks `--conventional-graduate`."
+}

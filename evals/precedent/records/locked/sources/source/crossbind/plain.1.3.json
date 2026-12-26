@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Node.js uses a libuv-managed thread pool when processing asynchronous calls to native modules such as sharp.",
+ "date": "No date for the page itself; newest changelog entry in its navigation is v0.35.6, 28th November 2026"
+}

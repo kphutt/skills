@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "batch-fetched all non-coinbase block input UTXOs once via `db.get_utxo_batch`; `intra_block_utxos` is overlaid whenever `prefetched_utxos[op]` is `None`",
+ "date": "2026-12-16"
+}

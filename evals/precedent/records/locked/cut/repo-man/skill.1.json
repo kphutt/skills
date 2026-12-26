@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep Click, but extend the Decision to use it only at the edge: each command with real logic is a thin wrapper calling one plain, Click-independent function. Test behavior there; use `CliRunner` for wiring, validation, exit codes and help. Define shared options once. Rules that must always hold belong in the plain function. Don't adopt this if extracting the longest command's body leaves only a few lines nobody would test or call directly.",
+ "why": "Click alone doesn't keep bodies short, say what to test, or share validations. The rule covers readability, testability and low duplication, and limits the cost of replacing the parser."
+}
