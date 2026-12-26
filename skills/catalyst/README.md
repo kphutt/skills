@@ -20,7 +20,7 @@ Input, a short plan pasted after `/catalyst`:
 Plan: add a settings page with 14 options so users can tune everything. Ship in one release.
 ```
 
-Output, from one real run on 2026-12-24 with Claude Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and heading, bold and link marks are left out.
+Output, from one real run on 2026-12-24 with Opus 5.6, the first and only try. It is shortened: `[...]` marks each cut, and heading, bold and link marks are left out.
 
 ```text
 The ideal
