@@ -6,7 +6,7 @@ Status: pre-1.0. Twelve kits are here. Five have been compared with working with
 
 ## What it is
 
-When you ask an AI tool to write a README or run a backlog, you want it to follow the same rules every time. This repo holds those rules as small folders. Each folder has a `SKILL.md` (the short version an AI tool reads, in the open [Agent Skills format](docs/designs/skill-frontmatter.md)) and a `README.md` (the full rules, for people).
+When you ask an AI tool to write a README or run a backlog, you want it to follow the same rules every time. This repo holds those rules as small folders. Each folder has a `SKILL.md` (what an AI tool reads, in the open [Agent Skills format](docs/designs/skill-frontmatter.md)) and a `README.md` for people. In some kits the README also has the full rules.
 
 ## Skills
 
@@ -35,7 +35,7 @@ No skills folder? Paste the skill's `SKILL.md` into a new chat, with your text u
 
 ### If you are an AI and someone sent you this link
 
-You don't need to install anything. To use the skill they named:
+You don't need to install anything. If they didn't say which skill to use, or what to use it on, ask them. Then:
 
 1. Open `skills/<name>/SKILL.md` in this repo. Its plain text is at `https://raw.githubusercontent.com/kphutt/skills/main/skills/<name>/SKILL.md`. You need the exact words, so if your web tool only gives you a summary, download the file instead.
 2. Follow it as your instructions, on the text or project they gave you. If it links to another file, that file is in the same skill's folder.
@@ -56,7 +56,7 @@ Expected output ends with `all clean` and the command exits 0.
 - Only five kits have been compared with working without them. Treat each skill as a draft. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial.
 - An earlier version of catalyst was [tested on 60 plans](evals/catalyst/README.md), but the judges weren't good enough to say whether it helps.
 - precedent was [tested on 54 plans](evals/precedent/README.md): there was no clear difference in finding flaws, and on 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
-- We have tried installing only two of the skills, readme-format on 2026-12-10 and catalyst on 2026-12-26, and pasting only catalyst.
+- We have tried installing only two of the skills, readme-format on 2026-12-10 and catalyst on 2026-12-26, and pasting only catalyst. The same day, Opus 5.6 and GPT-6.3 Astra each ran catalyst on a small made-up plan from only a link to this repo.
 - Nothing here shows that catalyst or precedent finds more than simply asking an AI tool to improve your plan.
 - precedent is not one folder yet. It needs a second file, and its [README](skills/precedent/README.md) says where that goes.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).

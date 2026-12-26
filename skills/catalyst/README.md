@@ -14,7 +14,7 @@ Status: a draft. On 2026-12-26 we ran the example below once each with Opus 5.6,
 
 ## Use it
 
-Put this folder where your AI tool looks for skills, and start a new session. If you don't know where that is, ask the tool. Then say: "use the catalyst skill on plan.md". It worked if the answer has five numbered parts, and the last one argues against its own advice.
+Put this folder where your AI tool looks for skills, and start a new session. If you don't know where that is, ask the tool. Then say: "use the catalyst skill on plan.md", with your own file's name. It worked if the answer has five numbered parts, and the last one argues against its own advice. If no change is worth the risk, it says so instead.
 
 No skills folder? Open a new chat and paste the text of [SKILL.md](SKILL.md) with your plan under it, in one message.
 
