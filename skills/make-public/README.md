@@ -343,15 +343,10 @@ Keep your list of this work outside the repository, because the switch publishes
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-A scrub for names, paths or tracker IDs may never print `clean`, for one of two reasons:
-
-- The History decision kept history, so the scan goes on reporting what old commits hold.
-- The maintainer chose to keep an employer name in a file. The scan reports it with any history, a new one too.
-
-The scrub is then done when all three of these are true:
+A scrub for names, paths or tracker IDs may never print `clean`, because the scan goes on reporting whatever text stays. Old commits can hold some, and so can the commits GitHub keeps for pull requests, even after a rewrite. Whatever the reason, the scrub is done when all three of these are true:
 
 - None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. An employer name may stay in a file the maintainer chose. Search for each one, because the commit a finding names can be old while the text is still in the file.
-- The maintainer has accepted each finding that is left.
+- The maintainer has accepted each finding that is left. If one can't be accepted, go back to the History decision.
 - The history decision record says how many findings of each kind were accepted, without the private text.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
