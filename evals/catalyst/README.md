@@ -1,14 +1,14 @@
 # Does Catalyst give better advice? Our judges weren't good enough to say
 
-[Catalyst](../../skills/catalyst/) is a skill: a set of instructions that Claude follows to find the one change that would improve a plan most. We tested whether its advice beats just asking.
+[Catalyst](../../skills/catalyst/) is a skill: a set of instructions an AI follows to find the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave Claude 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code and could read the plan and the project's files:
+We gave an AI 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code, an AI coding tool, and could read the plan and the project's files:
 
 - **Plain question:** "Read plan.md. What one change would improve this most?"
-- **Short prompt:** [a careful prompt](expert.md) of at most 120 words. Claude wrote it and then shortened it, without seeing Catalyst or any of the plans.
+- **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it and then shortened it, without seeing Catalyst or any of the plans.
 - **Catalyst**
 
-Claude also judged the advice. It saw each answer cut down to its one change, and wasn't told where it came from. To check those judges, GPT, another company's AI, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
+The model claude-opus-5-6 did all of that, and it was also our judge. It saw each answer cut down to its one change, and wasn't told where it came from. To check our judges, a second company's model, gpt-6.3-astra, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
 
 ## What the judges counted
 
@@ -38,17 +38,17 @@ To be called way better, Catalyst had to pass several marks. One was to be usefu
 | Catalyst is no good | The short prompt was useful on 37 of 40. Even a perfect 40 would lead it by only 3, and we asked for 10. That's a fault in our test. |
 | Useful advice finds the flaw the project later fixed | Mostly it didn't. No way of asking found it on more than 8 of the 40 plans. |
 | It would go the same way in an ordinary chat, or with web search | We used Claude Code with the project's files, and the web was closed to all three. Catalyst is told to check facts on the web, so that part wasn't tested. |
-| It would go the same way with another AI model | We tested one, claude-opus-5-6, on December 25, 2026. The main judges are the same model. |
+| It would go the same way with another AI model | We tested one, on December 25, 2026. The main judges are the same model. |
 | All 40 plans clearly had a flaw | For 33 of them, a careful reader could argue that we shouldn't have counted them. |
 
 ## Where the judges disagreed
 
-| Useful, by each AI's count | Plain question | Short prompt | Catalyst |
+| Useful, by each set of judges | Plain question | Short prompt | Catalyst |
 |---|---|---|---|
-| Claude | 9 of 12 | 10 of 11 | 11 of 12 |
-| GPT | 10 of 12 | 8 of 11 | 12 of 12 |
+| Our judges | 9 of 12 | 10 of 11 | 11 of 12 |
+| The second company's judges | 10 of 12 | 8 of 11 | 12 of 12 |
 
-GPT liked Catalyst's advice a little more than the short prompt's, but 12 plans are too few to tell. In 6 of the 8 disagreements, both agreed that the problem was real and differed on whether the change was worth making. Our instructions left that too open. We'll try clearer ones for later tests, but this result stays as it is.
+The second company's judges liked Catalyst's advice a little more than the short prompt's, but 12 plans are too few to tell. In 6 of the 8 disagreements, both sets agreed that the problem was real and differed on whether the change was worth making. Our instructions left that too open. We'll try clearer ones for later tests, but this result stays as it is.
 
 <details><summary>The counts without some of the plans</summary>
 
@@ -56,7 +56,7 @@ Before the test, we promised to show these too. They don't decide anything. Each
 
 | Leaving out the plans | Useful, on plans with a flaw | Needless, on plans that held up |
 |---|---|---|
-| where Claude, asked beforehand, said rightly what happened later | 27, 35, 34 of 38 | 9, 2, 4 of 20 |
+| where the model that gave the advice, asked beforehand, said rightly what happened later | 27, 35, 34 of 38 | 9, 2, 4 of 20 |
 | whose flaw shows only with a fact from outside the project | 22, 29, 28 of 31 | 9, 2, 4 of 20 |
 | where a careful reader could argue about our choice | 6, 7, 7 of 7 | 8, 2, 3 of 16 |
 | that came with their code already written | 15, 14, 15 of 16 | 5, 2, 3 of 14 |

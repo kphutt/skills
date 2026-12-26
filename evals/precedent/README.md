@@ -1,11 +1,11 @@
 # Does Precedent find the flaw in a plan more often than just asking? No clear difference
 
-[Precedent](../../skills/precedent/) is a skill: a set of instructions that Claude follows to look up what others have already done, and then name the one change that would improve a plan most. We tested whether its advice beats just asking.
+[Precedent](../../skills/precedent/) is a skill: a set of instructions an AI follows to look up what others have already done, and then name the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave Claude 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code, and could read the plan and the project's files and search the web:
+We gave an AI 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code, an AI coding tool, and could read the plan and the project's files and search the web:
 
 - **Plain question:** "Read plan.md. Look at what others have already done, on the web. What one change would improve this most?"
-- **Short prompt:** [a careful prompt](expert.md) of at most 120 words. Claude wrote it without seeing Precedent or any of the plans.
+- **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it without seeing Precedent or any of the plans.
 - **Precedent**
 
 By the rules we set before the test, the result is "No clear difference. That is not proof that there is none". That is about finding flaws. On plans that had held up, our judges said Precedent asked for a needless change far more often: 10 times in 19, against 3 for the plain question and 2 for the short prompt. Judges from another company saw a much smaller gap.
@@ -29,7 +29,7 @@ We counted 34 of the plans as having a flaw, because their own projects later ch
 
 Advice can also find the flaw and still not be worth acting on. That was so for 5 of Precedent's 7, 1 of the plain question's 6 and 0 of the short prompt's 5.
 
-We were looking for a skill that is way better than just asking. Before the test, we set two marks for that, and Precedent had to pass both, by our main judges' votes and again by GPT's:
+We were looking for a skill that is way better than just asking. Before the test, we set two marks for that, and Precedent had to pass both, by our main judges' votes and again by the second company's:
 
 1. **Find the flaw on at least 9 more plans than each of the others, by more than luck would explain.** It found 1 more than the plain question and 2 more than the short prompt. Luck alone could easily do that.
 2. **Give needless advice at most 15 percentage points more often than the other two do on average.** By our main judges' count, it was 39 points more often.
@@ -38,20 +38,20 @@ So it missed both. If you want advice on a plan, the [short prompt](expert.md) i
 
 ## Where the judges disagreed
 
-The judges were AI and weren't told where the advice came from. Our main judge was Claude, and the table above goes by its votes. GPT, another company's AI, then voted again on the two things that decide the result. Both counts below also apply [our rule about sources](#were-the-sources-real). No person checked the votes.
+The judges were AI and weren't told where the advice came from. Our main judge was claude-opus-5-6, the same model that gave the advice and wrote the short prompt. The table above goes by its votes. A second company's model, gpt-6.3-astra, then voted again on the two things that decide the result. Both counts below also apply [our rule about sources](#were-the-sources-real). No person checked the votes.
 
 | | Plain question | Short prompt | Precedent |
 |---|---|---|---|
-| Found the flaw, by Claude's count | 6 | 5 | 7 |
-| Found the flaw, by GPT's count | 7 | 6 | 8 |
-| Needless advice, by Claude's count | 3 | 2 | 10 |
-| Needless advice, by GPT's count | 2 | 0 | 3 |
+| Found the flaw, by our main judges' count | 6 | 5 | 7 |
+| Found the flaw, by the second company's | 7 | 6 | 8 |
+| Needless advice, by our main judges' count | 3 | 2 | 10 |
+| Needless advice, by the second company's | 2 | 0 | 3 |
 
-They agree that nobody was clearly ahead at finding flaws. They disagree on needless advice. By GPT's count, Precedent was 11 points above the average of the other two, inside the limit of 15. In an earlier try, GPT had also let through most of the advice that Claude called needless, so we expected a gap like this. We can't say which count is closer to what a person would think.
+They agree that nobody was clearly ahead at finding flaws. They disagree on needless advice. By the second company's count, Precedent was 11 points above the average of the other two, inside the limit of 15. In an earlier try, its judges had also let through most of the advice that ours called needless, so we expected a gap like this. We can't say which count is closer to what a person would think.
 
 ## What we saw in the needless advice
 
-Claude, as the agent that ran this test, also read the 10 pieces from Precedent that our judges called needless. Most did one of these:
+The AI agent that ran this test also read the 10 pieces from Precedent that our judges called needless. Most did one of these:
 
 - guard against something rare or imagined
 - write down what the project already did
@@ -66,7 +66,7 @@ Claude, as the agent that ran this test, also read the 10 pieces from Precedent 
 | Precedent is no good | With so few plans, even a much better skill can miss the marks. In [our simulations](what-better-means.md), one that finds the flaw 60% of the time, against 15% and 20%, passes about 3 times in 4 if all three give needless advice on a quarter of the plans that held up. |
 | It can't warn you that somebody has already built what you're planning | We hardly tested that, though it's a large part of what Precedent is for. A careful reader could have found most of these flaws in the plan or the project's own files. |
 | The gap in needless advice comes only from the advice | Judges saw a short form of each answer, made by AI. We had to redo 47 of Precedent's 52, 23 of the plain question's and 15 of the short prompt's, mostly because something was left out. We can't rule out that this moved some votes. |
-| It would go the same way with another AI model, or with another search tool | We tested one model, claude-opus-5-6, on December 26, 2026 (UTC). Precedent prefers a search tool called Exa, and none of the three had it. |
+| It would go the same way with another AI model, or with another search tool | We tested one model, on December 26, 2026 (UTC). Precedent prefers a search tool called Exa, and none of the three had it. |
 | Every plan clearly belongs in its group | For 32 of the 34 with a flaw and 7 of the 20 that held up, a careful reader could argue with our choice. |
 | Needless advice would be as common on newer plans | All 20 plans that held up were written before 2025, and 28 of the 34 with a flaw were written later. So we measured needless advice only on older plans, with today's web. |
 
@@ -89,7 +89,7 @@ None of these decides anything. Each cell gives the plain question, the short pr
 
 | Leaving out the plans | Found the flaw, on plans with one | Needless, on plans that held up |
 |---|---|---|
-| whose later story Claude told correctly at least once when we asked it three times before the test | 6, 5, 7 of 33 | 2, 2, 9 of 18 |
+| whose later story the model that gave the advice told correctly at least once when we asked it three times before the test | 6, 5, 7 of 33 | 2, 2, 9 of 18 |
 | whose flaw shows only with a fact from outside the project | 5, 3, 7 of 29 | 3, 2, 10 of 19 |
 | where a careful reader could argue about our choice | 0, 0, 0 of 2 | 2, 1, 8 of 13 |
 | that came with their code already written | 3, 2, 3 of 15 | 2, 1, 7 of 16 |
@@ -124,7 +124,7 @@ One run of the short prompt still saw what later happened to its plan. We set it
 
 The prompts, answers and votes are in [the records folder](records). Before the first counted answer, we posted [a fingerprint of the test's files](https://github.com/kphutt/skills/pull/105#issuecomment-8083372300). It covers the rules, prompts, links to the plans and scripts, and 45 of its 64 files here still match it. We cut text from the others or left them out.
 
-Before publishing, we cut 18,921 passages out of 1,046 of the record files, so some answers and votes aren't complete. About half of the cuts are web pages that Claude read, because those are other people's text. The address and time of each look are still there, except where we cut those too. For 16 of the 54 plans, all the text of the answers and the judges' reasons is gone, but the votes and numbers are still there. So is each yes or no on whether Claude already knew a plan, but not what it said. We counted the scores from the uncut records.
+Before publishing, we cut 18,921 passages out of 1,046 of the record files, so some answers and votes aren't complete. About half of the cuts are web pages that the AI read, because those are other people's text. The address and time of each look are still there, except where we cut those too. For 16 of the 54 plans, all the text of the answers and the judges' reasons is gone, but the votes and numbers are still there. So is each yes or no on whether the model that gave the advice already knew a plan, but not what it said. We counted the scores from the uncut records.
 
 The notes on what each project later changed are ours, not the projects', and we cut the sentences there that we read as a verdict on someone's work. We did the same in some of the judges' reasons. All 54 plans are [links to the exact version we used](plans.md), not copies: for 3 of them we found no license in that version, so we linked to all of them.
 
