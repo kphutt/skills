@@ -10,6 +10,8 @@ Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your 
 python scripts/lint.py path/to/draft.md
 ```
 
+On a Mac or a Linux system with no `python` command, use `python3` instead.
+
 Each finding gives the line, the playbook rule and what to change. The exit code is 0 when the text is clean, 1 when there are findings, and 2 when the text could not be checked. Two options change what it reads:
 
 - `--commit-msg` reads each file as a commit message, and leaves out git's own notes and the diff that `git commit -v` adds.
@@ -27,7 +29,7 @@ Use the script, not Vale itself. Vale alone reads some code blocks as text, and 
 2. Add a case to its `tests:` list: one text the rule must flag, or one it must leave alone.
 3. From this folder, run `vale test --coverage styles/ShipText`. It must exit 0.
 
-To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on.
+To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on. They need [pytest](https://docs.pytest.org/): from the `ship-text` folder, run `python -m pytest tests`.
 
 ## Credit
 

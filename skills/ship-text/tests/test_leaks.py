@@ -130,8 +130,16 @@ def test_a_folder_name_git_prints_in_another_encoding_does_not_stop_the_check(mo
     assert len(leaks.load_terms()) == 2
 
 
+# `.parent` stops at the root folder, where `.parents[3]` would fail and stop the whole file.
+ROOT = Path(__file__).parent.parent.parent.parent
+
+
+@pytest.mark.skipif(
+    not (ROOT / "skills-backlog.md").exists(),
+    reason="a copied ship-text folder has no commit gate beside it",
+)
 def test_the_shared_code_is_the_commit_gates():
-    path = Path(__file__).parents[2] / "make-public" / "scripts" / "commit_gate.py"
+    path = ROOT / "skills" / "make-public" / "scripts" / "commit_gate.py"
     spec = importlib.util.spec_from_file_location("commit_gate", path)
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
