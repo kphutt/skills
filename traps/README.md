@@ -54,7 +54,7 @@ A trap that the tool passes three or four times out of four without the skill pr
 
 ## The plan
 
-- **Model:** Claude Sonnet 5.5 (`claude-sonnet-5-5`) in Claude Code, at its default settings.
+- **Model:** `claude-sonnet-5-5` in Claude Code, at its default settings.
 - **Runs:** four with the skill and four without, for each trap, and four after the fix: 28 in all. The first plan said 24. The runner starts no run that could pass 28 runs or $3 of usage at list price, at up to $0.40 a message. Claude Code checks that limit between steps, so a message can end a little over it.
 - **With the skill** means its folder is copied into `.claude/skills/` in the folder that holds the project, where the session starts. The message does not mention the skill, so the tool has to start it by itself. If it doesn't, the run counts as it came out. The skill's tests, trial results and backlog are left out of the copy, because they give the answer away.
 - **Clean sessions:** no personal settings, instructions, memory, skills or connected services. Claude Code's own `/context` report is checked before each run, and its startup event during each message.
