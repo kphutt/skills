@@ -610,8 +610,8 @@ def check_options(args: argparse.Namespace) -> None:
     for option in ("draft", "reader", "context", "run_dir", "code"):
         said = getattr(args, option, None) or ""
         # The full path of a folder too, since that is what gets printed and put in the prompt.
-        whole = str(Path(said).resolve()) if said and option in ("run_dir", "code") else ""
-        if leaks.listed(said, names) or _path_is_listed(whole):
+        folder = said and option in ("run_dir", "code")
+        if leaks.listed(said, names) or (folder and _path_is_listed(str(Path(said).resolve()))):
             hint = "" if option == "reader" else ". Use a path that doesn't have one"
             raise Listed(f"--{option.replace('_', '-')}: {leaks.LISTED}{hint}")
 
