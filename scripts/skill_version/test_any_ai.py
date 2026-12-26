@@ -1,0 +1,111 @@
+"""The parts of AGENTS.md's "Any AI" rule that a script can check.
+
+Run from the repo's root:
+
+    python -m pytest -q scripts/skill_version/test_any_ai.py
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[2]
+
+# Skills whose files still need one AI tool. A skill leaves this list in the change that fixes it.
+NOT_YET = {"catalyst", "precedent"}
+
+PRODUCT = re.compile(
+    r"\b(claude|codex|gemini|cursor|copilot|windsurf|opencode|chatgpt|openai|anthropic|exa)\b"
+    r"|\b(opus|sonnet|haiku|fable|gpt)\b"
+    r"|\(that is /"
+    r"|\b(WebSearch|WebFetch|subagent_type|mcp__\w+|allowed-tools)\b|\$ARGUMENTS|\bAgent\(",
+    re.IGNORECASE,
+)
+# Names of real files that a skill may have to look for in someone's project.
+FILE_NAMES = re.compile(r"`CLAUDE(\.local)?\.md`")
+# "Opus" with no version, or with its maker's name in front. An exact id is lower case.
+MODEL = re.compile(
+    r"\b(?:Opus|Sonnet|Haiku|Fable|GPT|Gemini)\b(?![ -]\d)|\bClaude (?:Opus|Sonnet|Haiku|Fable)\b"
+)
+
+
+def products(text: str) -> list[str]:
+    return [m.group() for m in PRODUCT.finditer(FILE_NAMES.sub("", text))]
+
+
+def opening(readme: str) -> str:
+    """What a reader sees before the first section, the "Needs" line included."""
+    return re.split(r"^## ", readme, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def skill_folders() -> list[Path]:
+    found = sorted(p.parent for p in (ROOT / "skills").glob("*/SKILL.md"))
+    assert len(found) >= 12
+    return found
+
+
+def pages() -> list[Path]:
+    # traps/README.md is left out: its plan was locked before the runs and stays as it was.
+    results = sorted(ROOT.glob("evals/*/README.md"))
+    assert results
+    return [
+        ROOT / "README.md",
+        ROOT / "evals" / "README.md",
+        *results,
+        *(s / "README.md" for s in skill_folders()),
+    ]
+
+
+def ties(folder: Path) -> list[str]:
+    skill = (folder / "SKILL.md").read_text(encoding="utf-8")
+    readme = (folder / "README.md").read_text(encoding="utf-8")
+    return products(skill) + products(opening(readme)) + MODEL.findall(readme)
+
+
+@pytest.mark.parametrize("folder", skill_folders(), ids=lambda p: p.name)
+def test_a_skill_names_no_ai_product(folder):
+    if folder.name in NOT_YET:
+        assert ties(folder), f"{folder.name} is clean now: take it off NOT_YET"
+    else:
+        assert ties(folder) == []
+
+
+@pytest.mark.parametrize("page", pages(), ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_a_model_is_named_with_its_version(page):
+    if page.parent.name not in NOT_YET or page.parent.parent.name == "evals":
+        assert MODEL.findall(page.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Use Claude Code.", "Search with Exa.", "model: opus", "allowed-tools: Read", "WebFetch it."]
+    + [
+        "Call mcp__exa__search.",
+        "Not that (that is /comments).",
+        "Take `$ARGUMENTS`.",
+        'Agent(subagent_type="x")',
+        "Ask ChatGPT.",
+    ],
+)
+def test_a_product_is_found(line):
+    assert products(line)
+
+
+@pytest.mark.parametrize("line", ["Read `AGENTS.md` or `CLAUDE.md`.", "Give an example of a tool."])
+def test_a_file_name_and_plain_words_are_fine(line):
+    assert products(line) == []
+
+
+@pytest.mark.parametrize("line", ["run with Sonnet", "GPT said", "Claude Opus 5.6", "Gemini."])
+def test_a_model_with_no_version_is_found(line):
+    assert MODEL.findall(line)
+
+
+@pytest.mark.parametrize("line", ["Opus 5.6", "GPT-6.3 Astra", "`claude-opus-5-6`", "Gemini 4"])
+def test_a_model_with_its_version_is_fine(line):
+    assert MODEL.findall(line) == []
+
+
+def test_only_the_opening_is_read():
+    assert opening("# a\n\nNeeds: x\n\n## Use\n\nClaude") == "# a\n\nNeeds: x\n\n"

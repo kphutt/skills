@@ -4,7 +4,7 @@ Kind: guide
 
 Status: version 0.1.0. Five entries, each with a measured or estimated saving. The measurements come from one repository: one long session and its helpers for SPEND-1 to SPEND-3, and its test suite for SPEND-5, so treat the shares as an example and take your own.
 
-How to cut what an AI coding agent spends in tokens and credits, while keeping the checks that catch mistakes. It reads as a backlog: take the entries in order, apply one, check it worked, then take the next. It needs no special tooling. Examples name Claude Code because the data comes from it; any agent that reports its token use will do.
+How to cut what an AI coding agent spends in tokens and credits, while keeping the checks that catch mistakes. It reads as a backlog: take the entries in order, apply one, check it worked, then take the next. It needs no special tooling. The data and the example commands come from one AI coding tool, named under [The sample](#the-sample). Any agent that reports its token use will do.
 
 ## Before and after
 
@@ -75,7 +75,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 
 - **Change:** Run helpers that search, make mechanical edits or read logs on a cheaper model. Keep the stronger one for hard reasoning.
 - **Why:** Price per token differs by model, and many steps do not need the most capable one.
-- **Saving:** Estimated: up to $26.70, 15% of the sample's cost, from this basis: the helpers' requests to Opus models cost $53.47, and Sonnet costs half as much per token ($2 in and $10 out per million, against $4 and $20). It assumes every one of those helpers could have used Sonnet with the same number of tokens, which is not so: some did reviews and design. To measure it, run the same kind of task both ways and compare the cost per finished task, retries included.
+- **Saving:** Estimated: up to $26.70, 15% of the sample's cost, from this basis: the helpers' requests to Opus 5.5 cost $53.47, and Sonnet 5.5 costs half as much per token ($2 in and $10 out per million, against $4 and $20). It assumes every one of those helpers could have used Sonnet 5.5 with the same number of tokens, which is not so: some did reviews and design. To measure it, run the same kind of task both ways and compare the cost per finished task, retries included.
 - **Source:** The sample above and the [price table](https://platform.claude.com/docs/en/build-with-claude/prompt-caching). The vendor also suggests a cheaper model for lighter, well-scoped tasks: https://code.claude.com/docs/en/costs
 - **How to apply:**
   1. Sort your usual steps into mechanical (search, rename, format, summarize a file) and judgment (design, a subtle bug, a security review).
@@ -110,7 +110,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 
 - **Change:** Start a fresh conversation when the next task does not need the last one.
 - **Why:** Text from a finished task is resent with every later request, and can point the agent at the wrong files.
-- **Saving:** Estimated: $1 for every 100 requests that carry 50,000 leftover tokens, from the Opus cache-read price of $0.20 per million. The 50,000 is an example. To measure your own, read the context size when a task ends and count the requests that follow.
+- **Saving:** Estimated: $1 for every 100 requests that carry 50,000 leftover tokens, from the Opus 5.5 cache-read price of $0.20 per million. The 50,000 is an example. To measure your own, read the context size when a task ends and count the requests that follow.
 - **Source:** The [price table](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), and the vendor's page, which advises clearing between tasks: https://code.claude.com/docs/en/costs
 - **How to apply:**
   1. When a task ends, write what the next one needs to a file: the state, the open items, the next step.
