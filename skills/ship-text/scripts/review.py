@@ -50,7 +50,7 @@ import re
 import sys
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -155,7 +155,9 @@ Draft:
 """
 
 
-names: leaks.Terms = ()  # the user's private list, which `main` loads before anything else
+names: Sequence[
+    tuple[str, re.Pattern[str]]
+] = ()  # the user's private list, which `main` loads before anything else
 
 
 class BadInput(Exception):
@@ -600,7 +602,7 @@ def check_options(args: argparse.Namespace) -> None:
         said = getattr(args, option, None) or ""
         # The full path of a folder too, since that is what gets printed and put in the prompt.
         whole = Path(said).resolve() if said and option in ("run_dir", "code") else Path()
-        if leaks.listed(f"{said}\n{whole}\n{whole.as_posix()}", names):
+        if any(leaks.listed(path, names) for path in (said, str(whole), whole.as_posix())):
             hint = "" if option == "reader" else ". Use a path that doesn't have one"
             raise Listed(f"--{option.replace('_', '-')}: {leaks.LISTED}{hint}")
 
@@ -706,7 +708,7 @@ def main(argv: list[str] | None = None) -> int:
     code, usage = 2, None
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = command(sys.argv[1:] if argv is None else argv)
+            code = command(argv)
         except SystemExit as exc:  # argparse, after --help or a command it can't read.
             usage = exc.code
         except KeyboardInterrupt:

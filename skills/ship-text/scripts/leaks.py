@@ -54,8 +54,6 @@ EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localho
 PATH = "a home folder path"
 LISTED = "a name from your private list"
 
-Terms = Sequence[tuple[str, re.Pattern[str]]]
-
 
 class GateError(Exception):
     """The file of private terms can't be used."""
@@ -147,7 +145,7 @@ def find(text: str) -> list[tuple[int, str]]:
     return found
 
 
-def listed(text: str, terms: Terms) -> list[int]:
+def listed(text: str, terms: Sequence[tuple[str, re.Pattern[str]]]) -> list[int]:
     """The number of each line that holds a name from the list."""
     found = []
     for n, line in enumerate(unicodedata.normalize("NFC", text).split("\n"), 1):

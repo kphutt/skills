@@ -4,6 +4,7 @@ The name here is made up. `conftest.py` puts it on the list.
 """
 
 import json
+from pathlib import Path
 
 import leaks
 import lint
@@ -88,6 +89,15 @@ PLACES = {
     "proof": ("finish", 1, lambda k, name: k.put("run/proof-1.json", reply(CLAIM, name))),
     "final": ("report", 1, lambda k, name: k.put("run/final.md", f"Ask {name}.")),
 }
+WHERE = {
+    "draft": "the draft, line 2",
+    "context": "the context file, line 1",
+    "decisions": "decisions-1.json, line 1",
+    "answer": "answer-1.json, line 1",
+    "answer in no shape": "answer-1.json, line 1",
+    "proof": "proof-1.json, line 1",
+    "final": "final.md, line 1",
+}
 
 
 def reply(item, name):
@@ -110,7 +120,10 @@ def test_a_name_stops_the_command_before_any_later_step(kit, monkeypatch, place,
     for module, step in LATER:
         monkeypatch.setattr(module, step, lambda *args, step=step: pytest.fail(f"{step} ran"))
     assert kit.call(command, n) == 2
-    assert STOP in kit.said and not shows(kit.said)
+    where, end = WHERE[place], ""
+    if name == ESCAPED:
+        where, end = where.removesuffix(", line 1"), ", written with an escape"
+    assert kit.said == f"STOPPED: {where}: {STOP}{end}\n"
     assert kit.files() == before
 
 
@@ -130,6 +143,20 @@ def test_a_folder_whose_full_path_holds_a_name_stops_the_command(kit, monkeypatc
         assert kit.call("prepare", 1, **{option: "."}) == 2
         assert STOP in kit.said and not shows(kit.said)
     assert list((kit.tmp / NAME).iterdir()) == []
+
+
+def test_only_the_folders_are_checked_by_their_full_path(kit, monkeypatch):
+    (kit.tmp / NAME).mkdir()
+    monkeypatch.chdir(kit.tmp / NAME)
+    kit.put(f"{NAME}/plain.md", "A draft.")
+    given = {"draft": "plain.md", "context": "plain.md", "reader": "us"}
+    assert kit.call("prepare", 1, run_dir=kit.tmp / "other", **given) == 0
+    assert kit.call("finish") == 1
+
+
+def test_a_name_at_the_end_of_an_option_is_found(kit):
+    assert kit.call("prepare", 1, reader=f"a user such as {NAME}") == 2
+    assert kit.said == f"STOPPED: --reader: {STOP}\n"
 
 
 STEPS = [
@@ -174,6 +201,43 @@ def test_a_step_that_fails_with_the_name_in_its_message_prints_none(
     assert not any(shows(data.decode("utf-8")) for data in kit.files().values())
 
 
+def test_an_interrupted_command_says_so(kit, monkeypatch):
+    def broken(record):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(review, "summarize", broken)
+    assert kit.call("finish") == 2
+    assert kit.said == "CANNOT CHECK: interrupted\n"
+
+
+def test_a_crash_gives_the_line_of_the_script_that_failed(kit, monkeypatch):
+    def broken(text):
+        raise KeyError(NAME)
+
+    monkeypatch.setattr(lint, "lint_text", broken)
+    assert kit.call("prepare", 1, run_dir=kit.tmp / "other") == 2
+    source = Path(review.__file__).read_text(encoding="utf-8").splitlines()
+    line = 1 + source.index("    result = lint.lint_text(text)")
+    assert kit.said == f"CANNOT CHECK: KeyError at line {line} of review.py\n"
+
+
+def test_no_file_is_written_with_a_name(kit, monkeypatch):
+    monkeypatch.setattr(review, "names", leaks.load_terms())
+    with pytest.raises(review.Listed, match="^new.md, line 1: "):
+        review._write(kit.tmp / "new.md", f"Ask {NAME}.")
+    assert not (kit.tmp / "new.md").exists()
+
+
+def test_a_lint_message_with_the_name_stops_the_report(kit, monkeypatch):
+    kit.call("finish")
+    kit.decide()
+    kit.put("run/final.md", "A draft.")
+    alert = lint.Alert(1, "ShipText.Bold", f"bold '{NAME}'.")
+    monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result([alert], 1, 0, False))
+    assert kit.call("report") == 2
+    assert kit.said == f"STOPPED: final.md, near line 1: {STOP}\n"
+
+
 def test_a_step_that_returns_the_name_writes_and_prints_none(kit, monkeypatch):
     for name in ("answer", "proof"):
         (kit.tmp / "run" / f"{name}-1.json").unlink()
@@ -209,6 +273,13 @@ def test_a_name_with_a_backslash_is_known_when_an_error_doubles_it(kit, monkeypa
     monkeypatch.setattr(review, "summarize", broken)
     assert kit.call("finish") == 2
     assert STOP in kit.said and not shows(kit.said)
+
+
+def test_a_name_that_starts_with_two_backslashes_is_known(kit, monkeypatch, private_list):
+    private_list.write_text("\\\\zed-share", encoding="utf-8")
+    monkeypatch.setattr(review, "summarize", lambda record: "see \\\\zed-share")
+    assert kit.call("finish") == 2
+    assert kit.said == f"STOPPED: this output is left out, because it holds {STOP}\n"
 
 
 def test_a_name_with_both_quote_marks_is_known_when_an_error_escapes_one(kit, private_list):
@@ -346,6 +417,9 @@ def test_a_prompt_that_cannot_be_deleted_is_named(kit):
         f"STOPPED: the draft, line 1: {STOP}. Delete prompt-1.md, and don't send it\n"
     )
     assert not (kit.tmp / "run/proof-1.md").exists()
+    (kit.tmp / "run/proof-1.md").mkdir()
+    assert kit.call("prepare") == 2
+    assert "Delete prompt-1.md and proof-1.md, and" in kit.said
 
 
 @pytest.mark.parametrize("left", ["answer", "proof", "round"])

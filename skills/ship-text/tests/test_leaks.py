@@ -120,6 +120,7 @@ def test_the_list_is_read_where_git_is_missing(monkeypatch, private_list):
     monkeypatch.chdir(private_list.parent)
 
     monkeypatch.setenv("PATH", "")
+    assert leaks.git("--version") == (1, "")
     assert len(leaks.load_terms()) == 2
 
 
