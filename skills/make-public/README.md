@@ -122,9 +122,9 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 Pull requests, issues, comments and releases are safe to publish.
 
-The scan looks for private paths in this text every time. It looks for names only if you pass `--words`, and for tracker IDs only if you pass `--id-prefix` or `--id-pattern`. Without them it can say `clean` with a private name still in the text.
+The scan looks for private paths in this text every time. It looks for names only if you pass `--words`. It looks for tracker IDs only if you pass `--id-prefix` or `--id-pattern`, or put a `re:` line for them in the `--words` file. Without them it can say `clean` with a private name still in the text.
 
-It reads the text as it is now. GitHub also keeps older versions of a description or a comment you edited, and [anyone who can read the repository can see them](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment). After you edit something out, click "edited" at the top of the text, pick the change that added it, then choose Options and "Delete revision from history".
+It reads the text as it is now. GitHub also keeps older versions of a description or a comment you edited, and [anyone who can read the repository can see them](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment). After you edit something out, click "edited" at the top of the text, pick the change that added it, then choose Options and "Delete revision from history". You can do that for your own text, and for anyone's if you have write access.
 
 - Needs: GitHub.
 - Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
