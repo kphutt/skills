@@ -83,15 +83,29 @@ The review stops after three rounds at most, and a new run folder doesn't give t
 
 ## Keep a list of private names
 
-You can list the names that must never go out, such as a client or an unreleased project. Put them in a text file outside your project, one a line, and set the environment variable `PUBLIC_READINESS_WORDS` to its path. A name matches in any case, but not inside a longer word. A line that starts with `re:` is a regular expression, and one that starts with `#` is a comment. [The make-public kit](../make-public/README.md) reads the same file.
+You can list the names that must never go out, such as a client or an unreleased project. Save them in a UTF-8 text file, one a line, and set the environment variable `PUBLIC_READINESS_WORDS` to its path. Keep the file outside your repository and outside any folder you pass to `--code`. [The make-public kit](../make-public/README.md) reads the same file.
 
-Every `scripts/review.py` command then looks for those names first, in the files and options you give it. When it finds one, it stops with a message like this:
+- A plain name matches in any case, but not inside a longer word: `Acme` matches `acme` and not `Acmeville`.
+- A line that starts with `re:` is a Python regular expression, where capitals count unless you say otherwise.
+- A line that starts with `#` is a comment.
+
+Every `scripts/review.py` command then looks for those names in its options and in each file it takes text from, before it uses that text. The draft is checked before it is linted. When the script finds a name, it stops with a message like this:
 
 ```text
 STOPPED: the draft, line 4: a name from your private list
 ```
 
-The message gives the line, never the name. The script writes nothing for that round, and it deletes a prompt it made earlier if no helper has answered it. So you take the name out before you see any lint finding. If the name may be public after all, take it off the list. If the message names a folder option, use a folder whose full path doesn't hold a listed name. Your account name is in the path of your home folder, so if you list it, keep the run folder somewhere else. If it names a file from an earlier round, start again in a new run folder. The rounds you have used still count. What the script prints and writes is checked again on the way out.
+The message never shows the name. It says where the name is, as closely as it can.
+
+| Where the name is | What to do |
+|---|---|
+| The draft, the context file or the reader phrase | Take it out and prepare the round again, or take it off the list if it may be public. |
+| A folder or file path | Use a path without it. Your account name is often in the path of your home folder, so if you list it, keep the run folder somewhere else. |
+| A helper's reply | Ask a new helper once more and save its reply over the old one. |
+| A file from an earlier round | Start at round 1 in a new run folder. The rounds you have used still count. |
+| A prompt, or "this output is left out" | A common word on your list, such as "flow", may match the script's own text. Take that word off the list. |
+
+When `prepare` stops at a name in the draft, it saves nothing. It also deletes the prompts of that round if no helper has answered them, and tells you if it can't.
 
 If the variable is set and the file can't be used, every command stops. If it is not set, the first line of each command says private names were not checked, and the rest runs as usual.
 
@@ -111,9 +125,9 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
 - The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
-- The check for private details reads only the draft. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Those are checked only for the names on your private list.
+- The check for home folder paths and email addresses reads only the draft and the final text. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Those are checked only for the names on your private list.
 - The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names that are not on your list, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
-- The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. A common word on the list, such as "flow", stops every round, because the prompt uses it. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
+- The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
 - The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 
