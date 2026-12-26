@@ -118,7 +118,8 @@ def test_a_name_stops_the_command_before_any_later_step(kit, monkeypatch, place,
 def test_a_name_in_an_option_stops_the_command(kit, option):
     before = kit.files()
     assert kit.call("prepare", 1, **{option: str(kit.tmp / NAME)}) == 2
-    assert kit.said == f"STOPPED: --{option.replace('_', '-')}: {STOP}\n"
+    hint = "" if option == "reader" else ". Use a path that doesn't have one"
+    assert kit.said == f"STOPPED: --{option.replace('_', '-')}: {STOP}{hint}\n"
     assert kit.files() == before
 
 
@@ -138,7 +139,7 @@ STEPS = [
     ("prepare", review, "check_options"),
     ("finish", review, "read_review"),
     ("finish", review, "read_proof"),
-    ("finish", review, "_write_json"),
+    ("finish", review, "_write"),
     ("finish", review, "summarize"),
     ("report", review, "decisions"),
     ("report", review, "check"),
@@ -178,9 +179,19 @@ def test_a_step_that_returns_the_name_writes_and_prints_none(kit, monkeypatch):
         (kit.tmp / "run" / f"{name}-1.json").unlink()
     alert = lint.Alert(1, "ShipText.Bold", f"bold '{NAME}'.")
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result([alert], 1, 0, False))
+    before = kit.files()
     assert kit.call("prepare") == 2
-    assert STOP in kit.said and not shows(kit.said)
+    assert kit.said == f"STOPPED: the draft, near line 1: {STOP}\n"
+    prompts = {"run/prompt-1.md", "run/proof-1.md"}
+    assert kit.files() == {name: data for name, data in before.items() if name not in prompts}
     assert not any(shows(data.decode("utf-8")) for data in kit.files().values())
+
+
+def test_a_name_in_the_script_s_own_words_stops_before_any_file_is_written(kit, private_list):
+    private_list.write_text("two ways", encoding="utf-8")
+    assert kit.call("prepare", 1, run_dir=kit.tmp / "other") == 2
+    assert kit.said.startswith("STOPPED: prompt-1.md, line ")
+    assert not (kit.tmp / "other").exists()
 
 
 def test_output_that_holds_a_name_is_left_out_whole(kit, monkeypatch):
@@ -191,9 +202,52 @@ def test_output_that_holds_a_name_is_left_out_whole(kit, monkeypatch):
 
 def test_a_name_with_a_backslash_is_known_when_an_error_doubles_it(kit, monkeypatch, private_list):
     private_list.write_text("corp\\zed", encoding="utf-8")
-    monkeypatch.setattr(review, "summarize", lambda record: {}["corp\\zed"])
+
+    def broken(record):
+        raise OSError(2, "No such file", "corp\\zed")
+
+    monkeypatch.setattr(review, "summarize", broken)
     assert kit.call("finish") == 2
-    assert not shows(kit.said)
+    assert STOP in kit.said and not shows(kit.said)
+
+
+def test_a_name_with_both_quote_marks_is_known_when_an_error_escapes_one(kit, private_list):
+    private_list.write_text("Zed 'Z\" Quill", encoding="utf-8")
+    assert kit.main(["finish", "--run-dir", "x", "--round", "Zed 'Z\" Quill"]) == 2
+    assert STOP in kit.said and not shows(kit.said)
+
+
+def test_a_name_with_slashes_is_found_in_a_code_folder(kit, private_list):
+    private_list.write_text("corp/zed", encoding="utf-8")
+    assert kit.call("prepare", 1, code=kit.tmp / "corp" / "zed") == 2
+    assert kit.said.startswith("STOPPED: --code: ")
+
+
+HIDDEN = {
+    "a key": '{"Z\\u0065d Quill": 1}',
+    "the first of two equal keys": '{"findings": ["Z\\u0065d Quill"], "findings": []}',
+    "text beside half an emoji": '{"findings": ["Z\\u0065d Quill \\ud83d"]}',
+    "a list": '["Z\\u0065d Quill"]',
+    "a fence": '```json\n["Z\\u0065d Quill"]\n```',
+    "a line break": '{"findings": ["Zed\\nQuill"]}',
+    "two spaces": '{"findings": ["Zed  Quill"]}',
+}
+
+
+@pytest.mark.parametrize("text", HIDDEN.values(), ids=HIDDEN)
+def test_a_name_hidden_in_a_reply_stops_it(kit, text):
+    kit.put("run/answer-1.json", text)
+    before = kit.files()
+    assert kit.call("finish") == 2
+    assert kit.said.startswith("STOPPED: answer-1.json") and not shows(kit.said)
+    assert kit.files() == before
+
+
+@pytest.mark.parametrize("gap", ["  ", "\t", "\u00a0"])
+def test_a_name_with_another_gap_in_it_is_found(kit, gap):
+    kit.put("draft.md", f"One.\nAsk Zed{gap}Quill.")
+    assert kit.call("prepare") == 2
+    assert kit.said == f"STOPPED: the draft, line 2: {STOP}\n"
 
 
 def test_a_command_it_cannot_read_never_repeats_a_name(kit):
@@ -227,6 +281,24 @@ def test_a_list_it_cannot_use_stops_every_command(kit, private_list, text, why):
     assert kit.files() == before
 
 
+def test_a_list_saved_as_utf_16_is_refused(kit, private_list):
+    private_list.write_bytes(NAME.encode("utf-16-le"))
+    assert kit.call("finish") == 2
+    assert kit.said == (
+        "CANNOT CHECK: the file PUBLIC_READINESS_WORDS names is not UTF-8. Save it as UTF-8\n"
+    )
+
+
+def test_a_list_given_with_a_tilde_is_known_to_be_in_the_code_folder(
+    kit, monkeypatch, private_list
+):
+    for home in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(home, str(private_list.parent))
+    monkeypatch.setenv(leaks.ENV, f"~/{private_list.name}")
+    assert kit.call("prepare", 1, code=private_list.parent, run_dir=kit.tmp / "other") == 2
+    assert "holds your private list" in kit.said
+
+
 def test_with_no_list_set_the_first_line_says_so_and_the_rest_runs(kit, monkeypatch):
     monkeypatch.delenv(leaks.ENV)
     first = "private names were not checked: PUBLIC_READINESS_WORDS is not set"
@@ -254,7 +326,26 @@ def test_a_prompt_made_before_the_name_was_listed_is_deleted(kit, private_list):
     private_list.write_text("A draft", encoding="utf-8")
     assert kit.call("prepare") == 2
     assert kit.said == f"STOPPED: the draft, line 1: {STOP}\n"
-    assert [path.name for path in (kit.tmp / "run").iterdir()] == ["draft-1.md"]
+    left = sorted(path.name for path in (kit.tmp / "run").iterdir())
+    assert left == ["draft-1.md", "prepared-1.json"]
+    # A helper that already had the prompt can still answer, and the round can be finished.
+    kit.put("run/answer-1.json", json.dumps({"findings": []}))
+    kit.put("run/proof-1.json", json.dumps({"claims": [CLAIM | {"result": "true"}]}))
+    private_list.write_text(NAME, encoding="utf-8")
+    assert kit.call("finish") == 0
+
+
+def test_a_prompt_that_cannot_be_deleted_is_named(kit):
+    for name in ("answer", "proof"):
+        (kit.tmp / "run" / f"{name}-1.json").unlink()
+    (kit.tmp / "run/prompt-1.md").unlink()
+    (kit.tmp / "run/prompt-1.md").mkdir()
+    kit.put("draft.md", NAME)
+    assert kit.call("prepare") == 2
+    assert kit.said == (
+        f"STOPPED: the draft, line 1: {STOP}. Delete prompt-1.md, and don't send it\n"
+    )
+    assert not (kit.tmp / "run/proof-1.md").exists()
 
 
 @pytest.mark.parametrize("left", ["answer", "proof", "round"])
@@ -281,4 +372,5 @@ def test_an_old_draft_with_a_name_does_not_stop_a_clean_one(kit):
     kit.put("run/final.md", "Ask us.")
     assert kit.call("report") == 0
     assert "changed after round 1" in kit.said
+    kit.put("run/answer-1.json", json.dumps({"findings": [FINDING | {"quote": NAME}]}))
     assert kit.call("prepare", 1, run_dir=kit.tmp / "other") == 0

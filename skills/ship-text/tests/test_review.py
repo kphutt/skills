@@ -626,7 +626,7 @@ def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
         f"{home}\n\n**Note**\n**So**\nwrite to us;\nana@mail.zorb; ask or ana@mail.zorb\n! or\n"
         "**Then**\n**or\nthen\nana@mail.zorb**"
     )
-    assert review.check(draft) == (
+    assert review.check(draft, "the draft") == (
         [
             f"line 1: ShipText.Leaks {HIDDEN}",
             "line 3: ShipText.Bold bold 'Note'.",

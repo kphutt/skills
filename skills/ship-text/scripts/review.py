@@ -174,10 +174,8 @@ def gate(text: str, where: str) -> None:
 
 
 def _strings(data: object) -> list[str]:
-    """Each key and each text in JSON data."""
-    if isinstance(data, dict):
-        return [s for pair in data.items() for item in pair for s in _strings(item)]
-    if isinstance(data, list):
+    """Each key and each text in JSON data whose objects were read as lists of pairs."""
+    if isinstance(data, (list, tuple)):
         return [s for item in data for s in _strings(item)]
     return [data] if isinstance(data, str) else []
 
@@ -205,12 +203,15 @@ def _within_limit(prompt: str) -> str:
     return prompt
 
 
+def _unfenced(text: str) -> str:
+    # Many models put JSON in a code fence even when told not to.
+    fenced = re.fullmatch(r"\s*```(?:json)?\s*\n(.*)\n\s*```\s*", text, re.DOTALL)
+    return fenced.group(1) if fenced else text
+
+
 def _load(text: str) -> dict:
     """The JSON object in a helper's reply. ValueError when there is none."""
-    # Many models put JSON in a code fence even when told not to.
-    if fenced := re.fullmatch(r"\s*```(?:json)?\s*\n(.*)\n\s*```\s*", text, re.DOTALL):
-        text = fenced.group(1)
-    data = json.loads(text)
+    data = json.loads(_unfenced(text))
     # Half of an escaped emoji is valid JSON, but it can't be saved as UTF-8.
     json.dumps(data, ensure_ascii=False).encode("utf-8")
     return data if isinstance(data, dict) else {}
@@ -274,11 +275,13 @@ def _read(path: Path, name: str = "") -> str:
     """A file that holds no name from the private list."""
     text, name = _text(path), name or path.name
     gate(text, name)
-    # JSON can spell a letter as an escape, which hides a name until it is read.
+    # JSON can spell a letter or a line break as an escape, which hides a name until it is read.
     if path.suffix == ".json":
         with contextlib.suppress(ValueError):
-            if any(leaks.listed(said, names) for said in _strings(_load(text))):
-                raise Listed(f"{name}: {leaks.LISTED}, spelled with an escape")
+            # Pairs, since a dict would drop the first of two equal keys.
+            data = json.loads(_unfenced(text), object_pairs_hook=list)
+            if any(leaks.listed(" ".join(said.split()), names) for said in _strings(data)):
+                raise Listed(f"{name}: {leaks.LISTED}, written with an escape")
     return text
 
 
@@ -298,8 +301,8 @@ def _write(path: Path, text: str) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
-def _write_json(path: Path, data: dict) -> None:
-    _write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+def _json(data: dict) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
 def decisions(run_dir: Path, record: dict) -> dict[str, dict]:
@@ -326,7 +329,7 @@ def decisions(run_dir: Path, record: dict) -> dict[str, dict]:
     return found
 
 
-def check(text: str) -> tuple[list[str], bool]:
+def check(text: str, where: str) -> tuple[list[str], bool]:
     """What the lint and the leak check say, and whether a code fence was left open."""
     result = lint.lint_text(text)
     private = leaks.find(text)
@@ -337,6 +340,9 @@ def check(text: str) -> tuple[list[str], bool]:
         said = a.message
         if a.line in near or leaks.find(said):
             said = "found something here. The words are left out: a private detail is close by."
+        # The lint reads past Markdown marks, so its message can show a name the text breaks up.
+        if leaks.listed(said, names):
+            raise Listed(f"{where}, near line {a.line}: {leaks.LISTED}")
         alerts.append(f"line {a.line}: {a.check} {said}")
     for n, kind in private:
         alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
@@ -417,19 +423,23 @@ def prepare(args: argparse.Namespace) -> int:
     prompt = build_prompt(draft, args.reader, context, code)
     proof = PROOF.format(code=code.as_posix(), draft=draft.strip()) if runs_claims else ""
     _within_limit(proof)
-    alerts, fence_left_open = check(draft)
+    alerts, fence_left_open = check(draft, "the draft")
     if fence_left_open:
         raise lint.CannotCheck("the draft opens a code fence that never closes")
-    run_dir.mkdir(parents=True, exist_ok=True)
-    _write(run_dir / f"draft-{n}.md", draft)
-    _write(run_dir / f"prompt-{n}.md", prompt)
     prepared = {"round": n, "reader": args.reader, "lint": alerts}
+    files = {f"draft-{n}.md": draft, f"prompt-{n}.md": prompt}
+    if proof:
+        files[f"proof-{n}.md"] = proof
+        prepared["proof"] = True
+    files[f"prepared-{n}.json"] = _json(prepared)
+    # All of them first, so a stop never leaves half a round behind.
+    for name, text in files.items():
+        gate(text, name)
+    run_dir.mkdir(parents=True, exist_ok=True)
     # One left from an earlier try could hold a detail that has been taken out since.
     (run_dir / f"proof-{n}.md").unlink(missing_ok=True)
-    if proof:
-        _write(run_dir / f"proof-{n}.md", proof)
-        prepared["proof"] = True
-    _write_json(run_dir / f"prepared-{n}.json", prepared)
+    for name, text in files.items():
+        _write(run_dir / name, text)
     for alert in alerts:
         print(alert)
     print(f"round {n}: lint {f'{len(alerts)} finding(s)' if alerts else 'clean'}")
@@ -525,7 +535,7 @@ def finish(args: argparse.Namespace) -> int:
     if any(review["status"] != "ok" for review in reviews):
         code = 2
     record = prepared | {"reviews": reviews, "exit": code}
-    _write_json(out, record)
+    _write(out, _json(record))
     print(summarize(record))
     return code
 
@@ -565,7 +575,7 @@ def report(args: argparse.Namespace) -> int:
     final = _read(run_dir / "final.md")
     if not final.strip():
         raise BadInput("final.md is empty")
-    alerts, fence_left_open = check(final)
+    alerts, fence_left_open = check(final, "final.md")
     lines.append(f"Final text: lint {len(alerts)} finding(s).")
     lines += [f"- {alert}" for alert in alerts]
     if fence_left_open:
@@ -589,17 +599,27 @@ def check_options(args: argparse.Namespace) -> None:
     for option in ("draft", "reader", "context", "run_dir", "code"):
         said = getattr(args, option, None) or ""
         # The full path of a folder too, since that is what gets printed and put in the prompt.
-        whole = str(Path(said).resolve()) if said and option in ("run_dir", "code") else ""
-        if leaks.listed(f"{said}\n{whole}", names):
-            raise Listed(f"--{option.replace('_', '-')}: {leaks.LISTED}")
+        whole = Path(said).resolve() if said and option in ("run_dir", "code") else Path()
+        if leaks.listed(f"{said}\n{whole}\n{whole.as_posix()}", names):
+            hint = "" if option == "reader" else ". Use a path that doesn't have one"
+            raise Listed(f"--{option.replace('_', '-')}: {leaks.LISTED}{hint}")
 
 
-def forget_prompt(args: argparse.Namespace) -> None:
-    """Delete the prompts of a round no helper has answered, so none made earlier is sent."""
+def forget_prompt(args: argparse.Namespace) -> list[str]:
+    """Delete the prompts of a round no helper has answered, so none made earlier is sent.
+
+    Returns the ones that would not go. `prepared-N.json` stays: a helper may be at work already,
+    and its reply can't be finished without that file.
+    """
     run_dir, n = Path(args.run_dir), args.round
+    left = []
     if not any((run_dir / f"{name}-{n}.json").exists() for name in ("answer", "proof", "round")):
-        for name in (f"prompt-{n}.md", f"proof-{n}.md", f"prepared-{n}.json"):
-            (run_dir / name).unlink(missing_ok=True)
+        for name in (f"prompt-{n}.md", f"proof-{n}.md"):
+            try:
+                (run_dir / name).unlink(missing_ok=True)
+            except OSError:
+                left.append(name)
+    return left
 
 
 def command(argv: list[str]) -> int:
@@ -636,9 +656,9 @@ def command(argv: list[str]) -> int:
         try:
             check_options(args)
             return args.run(args)
-        except Listed:
-            if args.run is prepare:
-                forget_prompt(args)
+        except Listed as exc:
+            if args.run is prepare and (left := forget_prompt(args)):
+                raise Listed(f"{exc}. Delete {' and '.join(left)}, and don't send it") from None
             raise
     except Listed as exc:
         print(f"STOPPED: {exc}", file=sys.stderr)
@@ -657,8 +677,9 @@ def command(argv: list[str]) -> int:
 
 def safe(text: str) -> str:
     """The text, or one fixed line when it holds a name from the private list."""
-    # An error message can show a path with each backslash doubled.
-    if leaks.listed(text, names) or leaks.listed(text.replace("\\\\", "\\"), names):
+    # An error message can show a path with each backslash doubled, or a quote mark after one.
+    plain = text.replace("\\\\", "\\").replace("\\'", "'")
+    if leaks.listed(text, names) or leaks.listed(plain, names):
         return f"STOPPED: this output is left out, because it holds {leaks.LISTED}\n"
     return text
 
@@ -671,6 +692,8 @@ def main(argv: list[str] | None = None) -> int:
     global names
     try:
         names = leaks.load_terms() or ()
+        if any("\0" in pattern.pattern for _, pattern in names):
+            raise leaks.GateError(f"the file {leaks.ENV} names is not UTF-8. Save it as UTF-8")
     except leaks.GateError as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
         return 2

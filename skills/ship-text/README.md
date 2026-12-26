@@ -91,7 +91,7 @@ Every `scripts/review.py` command then looks for those names first, in the files
 STOPPED: the draft, line 4: a name from your private list
 ```
 
-The message gives the line, never the name. Nothing has been linted or written at that point, so you take the name out before you see any other finding. If the name may be public after all, take it off the list. What the script prints and writes is checked again on the way out.
+The message gives the line, never the name. The script writes nothing for that round, and it deletes a prompt it made earlier if no helper has answered it. So you take the name out before you see any lint finding. If the name may be public after all, take it off the list. If the message names a folder option, use a folder whose full path doesn't hold a listed name. Your account name is in the path of your home folder, so if you list it, keep the run folder somewhere else. If it names a file from an earlier round, start again in a new run folder. The rounds you have used still count. What the script prints and writes is checked again on the way out.
 
 If the variable is set and the file can't be used, every command stops. If it is not set, the first line of each command says private names were not checked, and the rest runs as usual.
 
@@ -113,7 +113,7 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - The rules are English only, and they are one maintainer's taste.
 - The check for private details reads only the draft. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Those are checked only for the names on your private list.
 - The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names that are not on your list, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
-- The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
+- The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. A common word on the list, such as "flow", stops every round, because the prompt uses it. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
 - The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 

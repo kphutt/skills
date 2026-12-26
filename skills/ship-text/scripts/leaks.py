@@ -149,8 +149,13 @@ def find(text: str) -> list[tuple[int, str]]:
 
 def listed(text: str, terms: Terms) -> list[int]:
     """The number of each line that holds a name from the list."""
-    lines = enumerate(unicodedata.normalize("NFC", text).split("\n"), 1)
-    return [n for n, line in lines if any(pattern.search(line) for _, pattern in terms)]
+    found = []
+    for n, line in enumerate(unicodedata.normalize("NFC", text).split("\n"), 1):
+        # Two spaces, a tab or a no-break space inside a name still show the name.
+        forms = {line, " ".join(line.split())}
+        if any(pattern.search(form) for _, pattern in terms for form in forms):
+            found.append(n)
+    return found
 
 
 def list_is_in(folder: Path) -> bool:
