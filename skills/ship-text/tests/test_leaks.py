@@ -107,6 +107,15 @@ def test_no_list_is_none_and_a_bad_one_never_shows_its_text(private_list, monkey
     assert leaks.load_terms() is None
 
 
+def test_the_tracker_line_the_readme_shows_finds_a_tracker_id(private_list):
+    line = r"re:(?i)\bABC-\d+\b"
+    readme = Path(__file__).parent.parent / "README.md"
+    assert f"`{line}`" in readme.read_text(encoding="utf-8")
+    private_list.write_text(line, encoding="utf-8")
+    text = "see ABC-12\nsee abc-7.\nABC-X\nXABC-12\nABC alone"
+    assert leaks.listed(text, leaks.load_terms()) == [1, 2]
+
+
 def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "terms.txt").write_text("zorb", encoding="utf-8")
