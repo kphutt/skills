@@ -1,5 +1,5 @@
 {
-  "about": "Four drafts of one review comment on a public pull request in another repo, December 2026. Three had the defects listed here, which people found. The fourth was posted. The contributor's handle is a placeholder. Give a draft and the reader to scripts/review.py to see what a helper finds.",
+  "about": "Four drafts of one review comment on a public pull request in another repo, December 2026. Three had the defects listed here, which review found. The fourth was posted. The contributor's handle is a placeholder. Give a draft and the reader to scripts/review.py to see what a helper finds.",
   "reader": "the outside contributor who wrote the pull request",
   "drafts": [
     {
