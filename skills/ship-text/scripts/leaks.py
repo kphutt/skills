@@ -140,8 +140,8 @@ def _term_lines(lines: list[str], terms: Terms) -> set[int]:
     found = set()
     for n, line in enumerate(lines, 1):
         this = line.rstrip()
-        # In a quote, the next line starts with its own mark.
-        both = " ".join([this, *(after.lstrip(" \t>") for after in lines[n : n + 1])])
+        # Whatever the next line starts with, such as spaces or a quote mark, is not the name.
+        both = " ".join([this, *(re.sub(r"^\W+", "", after) for after in lines[n : n + 1])])
         for _, pattern in terms:
             # A match that starts after this line is the next line's own.
             if pattern.search(line) or any(m.start() < len(this) for m in pattern.finditer(both)):

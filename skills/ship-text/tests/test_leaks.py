@@ -87,6 +87,8 @@ A_TERM = "a term from the user's private list"
         ("ask Zed\n\nQuill", []),
         ("> ask Zed\n> Quill now", [1]),
         ("> > ask Zed\n> > Quill now", [1]),
+        ("ask Zed\n\u00a0Quill now", [1]),
+        ("# ask Zed\n# Quill now", [1]),
         ("ask Zed\nQuill and Zed Quill", [1, 2]),
         ("ask Zed\nQuill about QZ-12", [1, 2]),
         ("ask\nZed Quill", [2]),
