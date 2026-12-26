@@ -8,6 +8,7 @@ What git can't show: facts, and dated decisions, that are not a how-to (those go
 
 ## Decisions
 
+- 2026-12-26. Deferred: whether a panel of made-up readers, each reading a whole set of docs, becomes a skill or stays one step of a doc review. Reopens: a second project uses such a panel. Collect: what each panel found that one fresh reader missed.
 - 2026-12-22. Decision: in [#105](https://github.com/kphutt/skills/pull/105), the messages of `457cf85` and `d87fd2f` stay as imported. Data: a scan of both messages finds 0 private repo names. They do name the maintainer's private review tool, as does `1192d91`. What they describe is how the toolkit worked at the time, which is the history that pull request exists to keep, and the maintainer's rule for this import is to keep every commit and message legit rather than trimmed. Trimming would also change the hash of every later commit. The maintainer agreed on 2026-12-24. Cost accepted: the public history describes the toolkit repo's review setup and a CI cost from mid-2026. Revisit: only if something in it turns out to be sensitive, since a trim after the merge would rewrite `main`.
 - 2026-12-24. Decision: the Ready to build order is SK-57, SK-38, SK-60, then SK-55 and SK-56, and SK-27 waits on SK-61. Data: ST-1 merged in [#174](https://github.com/kphutt/skills/pull/174), so SK-57 and SK-38 can start; SK-57 helps the people who use two kits, SK-38 improves one kit at a time, and SK-60 only helps this repo's own tests; SK-55 and SK-56 stay last, as decided on 2026-12-19. Cost accepted: the mutation run keeps listing false leftovers until SK-60. Revisit: when SK-57 merges.
 - 2026-12-24. Decision: what the first traps showed. Data: Claude Sonnet 5.5, four runs a side, 24 runs for $1.35 at list price ([#153](https://github.com/kphutt/skills/pull/153)) and then 4 more for $0.23 ([#155](https://github.com/kphutt/skills/pull/155)). `invented-task` passed 0 of 4 without the skill and 0 of 4 with it, then 2 of 4 after one fix to the skill, a fix made after seeing this exact test. `reads-it-all-again` passed 1 of 4 without and 4 of 4 with. `repeated-boast` passed 4 of 4 both ways, so it is on the Retired list. Cost accepted: four runs a side is a demo, not a benchmark. Revisit: when SK-61 picks the next skills.
@@ -86,6 +87,8 @@ Every backlog in the repo, with its prefix. A prefix is used by one project only
 | backlogs | BL | [skills/backlogs/backlogs-backlog.md](skills/backlogs/backlogs-backlog.md) |
 | make-public | MP | [skills/make-public/make-public-backlog.md](skills/make-public/make-public-backlog.md) |
 | release-notes | RN | [skills/release-notes/release-notes-backlog.md](skills/release-notes/release-notes-backlog.md) |
+| catalyst | CAT | [skills/catalyst/catalyst-backlog.md](skills/catalyst/catalyst-backlog.md) |
+| precedent | PRE | [skills/precedent/precedent-backlog.md](skills/precedent/precedent-backlog.md) |
 
 ## SKILL.md front matter evidence
 
