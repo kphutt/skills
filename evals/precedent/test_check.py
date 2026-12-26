@@ -63,10 +63,13 @@ def cut(records, *names):
         (records / "lock" / name).write_text("[cut: a passage]", encoding="utf-8")
 
 
-def check(records, folder="lock"):
+def check(records, folder="lock", place=None):
     # -B, so no __pycache__ changes what the folder holds between two runs.
     return subprocess.run(
-        [sys.executable, "-B", "check.py", folder], cwd=records, capture_output=True, text=True
+        [sys.executable, "-B", str(records / "check.py"), folder],
+        cwd=place or records,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -97,10 +100,13 @@ def test_a_slash_after_the_folder_name_changes_nothing(records):
     assert done.stdout == check(records).stdout
 
 
-def test_a_copy_in_another_folder_is_not_passed_unread(records):
+@pytest.mark.parametrize("inside", [True, False])
+def test_it_reads_the_folder_you_name_and_not_the_one_beside_it(records, inside):
     shutil.copytree(records / "lock", records / "copy" / "lock")
+    place, name = (records / "copy", "lock") if inside else (records, "copy/lock")
+    assert check(records, name, place).stdout == check(records).stdout != ""
     (records / "copy" / "lock" / "rules.md").write_text("changed", encoding="utf-8")
-    done = check(records, "copy/lock")
+    done = check(records, name, place)
     said = "rules.md doesn't match its code, and we didn't cut anything there"
     assert (done.returncode, done.stdout, done.stderr.strip()) == (1, "", said)
 
