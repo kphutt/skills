@@ -43,7 +43,7 @@ The last line of the second answer is a fault: with no backlog, the skill should
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 
-On 2026-12-22 an earlier trial made four runs of each case with the skill and four without, with a Sonnet model (exact version not given). It counted 4 of 4 with the skill on every case, as the table below shows. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded.
+On 2026-12-22 an earlier trial made four runs of each case with the skill and four without, with Sonnet 5.5. It counted 4 of 4 with the skill on every case, as the table below shows. Its answers were not kept, its pass rule was looser, and nobody checked whether the author's own instruction file had loaded.
 
 On 2026-12-23 two of the cases were run again, with a stricter pass rule written first and every answer kept. They did not repeat all of it. The [traps page](../../traps/README.md) has the counts, the answers and the reasons:
 

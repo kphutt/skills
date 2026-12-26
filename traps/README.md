@@ -6,7 +6,7 @@ Status: the first 24 runs were made on 2026-12-23. The traps, the pass rules and
 
 ## Results
 
-Runs that passed, with `claude-sonnet-5-5` in Claude Code 2.1.353 on 2026-12-23:
+Runs that passed, with the model Sonnet 5.5 on 2026-12-23. It could read files and run git, and had no tools for editing files or searching the web:
 
 | Trap | Skill | Without the skill | With the skill | With the skill after its fix |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Four runs a side is a small demo, not a benchmark.
 2. Start your tool in the folder that holds `tinyfeed`, and send the message from [traps.json](traps.json).
 3. Copy the skill's folder into your tool's skills folder, without its `evals` and `tests` folders and its README, which give the answer away. Start a new session, and send the message again.
 
-To repeat every run, with git and a logged-in Claude Code:
+To repeat every run, you need git and a logged-in Claude Code with the model `claude-sonnet-5-5`. We used version 2.1.353:
 
 ```sh
 python traps/run.py --check

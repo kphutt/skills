@@ -57,12 +57,12 @@ The readers raised ten points in all, and all ten were applied. The lint found n
 
 Copy this folder into your tool's skills folder, as the [repo's quick start](../../README.md#quick-start) shows. Then ask: "ship-text this draft, the reader is a new contributor."
 
-The lint also works alone. Run it from your project's root, with the path to the folder you copied. For Claude Code that is `.claude/skills/ship-text`, and for Codex CLI `.agents/skills/ship-text`:
+The lint also works alone. Run it from your project's root, and put the path to the folder you copied in place of `path/to/ship-text`:
 
 ```sh
-python .claude/skills/ship-text/scripts/lint.py draft.md              # a file
-python .claude/skills/ship-text/scripts/lint.py --commit-msg FILE     # a commit message
-python .claude/skills/ship-text/scripts/lint.py --stdin < draft.md
+python path/to/ship-text/scripts/lint.py draft.md              # a file
+python path/to/ship-text/scripts/lint.py --commit-msg FILE     # a commit message
+python path/to/ship-text/scripts/lint.py --stdin < draft.md
 ```
 
 `--commit-msg` is made for a commit-msg hook, a script that git runs on each new commit message.
