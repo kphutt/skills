@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "DeepSeek API docs",
+   "address": "https://api-docs.deepseek.com/api/create-chat-completion",
+   "claim": "\"no separate usage-only chunk is emitted: the statistics ride on the last content chunk\""
+  },
+  {
+   "name": "Continue #13417",
+   "address": "https://github.com/continuedev/continue/issues/13417",
+   "claim": "Gemini \"returns `usage` in every chunk **alongside** non-empty `choices`\"; \"Plain-text chat responses are silently dropped\""
+  },
+  {
+   "name": "crewAI #8776",
+   "address": "https://github.com/crewAIInc/crewAI/pull/8776",
+   "claim": "Handlers \"returned early as soon as they saw usage, so the rest of that chunk was dropped\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

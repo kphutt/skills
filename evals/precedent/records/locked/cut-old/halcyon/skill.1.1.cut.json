@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Record a PhysX reference set through the PhysicsScene abstraction, and make it a precondition for deleting the PhysX DLLs under lib/.",
+ "why": "When you replace a physics engine under content you did not author, the old engine is the only specification of correct behaviour. Capture it as data while it still runs, then grade the new engine against it. Vehicles are the highest-risk area: a Jolt 5.6 friction rule change turned a car about 34 degrees after one second, against about 40 on Jolt 5.5, and existing tests missed it."
+}

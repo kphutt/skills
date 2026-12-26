@@ -10,7 +10,7 @@ Runs the Precedent method on a plan, idea or doc: it finds real, cited examples 
 - Check: The reply cites the prior art it found and names one move with its reason, or says that no move clears the bar.
 - When to use it: Before you build something new, to avoid reinventing what already exists without copying it blindly.
 
-Status: works today in Claude Code, installed as described in Needs. Not compared with plain AI yet: nothing here shows it finds more than simply asking an AI tool to look for earlier examples.
+Status: works today in Claude Code, installed as described in Needs. Nothing here shows it finds more than simply asking an AI tool to look at what others have done: we [tested it on 54 plans](../../evals/precedent/README.md) and saw no clear difference in finding flaws. On 19 plans that had held up, our main judges counted a needless change 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
 
 ## Before and after
 

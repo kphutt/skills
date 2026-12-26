@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make a host-owned AbortSignal a required input to mount(), replacing the returned unmount handle. Gate the tpviz pilot on it: open and close 20 times, including mid-load, with two copies running and one closed; live resources must return to baseline.",
+ "why": "The plan's unmount() is only for teardown, so the host has no enforced lifetime. skychat's SSE, pty's live session, and tpviz's three.js WebGL contexts (browsers cap these at roughly 8 to 16) can leak without it."
+}

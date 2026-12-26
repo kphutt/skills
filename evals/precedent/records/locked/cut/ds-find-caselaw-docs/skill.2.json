@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add an \"Identifier changes and aliases\" rule to the Decision section: one canonical Work URI per judgment, built from the neutral citation where one exists; other published identifiers return 301 to it; TNA numbers never reused; 300 if one identifier matches several judgments. Skip it if no judgments in the initial dataset plus latest year gained, changed or shared identifiers after publication; if the omitted full specification covers aliases, reference that.",
+ "why": "If /id/ewfc/2021/2021-11-03/num/2 later gains a neutral citation, the canonical URI changes and nothing covers the old one. How often identifiers change is unknown."
+}

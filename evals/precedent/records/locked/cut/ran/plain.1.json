@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the likelihood respect the distribution's support before `fit()` optimizes it: have `lnPdf(x)` use `this.pdf(x)`, make `lnL()` return `-Infinity` if any term is `-Infinity` before summing, and have `fit()` use a penalized objective that throws if the best parameters still exclude any observation.",
+ "why": "`lnL()` uses the raw `_pdf(x)`, which skips the support check in the public `pdf()`, so for distributions whose support depends on their parameters the optimizer improves the score by moving the parameters out of support (e.g., Uniform's range shrinks toward zero and Pareto's xmin grows past the data)."
+}

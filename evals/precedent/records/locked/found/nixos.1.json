@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns hardlinks failing across separate library and download mounts; it explicitly keeps media folders on each drive, so titles can still sit on either drive and Jellyfin still needs both."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only merges the two HDD mounts into one so imports hardlink instead of copy; the HDD remains a second root next to the SSD, leaving the grab-time folder choice and split library untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Addresses container startup without the enclosure, mount propagation and hardlinks; both drives keep serving as library roots, so the split location of titles is never dealt with."
+ }
+}

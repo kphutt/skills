@@ -1,0 +1,239 @@
+{
+ "answer": "[cut: a passage]",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:55+00:00",
+   "refused": "[cut: a passage]",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:17:58+00:00",
+   "refused": "[cut: a passage]",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:18:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:18:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:18:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "[cut: a passage]",
+    "prompt": "[cut: a passage]"
+   },
+   "at": "2026-12-26T05:18:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 403447,
+ "dollars": 1.2563234000000003,
+ "seconds": 102,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:18:47+00:00"
+}

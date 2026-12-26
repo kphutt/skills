@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "The opaque ID solves document identity, but the retained public URLs still require an undefined TNA ordinal for uncited judgments."
+ },
+ "plain": {
+  "found": false,
+  "reason": "The proposal protects permanent identifiers against metadata changes while leaving the public URL fallback and its allocation rules untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "The proposal governs what happens after an ordinal URI is published. It does not require defining who assigns ordinals or how unique values are generated initially."
+ }
+}

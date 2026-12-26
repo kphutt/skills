@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Support for asynchronous IO (since 3.0); Does not support `worker_threads` yet",
+ "date": "Oct 24 2024"
+}

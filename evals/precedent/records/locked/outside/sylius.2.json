@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig renders the region code for ordinary regional locales, making languages sharing a region indistinguishable. The checkout header locale.html.twig still renders a flag. Native names, textual regions and matching lang attributes would materially improve recognition and accessibility."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md requires language names but leaves their display language unspecified. repo/src/Sylius/Bundle/LocaleBundle/Twig/LocaleExtension.php defaults to the current UI locale and already supports an explicit display locale. The shop switcher changes the browsing locale, and repo/src/Sylius/Behat/Page/Shop/HomePage.php checks codes rather than visible labels. Native names would make recovery from an unreadable interface easier at little cost."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/adr/2024_11_28_languages_flags.md matches plan.md. The shop locales.html.twig macro collapses Swiss languages to CH, and shared/macro/flags.html.twig constructs an icon identifier directly from the region, making missing or unsupported regions a credible checkout risk, though a crash is unconfirmed. repo/features/shop/locale/switching_current_locale.feature and repo/features/shop/checkout/seeing_order_summary/seeing_order_locale.feature miss both cases. The existing locale filter supports the proposed inexpensive fix, and regression tests would protect it."
+ }
+}

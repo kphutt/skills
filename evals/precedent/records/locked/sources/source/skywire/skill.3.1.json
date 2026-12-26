@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Making Kibana a single page application may lead to problems if applications do not clean themselves up properly when unmounted.",
+ "date": "2019-05-10"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "will publish to npm with the given npm dist-tag (defaults to `latest`)",
+ "date": ""
+}

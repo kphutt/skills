@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Addresses HDD availability and hardlinks while retaining separate SSD and HDD library roots. Users still choose a drive at grab time."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Combines HDD mounts to restore hardlinks. It leaves the choice between SSD and HDD library roots and Jellyfin's dual locations intact."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Consolidates mounts within each drive to restore hardlinks. Both drives still contain media libraries, so drive selection and Jellyfin's dual locations remain."
+ }
+}

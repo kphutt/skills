@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Classify a divergence from the pool's logs over (update_block, solve_block] with no topic0 filter, via eth_getLogs, using BotState::pump_complete_cutoff(), rather than from whether state is honest at its own anchor.",
+ "why": "As written, D2 would label your PancakeSwap decoder bug DeliveryLag, because the pool is honest at its anchor. DeliveryLag{37} measures time since the pool last changed, not lag: the live trip was 37, 17 and 4 blocks behind, after stalls of 56.7s and 62.5s, about five blocks each. assert_ws_block_complete checks only RELEVANT_TOPICS, which run_bot.sh doesn't enable."
+}

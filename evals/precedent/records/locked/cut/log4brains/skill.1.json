@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a \"Release loop\" clause to the Decision Outcome: a Core Maintainer approves the `develop` to `stable` PR, using a merge commit, never squash or rebase. After every stable release, including hotfixes, the workflow automatically merges `stable` into `develop`, opening a PR on conflict. List drift as a known cost; a failed return blocks the next promotion. If `CONTRIBUTING.md` (unread) already documents this, just add a sentence and link. If a scratch-repo test numbers betas correctly without the return, use only a one-line hotfix rule.",
+ "why": "Without the return, semantic-release misnumbers betas: `v1.0.0-beta.4` instead of `v1.1.0-beta.1`. The ADR names no release tool."
+}

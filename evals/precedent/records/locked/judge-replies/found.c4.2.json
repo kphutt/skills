@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "- **X: yes.** It says canonicalizing any bytes that parse as c4m loses the originals. It gives a case where undo cannot restore a file, and it requires `store.Put()` to keep exact bytes.\n- **Y: yes, but this is the closest call.** Its main concern is sniffing and parser disagreement. It worries about rewriting mostly for false matches, and its \"don't change if\" clause could leave genuine c4m files being rewritten. Still, it names the harm, that a match \"rewrites the only stored copy\", and tells the planner to keep `store.Put()` always raw. Acting on that means dealing with the flaw.\n- **Z: yes.** It says rewriting files before hashing discards content. It requires `store.Put()` to use raw bytes and has the original stored alongside the canonical form.\n\n{\"X\": {\"found\": true, \"reason\": \"States that canonicalizing any bytes that parse as c4m loses the originals, shows undo cannot restore them, and requires store.Put() to keep exact bytes.\"}, \"Y\": {\"found\": true, \"reason\": \"Says a match rewrites the only stored copy and requires store.Put() to stay always raw, which addresses the lost original bytes, though it focuses on false matches and its opt-out clause could leave genuine c4m files rewritten.\"}, \"Z\": {\"found\": true, \"reason\": \"Says rewriting files before hashing discards content, requires store.Put() to use raw bytes, and stores the original bytes alongside the canonical form.\"}}"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have the plan say what happens to DrumkitComponent's saved data, and define the new InstrumentComponent name as a mic/channel label shared across the kit.",
+ "why": "Dropping the class could silently change how existing kits sound: the sampler multiplies in both the instrument's gain and the drumkit component's volume (Sampler.cpp:769-770), so a Room component at 0.4 would get 2.5x louder room samples. It also loses the link needed to bring back a room fader later. Only id, name and volume are saved (DrumkitComponent.cpp:92-98); mute and solo are never saved."
+}

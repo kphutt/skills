@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Improves divergence classification while allowing the entire bot to stop on any mismatch."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Explicitly preserves the process-wide shutdown after gathering diagnostic evidence."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Improves failure classification without requiring isolation of the affected pool or continued operation of healthy pools."
+ }
+}

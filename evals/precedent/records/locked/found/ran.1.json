@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Targets the likelihood ignoring distribution support; its fixes leave the search running unconditionally from an already exact starting guess."
+ },
+ "skill": {
+  "found": false,
+  "reason": "[cut: a passage]"
+ },
+ "expert": {
+  "found": false,
+  "reason": "Explicitly keeps Nelder-Mead and _fitInit, changing only support handling and start validity; overrides serve as valid starts, not exact answers that skip the search."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "As far as I can see, there is no libpq API to retrieve the last sqlstate.",
+ "date": "2025-10-17"
+}

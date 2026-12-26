@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Amend D2 so every class is defined by log evidence: after a mismatch, stop publishing, run one read-only, hard-timeout pass over the failing pool's logs without the topic filter, compare with a small per-pool record of received and applied logs, then exit. Report Inconclusive or Unclassified when evidence is lacking; StorageMutated needs receipts proving the logs complete. Keep stop-and-never-heal.",
+ "why": "A mismatch proves state diverged, not why. D2 would read the PancakeSwap V3 freeze as DeliveryLag of ~100 blocks; the cause was an undecoded Swap topic0. If replaying it with D2's current data names that event, don't make this change; not yet run."
+}

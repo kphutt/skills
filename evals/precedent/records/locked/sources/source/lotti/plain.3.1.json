@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "a `collect` step is skipped if the corresponding slot is already filled",
+ "date": ""
+}

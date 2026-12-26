@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "solid-oidc-client-browser Security Considerations wiki",
+   "address": "https://github.com/uvdsl/solid-oidc-client-browser/wiki/Security-Considerations",
+   "claim": "The `solid-oidc-client-browser` maintainers accept CDNs for demos but strongly discourage them [them = CDNs] in production, citing token theft, and recommend serving from your own domain."
+  },
+  {
+   "name": "OWASP Third Party JavaScript Management Cheat Sheet",
+   "address": "https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html",
+   "claim": "OWASP also lists in-house mirroring as a defence."
+  },
+  {
+   "name": "Immutable Web Apps",
+   "address": "https://github.com/ImmutableWebApps/immutablewebapps.github.io",
+   "claim": "It [the immutable model, Immutable Web Apps] asks for permanent, versioned asset URLs, not a third-party CDN."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

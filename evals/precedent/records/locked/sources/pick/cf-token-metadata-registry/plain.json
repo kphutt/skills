@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "CIP-68 spec",
+   "address": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+   "claim": "says to find the output the reference NFT is locked in and read its datum [the reference NFT's datum]. I found no guidance on missing or invalid datums, so this policy is yours to define and disclose."
+  },
+  {
+   "name": "Blockfrost, missing datum (assets_asset_utxo_datum.sql query)",
+   "address": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_asset_utxo_datum.sql",
+   "claim": "takes the latest datum across the NFT's outputs, without checking whether they're spent. In effect it [Blockfrost's query] also keeps the old datum, which supports your decision."
+  },
+  {
+   "name": "Blockfrost, invalid datum (assets/asset/index.ts route)",
+   "address": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/routes/assets/asset/index.ts",
+   "claim": "it [Blockfrost, for an invalid datum] falls back to CIP-25 instead of an older CIP-68 datum. Your design differs here, so it needs the signal more."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

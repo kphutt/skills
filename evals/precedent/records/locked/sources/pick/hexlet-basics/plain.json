@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "River graceful shutdown docs",
+   "address": "https://riverqueue.com/docs/graceful-shutdown",
+   "claim": "now recommends `SoftStopTimeout`: jobs get a drain window, then their contexts are cancelled. River also warns that stopping can hang if jobs ignore cancellation, and recommends an external final deadline."
+  },
+  {
+   "name": "River blog: A better client stop",
+   "address": "https://riverqueue.com/blog/a-better-client-stop",
+   "claim": "It [`SoftStopTimeout`] arrived in v0.38, and you're on v0.41."
+  },
+  {
+   "name": "Uber's Fx",
+   "address": "https://pkg.go.dev/go.uber.org/fx",
+   "claim": "puts all its stop hooks under one total deadline, 15s by default."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

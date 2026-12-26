@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "optim.method=\"default\" means optim.method=\"Nelder-Mead\" for distributions with at least two parameters",
+ "date": "2026-01-24"
+}

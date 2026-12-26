@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "CSNs accepted blocks that spent an output before the transaction that created it.",
+ "date": "2026-10-21"
+}

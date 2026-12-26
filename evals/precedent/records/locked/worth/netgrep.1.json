@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md and repo/CONTRIBUTING.md:69-73 recommend one shared CARGO_TARGET_DIR, and the plan's costs list only locking and growth. packages/search is a workspace path crate, so its Cargo identity is the same in every worktree and mtime freshness can reuse another branch's code (known Cargo behaviour, not run here). Silent wrong WASM outweighs a ~13s saving, and sccache is already documented there as the alternative, so the change is a cheap doc and hint edit."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md reports 0.02s in the second worktree, which fits search not being rebuilt at all, and 0.38s when a new worktree did compile it. repo/scripts/bootstrap.mjs:75-80 actively nudges multi-worktree users into sharing. Making one target/ per worktree the rule removes a silent cross-branch mix-up for about 13s and some disk per worktree, and takes only a small edit."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/scripts/bootstrap.mjs:63-65 only prints CARGO_TARGET_DIR when it is set and lines 79-80 suggest sharing it, while plan.md's Costs omit the crate collision. The advice fixes the script, CONTRIBUTING.md and the ADR together, quotes the plan's 13s and 1.2 GB costs correctly, admits the WASM risk is inferred, and gives a cheap test that would cancel the change. The cargo metadata check is slightly more work but still small against silently testing the wrong branch's code."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "When `BaseImage` is `scratch`, the template omits `ENTRYPOINT` and `CMD`; opm is used only in the builder stage to pre-populate /tmp/cache",
+ "date": ""
+}

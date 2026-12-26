@@ -1,0 +1,542 @@
+{
+ "answer": "**Make the code reject a datum whose `decimals` is present but unusable.** The plan says this already happens, but it doesn't. Keep the main decision, serving the last valid datum.\n\n## Where the plan and code disagree\nThe plan lists \"`decimals` encoded as bytes\" among rejected datums. In the code:\n\n- **The parser drops only the field.** `getDecimalsProperty` returns empty for a non-integer, with no warning (`Cip68FTDatumParser.java:321-325`). Out-of-range integers are also dropped, with a warning (`:329-332`).\n- **The datum still passes validation.** For label 333, `invalidReason` checks only `name` and `description` (`Cip68FungibleTokenService.java:56-66`).\n- **The bad row wins.** It is stored with `decimals = null` at a higher slot, and the read path returns the highest slot (`MetadataReferenceNftRepository.java:23`, `:29-32`).\n\nSo if a token with `decimals: 6` gets an update with bytes-encoded `decimals`, the API loses the 6. `Metadata.merge` can fill the gap only if the token also has CIP-26 decimals (`Metadata.java:24`). This breaks the plan's promise that a mistake won't make decimals disappear. I traced this by reading the code; I didn't run it.\n\n## What to edit\n1. **`Cip68FTDatumParser`:** if the `decimals` key exists but isn't an integer from 0 to 255, log a WARN and return `Optional.empty()` from `parse`. An absent `decimals` stays valid.\n2. **Tests:** four `OutOfRangeDecimals` tests expect the metadata to be kept (`Cip68FTDatumParserTest.java:138-162`), so reverse them. Add a bytes case, and a valid-then-bad update that still serves 6.\n3. **`plan.md`:** change the bullet to \"`decimals` present but not an integer from 0 to 255\". Add that existing rows need a one-off cleanup.\n\nRun this query before deciding, as it sizes the impact and finds the rows to review for cleanup:\n\n```sql\nSELECT policy_id, asset_name, slot FROM metadata_reference_nft\nWHERE decimals IS NULL AND datum ILIKE '%646563696d616c73%'; -- \"decimals\"\n```\n\nIt can over-match if the word appears elsewhere in a datum. The regression fixtures can't answer this: 448 of 999 CIP-68 entries have null decimals, but the raw datum isn't exported.\n\n## Outside evidence\n- **The spec supports rejecting.** [CIP-68](https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md) defines the field as \"? decimals: int\", so it is optional but must be an integer.\n- **A missing value can become zero.** [Nami's wallet code](https://raw.githubusercontent.com/input-output-hk/nami/main/src/api/extension/index.js) has `asset.decimals = metadata.decimals || 0;`. A client doing this with your API would show a 6-decimal balance a million times too large. Nami reads the datum through Blockfrost, not this registry, so this shows the risk, not an incident here.\n\n**Evidence against rejecting:**\n- **yaci-store keeps these datums.** [PR #1220](https://github.com/bloxbean/yaci-store/pull/1220) lists \"a `decimals` out of range, or a wrong type;\" as reported, not dropped. It returns a `validation_errors` array so clients can see the problem. Your API has no such field.\n- **Strict rules can remove many tokens.** [Issue #1234](https://github.com/bloxbean/yaci-store/issues/1234) found \"260 datums of 217 fungible tokens with a bad logo\", which led them to stop dropping the whole token. A bad logo is cosmetic, while bad decimals change amounts.\n\n**Evidence against the main decision:** yaci-store lets an owner clear metadata with an empty map, so that \"[an owner who clears the metadata is not served the old one](https://github.com/bloxbean/yaci-store/pull/1309)\". Its examples are three NFTs, which you don't serve. Your plan already accepts this downside for fungible tokens, so it doesn't change the decision.\n\n## Cost\n- **Code:** one small parser change plus tests, with no schema or API change.\n- **Lost tokens:** a token whose only datum has bad `decimals` will return 404 unless it has CIP-26 metadata. If the query finds many, reconsider before shipping.\n- **Existing data:** bad rows already stored keep winning until you delete them.\n\n## Gaps in the research\nWeb search was unavailable, and this repo's issue #107 and yaci-store PR #1318 wouldn't open. I worked from pages I could reach directly, read through a summarising fetch tool, so check the quotes before citing them. I found no postmortem of this exact failure.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "WebSearch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CIP-68 reference NFT burned or datum removed indexer still serves old metadata issue github blockfrost OR koios OR yaci-store"
+   },
+   "at": "2026-12-26T08:01:40+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cips.cardano.org/cip/CIP-0068",
+    "prompt": "Quote verbatim every sentence about: how third parties look up metadata (output containing reference NFT), burning the reference NFT, updating/removing metadata, invalid metadata, fallback, revoking, multiple reference NFTs, and what if the datum is missing."
+   },
+   "at": "2026-12-26T08:01:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CIP-68 fungible token decimals wrong encoding bytes instead of integer wallet displays wrong amount"
+   },
+   "at": "2026-12-26T08:02:08+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "yaci-store CIP-68 metadata reference NFT datum invalid decimals github issue"
+   },
+   "at": "2026-12-26T08:02:09+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+    "prompt": "Quote verbatim: every mention of 'decimals' (including CDDL and comments), the retrieval steps for 333 FT, and any text on burning or updating the reference NFT or missing/invalid datum."
+   },
+   "at": "2026-12-26T08:02:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues/1159",
+    "prompt": "Quote the issue title, description and maintainer comments about CIP-68 datum handling verbatim."
+   },
+   "at": "2026-12-26T08:02:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cardano-foundation/cf-token-metadata-registry/issues/107",
+    "prompt": "Quote the title, description, and comments verbatim, especially anything on decimals, rejected datums, or last valid datum."
+   },
+   "at": "2026-12-26T08:02:11+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/utils/cip68.ts",
+    "prompt": "Quote verbatim the code and comments that validate or convert CIP-68 datum metadata, especially decimals and what happens on invalid datum."
+   },
+   "at": "2026-12-26T08:02:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/blockfrost-backend-ryo/blob/master/CHANGELOG.md",
+    "prompt": "Quote verbatim every line mentioning CIP68, CIP-68, reference NFT, datum, onchain_metadata or decimals."
+   },
+   "at": "2026-12-26T08:02:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues?q=cip-68",
+    "prompt": "List every issue title and number about CIP-68, metadata, reference NFT, decimals."
+   },
+   "at": "2026-12-26T08:02:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cardano-foundation/cf-token-metadata-registry/issues?q=cip-68",
+    "prompt": "List every issue/PR title and number about CIP-68, datum, decimals."
+   },
+   "at": "2026-12-26T08:02:43+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cardano-foundation/CIPs/issues?q=cip-68+decimals",
+    "prompt": "List every issue/PR title and number shown."
+   },
+   "at": "2026-12-26T08:02:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1318",
+    "prompt": "Quote verbatim the whole PR description and comments: what was accepted, why, mainnet counts, decimals handling, whether older datum keeps being served."
+   },
+   "at": "2026-12-26T08:02:56+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1501",
+    "prompt": "Quote verbatim the PR description parts on CIP-68 metadata: label handling, invalid datums, decimals, last valid datum, older metadata still served."
+   },
+   "at": "2026-12-26T08:02:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1310",
+    "prompt": "Quote verbatim the PR description: chain order, which datum wins, same slot, 'already stored', invalid/missing datum, last valid datum."
+   },
+   "at": "2026-12-26T08:02:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues?q=cip-68+decimals",
+    "prompt": "List every issue/PR title and number shown."
+   },
+   "at": "2026-12-26T08:02:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues?q=%22last+valid%22+datum",
+    "prompt": "List every issue/PR title and number shown."
+   },
+   "at": "2026-12-26T08:02:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+    "prompt": "Quote verbatim the full CDDL for the 333 FT standard and the Changelog section / version descriptions (versions 1-4), including any mention of arrays of bounded_bytes for name or description."
+   },
+   "at": "2026-12-26T08:03:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/openapi/master/src/utils/cip68.ts",
+    "prompt": "Quote verbatim the code and comments validating CIP-68 metadata, especially decimals and invalid values."
+   },
+   "at": "2026-12-26T08:03:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-community/koios-artifacts/main/files/grest/rpc/assets/asset_info.sql",
+    "prompt": "Quote verbatim the SQL that selects cip68_metadata: how the datum is chosen (latest tx_out? unspent? fallback?), and what happens when inline datum is null."
+   },
+   "at": "2026-12-26T08:03:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1220",
+    "prompt": "Quote verbatim (short excerpts) everything about: decimals that are wrong type or out of range; which validation errors reject vs. report; older datum kept/served; the 'mistake' cases; reference NFT moved without datum; reviewer comments."
+   },
+   "at": "2026-12-26T08:03:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues/1223",
+    "prompt": "Quote verbatim excerpts on CIP-68 design decisions: latest datum, last valid datum, decimals, dropped properties, validation errors."
+   },
+   "at": "2026-12-26T08:03:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues/1237",
+    "prompt": "Quote verbatim excerpts: what counters, validation codes, dropped properties, decimals, why."
+   },
+   "at": "2026-12-26T08:03:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/issues/1234",
+    "prompt": "Quote verbatim excerpts: the decision, reasons, mainnet counts, what happens to the previous datum."
+   },
+   "at": "2026-12-26T08:03:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0026/README.md",
+    "prompt": "Quote verbatim everything about decimals: default value when absent, how wallets should use it."
+   },
+   "at": "2026-12-26T08:03:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/input-output-hk/cardano-js-sdk/master/packages/core/src/Asset/types/TokenMetadata.ts",
+    "prompt": "Quote verbatim the decimals field and its doc comment."
+   },
+   "at": "2026-12-26T08:03:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/input-output-hk/nami/main/src/api/extension/index.js",
+    "prompt": "Quote verbatim the getAsset function code that reads CIP-68 datum for label 333 and sets decimals, and any fallback when decimals is missing."
+   },
+   "at": "2026-12-26T08:03:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/openapi/search?q=cip68",
+    "prompt": "List file paths related to CIP68 parsing."
+   },
+   "at": "2026-12-26T08:03:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1220",
+    "prompt": "Quote verbatim excerpts containing 'clear', 'cleared', 'clears', 'no datum', 'without a datum', 'keeps the last', 'latest datum', 'previous', and 'decimals'. Explain which behaviour happens when a reference NFT moves to an output with an empty, non-CIP-68 or missing datum."
+   },
+   "at": "2026-12-26T08:03:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1220",
+    "offset": 100000,
+    "prompt": "Quote verbatim excerpts containing 'clear', 'cleared', 'no datum', 'without a datum', 'last valid', 'latest datum', 'previous', and 'decimals'. What happens when a reference NFT moves to an output with an invalid or missing datum?"
+   },
+   "at": "2026-12-26T08:03:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1310",
+    "prompt": "Quote verbatim the sentences on the two kinds of CIP-68 datum that are stored only if the reference NFT is already stored, and what storing them does (clearing metadata?)."
+   },
+   "at": "2026-12-26T08:03:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1309",
+    "prompt": "Quote verbatim the description of which datums are stored only when already stored, why, and what users see (stale metadata, clearing)."
+   },
+   "at": "2026-12-26T08:03:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/input-output-hk/nami/main/src/api/extension/index.js",
+    "prompt": "Quote verbatim, as short code lines, the lines in getAsset between 'label === 333' and the catch. Which API supplies the datum, and does it read the registry?"
+   },
+   "at": "2026-12-26T08:03:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/tree/main/docs/adr",
+    "prompt": "List all ADR files, particularly under assets-ext / CIP-68."
+   },
+   "at": "2026-12-26T08:03:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1220",
+    "prompt": "Quote verbatim the full list item or sentence containing \"or a wrong type\" and the sentence introducing that list, showing whether such a datum is stored or dropped."
+   },
+   "at": "2026-12-26T08:04:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1303180,
+ "dollars": 2.2503485000000003,
+ "seconds": 182,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:04:29+00:00",
+ "failed": false
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Increasing capacity mitigates eviction pressure but leaves rendition lookups querying the same database and competing with shared values.\"},\"Y\":{\"found\":false,\"reason\":\"Measuring occupancy and tuning capacity addresses eviction risk without requiring any change to the redundant database-backed rendition caching.\"},\"Z\":{\"found\":true,\"reason\":\"A separate local-memory renditions cache directly removes redundant database cache queries and prevents renditions from displacing shared values, even though the stated motivation focuses on eviction.\"}}"
+}

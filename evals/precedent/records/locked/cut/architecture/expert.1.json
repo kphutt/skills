@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Each FBC Dockerfile must declare its OCP target in one label, the only source of the release target. Use the base image tag only to select `opm`. Fail the build if the label is missing, is not a single `vMAJOR.MINOR` value, or differs from the base tag's major.minor. Enterprise Contract must require that check to have passed.",
+ "why": "The tag both selects `opm` and is the only record of the target, so a routine base image bump also changes the release target, and nothing downstream can catch a wrong one."
+}

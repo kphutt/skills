@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Addresses an esbuild binary mismatch and an ineffective cache key. Removing the key would not require recognizing that release version bumps invalidate the lockfile hash.\"},\"Y\":{\"found\":false,\"reason\":\"Replaces the cache strategy because of an inferred dependency conflict. Neither the proposed fix nor its validation requires investigating release-driven cache invalidation.\"},\"Z\":{\"found\":false,\"reason\":\"Returns to fixed mount IDs to address a suspected esbuild mismatch. [cut: a passage]\"}}"
+}

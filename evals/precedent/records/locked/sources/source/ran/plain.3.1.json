@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "an integer code for the convergence of optim/constrOptim ... 0 indicates successful convergence. 1 indicates that the iteration limit of optim has been reached.",
+ "date": "2026-01-24"
+}

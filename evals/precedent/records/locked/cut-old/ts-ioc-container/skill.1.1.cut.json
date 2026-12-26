@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"Failures go to onError, or nowhere\" default with an out-of-band rethrow: without an onError handler, rethrow inside setTimeout in HookExecutionStrategy.ts so the runtime's uncaught-error mechanism sees it.",
+ "why": "Silence is implicit and inconsistent. With no handler, a synchronous throw under SequentialSync vanishes, while a rejection under the same strategy can end the process, since Node has raised unhandled rejections as uncaught exceptions since v15 and the package requires Node 18 or later. The ADR's own @onConstruct example would hide DependencyNotFoundError."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "reads are now about 40% slower... the cache is 6 times larger... the 95 percentile request duration fell from 375ms to 225ms",
+ "date": "2023-10-03"
+}

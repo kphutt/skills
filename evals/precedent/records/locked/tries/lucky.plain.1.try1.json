@@ -1,0 +1,232 @@
+{
+ "answer": "**Replace the cache-key decision with a dependency fix: make `tsup` and `tsx` share one esbuild version.** The failure almost certainly isn't a stale cache, so the ADR's fix can't prevent it.\n\n```json\n\"overrides\": {\n    \"tsup\": { \"esbuild\": \"~0.28.0\" }\n}\n```\n\nAdd this to the existing `overrides` in the root `package.json`, then regenerate `package-lock.json`.\n\n## What's actually going wrong\nThe committed lockfile explains the error without any cache:\n\n| Package | Version | Lockfile flag | Under `--omit=dev` |\n|---|---|---|---|\n| `node_modules/@esbuild/linux-x64` | 0.27.3 | none for dev | installed |\n| `tsx/node_modules/esbuild` | 0.28.0 | `devOptional` | **installed** |\n| `tsx/node_modules/@esbuild/linux-x64` | 0.28.0 | `dev` | **dropped** |\n\n1. In `deps-production`, tsx's esbuild 0.28.0 is installed without its own binary.\n2. Its install script then finds the top-level 0.27.3 binary, giving `Expected \"0.28.0\" but got \"0.27.3\"`. So 0.27.3 is a current dependency, not a leftover.\n3. esbuild reaches production because `discord-voip` lists `tsup` as a runtime dependency.\n4. Your CI doesn't catch this because `ci.yml` installs with `--ignore-scripts`.\n\nOthers have hit the same thing:\n- [agentic-notify #70](https://github.com/pooriaarab/agentic-notify/pull/70) has the same flag mismatch under `--omit=dev`.\n- [NAHJ #10](https://github.com/ProfAlfailakawi/NAHJ/pull/10) has the same failing path in its production Docker stage, fixed by changing dependencies.\n\n## Why the cache key doesn't help\n- **It never takes effect:** `NPM_CACHE_KEY` is declared before the first `FROM` (`Dockerfile:9`) and never redeclared in a stage. [Docker's docs](https://docs.docker.com/reference/dockerfile/) say such an `ARG` can't be used after a `FROM`. The hash therefore never reaches the mount IDs on lines 59 and 102, or the layer hash.\n- **There is no old mount cache to clear:** [BuildKit doesn't keep cache mounts in the GitHub Actions cache by default](https://docs.docker.com/build/ci/github-actions/cache/). The ADR says the same under Alternative A.\n- **Layers already invalidate:** the lockfile is copied in before `npm ci`, so changing it already reruns the install.\n\n## Check it first\nI couldn't run Docker here, so this comes from the lockfile and those reports. To confirm, run this before and after the override:\n\n```bash\ndocker build --no-cache --target deps-production .\n```\n\nIt should fail before and pass after. Then run the full build, because the override puts tsup outside its declared `^0.27.0` range. The [0.28.0 release notes](https://github.com/evanw/esbuild/releases/tag/v0.28.0) list only one breaking change, hash checks on fallback downloads, so I expect the risk to be low.\n\nIf it passes, mark this ADR as superseded, record the real cause, and remove `NPM_CACHE_KEY`. The override will need revisiting when tsx moves past esbuild 0.28, so that same Docker command is worth running on PRs that change the lockfile.\n\nDo you want me to draft the replacement ADR?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "esbuild install.js \"Expected\" \"but got\" npm ci Docker tsx node_modules/esbuild version mismatch cause optionalDependencies lockfile"
+   },
+   "at": "2026-12-26T05:44:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BuildKit RUN --mount=type=cache not persisted GitHub Actions type=gha cache mounts ephemeral runner buildkit-cache-dance"
+   },
+   "at": "2026-12-26T05:44:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/reference/dockerfile/",
+    "prompt": "Quote exactly: the section 'Understand how ARG and FROM interact' (scope of ARG declared before FROM), the section on ARG 'Impact on build caching', and anything about variable expansion in RUN --mount options and the cache mount 'id' default."
+   },
+   "at": "2026-12-26T05:44:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/moby/buildkit/master/frontend/dockerfile/instructions/commands_runmount.go",
+    "prompt": "Show the parseMount code verbatim that handles variable expansion (expander) and the 'id' key. Which keys are expanded, and what happens with undefined variables?"
+   },
+   "at": "2026-12-26T05:44:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/yadava5/lifequest/pull/30",
+    "prompt": "Extract the exact error, root cause, evidence and fix regarding tsx's nested esbuild and missing @esbuild platform entries in package-lock.json, including npm versions."
+   },
+   "at": "2026-12-26T05:44:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/build/ci/github-actions/cache/",
+    "prompt": "Quote what this says about cache mounts (RUN --mount=type=cache) being preserved in GitHub Actions cache by default."
+   },
+   "at": "2026-12-26T05:44:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/cli/v10/workspaces/arborist/lib/arborist/reify.js",
+    "prompt": "Find the omit handling (_trashOmits / #omitDev / #omitOptional). Precisely how do node.dev, node.optional, node.devOptional determine whether a node is dropped under omit=['dev']? Give the condition."
+   },
+   "at": "2026-12-26T05:45:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm ci --omit=dev esbuild postinstall \"Expected\" \"but got\" nested esbuild devOptional \"@esbuild\" dev true optional lockfile flags npm cli bug"
+   },
+   "at": "2026-12-26T05:45:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/cli/release/v10/workspaces/arborist/lib/arborist/reify.js",
+    "prompt": "Find the omit handling (_trashOmits / #omitDev / #omitOptional / omitSet). Precisely how do node.dev, node.optional, node.devOptional determine whether a node is dropped under omit=['dev']? Give the condition."
+   },
+   "at": "2026-12-26T05:45:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/evanw/esbuild/main/lib/npm/node-install.ts",
+    "prompt": "Describe how the install script locates the platform binary package (require.resolve), when it throws/falls back to download, and the validateBinaryVersion check. Would a missing nested @esbuild package resolve to a hoisted parent node_modules one?"
+   },
+   "at": "2026-12-26T05:45:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ProfAlfailakawi/NAHJ/pull/10",
+    "prompt": "Extract exact error, root cause and fix for the runtime (--omit=dev) install failing due to nested tsx esbuild."
+   },
+   "at": "2026-12-26T05:45:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pooriaarab/agentic-notify/pull/70",
+    "prompt": "Extract what is said about devOptional esbuild surviving --omit=dev, the error, and the --ignore-scripts fix."
+   },
+   "at": "2026-12-26T05:45:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/evanw/esbuild/releases/tag/v0.28.0",
+    "prompt": "List all changes in 0.28.0, especially breaking/backwards-incompatible ones."
+   },
+   "at": "2026-12-26T05:46:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v10/configuring-npm/package-json#overrides",
+    "prompt": "Quote the overrides rules for overriding a child of a specific package (nested override syntax)."
+   },
+   "at": "2026-12-26T05:46:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 488192,
+ "dollars": 1.2719996,
+ "seconds": 120,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:46:19+00:00"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If the input spends an output from a transaction in the same block at or before the current one, the function skips it",
+ "date": "2015-2016"
+}

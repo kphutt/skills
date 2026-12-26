@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "btcd `findInputsToFetch` (utxoviewpoint.go)",
+   "address": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+   "claim": "when collecting inputs to fetch, `findInputsToFetch` handles outputs of earlier transactions in the block separately and looks up only the rest."
+  },
+  {
+   "name": "ouroboros PR #232",
+   "address": "https://github.com/hashhog/ouroboros/pull/232",
+   "claim": "it [ouroboros] batch-reads the stored UTXO set, then overlays the block's own outputs for anything missing."
+  },
+  {
+   "name": "utreexod PR #460",
+   "address": "https://github.com/utreexo/utreexod/pull/460",
+   "claim": "it [utreexod] shows the trap to avoid. It added same-block outputs without checking order, so it accepted invalid blocks where the spend came before the output it used."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

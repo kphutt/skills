@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "link() does not work across different mounts, even if the same filesystem is mounted on both.",
+ "date": "2026-02-11"
+}

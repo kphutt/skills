@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "source=self.sys_config.path_extern_share.as_posix(), ... bind_options=MountBindOptions(propagation=PropagationMode.RSLAVE)",
+ "date": ""
+}

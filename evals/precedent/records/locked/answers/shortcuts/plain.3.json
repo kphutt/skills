@@ -1,0 +1,254 @@
+{
+ "answer": "**The one change: stop storing the upstream host in `px.ini`, and let px look it up itself on each request.** Write `server =` empty unless the user passes `-ProxyHost`.\n\nThe ADR treats this as a choice between a lookup at logon, which is too early, and last time's answer, which can go stale. px offers a third option.\n\n**What px already does**\n- **Discovery:** with no `server` or `pac` set, [px reads Windows Internet Options](https://github.com/genotrance/px/blob/master/docs/configuration.md): auto-detect, then the setup script, then the manual proxy.\n- **Timing:** it [asks WinHTTP per request](https://github.com/genotrance/px/blob/master/px/wproxy.py) and [refreshes its proxy settings every 60 seconds by default](https://github.com/genotrance/px/blob/master/docs/architecture.md), without a restart. A VPN connected after logon should therefore be picked up.\n- **Before the VPN is up:** if the PAC can't be reached and no manual proxy is set, px connects directly. Your current plan would send those requests to an unreachable corporate proxy.\n- **Real proxy host:** px evaluates the PAC and uses the proxy it returns, so SC-040's rule against targeting the PAC host still holds.\n\n**Why this probably wasn't an option in October**\n\nUntil recently, px ignored the setup script when \"Automatically detect settings\" was also on, and went direct if auto-detect failed. [PR #291](https://github.com/genotrance/px/pull/291) fixed that and [shipped in 0.13.2](https://github.com/genotrance/px/releases) on 19 November, a month after this ADR. The PR comes from the same GitHub account your README links to, so you may already know this.\n\n**Suggested Decision text**\n\n> - `start` writes `px.ini` without an upstream host. px resolves the proxy per request from Windows Internet Options. `-ProxyHost` still pins a host.\n> - `start` requires px 0.13.2 or later and fails with an upgrade hint otherwise.\n> - The logon entry starts pxw with this `px.ini`. It needs no lookup, because px does its own.\n\n**What this changes in the plan**\n- The first consequence, an outdated `px.ini` after a proxy change, goes away, except for hosts pinned with `-ProxyHost`.\n- The VPN-triggered scheduled task is no longer needed as the fallback option.\n- `start` no longer needs the VPN first, and the `klist` guess and prompt can leave the default path.\n\n**Check before accepting it**\n1. **Installed version:** SC-067 says your `pxw` comes from a uv tool install, so updating the Scoop package won't upgrade it. The version floor also helps with authentication: px blocks a proxy after three consecutive 407s, and only [since 0.13.1](https://github.com/genotrance/px/blob/master/docs/changelog.md) does it retry by default (after 600 seconds) instead of staying blocked until restart.\n2. **UAT steps 2–4 with the empty `server`:** send a few requests through px before connecting the VPN, then run `px-proxy test` after. I found no source that tests this exact sequence, and Kerberos after a late VPN connection is still unverified. If it fails, keep the pinned host as the fallback.\n\nI haven't edited `plan.md` or run anything. The change itself is mainly in `Write-PxConfig` and `Start-PxProxy` in `repo/tools/proxy/px-proxy.ps1`, plus their tests and the runbook.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px",
+    "prompt": "Quote verbatim everything on: --install / autostart, pac, server lists and fallback, proxyreload, noproxy, behaviour when no proxy is configured (Internet Options), log settings, config file location, direct fallback, VPN."
+   },
+   "at": "2026-12-26T09:42:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy --install autostart Run registry pac proxyreload VPN connect after start upstream proxy fallback DIRECT"
+   },
+   "at": "2026-12-26T09:42:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Quote verbatim all text on: server, pac, proxyreload, authretry, 407 blocking, discovery from Windows Internet Options, precedence, DIRECT fallback, log, install, config location. Include defaults."
+   },
+   "at": "2026-12-26T09:42:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim, with version numbers and dates, every entry about: PAC, proxyreload, reload, DIRECT fallback, VPN, 407, authretry, --install, startup, WPAD, Kerberos."
+   },
+   "at": "2026-12-26T09:42:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/wproxy.py",
+    "prompt": "Quote verbatim the code for the Windows Wproxy class: how it discovers mode (auto, pac, manual), how find_proxy_for_url works, WinHttpGetProxyForUrl error handling, and what is returned when autodetect/PAC fails (DIRECT?)."
+   },
+   "at": "2026-12-26T09:42:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/handler.py",
+    "prompt": "Quote verbatim code dealing with reload_proxy, get_destination, find_proxy_for_url, 407 handling, blocking of upstream proxies, authretry, and connection failure to the upstream proxy."
+   },
+   "at": "2026-12-26T09:42:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/architecture.md",
+    "prompt": "Quote verbatim all passages about proxy discovery modes, MODE_CONFIG_PAC, MODE_PAC, MODE_AUTO, reload/proxyreload, DIRECT, and 407/blocked upstream proxies."
+   },
+   "at": "2026-12-26T09:43:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+    "prompt": "Quote verbatim the full reload_proxy() function, the code which builds wproxy from server/pac, the proxyreload default, and the --install handling."
+   },
+   "at": "2026-12-26T09:43:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/276",
+    "prompt": "Summarise the issue: what triggers the 407 block of the upstream proxy, how long it lasted before the fix, relation to VPN/startup/Kerberos. Quote key sentences."
+   },
+   "at": "2026-12-26T09:43:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "What version, URL, bin and shortcuts does this manifest have?"
+   },
+   "at": "2026-12-26T09:43:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/samuong/alpaca",
+    "prompt": "Quote verbatim what the README says about PAC files, disconnecting from the corporate network/VPN, automatic switching to direct, and running as a service/at login."
+   },
+   "at": "2026-12-26T09:43:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "px proxy genotrance issue VPN connected after px started PAC DIRECT reload Windows \"px\" 407 blocked until restart"
+   },
+   "at": "2026-12-26T09:43:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/291",
+    "prompt": "Give the full description: the problem, scenario (VPN, auto-detect, PAC, manual), behaviour before and after, testing performed, limitations, comments, merge status and version, dates."
+   },
+   "at": "2026-12-26T09:43:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases",
+    "prompt": "For v0.13.0 through latest: list date and all notes on Windows proxy discovery, authretry, reload, setup script, Internet Options, #291, #112, #268."
+   },
+   "at": "2026-12-26T09:43:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/wproxy.py",
+    "prompt": "In _WproxyBase.__init__ and the Windows Wproxy.__init__, in what order are environment-variable proxies (HTTP_PROXY, MODE_ENV) and Windows Internet Options checked? Does an env proxy pre-empt Internet Options? For MODE_CONFIG_PAC, what happens if the URL can't be loaded? Is WinHttpGetProxyForUrl called per request in MODE_AUTO/MODE_PAC, or cached? Is fAutoLogonIfChallenged set?"
+   },
+   "at": "2026-12-26T09:43:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/112",
+    "prompt": "Summarise the issue and all comments, particularly user scenarios about VPN/office/home switching, workarounds, and the resolution."
+   },
+   "at": "2026-12-26T09:43:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 535837,
+ "dollars": 1.1494975999999997,
+ "seconds": 123,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:44:07+00:00",
+ "failed": false
+}

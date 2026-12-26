@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a differential conformance harness in CI: take real public projects with their real locks, apply seeded edits against a frozen loopback registry, and have a pinned package manager (npm on both sides of 11.11.0) judge each lock the engine emits. Make it the gate for calling Phase B \"Implemented\".",
+ "why": "Goldens cover only chosen cases, while real projects differed: the first corpus run found 263 of 300 identical and 36 different. Whole-closure Phase B is the riskiest scope, and a bad lock goes out across a fleet as a successful edit."
+}

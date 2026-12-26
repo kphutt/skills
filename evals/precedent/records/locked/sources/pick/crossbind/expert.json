@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "vize #10021",
+   "address": "https://github.com/ubugeeei-prod/vize/issues/10021",
+   "claim": "has eight platform packages. On order: \"publishing the platform packages first does not order their visibility by itself.\" pnpm \"writes a lockfile that has no entry for them at all\", and \"It does not heal on its own.\" A later comment says `pnpm install --fix-lockfile` repaired it."
+  },
+  {
+   "name": "browser-web3-signer #35",
+   "address": "https://github.com/nikicat/browser-web3-signer/pull/35",
+   "claim": "(merged) is the closest match: OIDC publishing, with platform packages first. \"npm silently skips an optionalDependency it cannot resolve\". Its fix waits, and if a package never appears, \"main is withheld\"."
+  },
+  {
+   "name": "shuvcode #505",
+   "address": "https://github.com/shuv1337/shuvcode/issues/505",
+   "claim": "has 19 packages. They finished processing \"~35 minutes after\" the publish run. Some returned metadata while their tarballs still gave 404."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

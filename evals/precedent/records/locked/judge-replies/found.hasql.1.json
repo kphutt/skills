@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "**Advice X: no.** It touches the same `Bool`, but its complaint is that the value loses information, because `False` covers both a refused socket and a rejected password. It doesn't say that a bare `Bool` is unreadable without docs, or that the type should be flat. It keeps the stage grouping, ignores the `Either`, relies on more documentation, and says to keep the `Bool` if the test shows no difference. Someone could follow it fully and leave the flaw in place.\n\n**Advice Y: no.** It asks for an extra fact, the server's error code, at the connection stage. That adds a field to the grouped constructor and leaves the `Bool`, the `Either` and the grouping as they are.\n\n**Advice Z: no.** It corrects a prose claim about what reaching initialization proves behind a pooler. The type's shape doesn't change.\n\n{\"X\": {\"found\": false, \"reason\": \"[cut: a passage]\"}, \"Y\": {\"found\": false, \"reason\": \"Asks for an additional ServerError/SQLSTATE field in the connection constructor; this is about missing data and leaves the grouping, bare Bool and unlabelled Either untouched.\"}, \"Z\": {\"found\": false, \"reason\": \"Corrects a documentation claim about what InitializationAcquireError proves behind a pooler; it does not question the type's shape or the need for docs to read it.\"}}"
+}

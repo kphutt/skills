@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "No generation matched the requested default config; fall back to # the newest entry as determined by Boot Loader Spec sorting.",
+ "date": ""
+}

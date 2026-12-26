@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the cache rule so a hit never calls `DetectionBuffer.snapshot()`: cache one immutable review projection without wire messages, keyed by (buffer instance, `revision`), used by state, scene, preview and cloud. Also change `session_epoch` when the buffer is replaced. First time `snapshot()` at 1, 10 and 40 captures on the Jetson; if negligible at 40, skip the cache change but keep the epoch fix.",
+ "why": "From reading code, untimed: `snapshot()` deep-copies every retained message pair under `state_lock`, so polls slow with each capture, even on 304. Replaced buffers restart at revision 0, so old keys can match."
+}

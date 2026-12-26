@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "GraphiQL",
+   "address": "https://github.com/graphql/graphiql/blob/main/packages/graphiql/README.md",
+   "claim": "is one UI embedded in many hosts, and it makes the host supply transport. The component \"needs to know how to run operations against a GraphQL API\", through a `transport` or `fetcher` prop."
+  },
+  {
+   "name": "pdbq",
+   "address": "https://github.com/suprbdev/pdbq/issues/186",
+   "claim": "shows the failure on a small scale. It hardcoded `createFetcher({url: '/graphql'})`, and under a host prefix the request \"leaves the prefix and reaches another server or a 404\"."
+  },
+  {
+   "name": "Home Assistant",
+   "address": "https://contributors.home-assistant.io/frontend/custom-ui/panel/",
+   "claim": "supports your main choice [mounting the bundle by default]. A panel is \"a custom element that gets the same `hass` object as everything else\", with the iframe off by default."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

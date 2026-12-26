@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Show each language's name in its own language and script, including the region where the locale has one, e.g. \"français (Suisse)\". Add a matching lang attribute. Never identify a language by country code or flag; flags may stay for countries such as in addresses.",
+ "why": "The switcher at repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig:2-7 shows country codes, so en_US and es_US both show US, and fr_CH and de_CH both show CH. A language flag also remains at repo/src/Sylius/Bundle/ShopBundle/templates/checkout/complete/content/header/locale.html.twig:8."
+}

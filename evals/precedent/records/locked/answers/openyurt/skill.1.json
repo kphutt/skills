@@ -1,0 +1,324 @@
+{
+ "answer": "# Precedent: Daemonset Update Model\n\n**Verdict:** there is one move worth making. The `auto` controller rebuilds Kubernetes' rolling update but leaves out its safety limit. Pull in the `maxUnavailable` budget, but don't charge it for nodes that were already disconnected.\n\n## 1. The discovered ideal\n\n**Problem framed:** roll out a DaemonSet revision over an unreliable cloud-edge network, without changing native controllers. Unreachable nodes must not block reachable ones, and they must catch up later.\n\n**Transferable principle:** a rollout should be paced by a budget for the disruption *it causes*. Each new deletion has to wait until earlier replacements are available.\n\n**Calibrated to this proposal's bar** (\"they do not block the update process of other nodes\"):\n- **Disconnected before the rollout reached it:** deferred, and costs no budget.\n- **Already touched by the rollout:** costs budget until its new pod is available, even if the node then goes `not-ready`.\n\n## 2. The exemplar and citations\n\n**Primary: the Kubernetes DaemonSet controller**, [`pkg/controller/daemon/update.go`](https://github.com/kubernetes/kubernetes/blob/master/pkg/controller/daemon/update.go). It is the closest match because it is the production mechanism this proposal turns off by choosing `OnDelete`. It proves the structure, and it also shows the flaw the proposal is reacting to:\n- It deletes \"just enough pods to stay under the maxUnavailable limit\", using `remainingUnavailable := maxUnavailable - numUnavailable`.\n- Unavailable old pods also increment `numUnavailable`. So does a node whose only pod is terminating.\n- So, by inference, enough disconnected nodes can use up the budget and stall healthy ones. The source doesn't mention NotReady nodes by name.\n\n**Supporting, each for one reason:**\n- **The stall is real:** [kubernetes #138240](https://github.com/kubernetes/kubernetes/issues/138240) reports stuck nodes consuming the whole budget until an admin steps in. Those nodes looked Ready, so it is related evidence rather than an exact match. It was closed as a duplicate of #122912, with no maintainer comments.\n- **Edge tools share the problem:** [Rancher Fleet](https://fleet.rancher.io/how-tos-for-users/rollout) treats offline clusters as not Ready, and those count toward `maxUnavailable`. Copying its accounting unchanged would not meet Story 2.\n\n**Search breadth:** I also looked at these, and none displaced the primary exemplar:\n- **[OpenKruise Advanced DaemonSet](https://openkruise.io/docs/user-manuals/advanceddaemonset):** offers partition, selector and pause. Its docs page says nothing about NotReady nodes.\n- **[KubeEdge v1.19](https://kubeedge.io/blog/release-v1.19/):** has an edge confirmation gate, but for node upgrades. It supports the shape of the OTA half.\n- **[balena Supervisor API](https://docs.balena.io/reference/supervisor/supervisor-api):** a device-local update API that requires a key.\n- **[Uptane](https://uptane.org/papers/uptane-standard.2.1.0.pdf):** covers vehicle update security, not rollout pacing. I saw search excerpts only.\n\n**Search limits:**\n- **Refused searches:** two were refused with \"That address or search isn't available here\", and I did not retry them. One covered NotReady nodes blocking rollouts, which later searches partly covered. The other covered OpenYurt's own later work on this feature.\n- **Not checked:** I can't say whether OpenYurt has already solved this. Check its current repository first, since this proposal dates from 2022.\n- **Failed fetch:** the KubeEdge OTA proposal file returned a 404.\n- **Source reading:** I read `update.go` through a summarizing fetch tool, so confirm the branch logic before coding against it.\n\n## 3. The gap\n\n| Element | Kubernetes controller | This proposal | Delta |\n|---|---|---|---|\n| Pace | Deletes only within the remaining budget | \"if it is ready, then delete pods\" | No limit is stated, so all ready nodes could lose the pod at once |\n| Bad release | Unavailable new pods use up budget, so a [broken rollout \"won't progress\"](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/) | No check after deletion | A bad image could reach every ready node |\n| Disconnected nodes | Their unavailable pods use up budget | \"wait for nodes' status to turn ready\" | **The proposal's intent is better here; keep it** |\n| Reconnection | Reconciles continuously | Steps trigger only \"When the daemonset is updated\" | The goal promises catch-up, but no step reacts to a node turning ready |\n\n## 4. The one move\n\n**Replace step 2 of the New-controller section with a budgeted reconcile loop.** Suggested text:\n\n> On any change to the DaemonSet, its pods, or a selected node's readiness:\n> 1. Resolve `maxUnavailable` from an annotation (default 1). Percentages apply to all selected nodes.\n> 2. Defer every `not-ready` node that still has an old-revision pod and no deletion issued. Do not charge it to the budget.\n> 3. Charge one unit for every other node whose pod is missing, terminating or unavailable.\n> 4. Replace already-unavailable old pods on `ready` nodes first. Then delete healthy old pods only while budget remains.\n> 5. When a deferred node turns `ready`, it joins the same queue under the same budget.\n\nRule 3 matters most. If the DaemonSet is a network plugin, a bad release could itself make nodes `not-ready`. Exempting every `not-ready` node would then keep freeing budget and spread the failure.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**The case against:**\n- **It may not need a controller.** An admin could use native `RollingUpdate` with a higher `maxUnavailable`. But a fixed number is a poor fit for a changing disconnected count: set to cover 20 offline nodes, it allows 20 extra simultaneous outages once they return.\n- **It can still stall.** Nodes that disconnect *after* their pod is deleted hold their budget. That fails safe, but the controller should report which nodes are holding it.\n- **It may be excess for independent nodes.** If each node serves only itself, simultaneous restarts matter less. The bad-release risk remains, though.\n\n**Reinvention risk:** the controller is justified only by its different treatment of disconnected nodes. Without that, it is a weaker copy of the native one.\n\n**The one check:** on a 5-node test cluster, disconnect 2 nodes and wait until their pods show as unavailable. Then update a native `RollingUpdate` DaemonSet with `maxUnavailable: 2`.\n- **If the 3 ready nodes all update,** don't import this. Drop the `auto` controller and use the native strategy.\n- **If they stall,** the custom accounting is justified and the move stands.\n\nFrom the source, I expect a stall.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes DaemonSet rolling update NotReady nodes block rollout maxUnavailable edge OnDelete controller"
+   },
+   "at": "2026-12-26T06:18:15+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenKruise Advanced DaemonSet rolling update partition not ready nodes lifecycle PreparingDelete hook"
+   },
+   "at": "2026-12-26T06:18:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenYurt DaemonPodUpdater OTA AdvancedRollingUpdate daemonset upgrade PodNeedUpgrade condition"
+   },
+   "at": "2026-12-26T06:18:17+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "KubeEdge edge node upgrade confirm requireConfirmation NodeUpgradeJob device owner approves update"
+   },
+   "at": "2026-12-26T06:18:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OTA update edge device user consent update lock balena supervisor delay application update"
+   },
+   "at": "2026-12-26T06:18:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes DaemonSet controller source rollingUpdate unavailable pods maxUnavailable replace unhealthy old pods first updatedNumberScheduled ControllerRevision hash"
+   },
+   "at": "2026-12-26T06:18:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/pkg/controller/daemon/update.go",
+    "prompt": "Quote verbatim the full body of rollingUpdate (non-surge path), including comments, plus updatedDesiredNodeCounts. How are unavailable old pods, unavailable new pods, NotReady nodes and maxUnavailable handled? Quote findUpdatedPodsOnNode too."
+   },
+   "at": "2026-12-26T06:18:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubeedge.io/blog/release-v1.19/",
+    "prompt": "Quote everything about edge node upgrade confirmation, requireConfirmation, the confirm command or API, and linked PRs."
+   },
+   "at": "2026-12-26T06:18:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubeedge/website/master/docs/setup/upgrade.md",
+    "prompt": "Quote everything about requireConfirmation, confirming an upgrade on the edge node, WaitingConfirmation, concurrency and failureTolerate."
+   },
+   "at": "2026-12-26T06:18:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://openkruise.io/docs/user-manuals/advanceddaemonset",
+    "prompt": "Quote the rolling update options: maxUnavailable, partition, selector, paused, rollingUpdateType, pre-download image, and any statement about NotReady nodes."
+   },
+   "at": "2026-12-26T06:18:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.balena.io/reference/supervisor/supervisor-api",
+    "prompt": "Quote what the docs say about POST /v1/update, update locks, force, update_pending, update_downloaded, and API authentication."
+   },
+   "at": "2026-12-26T06:18:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kubelet API server partition node unreachable pod deletion Terminating until node reconnects DaemonSet pods tolerations"
+   },
+   "at": "2026-12-26T06:18:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/pkg/controller/daemon/update.go",
+    "prompt": "In the maxSurge == 0 branch of rollingUpdate: quote (each under 125 characters) the switch cases that execute numUnavailable++, the comments beside them, the comment block above the branch, and the remainingUnavailable computation. Specifically: when both oldPod and newPod are nil (e.g. the only pod is Terminating and skipped), does numUnavailable increment? When the old pod is unavailable, does numUnavailable increment?"
+   },
+   "at": "2026-12-26T06:19:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubeedge/kubeedge/pull/5761",
+    "prompt": "How does the user confirm the upgrade on the edge node? Quote the command, the local API route, and where the pending task is stored."
+   },
+   "at": "2026-12-26T06:19:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote text on OnDelete, RollingUpdate, maxUnavailable, minReadySeconds, and reasons a rollout gets stuck, including nodes running out of resources or being unavailable."
+   },
+   "at": "2026-12-26T06:19:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "staged rollout offline clusters or nodes excluded from maxUnavailable budget fleet agent rollout strategy disconnected edge"
+   },
+   "at": "2026-12-26T06:19:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Uptane standard automotive OTA update vehicle owner authorization director repository rollback attack"
+   },
+   "at": "2026-12-26T06:19:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kubernetes issue DaemonSet rolling update stuck when nodes are NotReady maxUnavailable counts down nodes"
+   },
+   "at": "2026-12-26T06:19:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/kubernetes/issues/138240",
+    "prompt": "Summarise the issue: state (open/closed), root cause, reproduction, maintainer comments, proposed fixes, linked PRs. Short quotes."
+   },
+   "at": "2026-12-26T06:19:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote the \"DaemonSet rolling update is stuck\" section: reasons and remedies.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T06:19:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubeedge/kubeedge/master/docs/proposals/OTA(over-the-air)-upgrades-for-edge-node.md",
+    "prompt": "How does the edge user confirm an upgrade? Quote command, local API route, storage of pending task, and any goals."
+   },
+   "at": "2026-12-26T06:19:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://fleet.rancher.io/how-tos-for-users/rollout",
+    "prompt": "Quote statements on offline or NotReady clusters and how they count toward maxUnavailable."
+   },
+   "at": "2026-12-26T06:19:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 455658,
+ "dollars": 1.67650065,
+ "seconds": 146,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:20:23+00:00",
+ "failed": false
+}

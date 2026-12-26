@@ -1,0 +1,43 @@
+{
+ "web": 23,
+ "marked": 3,
+ "read": [
+  {
+   "input": {
+    "query": "zebra-state PendingUtxos broadcast::Sender HashMap OutPoint queue respond check_against prune source"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zebra script verifier known_utxos same block outputs AwaitUtxo deadlock timeout fix pull request ZcashFoundation"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Zcash protocol specification transparent inputs spend output earlier transaction same block consensus rule"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

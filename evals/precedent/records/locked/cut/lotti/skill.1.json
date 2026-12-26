@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Amend decision 1: keep one synced register per day, but merge by card, not row. Each card's answer and the confirmation get their own `settledAt`; newer wins per group, and a copy lacking confirmation never removes one. Writes touch only groups they settle, applied to the current register. Exception: if a two-device replay test shows A's confirmation and answers survive alongside offline B's later tap, don't import this; just say so in the ADR, but still apply voice results to the current register.",
+ "why": "Whole-plan newest `updatedAt` wins can let stale drafts undo confirmations and late voice results erase taps. Code wasn't seen; guards may exist."
+}

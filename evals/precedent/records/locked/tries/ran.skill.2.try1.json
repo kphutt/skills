@@ -1,0 +1,227 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**A start is valid only if the data has non-zero likelihood under it. \"The constructor accepts these parameters\" is a weaker test.** If no such start is found within a bounded search, fail loudly before the optimizer runs.\n\nFor this ADR, a vector from `_fitInit(data)` is admissible only when the instance validates and `lnL(data)` is finite. This suits the ADR's stated bar, which is a one-call `Normal.fit(data)` that works generically and will \"throw rather than silently return a wrong result.\"\n\nMost of the design already matches good precedent:\n- **Init hook:** SciPy has the same pattern, a generic `_fitstart(data)` that supplies defaults for `fit`.\n- **Optimizer:** R's `fitdistrplus` defaults to Nelder-Mead for distributions with two or more parameters.\n\n## 2. The exemplars\n\n**Primary: Stan's initializer** ([`initialize.hpp`](https://raw.githubusercontent.com/stan-dev/stan/develop/src/stan/services/util/initialize.hpp))\n- **Relevance:** it is almost the same mechanism, drawing uniform random values from a fixed box with a capped number of retries (default 100).\n- **Credibility:** it is the initializer in a widely used inference engine that must handle arbitrary user models.\n- **Key difference:** it defines a valid start as \"a finite, non-NaN value for the\" log density and its gradients. If all tries fail, it throws `Initialization failed.`\n\n**Supporting: two independent systems that guard the same hazard**\n- **R's `optim`** ([`optim.c`](https://raw.githubusercontent.com/wch/r-source/trunk/src/appl/optim.c)) shows the rule applies to Nelder-Mead specifically. It stops with \"function cannot be evaluated at initial parameters\" if the start is non-finite. Non-finite values at later vertices are tolerated and replaced with `1.0e+35`.\n- **SciPy's `stats.fit`** ([`_fit.py`](https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_fit.py)) shows the failure can go unnoticed. Its code comments, \"Optimizer can report success even when nllf is infinite\", then sets `success` to false.\n\n**Search breadth:** I also covered these, and none was a closer fit:\n- **[Distributions.jl](https://github.com/JuliaStats/Distributions.jl/blob/master/src/genericfit.jl):** per-distribution sufficient statistics, with an error if they are missing.\n- **[`fitdistrplus`](https://search.r-project.org/CRAN/refmans/fitdistrplus/html/mledist.html):** computed starts and convergence codes.\n- **[Stan's constraint transforms](https://mc-stan.org/docs/2_39/reference-manual-2_39.pdf):** a heavier way to handle constraints.\n- **[`fmin`](https://github.com/benfred/fmin):** a JavaScript Nelder-Mead optimizer.\n\n**Coverage gap:** a search for fitting support in other JavaScript statistics libraries (stdlib, jStat) was blocked by a tool hook. I can't say what they do.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Random draw | Fixed box, 100 tries (Stan) | \"random positive values in `(0, 5)`... up to 500 tries\" | None |\n| **Acceptance test** | Finite log density at the observed data (Stan) | \"until a vector validates against the distribution's constraints\" | **Data is never consulted** |\n| Tries exhausted | Throws (Stan) | Not specified for the base default | Specify a throw |\n| Non-finite start | Hard error (R) | Not specified | Covered by the acceptance test |\n| Evidence that it works | n/a | \"128/128 in the library\" | This shows the starts *validate*, not that the fits *work* |\n\n**Example:** take `Uniform.fit(data)` with data spanning 10 to 20.\n1. Every base-default draw has `b < 5`, so it passes validation but gives the data zero likelihood.\n2. `-lnL` is then infinite at the start and, with a typical small initial simplex, at every other vertex too.\n3. Nelder-Mead has nothing to descend and can return something close to the random start.\n4. `new this(...bestParams)` then looks like a normal fit.\n\nThis is my inference from the ADR text, as I haven't seen the implementation. The same risk applies to any distribution whose support depends on its parameters. For those with fixed support, extreme data could cause it through numerical underflow.\n\n## 4. The one move\n\n**Change the base `_fitInit` acceptance test from \"validates\" to \"validates and `lnL(data)` is finite\", and throw when the tries run out.**\n\nReplacement text for Decision 1:\n\n> The base-class default draws random positive values in `(0, 5)` until a vector both satisfies the distribution's constraints **and yields a finite `lnL(data)`** (up to 500 tries). If none is found, it throws, naming the distribution and stating that it needs a data-aware `_fitInit` override.\n\nIt is the highest-leverage change because it is one extra condition in an existing loop. It turns a plausible wrong answer into a clear error, and those errors show which distributions need an override first. That fits the ADR's one-issue-per-distribution rollout.\n\n## 5. Context-fit case-against and the check\n\n**The case against importing it**\n- **Different scale:** Stan draws on an unconstrained scale, where its box of ±2 is broadly usable. This library draws raw parameters, so `(0, 5)` can miss the feasible region entirely. The new test would then throw, and `Uniform` would need an override immediately.\n- **Different users:** Stan users expect initialization errors, while `Normal.fit(data)` promises a simple call. More throws could look like a regression.\n- **Extra cost:** each valid draw now needs a full pass over the data, up to 500 times in the worst case.\n- **Limited guarantee:** a finite start doesn't ensure a good optimum or handle integer parameters.\n\n**Why it survives:** the throws replace results that would have been wrong anyway, and most distributions should pass within a few draws. The cost is similar to the many likelihood evaluations Nelder-Mead already makes. I would not import Stan's gradient check, since this method is derivative-free, or its transform system, which is too heavy for this need.\n\n**The falsifiable check:** for each of the 128 scalar-constructor distributions, generate seeded samples from known parameters, including some well outside `(0, 5)`. Run the current `_fitInit` on each and count starts where `lnL(data)` is non-finite. **If the count is zero, don't import this**, because the existing test is already sufficient. One silent failure justifies the change.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats rv_continuous.fit _fitstart Nelder-Mead fmin penalized negative log-likelihood starting values source"
+   },
+   "at": "2026-12-26T05:20:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus mledist Nelder-Mead start values prefit parameter transformation constraints convergence code"
+   },
+   "at": "2026-12-26T05:20:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle sufficient statistics no generic fallback optimization design"
+   },
+   "at": "2026-12-26T05:20:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Stan constrained parameter transforms unconstrained space lower bound ordered simplex optimization maximum likelihood"
+   },
+   "at": "2026-12-26T05:20:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JavaScript library fit probability distribution maximum likelihood estimation Nelder-Mead npm fmin"
+   },
+   "at": "2026-12-26T05:20:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats.fit bounds required differential_evolution discrete distributions integer parameters FitResult success design rationale"
+   },
+   "at": "2026-12-26T05:20:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote verbatim the code for rv_continuous _fitstart, _penalized_nnlf, _reduce_func, and fit, especially anything about starting values, optimizer convergence checks, and raised errors."
+   },
+   "at": "2026-12-26T05:20:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/stan-dev/stan/develop/src/stan/services/util/initialize.hpp",
+    "prompt": "Quote verbatim the documentation comment and the retry loop: number of tries, the init radius, the checks on log probability being finite, gradient being finite, and the errors thrown on failure."
+   },
+   "at": "2026-12-26T05:20:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote verbatim the body of rv_continuous.fit after the docstring, including optimizer call, the checks on the result and FitError raises, and _fit_loc_scale_support.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T05:20:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://search.r-project.org/CRAN/refmans/fitdistrplus/html/mledist.html",
+    "prompt": "Quote verbatim what it says about default start values, how they are computed from data, convergence codes, constraints on parameters with Nelder-Mead, and one-parameter distributions."
+   },
+   "at": "2026-12-26T05:20:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/benfred/fmin/master/src/nelderMead.js",
+    "prompt": "Quote the code: how the initial simplex is built, the termination conditions, and what is returned. Does it report convergence or handle Infinity/NaN?"
+   },
+   "at": "2026-12-26T05:20:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Nelder-Mead infinite objective value initial simplex infeasible start log-likelihood -Inf \"initial value\" optim \"cannot be evaluated at initial parameters\""
+   },
+   "at": "2026-12-26T05:20:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "stdlib-js OR jStat OR ranjs JavaScript distribution fit data MLE parameters estimate"
+   },
+   "at": "2026-12-26T05:20:58+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wch/r-source/trunk/src/appl/optim.c",
+    "prompt": "Quote verbatim from nmmin: the 'big' constant, the check on the function value at the initial parameters and its error message, and how non-finite values at later vertices are handled, plus the fail codes."
+   },
+   "at": "2026-12-26T05:21:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_fit.py",
+    "prompt": "Quote verbatim how FitResult sets success and message, especially any check that the negative log-likelihood is finite at the returned parameters, and how integer-valued parameters are handled."
+   },
+   "at": "2026-12-26T05:21:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 357746,
+ "dollars": 1.2856123000000002,
+ "seconds": 108,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:21:59+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make RKE2 refuse to start when `--datastore-endpoint` is set but the node already has etcd data on disk.",
+ "why": "The plan never covers this case, and it could cost a cluster. K3s ignores datastore flags when etcd data exists on disk. With an endpoint set, RKE2 skips that check (`repo/pkg/rke2/rke2_linux.go:63-69`) and deletes the etcd manifest and stops its container (`repo/pkg/rke2/rke2.go:163`, `:224-243`). Adding the endpoint to a working server would move it to an external database, which is probably empty, and no error would explain why."
+}

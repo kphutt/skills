@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make px 0.13.2 or later a condition of the logon start, with authretry left at its default of 600 seconds.",
+ "why": "After three 407 responses, older px versions block the upstream proxy until restarted. Each manual start restarts px, which clears this, but a logon-started px can run for days without it. px-proxy install skips an existing px, so the installed version is unknown."
+}

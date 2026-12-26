@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:123-124 only monitors DaemonSet changes and deletes pods on all ready nodes with no limit. No step handles a node turning ready later, though the goal at plan.md:55 requires it. A bounded reconcile loop with node triggers fixes both core gaps at design stage, and the native RollingUpdate test is a cheap check."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:124 has no cap on deletions across ready nodes, and repo/pkg/controller/util/node/controller_utils.go:129-131 does return early for autonomous nodes as cited. Counting by node readiness alone is weaker at stopping a crash-looping image, but a configurable cap that skips not-ready nodes is still a substantial improvement to the design."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:124 deletes pods on every ready node when the DaemonSet changes, and with OnDelete (plan.md:121) no native rollout limit applies. A max-unavailable setting that counts unavailable new pods but not old pods on not-ready nodes stops a bad image and still meets Story 2 (plan.md:69), for modest effort."
+ }
+}

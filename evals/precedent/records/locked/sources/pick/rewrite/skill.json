@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "npm-reflink",
+   "address": "https://github.com/akshat-OwO/npm-reflink/pull/286",
+   "claim": "Structure. Seeded random projects, a loopback registry, an npm-vs-npm control, and 300 commit-pinned real projects. Closest method, but a 3-star project with self-reported numbers"
+  },
+  {
+   "name": "Turborepo",
+   "address": "https://github.com/vercel/turborepo/tree/main/lockfile-tests",
+   "claim": "Acceptance check. Natively pruned locks are validated by the fixture's pinned package manager. Widely used; one PR reports 137/137 targets passing"
+  },
+  {
+   "name": "aube",
+   "address": "https://github.com/aubepkg/aube/releases/tag/v2.8.4",
+   "claim": "Failure evidence. A native Rust tool that edits npm, pnpm, Yarn and Bun locks in place. Closest peer to your engine, about 2.1k stars"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

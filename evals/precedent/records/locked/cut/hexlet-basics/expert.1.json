@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop River on its own deadline: SoftStopTimeout 10s, then 5s for cancelled jobs to return. Interrupted exercise builds reset their version to created using a non-cancelled context, then return ctx.Err() so River retries them. Requires River ≥ 0.44.1. Worst-case shutdown budget 60s; terminationGracePeriodSeconds must exceed it plus any preStop.",
+ "why": "As written, a deploy can permanently lose a course build. River gets leftover time from a shared 15s deadline; the fallback cancels jobs without SoftStopTimeout; MaxAttempts is 1, so River discards the job; the version stays building because fail() uses a cancelled context and ignores errors."
+}

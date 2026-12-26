@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop recommending a shared `CARGO_TARGET_DIR`. Make `sccache` the only documented way to share builds across worktrees.",
+ "why": "Cargo strips the workspace prefix when it hashes a path package, so `packages/search` has the same identity in every worktree. Cargo also judges freshness by mtime. If you edit worktree B and then compile in A, B reuses A's code. Cargo 1.98.1 reproduced this, with one workspace linking the other's code and no error."
+}

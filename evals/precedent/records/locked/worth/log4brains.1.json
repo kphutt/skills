@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "build.yml:254 has no preid or dist-tag, so prereleases go to latest as alpha, while CONTRIBUTING.md:95 promises log4brains@beta. lerna.json:11 allows only develop, but release.sh:20 requires stable, so stable releases are refused. Small config fixes make the plan's core benefit work."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "CONTRIBUTING.md:110 documents the stable-to-develop merge only for hotfixes, so the version drift after normal releases is real. But the reasoning relies on semantic-release while package.json and release.sh use Lerna, and the automated back-merge and promotion blocking are heavy for a manual, sole-maintainer release. It misses the real config breakages."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Confirmed in build.yml:254 (no preid or dist-tag, so alpha versions go to latest), lerna.json:11 (only develop allowed) and release.sh:35-38 (no graduation flag, run from stable). The cheap, concrete fixes are needed for the plan's beta and stable separation to work and to match CONTRIBUTING.md:95."
+ }
+}

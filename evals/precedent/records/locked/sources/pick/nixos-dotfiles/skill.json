@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "systemd Automatic Boot Assessment (via NixOS boot.loader.systemd-boot.bootCounting)",
+   "address": "https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/",
+   "claim": "Closest fit. It targets the missing half, on your bootloader. It is in your locked nixpkgs revision and has an upstream VM test that boots a failing generation and checks the fallback."
+  },
+  {
+   "name": "Junos `commit confirmed`",
+   "address": "https://www.juniper.net/documentation/us/en/software/junos/cli/topics/topic-map/junos-configuration-commit.html",
+   "claim": "Shows the principle [that any step which can make a host unreachable should be provisional and revert unless confirmed] is long established: unconfirmed changes revert, with a 10-minute default. I saw this in search results and did not open the page."
+  },
+  {
+   "name": "deploy-rs `activate.rs` at your locked revision",
+   "address": "https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs",
+   "claim": "Shows where the existing guard [deploy-rs magicRollback] stops."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

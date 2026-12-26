@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Adds an external differential test of emitted locks while keeping the engine's design. It never identifies the missing installed-tree model or placement derived from lock text, and refusals would not count as failures, so it can be followed without addressing the flaw."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns release-age filtering in version selection, not how packages are placed in the tree, peer edges, or the check-plus-text-patch method."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Changes only which version is picked under release-age cutoffs. The lack of a layout model and the resulting refusals are untouched."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "carry volatile status, so they must not be cached",
+ "date": "2026-10-31"
+}

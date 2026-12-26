@@ -1,0 +1,301 @@
+{
+ "answer": "**Keep the decision to drop `DrumkitComponent`, but make the plan say what happens to its stored volume.** As written, old kits and songs whose component fader isn't at 1.0 can load at the wrong loudness, and no current test would notice.\n\n## The edit\nAdd this to \"Consequences\" in `plan.md`:\n\n> * On load, each `drumkitComponent`'s `volume` is multiplied into the `gain` of every `InstrumentComponent` with the matching `component_id`, and its `name` is copied to `m_sName`. An unmatched ID uses 1.0. This applies to both `Drumkit::loadFrom` and `Legacy::loadEmbeddedSongDrumkit`, and is triggered by the presence of `componentList`, not by `formatVersion`.\n> * Add a two-component fixture with volumes other than 1.0, and assert the resulting gains and names.\n\n## Why it matters here\nThe plan promises backward compatibility but never says where this value goes.\n\n- **The volume is audible and saved.** The sampler multiplies `pCompo->get_gain()` by `pMainCompo->get_volume()` (`Sampler.cpp:769-770`), so folding one into the other gives the same output. `DrumkitComponent.cpp:97` writes the volume to disk. Mute and solo aren't saved, so they need no migration.\n- **The error is large.** Dropping a volume of 0.5 plays that component about 6 dB too loud. Dropping 1.5, the fader's maximum (`MixerLine.cpp:431`), plays it about 3.5 dB too quiet.\n- **Kits could be rewritten with the loss.** The library scan calls `Drumkit::load` with upgrading on by default (`SoundLibraryDatabase.cpp:111`, `Drumkit.h:104`). Once the XSD drops `componentList`, old kits fail validation and are re-saved (`Drumkit.cpp:168-169`). A backup is made, but the active file has lost the value.\n- **`formatVersion` can't be the trigger.** It is already 2 (`Drumkit.h:418`) in files that still contain `componentList` (`Drumkit.cpp:447`, `473`).\n- **Tests won't catch it.** Every `drumkitComponent` in the repo's unpacked XML and song files has ID 0 and volume 1. `testSongLegacy` only checks that songs load and whether samples are missing (`XmlTest.cpp:795-830`).\n\n## What others ran into\n- **LMMS skipped the conversion.** Version 1.0 changed how SF2 volume maps to velocity. [Issue #1306](https://github.com/LMMS/lmms/issues/1306) says: \"no accommodation was made for LMMS project files created before 1.0, thus breaking backwards compatibility.\" The reporter proposed a similar multiply-on-load fix, and it was closed as won't-fix.\n  - *Difference:* LMMS developers considered the old behaviour a bug. Yours is a valid mix setting.\n- **ConvertWithMoss used this kind of fix.** It had ignored a preset-level volume: \"The main volume of a program was not read at all.\" Its merged fix folds the value downward: \"the main volume is added to every zone\" ([PR #458](https://github.com/git-moss/ConvertWithMoss/pull/458)). The typical preset in one 598-preset collection had been \"3.9 dB too loud\".\n  - *Difference:* it converts between samplers, and part of that error came from a separate gain-curve bug. It adds because it works in dB; your gains are linear, so you multiply.\n\n**Strongest evidence against the main choice:** kit-wide mic faders are used elsewhere. The [Naked Drums](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums) SFZ kit says: \"Mic layers name are the volume control for each mic layer globally.\" That kit was built around multiple mics, though, and your plan already argues this control belongs in a future `Mixer`. Folding keeps the saved balance but not the shared fader.\n\n## Cost\n- **Code:** a small shared helper, two call sites, one fixture and its assertions.\n- **Edge case:** the component gain knob stops at 5.0 (`InstrumentEditor.cpp:407`), while a folded gain can reach 7.5. `WidgetWithInput::setValue` clamps and emits a change, so just selecting such an instrument could lower its gain. Raise the knob's maximum to 7.5.\n\n## What I couldn't check\nHydrogen's own GitHub pages were blocked in this session, including issues #1901 and #1903. I therefore couldn't verify the claim that nobody used components, or see whether upstream already handles this. I also didn't inspect the packed `.h2drumkit` test files or run any tests.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hydrogen-music hydrogen github drop DrumkitComponent InstrumentComponent pull request 2.0 components"
+   },
+   "at": "2026-12-26T03:31:17+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen drum machine drumkit components multiple microphones room overhead mixer component slider multi-mic kit"
+   },
+   "at": "2026-12-26T03:31:17+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/hydrogen-music/hydrogen/main/src/core/Basics/Drumkit.cpp",
+    "prompt": "Quote verbatim all code in loadFrom that deals with componentList, drumkitComponent, component names, volumes, format version"
+   },
+   "at": "2026-12-26T03:31:18+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1903",
+    "prompt": "Quote the full issue and all comments verbatim"
+   },
+   "at": "2026-12-26T03:31:19+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1901",
+    "prompt": "Quote the full issue and all comments verbatim"
+   },
+   "at": "2026-12-26T03:31:20+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "sampler file format migration dropped group volume old projects sound louder after upgrade fold gain into child issue"
+   },
+   "at": "2026-12-26T03:31:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DrumGizmo multichannel drumkit mixing microphone channels bleed room overhead why per-channel output"
+   },
+   "at": "2026-12-26T03:31:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LMMS DataFile upgrade routine volume changed old project sounds different issue github"
+   },
+   "at": "2026-12-26T03:31:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SFZ multi-mic drum kit CC volume control close overhead room microphones all instruments tutorial"
+   },
+   "at": "2026-12-26T03:31:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/LMMS/lmms/issues/1306",
+    "prompt": "Quote verbatim the issue body and every comment about old projects, volume, velocity, compatibility, conversion or upgrade code, and how it was resolved. Include author and date."
+   },
+   "at": "2026-12-26T03:31:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/git-moss/ConvertWithMoss/pull/458",
+    "prompt": "Quote verbatim the PR description, especially parts on main volume being ignored, loudness error in dB, and how it is folded or written back. State merge status."
+   },
+   "at": "2026-12-26T03:31:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums",
+    "prompt": "Quote verbatim the sentences about mic layers, volume knobs for the whole kit, and per-piece controls"
+   },
+   "at": "2026-12-26T03:31:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lostsync/mooloop/issues/21",
+    "prompt": "Quote verbatim parts on old projects, missing gain field and defaults"
+   },
+   "at": "2026-12-26T03:31:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LMMS DataFile.cpp upgrade function mixer channel volume removed multiply old value into new \"upgrade\" backwards compatibility loudness pull request"
+   },
+   "at": "2026-12-26T03:31:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DAW removed mixer bus or group level setting, old sessions load with wrong volume, bug report regression gain lost on session conversion Ardour OR Zrythm OR MusE OR Qtractor"
+   },
+   "at": "2026-12-26T03:31:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/git-moss/ConvertWithMoss/pull/458",
+    "prompt": "Copy verbatim the complete sentences containing \"main volume\" and \"too loud\" with the sentence before and after each. Do not paraphrase."
+   },
+   "at": "2026-12-26T03:32:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://discourse.ardour.org/t/old-2008-session-loses-sends-when-opened-in-ardour-9-7/113477",
+    "prompt": "Quote verbatim what was lost on conversion, the cause given by developers, and the fix"
+   },
+   "at": "2026-12-26T03:32:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sfzformat.com/tutorials/volume/",
+    "prompt": "Quote verbatim the sentences on multi-mic volume control and how nested amplitude/volume combine"
+   },
+   "at": "2026-12-26T03:32:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 854640,
+ "dollars": 2.835876900000001,
+ "seconds": 144,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:33:10+00:00",
+ "failed": false
+}

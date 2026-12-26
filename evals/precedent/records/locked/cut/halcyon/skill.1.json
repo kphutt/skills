@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Before deleting the PhysX DLLs, record about ten headless scenarios through `PhysicsScene`, weighted towards vehicles and avatars, with real contact friction on. Run each from many slightly shifted starts to set tolerance bands, commit the CSVs, then compare Jolt on Windows and Linux. Use viewer testing for what falls outside the bands. If PhysX's own car-turn spread (30 starts) is as wide as the gap between engines, drop this and use side-by-side viewer sessions.",
+ "why": "The old engine is the only specification of correct behaviour for existing content, and the plan removes it unrecorded. Vehicles, the highest-risk area, have no numbers."
+}

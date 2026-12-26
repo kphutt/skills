@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "as the commands are sent via the same TCP connection, this correlation was already possible",
+ "date": "2022-07-23"
+}

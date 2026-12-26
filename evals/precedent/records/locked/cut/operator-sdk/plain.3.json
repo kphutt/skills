@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the 'Test Image' and 'Test Output' contract so a test pod returns a list of results, and scorecard records an error whenever a pod doesn't deliver a valid one.",
+ "why": "The plan covers only a pod that finishes and logs one clean JSON object. Crashes, hangs, failed image pulls or unparseable output could hide failures: the exit logic at repo/internal/scorecard/scorecard.go:103-109 could let scorecard exit 0. Line 99 allows one result per image run, which conflicts with Story 5, since the config has one image for the whole kuttl suite."
+}

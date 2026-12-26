@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the name of the object (scheduler-deployment) does not match the name on the URL (airflow)",
+ "date": "2020-05-19"
+}

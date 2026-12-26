@@ -5,6 +5,9 @@ A skill is a set of instructions for an AI tool. It should make the tool better 
 | Skill | Result | Date |
 |---|---|---|
 | Catalyst | [Our judges weren't good enough to say](catalyst/). By their votes, it was useful about as often as a short prompt. | December 25, 2026 |
+| Precedent | [No clear difference in finding flaws](precedent/). By our judges' votes, it gave needless advice far more often than just asking. Judges from another company saw a much smaller gap. | December 26, 2026 |
+
+This page describes the Catalyst test, which came first. [What changed for Precedent](#what-changed-for-precedent) is further down.
 
 ## How a test works
 
@@ -72,20 +75,34 @@ Before publishing, we cut 8,308 passages out of 677 of the record files, so some
 
 Those notes are in the `flaws` folders, one for each of the 40 plans we counted as having a flaw. **They're ours, not the projects'.** Each quotes and links what the project later wrote. Most also say what we counted, but in some, such as `cljdoc.md`, we cut that part. We cut the sentences that we read as a verdict on someone's work. Some that only say what a plan states or leaves out are still there. "Flaw" is only our word for the reason a project gave when it changed its plan.
 
+## What changed for Precedent
+
+Precedent's job is to look things up, so its test needed other rules. These are the main changes, and [its full rules](precedent/rules.md) list the rest.
+
+- **All three ways can search the web.** A script refuses the pages of the project whose plan it is, because a search there could show what happened later. It also holds back search results that match the project's list of blocked pages and names. One answer still got to see what happened later, so the script ran it again.
+- **What counts is finding the flaw.** In the Catalyst test, and when we tried 18 of its plans again with web search, "useful" left too little room to win. So the skill must point at the flaw, meaning the project's own later reason for changing the plan, on at least 25 percentage points more of the plans than each of the other two, by more than luck would explain. We changed this after the rules were frozen but before any counted answer, so its result is a first look.
+- **The other company's judges vote on every plan we count,** and "way better" has to hold by their votes too.
+- **We check sources.** We open up to three from each answer. If the checkers find that the main one is false or doesn't say what the advice claims, the advice counts as neither useful nor a find. An answer loses nothing for naming no source, or one we couldn't check.
+- **It has its own plans.** We picked 34 with a flaw and 20 that held up, none from a project in the Catalyst test. We wanted 40 with a flaw, but our list ran out. One plan of each kind dropped out before the judging. For 32 of the 34 and 7 of the 20, a careful reader could argue with our choice. [How we picked them](precedent/case-rules.md).
+
+We locked this test once and [posted its code](https://github.com/kphutt/skills/pull/105#issuecomment-8083372300) before the first counted answer.
+
+Before publishing, we cut 18,921 passages out of 1,046 of its record files, about half of them web pages that the AI had read. Of its 64 locked files, `memory.json` and 17 of the notes on the plans have cuts, and `test_extra.py` is left out for the same reason as above. `check.py` checks the other 45. The notes on its plans are ours too, not the projects'. Its rules pages link to some folders on our own computer. In a link that starts with `../skill-test`, read `../catalyst` instead. The exact words we asked are in `records/locked/texts.md`. The links to a `pool` folder don't work.
+
 ## Run it yourself
 
 You need a copy of this repository, Python 3.12 or newer, Git, Claude Code 2.1.353 and Codex. Claude Code needs `claude-opus-5-6`, `claude-sonnet-5-5` and `claude-haiku-5-5`. Codex needs `gpt-6.3-astra`. We ran it on Windows only. On Linux, 6 of the scripts' own tests fail: a program that hangs may not be ended on time, and one check for looking into the test's own folder misses some searches.
 
-The test makes 240 answers and several hundred judging calls. Only 180 of the answers count toward the score. The other 60 show how often each way gives the same advice when asked again. Ours took almost seven hours on normal monthly plans. If you reach a usage limit, the script tries again every 15 minutes for about a day. If it stops, or you stop it, run `python go.py` again, and it carries on where it was. Your counts may differ from ours, because AI answers vary and your judges get our notes with the cuts in them.
+The Catalyst test makes 240 answers and several hundred judging calls. Only 180 of the answers count toward the score. The other 60 show how often each way gives the same advice when asked again. Ours took almost seven hours on normal monthly plans. If you reach a usage limit, the script tries again every 15 minutes for about a day. If it stops, or you stop it, run `python go.py` again, and it carries on where it was. Your counts may differ from ours, because AI answers vary and your judges get our notes with the cuts in them. The Precedent test makes 222 answers, of which 156 count toward the score, and took about 13 hours. Its answers can also differ because the web changes.
 
-To recalculate our score from the published votes, run `python check.py third-lock` in the folder `evals/catalyst/records`. That needs only Python.
+To recalculate our score from the published votes, run `python check.py third-lock` in the folder `evals/catalyst/records`, or `python check.py locked` in `evals/precedent/records`. That needs only Python.
 
-To run the test again, copy the `third-lock` folder from there to a place outside this repository, and start in the copy:
+To run a test again, copy its `third-lock` or `locked` folder to a place outside this repository, and start in the copy:
 
 ```text
 python run.py new ../rerun    # make a clean copy, without our answers or votes
 cd ../rerun
-python memory.py              # ask again whether the AI knows the 21 plans we cut
+python memory.py              # ask again whether the AI already knows the plans, because we cut what it said
 python run.py fix             # lock the rules, questions, plans and scripts
 python go.py                  # make every answer, judge them, print the score
 ```
@@ -100,4 +117,4 @@ To test your own skill, change `test.json`: the skill's name, project, commit an
 - Whether a person would agree. The judges are AI, and the main ones are the same model that gives the advice.
 - Whether the tool already knew how a project's story ended. We ask it three times first, and show how many stories it got right at least once. It may know more than it says.
 - Whether a skill is good at other jobs. This tests advice on plans.
-- Whether a plan's age matters. The plans that held up were all written before 2025, and 34 of the 40 flawed ones in 2025 or later. A way of asking that reacts to age could gain from that.
+- Whether a plan's age matters. In both tests, the plans that held up were all written before 2025, and most of the flawed ones in 2025 or later. A way of asking that reacts to age could gain from that.

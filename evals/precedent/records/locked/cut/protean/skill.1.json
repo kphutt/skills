@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In `resolve_fieldspecs` (`src/protean/fields/spec.py`), compare written annotations with the `FieldSpec` before overwriting: base type, container content type, nullability, using `python_type` before `choices` becomes `Literal`. Skip unresolvable forward references. On mismatch, warn for one release, then raise `IncorrectUsageError`. State this in ADR-0038's Decision section. First fix the plugin's `Auto` mapping and allow `dict[...]` for untyped `Dict()`. If other correct declarations can't pass both mypy and this check, fix the plugin first or document precedence instead.",
+ "why": "Protean silently drops the user's annotation, and mypy misses too-wide ones: `price: float = Integer(required=True)` type-checks, but assigning 1.5 fails."
+}

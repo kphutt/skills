@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the first two sentences of §1.8 with a build-output record: a SHA-256 of every emitted file, and per module its name, version, pnpm patch hash, size and rendered-code SHA-256. Builds must match in any directory. CI and the realm-server image build must rebuild and fail on any difference.",
+ "why": "The record can miss changes to the origin's trusted code: the repo patches ember-source (pnpm-workspace.yaml:331, patches/ember-source.patch), so a patch edit still reads as ember-source 6.10.1, and equal-length edits go unseen. Deployed builds go unchecked: the image is built separately, and manual production deploys skip tests in ci.yaml:1663-1668."
+}

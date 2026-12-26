@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make async hooks awaitable: `execute(): Promise<void>` resolves once every started hook has settled and never rejects; failures go to `onError`. Sync hooks still finish before it returns. `ScopeHook` may return a promise; `OnDisposeModule` returns one covering all its instances. Add `disposeAsync(): Promise<void>` to `IContainer`, waiting for hooks before clearing the scope. Keep `dispose(): void` unchanged. Use `Promise.allSettled`, not `Promise.all`. Record as ADR 0015, with a note in 0014.",
+ "why": "Nobody can tell when async cleanup has finished. `Container.dispose()` immediately clears providers and instances, so a shutdown handler can exit while a database pool is still draining."
+}

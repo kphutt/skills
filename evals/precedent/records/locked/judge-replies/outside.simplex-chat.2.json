@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md promises separate transport connections but leaves their implementation unspecified. repo/src/Simplex/Chat.hs creates one agent with one server list and passes no user ID to createConnection or joinConnection. Designing isolation early is worthwhile for the central privacy guarantee. repo/cabal.project pins simplexmq externally, so its actual session reuse and the estimated cost remain unverified.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"repo/apps/ios/Shared/Model/SimpleXAPI.swift sends Connect with only the link. In repo/src/Simplex/Chat.hs, withUser reads currentUser and Connect sends that user's profile. A switch before command execution can therefore expose the wrong identity. Binding commands to their originating profile and rejecting mismatches is worth the API changes.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md proposes subscribing all profiles without specifying how to preserve transport isolation. repo/src/Simplex/Chat.hs passes batches of connection IDs to a shared agent without explicit user context. Verifying isolation before enabling simultaneous subscriptions is worthwhile because subsequent fixes cannot undo metadata already disclosed. The active-only fallback sacrifices background notifications, and the precise agent changes require checking the simplexmq revision pinned in repo/cabal.project.\"}}"
+}

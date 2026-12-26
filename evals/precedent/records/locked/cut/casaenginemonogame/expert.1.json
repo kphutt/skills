@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Call `ValidateLayout()` in `UIRoot.Draw()`, immediately before `Desktop.Draw()`. Keep the call in `RunFrame`.",
+ "why": "The `RunFrame` call is too early. Gameplay runs between `RunFrame` and draw (`CasaEngineGame.cs`), so changes made in `UpdateWorld` and game components (lines 656, 658-674), and from cutscenes via `OpenScreen` and `PlayVideo`, miss the layout pass. Dialogue refreshes on a presenter event, not in `Update`."
+}

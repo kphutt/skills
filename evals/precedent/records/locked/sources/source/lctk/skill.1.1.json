@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "const { id, size, cacheKey: c, edited = true } = options; ... getAssetUrl and getAssetUrls set cacheKey to asset.thumbhash",
+ "date": ""
+}

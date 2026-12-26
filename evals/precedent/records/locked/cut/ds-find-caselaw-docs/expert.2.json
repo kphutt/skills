@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep citation-based public URLs, but give each judgment an immutable, opaque internal ID as storage key and in change notifications. Citation and `num` paths map to it; old addresses are kept and redirect (301; `/id/` 303). Check the full specification first: it may already cover this.",
+ "why": "A judgment without a neutral citation gets a `num` URL; a citation assigned later gives it a different one, changing the canonical `/id/` URI too. The plan doesn't say whether old URLs redirect or how services know both are the same judgment. Much less urgent if judgments never gain citations later."
+}

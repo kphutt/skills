@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "cull_num = remaining_num // self._cull_frequency",
+ "date": ""
+}

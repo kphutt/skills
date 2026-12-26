@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Native Player loop system that updates canvases and invokes Canvas.willRenderCanvases before rendering.",
+ "date": "Last updated a month ago (relative; no absolute date). Copyright © 2026 Unity Technologies"
+}

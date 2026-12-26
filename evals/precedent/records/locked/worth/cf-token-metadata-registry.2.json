@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "Real: Metadata.java merge keeps the first non-null value, application.properties:64 puts CIP_68 first, and no V2 field marks an outdated datum. But plan.md already discloses and accepts this, and deliberately avoids extra state. A default flag needs tracking of outputs Cip68EventListener.java now ignores, plus rollback handling and a resync, for a preprod-only sample and no known consumer."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "Real: Cip68EventListener.java stores nothing for a missing or rejected datum, so readers cannot tell a superseded value. But plan.md already names this as an accepted trade-off and rejects extra removed-metadata state. The field adds storage, rollback and API work for unproven demand, and the advice's own fallback is to keep the ADR as is."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md says a datum with decimals encoded as bytes is rejected, but getDecimalsProperty in Cip68FTDatumParser.java silently returns empty and the row is stored with null decimals; invalidReason in Cip68FungibleTokenService.java never checks it. [cut: a passage] The fix is small, corrects a false statement, and is gated by a query on affected tokens."
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Envoy config dump API (config_dump_shared.proto)",
+   "address": "https://www.envoyproxy.io/docs/envoy/latest/api-v3/admin/v3/config_dump_shared.proto",
+   "claim": "pairs the active config with an `error_state`: \"Set if the last update failed, cleared after the next successful update.\" It [the `error_state`] holds the reason, the timestamp and optionally the rejected version."
+  },
+  {
+   "name": "Envoy xDS protocol docs",
+   "address": "https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol",
+   "claim": "say, for filesystem subscriptions: \"The last valid configuration for an xDS API will continue to apply if an configuration update rejection occurs.\""
+  },
+  {
+   "name": "Dolos PR #1319",
+   "address": "https://github.com/txpipe/dolos/pull/1319",
+   "claim": "merged 2026-09-24: \"An output with no datum makes no claim, so it does not replace an earlier datum.\""
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

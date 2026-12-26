@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:65-68 (same text in repo/docs/adr/0004) says credentials, database existence and so on are all 'ruled out as the cause' once initialization is reached. Behind a pooler such as PgBouncer, which repo/src/library/Hasql/Connection/Settings.hs and repo/README.md address, login can succeed before the backend fails on the first SET. [cut: a passage]"
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:46-51 says no structured signal exists, while the server does send a SQLSTATE on a rejected login, so the lost code is real. But libpq has no public accessor for it after a failed connect, so the stable pqi-ffi adapter (repo/README.md, repo/hasql.cabal) could not fill the field. It would need pqi interface changes for a value that is almost always Nothing."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:97-103 says usedPassword means a password was sent, but libpq sets it when the server demands one, and the planned False does merge a refused socket with a wrong password (plan.md:182). The proposed 'supplied' case still mixes wrong passwords with missing databases and other later failures, the ambiguity plan.md:146-149 already rejected. An extra exported type and adapter-dependent tests give callers little to act on; only the small prose fix has value."
+ }
+}

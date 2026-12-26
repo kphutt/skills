@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make RKE2 refuse to start when --datastore-endpoint is set on a server with existing etcd data: if <data-dir>/server/db/etcd/member/wal exists, exit with an error before changing static pods (check at repo/pkg/rke2/rke2_linux.go:63), and state this in plan.md after line 17.",
+ "why": "plan.md:16 assumes the flag stops etcd from starting, but on an existing etcd node k3s picks etcd and overwrites the endpoint, so kine.sock is never created while RKE2 still points the API server at it (repo/pkg/podexecutor/staticpod.go:269-273). Likely result: etcd runs, the API server cannot start, and no clear error appears."
+}

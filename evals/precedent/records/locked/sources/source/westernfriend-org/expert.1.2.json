@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "SELECT {cache_key} FROM %s ORDER BY {cache_key} LIMIT 1 OFFSET %%s",
+ "date": ""
+}

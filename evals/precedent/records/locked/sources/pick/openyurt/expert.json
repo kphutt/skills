@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Kubernetes 1.22.3 update.go",
+   "address": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/controller/daemon/update.go",
+   "claim": "A node with no live pod uses up the limit: \"consider this unavailable\""
+  },
+  {
+   "name": "Kubernetes #138240",
+   "address": "https://github.com/kubernetes/kubernetes/issues/138240",
+   "claim": "Supports your premise that native rollouts stall: \"Daemonset rollout hangs forever until admin intervenes\""
+  },
+  {
+   "name": "NVIDIA GPU Operator docs",
+   "address": "https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-driver-upgrades.html",
+   "claim": "A comparable upgrade controller has a limit: \"Sets the maximum number or percentage of applicable nodes that can be unavailable during an upgrade.\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

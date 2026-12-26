@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/flake.nix:69-71 sets user and sshUser both to tom, so deploy-rs does not elevate and cannot properly activate or roll back the system profile that plan.md's magicRollback decision relies on. The 'plain sudo' detail is loose, but the one-word fix is correct and essential."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/flake.nix:69-71 confirms user equals sshUser (tom), so activation is unprivileged. repo/flake.assay.nix only matches strings, and docs/principles/fleet-deploy.md:13 asks for rollback to be exercised before it is trusted. The fix plus a real deploy and rollback drill repairs and proves the plan's central safety claim."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/features/nixos/boot/default.nix has systemd-boot without boot counting, and magicRollback does not cover later reboot failures; the tom user bug in repo/flake.nix:69 is also real. But the main proposal is fleet-wide boot counting, which is extra scope for three personal hosts on the desktop profile (repo/hosts/*/configuration.nix) that keep 10 selectable generations, with console access assumed for risky changes."
+ }
+}

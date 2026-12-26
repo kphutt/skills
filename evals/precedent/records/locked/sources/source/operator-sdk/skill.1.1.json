@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "kubelet always returns combined stdout and stderr logs",
+ "date": "2022-05-01"
+}

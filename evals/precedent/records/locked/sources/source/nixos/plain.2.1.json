@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "default setup using /movies, /tv, /books or /downloads is \"very suboptimal\"; risks \"losing the ability to hardlink or instant move\"; recommends a single /data root",
+ "date": "January 11, 2026 (page also shows October 14, 2024; unlabeled)"
+}

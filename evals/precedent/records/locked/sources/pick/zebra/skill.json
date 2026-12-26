@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "libbitcoin (block::populate in libbitcoin-system)",
+   "address": "https://raw.githubusercontent.com/libbitcoin/libbitcoin-system/master/src/chain/block.cpp",
+   "claim": "`block::populate` works in two passes. The source comments read \"Populate outputs hash table (coinbase included)\", then \"Populate prevouts from hash table\""
+  },
+  {
+   "name": "zcashd (ConnectBlock in main.cpp)",
+   "address": "https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp",
+   "claim": "In `ConnectBlock`, each transaction goes through `HaveInputs`, `ContextualCheckInputs`, `control.Add(vChecks)` and `UpdateCoins`. `control.Wait()` comes only after the loop. I infer that a later transaction can therefore spend an earlier one's output before the block's queued script checks finish."
+  },
+  {
+   "name": "btcd (utxoviewpoint.go)",
+   "address": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+   "claim": "skips the lookup because inputs \"could be referencing other transactions earlier in this block\""
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

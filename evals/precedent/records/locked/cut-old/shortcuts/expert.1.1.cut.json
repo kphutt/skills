@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add to the ADR Decision that the logon start requires px 0.13.1 or newer, and set `authretry = 60` in `px.ini` so px recovers from early authentication failures without a restart.",
+ "why": "Failed logins while the VPN comes up can block px until restart, which is the manual step this ADR removes. Older px versions may block sooner, and the installed version is not recorded in the repo."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "`pnpm install` now re-validates `pnpm-lock.yaml` entries against the active `minimumReleaseAge`.",
+ "date": "18 May (year not shown on page)"
+}

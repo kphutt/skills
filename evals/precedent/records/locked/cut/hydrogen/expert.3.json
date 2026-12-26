@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md, under Consequences, after the \"drumkit.xml and .h2song file will be broken\" bullet (lines 75–77), add: when a file contains a componentList, multiply each drumkitComponent's volume into the gain of every InstrumentComponent with matching component_id, and copy its name to m_sName; use 1.0 if there is no match. Detect this by componentList, not formatVersion. Add a test covering a kit and a legacy song with two components and volumes other than 1.",
+ "why": "Dropping the saved component volume would silently change how existing songs and kits sound, and the volume is audible (Sampler.cpp:769-770)."
+}

@@ -1,0 +1,378 @@
+{
+ "answer": "# Precedent verdict: keep the rule, but move it out of `store.Put()`\n\n**Problem as framed:** a content-addressed ID system hashes raw bytes, with one exception. One manifest format is normalized before hashing, so that logically equal manifests share an ID. The exception is triggered by content sniffing, must match across five language implementations, and is applied inside the store.\n\n## 1. The discovered ideal\n\n**Normalize at a declared edge, and keep the byte store literal.** A content-addressed system can give many spellings one ID if three things hold:\n\n- The caller declares the type. The bytes are not guessed at.\n- Normalization happens before the store call, never inside it.\n- A raw path always exists.\n\nCalibrated to your bar (\"Two c4m files that describe the same filesystem should have the same C4 ID\"), `c4 pretty.c4m` and `c4 canonical.c4m` must still agree. `put(bytes)` must store and identify exactly the bytes it was given.\n\n## 2. The exemplars\n\n**Closest: Git's clean-filter pipeline.** It is a widely deployed content-addressed store that already does \"normalize, then hash\", with IDs that deliberately differ from the on-disk bytes.\n\n- Filters are chosen by path. \"The actual blob put into the object database may differ from the given file,\" and `--no-filters` hashes \"the contents as is\" ([git-hash-object](https://git-scm.com/docs/git-hash-object)).\n- Stdin is unfiltered unless `--path` is given (same page).\n- In the source, working-tree conversion runs in `index_mem`, only for a blob with a path. The visible part of the object-write code does no such conversion ([object-file.c, v2.45.0](https://raw.githubusercontent.com/git/git/v2.45.0/object-file.c)). I read this through extracted excerpts, not the whole file.\n\n**Supporting, for one reason: Docker schema 1 shows what a format-specific digest exception costs.**\n\n- Its digest covered the \"manifest body without the signature content\", not the raw bytes ([distribution API spec](https://distribution.github.io/distribution/spec/api/)).\n- Generic tools that hashed the raw manifest got \"a digest the registry does not know\", causing 404s ([retagger PR 1233](https://github.com/giantswarm/retagger/pull/1233)).\n\n**Breadth of search:** I also looked at OCI descriptors, RFC 8785 (JCS), DSSE, IPLD DAG-CBOR, SWHID, Nix, Go's `go.sum`, Perkeep and casync. I read the OCI, DSSE and SWHID pages directly, and the rest only as search results.\n\n- OCI permits canonicalization for stable identifiers, but says heavy processing before hashing \"SHOULD be avoided\" ([descriptor.md](https://github.com/opencontainers/image-spec/blob/main/descriptor.md)).\n- None of the results showed a system that sniffs content inside its put path to choose the hash input. That is absence from my search, not proof that none exists.\n\n**Search gap:** my one query on C4 and c4m themselves was blocked by the environment, and I did not pursue it another way. I have not checked C4's published spec or code, so claims about c4m rest on your document alone.\n\n## 3. The gap\n\n| Element | Precedent | Artifact | Delta |\n|---|---|---|---|\n| **Trigger** | Git picks filters by path and attributes. Even its `text=auto` guess needs opting in. | \"C4 attempts to parse any file as c4m before falling back to raw byte identification\" | Declare the type instead of guessing it. |\n| **Location** | Conversion happens before the object write. | Must be implemented in `store.Put()`, `store.put()` and `identifyBytes()` | Move it up to the file-level callers. |\n| **Raw path** | `--no-filters` | None described | Add one. |\n| **Wrong guess** | Git warns that cleaning up text and corrupting a misclassified binary \"cannot be distinguished\", and both are irreversible ([core.safecrlf](https://git-scm.com/docs/git-config)). | \"If parse succeeds, treat as c4m\" | A false match currently rewrites the only stored copy. |\n\nTwo consequences the plan does not address:\n\n- **IDs depend on the parser version.** \"If parse fails, fall back to raw bytes\" means an older or stricter implementation silently gives the same file a different ID. With five parsers, any disagreement about validity becomes an identity split with no error.\n- **Some loss is more than formatting.** The plan lists \"comments between sections\" as valid input, then says restores show \"no content changes\". If canonical form drops comments, a user's notes are gone from the store.\n\n## 4. The one move\n\n**Replace \"canonicalize wherever content parses as c4m\" with \"canonicalize where a caller declares c4m\", and take it out of the byte-level API.**\n\n| Layer | Behavior |\n|---|---|\n| `store.Put(bytes)`, `identifyBytes(bytes)` | Always raw. No parsing. |\n| File-level calls (`c4 <file>`, `identify_file`, `identify(url:)`) | A `.c4m` name declares the type, so canonicalize, then call the raw layer. |\n| Stdin or other filenames | Raw by default. An explicit flag, such as `--c4m`, declares the type. |\n| Any file | `--raw` skips canonicalization. |\n| Declared c4m that fails to parse | Return an error, not a silent raw ID. |\n\nThe last row is deliberately stricter than Git, where a failing filter is a passthrough unless marked `required` ([gitattributes](https://git-scm.com/docs/gitattributes)). Your bar is identity, so a silent fallback is the worse outcome.\n\nReplacement text for the Rule section:\n\n> C4 identifies and stores raw bytes. When a caller declares content to be c4m, by `.c4m` filename or explicit flag, C4 canonicalizes it first, then identifies and stores the canonical bytes. Byte-level APIs never inspect or alter content. Declared c4m that does not parse is an error.\n\nYour headline example still works. The change also shrinks the work: each language needs one canonicalizing wrapper, not changes in \"ALL identification and storage code paths\".\n\n## 5. Case against, and the check\n\n**Where Git's context differs:**\n\n- **Git has a repository to hold declarations.** `.gitattributes` travels with the content. C4 has only a filename or a flag, so a pretty c4m saved as `project.txt` would get a raw ID. This move accepts that hole in your rule, and sniffing would close it.\n- **c4m is stricter than \"text\".** Git guesses at a vague category. You require a full parse, so false matches should be much rarer.\n- **Line endings are cosmetic, while c4m is C4's native format.** You could argue that the system should always recognize its own format.\n\n**Does it survive?** Yes, but on narrower grounds than false matches alone. A strict parser weakens that argument, but it does not fix parser disagreement or provide a raw path. The cost, an undeclared c4m getting a raw ID, is visible and fixable with a flag. A rewritten stored copy is not.\n\n**The falsifiable check:** build a corpus of real directory trees, `ls -l` output, truncated c4m files, and c4m files using newer syntax. Run all five parsers over it with your proposed detection. **Do not import this move if** no file that isn't meant to be c4m is accepted, and all five agree on accept or reject and on the resulting ID for every file. One false match or one disagreement means sniffing is unsafe as an identity rule.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git clean filter smudge normalization hash-object --no-filters --path blob ID canonical form line endings"
+   },
+   "at": "2026-12-26T08:24:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OCI image spec canonicalization \"verify\" digest raw bytes before parsing content descriptor JSON canonical"
+   },
+   "at": "2026-12-26T08:24:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RFC 8785 JSON Canonicalization Scheme security considerations hashing canonical form original data"
+   },
+   "at": "2026-12-26T08:24:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DSSE dead simple signing envelope why not canonicalization payloadType arbitrary bytes parse before verify attack surface"
+   },
+   "at": "2026-12-26T08:24:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IPLD DAG-JSON DAG-CBOR strictness canonical form codec CID raw codec same bytes different identity non-canonical decode"
+   },
+   "at": "2026-12-26T08:24:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SWHID ISO 18670 intrinsic identifiers directory manifest canonical serialization content object type cnt dir"
+   },
+   "at": "2026-12-26T08:24:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "C4 ID Avalanche c4m file format canonical SMPTE ST 2114 identification"
+   },
+   "at": "2026-12-26T08:24:09+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "content sniffing heuristic type detection changes hash content-addressed storage deduplication normalization data loss object type tag Perkeep schema blob"
+   },
+   "at": "2026-12-26T08:24:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/git-hash-object",
+    "prompt": "Quote verbatim the descriptions of -t, --path, --no-filters, --stdin, --literally, and any default behaviour regarding filters."
+   },
+   "at": "2026-12-26T08:24:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/gitattributes",
+    "prompt": "Quote verbatim: the text attribute (set, unset, auto, unspecified), how auto detects text, the ident and filter clean/smudge descriptions, idempotence requirement (\"clean\" should not alter its output further), and merging branches/renormalize text, required filters."
+   },
+   "at": "2026-12-26T08:24:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/git-config",
+    "prompt": "Quote verbatim the full core.safecrlf entry, including text on data corruption, irreversible conversion, binary files, and wrong auto-detection."
+   },
+   "at": "2026-12-26T08:24:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/opencontainers/image-spec/blob/main/descriptor.md",
+    "prompt": "Quote verbatim the Digests and Verification sections: raw bytes, canonicalization, heavy processing, and the mediaType description."
+   },
+   "at": "2026-12-26T08:24:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.swhid.org/specification/v1.1/5.Core_identifiers/",
+    "prompt": "Quote verbatim how content (cnt) and directory (dir) identifiers are computed, including headers and what is hashed, and any statement about not altering content bytes."
+   },
+   "at": "2026-12-26T08:24:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/secure-systems-lab/dsse/blob/master/background.md",
+    "prompt": "Quote verbatim the motivation regarding canonicalization, parsing before verifying, and type confusion."
+   },
+   "at": "2026-12-26T08:24:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Nix content address methods flat vs nar vs text ingestion method store path hash \"file system object\" content-addressing manual"
+   },
+   "at": "2026-12-26T08:24:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Go module checksum go.mod hash h1 dirhash go.sum formatting canonical raw bytes \"go.mod\" hash of file contents"
+   },
+   "at": "2026-12-26T08:24:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git autocrlf text=auto misdetected binary file corrupted normalization irreversible safecrlf data corruption"
+   },
+   "at": "2026-12-26T08:24:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/git/git/commit/21e5ad50fc5e7277c74cfbb3cf6502468e840f86",
+    "prompt": "Quote the full commit message verbatim, especially on data corruption, irreversible conversion, and mis-classified binary files."
+   },
+   "at": "2026-12-26T08:24:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/opencontainers/image-spec/blob/main/considerations.md",
+    "prompt": "Quote verbatim the Canonicalization, JSON and Extensibility sections."
+   },
+   "at": "2026-12-26T08:24:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Docker registry schema1 signed manifest digest computed without signatures JWS payload canonical digest mismatch raw bytes schema2 deprecated"
+   },
+   "at": "2026-12-26T08:24:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://distribution.github.io/distribution/spec/api/",
+    "prompt": "Quote verbatim the Content Digests section, Digest Header section, and any text about manifest digest calculated without signature content."
+   },
+   "at": "2026-12-26T08:24:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/git/git/master/builtin/hash-object.c",
+    "prompt": "Show the code deciding when path-based filters (convert) apply to file, stdin, --no-filters, and the flags passed to index_fd. Is canonicalization in the object store or at the caller edge?"
+   },
+   "at": "2026-12-26T08:24:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "content-addressed manifest format parser version skew canonicalization changes hash mtree casync caidx canonical serialization reject non-canonical input decoder"
+   },
+   "at": "2026-12-26T08:24:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/git/git/v2.45.0/object-file.c",
+    "prompt": "Show index_mem, index_fd, and write_object_file_flags/write_object_file: where is convert_to_git called, under what condition on path and type, and does write_object_file do any conversion?",
+    "offset": 60000
+   },
+   "at": "2026-12-26T08:25:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/giantswarm/retagger/pull/1233",
+    "prompt": "What broke, and why did hashing raw manifest bytes give a different digest from the registry? Quote key lines."
+   },
+   "at": "2026-12-26T08:25:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/git-config",
+    "prompt": "Quote verbatim the core.safecrlf entry.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T08:25:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 592036,
+ "dollars": 1.96891175,
+ "seconds": 130,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:26:03+00:00",
+ "failed": false
+}

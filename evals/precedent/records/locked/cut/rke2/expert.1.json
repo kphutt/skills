@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the kine design, but make RKE2 exit with an error, before changing any static pods, when `--datastore-endpoint` is set and `<data-dir>/server/db/etcd/member/wal` exists. State in `plan.md` after line 17 that etcd data isn't migrated and removing the flag goes back. Don't check `etcd/name`; that blocks healthy kine nodes on restart.",
+ "why": "`cluster-init=false` avoids etcd only on fresh nodes. With existing etcd data, k3s starts etcd and drops the endpoint, while RKE2 points the API server at a `kine.sock` never created. Likely the API server can't start, with no clear error. Traced through source, not run."
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "ADR 0042",
+   "address": "plan.md",
+   "claim": "fixes how RA is calculated, but E-08 still reads it at the wrong place; the ADR says E-08 \"then reports RA not given\" in this situation, but also that no rules message changed"
+  },
+  {
+   "name": "IEC 60364-4-41 text",
+   "address": "https://dejaran.com/uploads/files/downloads/60364-4-41.pdf",
+   "claim": "define RA by the exposed parts being protected, not by the RCD's position [the IEC 60364-4-41 text and the BS 7671 guidance both define it this way]; I saw the IEC text only as search excerpts"
+  },
+  {
+   "name": "BS 7671 guidance",
+   "address": "https://tradecalculator.co.uk/reference/earth-electrode-resistance/",
+   "claim": "define RA by the exposed parts being protected, not by the RCD's position [the IEC 60364-4-41 text and the BS 7671 guidance both define it this way]"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

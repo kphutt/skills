@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Kubernetes DaemonSet controller (update.go)",
+   "address": "https://github.com/kubernetes/kubernetes/blob/master/pkg/controller/daemon/update.go",
+   "claim": "It is the closest match because it is the production mechanism this proposal turns off by choosing `OnDelete`. It proves the structure, and it also shows the flaw the proposal is reacting to: It deletes \"just enough pods to stay under the maxUnavailable limit\", using `remainingUnavailable := maxUnavailable - numUnavailable`. Unavailable old pods also increment `numUnavailable`. So does a node whose only pod is terminating."
+  },
+  {
+   "name": "kubernetes #138240",
+   "address": "https://github.com/kubernetes/kubernetes/issues/138240",
+   "claim": "The stall is real: reports stuck nodes consuming the whole budget until an admin steps in. Those nodes looked Ready, so it is related evidence rather than an exact match. It was closed as a duplicate of #122912, with no maintainer comments."
+  },
+  {
+   "name": "Rancher Fleet",
+   "address": "https://fleet.rancher.io/how-tos-for-users/rollout",
+   "claim": "Edge tools share the problem: treats offline clusters as not Ready, and those count toward `maxUnavailable`. Copying its accounting unchanged would not meet Story 2."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

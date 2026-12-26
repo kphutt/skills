@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the end of decision 1: confirmation is monotone. Between concurrent versions, a confirmed plan outranks a draft; `updatedAt` decides only between two of the same kind. Apply local edits, including model turns, to the row stored now, in the same transaction, never from the page's snapshot. An edit that finds a confirmed plan becomes a new confirmed revision.",
+ "why": "Newest-wins lets a draft replace a confirmed plan. Both halves are needed: ranking alone misses a stale open page, because `save` makes its old draft look like a successor; re-applying edits alone misses offline drafts with later timestamps."
+}

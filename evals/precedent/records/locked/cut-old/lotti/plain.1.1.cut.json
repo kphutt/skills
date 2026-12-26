@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make confirmation permanent: a draft must never replace a confirmed plan.",
+ "why": "Decision 1 (\"newest `updatedAt` wins\", with a draft being \"the same row without `confirmedAt`\") allows exactly that, and the code already in the repo does it. A phone with an old draft open can tap a card, and `save` stamps that draft with the newest clock, so every device accepts it over the confirmed plan."
+}

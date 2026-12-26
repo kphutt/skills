@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "We need to make sure the checked-in `index.js` actually matches what we expect it to be. ... Detected uncommitted changes after build. ... exit 1",
+ "date": ""
+}

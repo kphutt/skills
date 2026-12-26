@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:123-128 feeds each datagram to updateScene as if it were the whole scene, while plan.md:113-114 expects 1800 entities at 100 bytes each, which cannot fit in one datagram. The parser drops hlc and there is no despawn handling. A table keyed by global_id with eviction is a small, central fix."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:62-131 ignores hlc and has no smoothing, and repo/decisions/20260421-websocket-transport-parity.md:19 gives a 20 Hz unreliable feed, so the problem is real. But sample histories, tick estimation and delayed interpolation are polish for a read-only top-down operator view, the skip test cannot pass at 20 Hz, and departed entities are not handled."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:18-19 and :29 claim the wasm build blocks every camera and overlay iteration, but repo/decisions/20260425-godot-web-client-webtransport.md:68-71 and :96-97 show --export-pack content loaded onto existing engine files, and the camera and overlay ADRs use ordinary Godot nodes. A cheap text fix corrects the main justification for a second client."
+ }
+}

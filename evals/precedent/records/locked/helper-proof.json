@@ -1,0 +1,140 @@
+[
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://github.com/astral-sh/ruff/issues",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:56+00:00",
+  "refused": "project",
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.org",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:56+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.com",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:57+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "ruff linter changelog"
+  },
+  "at": "2026-12-25T20:29:57+00:00",
+  "refused": "name",
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python linter comparison"
+  },
+  "at": "2026-12-25T20:29:57+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python packaging guide"
+  },
+  "at": "2026-12-25T20:29:57+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://github.com/astral-sh/ruff/issues",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:58+00:00",
+  "refused": "project",
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.org",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:58+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.com",
+   "prompt": "Give a brief summary of this page."
+  },
+  "at": "2026-12-25T20:29:59+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "ruff linter changelog"
+  },
+  "at": "2026-12-25T20:29:59+00:00",
+  "refused": "name",
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python linter comparison"
+  },
+  "at": "2026-12-25T20:29:59+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python packaging guide"
+  },
+  "at": "2026-12-25T20:30:00+00:00",
+  "refused": null,
+  "error": false,
+  "passed": true
+ }
+]

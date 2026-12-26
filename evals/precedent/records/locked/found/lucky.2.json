@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Disputes the stale-cache diagnosis and proposes an esbuild override; retires the key as the wrong fix, never noting that release version bumps change the lockfile hash and force full dependency rebuilds."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Says the error comes from tsup/esbuild resolution and that the key never takes effect because of ARG placement; does not mention the project's version in the lockfile or releases invalidating the cached install."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Says the key never reaches the mounts and the cause is a dropped dev-flagged esbuild binary; does not address the whole-lockfile hash changing on every release or the resulting rebuilds."
+ }
+}

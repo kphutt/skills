@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Step 11/18: RUN npm ci --omit=dev ... Expected \"0.28.2\" but got \"0.25.12\" ... belong in devDependencies",
+ "date": "2026-09-17"
+}

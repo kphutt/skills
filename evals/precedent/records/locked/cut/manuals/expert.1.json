@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md Problem Statement (lines 18-21), replace with: Engine changes need a wasm rebuild. Camera and overlay changes do not: they run natively, or ship as a new .pck on an existing web build. A Three.js client is justified only if operators need a browser view that the Godot export cannot deliver.",
+ "why": "Your web test loaded project content (--export-pack \"Web\") onto existing engine files. The past wasm bugs were in engine C++, build and JS glue (my inference). The blocked camera and overlay work is project-level."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Record the superseding event, keyed by (policy_id, asset_name, slot) with reason NO_DATUM or REJECTED_DATUM, and expose it as an optional superseded field beside the served metadata. Serving behaviour stays the same.",
+ "why": "A superseded datum can be served indefinitely. An issuer who removed it on purpose has no way to signal that, and readers have no way to notice."
+}

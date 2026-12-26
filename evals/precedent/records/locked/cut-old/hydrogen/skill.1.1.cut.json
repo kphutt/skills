@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define `InstrumentComponent::m_sName` in the ADR as a role key (e.g. \"Direct\", \"Room\"), not just a display label: unique within an instrument, may recur across instruments, with equal names denoting the same role but implying no shared state.",
+ "why": "The ADR never says whether two components named \"Room\" are related. Without a role-key definition, free-text names such as \"Room\" versus \"room mic\" will be entered inconsistently, so any later kit-wide control would need guesswork or another format change."
+}

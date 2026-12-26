@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the cache rule so a cache hit never calls DetectionBuffer.snapshot(): key the cache on (Detection Buffer instance, DetectionBuffer.revision), a new read-only property that copies nothing, and call snapshot() only on a miss.",
+ "why": "snapshot() deep-copies every retained ROS message pair (detection_buffer.py:401) under state_lock (main.py:1613), which also gates detection admission. Caching after the snapshot saves only a diversity calculation, so each poll still slows as captures grow."
+}

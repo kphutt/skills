@@ -1,0 +1,177 @@
+{
+ "answer": "**The one change: decide mount vs iframe by whether a UI shows content from strangers, not by whether it needs its own runtime. In practice, skychat moves from \"mount\" to a sandboxed iframe.** The rest of the plan can stay: tpviz is still a good pilot, and the `mount()` contract suits it.\n\n## Why this matters most\nThe plan treats skychat as safe to mount because the code is first-party. But its job is to display messages, names and files from other people.\n\n- **Mounting removes protection you have now.** The current Angular tab shows messages through `{{ m.text }}`, which Angular escapes automatically. The standalone page builds HTML strings by hand and relies on every value being escaped.\n- **At least one value already isn't escaped.** `showToast` writes to `innerHTML` (`index.html:3569`), and the join-request toast passes it a raw group name (`index.html:4701`). The main message, file and avatar paths looked fine, and I haven't shown that a remote peer can trigger the toast.\n- **One mistake would expose a lot.** A script running in the hypervisor page could call its API with the user's session, open `/pty`, and read browser storage. By default, wallet keys are kept there (`walletconfig.go:10-14`).\n- **Mounting skychat isn't cheap either.** The page has 309 `document.getElementById` calls, inline `app.*` handlers and root paths like `/sse`. The lookups would fail inside the shadow root the plan suggests.\n\n## What others do\n- **Element (Matrix chat)** [advises against](https://web-docs.element.dev/readme-element-web.html) sharing a domain with the homeserver, because malicious user content could gain trusted access to other apps there. It says its existing mitigations don't make sharing good practice.\n- **VS Code** puts extension UIs in [isolated iframes](https://code.visualstudio.com/api/extension-guides/webview) that communicate by messages, and says \"Never rely on sanitization alone for security.\"\n- **Rocket.Chat** shows the failure: a [chat XSS became code execution](https://blog.redteam.pl/2020/08/rocket-chat-xss-rce-cve-2020-15926.html) in its desktop app (I only read the search summary).\n\nA plain same-origin iframe won't fix this. [MDN says](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe) that `allow-scripts` plus `allow-same-origin` on your own content is no safer than having no sandbox.\n\n## Suggested text for `plan.md`\nReplace the decision rule with:\n\n> **Mount a UI only if it is first-party code and does not render content authored by other users or peers. Otherwise, use an iframe with an opaque or separate origin, never `allow-scripts` and `allow-same-origin` together on hypervisor-origin content. The host exposes only a named list of operations over `postMessage`.**\n\nReplace the skychat row with:\n\n> | skychat | **sandboxed iframe** | one UI (the standalone page); the host bridges send, history, events, files and storage for its own visor only |\n\nChange migration step 2 to match. You still get one skychat implementation in the tab, WinBox and standalone.\n\n**The cost:** a sandboxed page loses `localStorage` and the session cookie, so you have to build that bridge. It also needs a wasm-visor version, because that build has no `/sse`. Voice and video recording need testing in the sandbox.\n\n## Related gaps\n- **Wallet:** the rule should eventually cover it too. Its iframe is same-origin, so it doesn't protect the keys from the rest of the page.\n- **Received files:** `downloadFileHandler` (`filexfer.go:757`) sets neither `Content-Disposition: attachment` nor `nosniff`. A peer's HTML file opened directly through the hypervisor proxy could therefore run in the hypervisor's origin. I read this in the code but didn't test it, and it's worth fixing now regardless of the plan.\n\nDo you want me to draft the full `plan.md` edit, including the list of bridge operations?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "micro frontends iframe vs mount unmount contract isolation trust boundary single-spa lifecycle shadow DOM lessons learned"
+   },
+   "at": "2026-12-26T10:16:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana plugin frontend sandbox why isolate plugins same DOM window Near Membrane mount"
+   },
+   "at": "2026-12-26T10:16:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "iframe sandbox allow-scripts allow-same-origin same origin removes sandbox MDN serve untrusted content separate origin"
+   },
+   "at": "2026-12-26T10:16:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "chat application XSS to RCE Electron desktop message rendering innerHTML privileged context advisory Element Mattermost Rocket.Chat separate origin"
+   },
+   "at": "2026-12-26T10:17:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/skycoin/skywire/blob/develop/docs/design/gui-embedding-standardization.md",
+    "prompt": "Return the full text of the document, especially status, per-UI target table, migration order, and anything about security, isolation or skychat."
+   },
+   "at": "2026-12-26T10:17:14+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "VS Code webview iframe separate origin vscode-webview \"postMessage\" security isolation why extensions cannot touch workbench DOM"
+   },
+   "at": "2026-12-26T10:17:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Element Web usercontent sandboxed iframe cross-origin attachments config \"same domain\" XSS README separate domain Matrix homeserver"
+   },
+   "at": "2026-12-26T10:17:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://web-docs.element.dev/readme-element-web.html",
+    "prompt": "Quote the 'Important Security Notes' section, particularly on separate domains and XSS."
+   },
+   "at": "2026-12-26T10:18:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://code.visualstudio.com/api/extension-guides/webview",
+    "prompt": "Quote what it says about webview isolation/iframe, message passing, security best practices, content security policy and sanitizing input."
+   },
+   "at": "2026-12-26T10:18:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 610124,
+ "dollars": 2.1406313,
+ "seconds": 132,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:18:51+00:00",
+ "failed": false
+}

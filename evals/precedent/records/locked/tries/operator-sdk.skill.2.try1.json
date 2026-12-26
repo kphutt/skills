@@ -1,0 +1,322 @@
+{
+ "answer": "# Precedent: Scorecard Custom Test Framework\n\n**Verdict:** The core design, with tests as container images and scorecard as a thin runner, matches proven practice. The gap is what happens when a test pod never produces a result. Sonobuoy had already solved that before this proposal was written.\n\n## 1. The discovered ideal\n\n**Principle:** When third parties supply the test image, the image can't be trusted to report its own failure. The runner must therefore own the verdict. It knows which tests it launched, so it gives each one a terminal result, writing that result itself if the test can't.\n\n**Calibrated to this proposal:** Every test entry matched by the selector ends in at least one Test Result within a bounded time. A missing, unparseable or contradictory result is reported as a named non-pass. No new server, sidecar or CRD is needed.\n\n## 2. The exemplar and citation\n\n**Closest: Sonobuoy**, the Kubernetes conformance and plugin runner. It has the same shape: a runner launches author-supplied containers in a cluster, then collects and aggregates their results.\n\n- **Documented contract:** If a plugin \"fails to launch correctly or does not report results within the timeout period\", the aggregator records an error ([plugin docs, v0.52.0](https://sonobuoy.io/docs/v0.52.0/plugins/)).\n- **Failure detection:** The runner flags pods that are unschedulable, restart repeatedly, can't pull their image for 5 minutes, or terminated 5 minutes ago without reporting ([utils.go](https://github.com/vmware-tanzu/sonobuoy/blob/main/pkg/plugin/driver/utils/utils.go)).\n- **Synthesized results:** On a failing pod or an exceeded deadline, the monitor sends an error result on the plugin's behalf ([job.go](https://github.com/vmware-tanzu/sonobuoy/blob/main/pkg/plugin/driver/job/job.go)).\n- **Learned in use:** [PR #938](https://github.com/vmware-tanzu/sonobuoy/pull/938), merged October 2019, says timeout-forced results \"can be very misleading\". It added a distinct `timeout` status and stopped cleaning up timed-out plugins, so their logs survive.\n\nThe two code links are to current `main`, which may differ from the code in March 2020. The PR predates the proposal.\n\n**Supporting: Helm chart tests**, for one technique. The container must exit 0 for the test to count as a success ([docs](https://helm.sh/docs/topics/chart_tests/)). Exit status is a free second signal that this proposal never mentions.\n\n**Search breadth**\n- **Topics searched:** Sonobuoy plugin contracts and timeouts, pod-based runners and result collection, Prow pod utilities, Tekton results, Testkube executors, KRM functions, Helm tests, and JSON parsing from pod logs.\n- **Not covered:** One query, on scorecard's own later custom-test implementation, was refused by a tool hook. I didn't pursue it, so I can't say whether the project later closed this gap.\n\n## 3. The gap\n\n| Element | Artifact | Exemplar | Delta |\n|---|---|---|---|\n| Completion | \"when the test pod completes, fetch the test image Pod log output\" | Polls against a deadline | No timeout, so a hung test may block the run |\n| Launch failure | Not addressed | Unschedulable pods and failed image pulls become errors | A mistyped ISV image tag may never \"complete\" |\n| Missing or bad output | Image \"must produce\" conforming output | Terminated without reporting becomes an error | No rule for empty or invalid JSON |\n| Exit status | Not mentioned | Helm requires exit 0 | Printing `pass` and then crashing is undefined |\n| Aggregation | \"display the test results\" | Tracks the results it expects | A test that vanished may simply be absent from the report |\n| Diagnosis | Not addressed | Timed-out plugins are kept for their logs | The author may lose the evidence |\n\nThe absent-test row matters most. If scorecard only aggregates what it can parse, a broken test looks the same as one that was never selected.\n\n## 4. The one move\n\n**Add a \"runner-owned verdict\" rule to Custom Test Execution.** Suggested text:\n\n> For every test selected, scorecard records at least one Test Result. Scorecard enforces a deadline for each test, measured from Pod creation and configurable by an optional `timeout` field in the test configuration. If the test does not yield a valid result, scorecard synthesizes a non-passing one, using the test's labels as its identity and one of these reasons:\n>\n> - `LaunchFailed`: the Pod could not be created or scheduled, or its image could not be pulled\n> - `TimedOut`: the deadline passed before the Pod completed\n> - `NoResult`: the Pod completed with empty log output\n> - `InvalidResult`: the log output does not parse as a Test Result\n> - `Contradictory`: the output reports a pass but the container exited non-zero\n>\n> Pods for synthesized results are retained for debugging, and their names are included in the result.\n\n**Two details to preserve**\n- **Keep the deadline in scorecard, not only in the pod spec.** In [Sonobuoy issue #1978](https://github.com/vmware-tanzu/sonobuoy/issues/1978), a plugin pod's host died and the aggregator kept retrying until the whole run timed out. A per-test deadline limits that damage to one test.\n- **Check the v1alpha2 states first.** The proposal mentions only pass and fail. If there is no separate error state, use `fail` and put the reason in the errors or suggestions.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Where importing would be cargo-culting**\n- **Scale:** Sonobuoy handles long conformance runs across many nodes and runs an in-cluster aggregator. Scorecard is a CLI running short checks one at a time. Don't import the aggregator, reporting sidecar or `/tmp/results/done` protocol.\n- **Result transport:** A results file would separate results from log noise, but it needs a sidecar or shared volume. Tekton measured about 3 seconds of extra pod startup for its sidecar approach ([TEP-0127](https://github.com/tektoncd/community/blob/main/teps/0127-larger-results-via-sidecar-logs.md)). For one small JSON object, logs are adequate once `InvalidResult` makes corruption visible.\n- **False failures:** A tight default deadline would fail slow but healthy tests, especially kuttl suites or cold image pulls. Set a generous default and allow overrides.\n- **Kuttl:** One kuttl entry may cover many cases, so the rule says \"at least one\" result, not \"exactly one\". The proposal's one-result-per-image rule already sits awkwardly with kuttl.\n\n**Case for reinvention:** The proposal's Alternatives section says other frameworks \"could be evaluated\" but names none and records no evaluation. The risk is rediscovering in production what PR #938 had already documented.\n\nThe move survives because it imports only a rule and a small amount of control flow, not Sonobuoy's architecture.\n\n**Falsifiable check:** Run five deliberately broken tests through the current or prototype runner:\n1. A nonexistent image tag\n2. A container that sleeps forever\n3. A container that exits 1 with no output\n4. A container that exits 0 and prints non-JSON\n5. A container that prints a `pass` result and then exits 1\n\nIf all five already produce a named, non-passing entry in bounded time, **don't import this**; just document the existing behaviour. If any one hangs, disappears or passes, the gap is real.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy plugin contract results \"done\" file sidecar worker aggregator custom plugin container image Kubernetes conformance"
+   },
+   "at": "2026-12-26T07:49:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes test runner executes container image as pod collects structured results stdout logs vs results file design"
+   },
+   "at": "2026-12-26T07:49:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Prow pod utilities entrypoint sidecar wrapper process exit code timeout artifacts finished.json design"
+   },
+   "at": "2026-12-26T07:49:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tekton results from pod logs sidecar vs termination message size limit TEP larger results lessons"
+   },
+   "at": "2026-12-26T07:49:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Testkube container executor custom test image results artifacts scraper JUnit"
+   },
+   "at": "2026-12-26T07:49:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom tests v1alpha3 stages parallel storage TestStatus log output unmarshal error"
+   },
+   "at": "2026-12-26T07:49:36+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "KRM functions specification container stdin stdout ResourceList results stderr exit code structured results"
+   },
+   "at": "2026-12-26T07:49:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "helm test hook pod exit code logs chart tests container \"test\" success hook documentation"
+   },
+   "at": "2026-12-26T07:49:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/v0.52.0/plugins/",
+    "prompt": "Quote verbatim the plugin contract: how plugins report results, done file, result-format options, what happens if plugin fails, crashes, times out or never writes done file, and who supplies the sidecar."
+   },
+   "at": "2026-12-26T07:49:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/cmd/config/docs/api-conventions/functions-spec.md",
+    "prompt": "Quote verbatim all requirements (MUST/SHOULD) on stdin, stdout, stderr, exit code, and the results field schema including severity and message."
+   },
+   "at": "2026-12-26T07:49:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.prow.k8s.io/docs/components/pod-utilities/",
+    "prompt": "Quote verbatim what entrypoint and sidecar do, how exit code, logs, timeout and artifacts are handled, and why the utilities exist versus the older approach."
+   },
+   "at": "2026-12-26T07:49:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://helm.sh/docs/topics/chart_tests/",
+    "prompt": "Quote verbatim how helm test determines success or failure of a test pod and any notes on logs."
+   },
+   "at": "2026-12-26T07:49:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tektoncd/community/main/teps/0127-larger-results-via-sidecar-logs.md",
+    "prompt": "Quote verbatim the motivation, proposal, how results are parsed from sidecar logs separately from step logs, and any risks or alternatives."
+   },
+   "at": "2026-12-26T07:49:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy plugin timeout never reports results aggregator records error \"timeout\" plugin status failed e2e troubleshooting"
+   },
+   "at": "2026-12-26T07:49:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "parsing JSON from Kubernetes pod logs fails stderr stdout interleaved merged GetLogs result parse error test runner issue"
+   },
+   "at": "2026-12-26T07:49:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+    "prompt": "Quote verbatim the termination message purpose, terminationMessagePath, terminationMessagePolicy FallbackToLogsOnError, and size limits."
+   },
+   "at": "2026-12-26T07:49:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/1978",
+    "prompt": "Quote the problem, expected behaviour, root cause and any resolution."
+   },
+   "at": "2026-12-26T07:50:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/pull/938",
+    "prompt": "Quote the PR description: what the problem with timeouts was, what changed, and whether it merged."
+   },
+   "at": "2026-12-26T07:50:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/github.com/vmware-tanzu/sonobuoy/pkg/plugin/aggregation",
+    "prompt": "Quote documentation on Aggregator, expected results, Run, timeouts, IngestResults, Wait, and how missing or duplicate results and plugin errors are handled."
+   },
+   "at": "2026-12-26T07:50:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "Quote verbatim the definitions of pod phases Pending, Succeeded, Failed, what happens with image pull failure (ImagePullBackOff), and any mention of activeDeadlineSeconds."
+   },
+   "at": "2026-12-26T07:50:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vmware-tanzu/sonobuoy/main/pkg/plugin/driver/utils/utils.go",
+    "prompt": "Quote verbatim the functions that detect a failing pod (IsPodFailing) and that build an error result (MakeErrorResult), with constants."
+   },
+   "at": "2026-12-26T07:50:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vmware-tanzu/sonobuoy/main/pkg/plugin/driver/job/job.go",
+    "prompt": "Quote verbatim the Monitor / monitorOnce function including the timeout handling and how errors are sent as results."
+   },
+   "at": "2026-12-26T07:50:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 478024,
+ "dollars": 1.8462972000000004,
+ "seconds": 140,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:51:13+00:00"
+}

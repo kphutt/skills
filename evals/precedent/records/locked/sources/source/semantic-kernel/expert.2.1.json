@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "returns `usage` in every chunk **alongside** non-empty `choices`. Plain-text chat responses are silently dropped (no output in chat, no errors).",
+ "date": "2026-10-24"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "asset.decimals = metadata.decimals || 0;",
+ "date": ""
+}

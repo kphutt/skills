@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make a host-owned AbortSignal a required part of the contract before the pilot starts: mount(root: HTMLElement, ctx: { signal: AbortSignal }). Pass { signal } to every addEventListener, and clean up timers, sockets, EventSource and WebGL on abort.",
+ "why": "A bare unmount() would leave document and window listeners, a 500 ms interval and WebGL contexts unreleased. tpviz's onclose reconnect would reopen a socket that close() shut. Teardown must fire when the host removes the view, because the terminal lives in NodeComponent so its session survives tab switches."
+}

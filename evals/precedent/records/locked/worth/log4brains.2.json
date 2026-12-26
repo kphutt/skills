@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/.github/workflows/build.yml:254 publishes prereleases with no dist-tag or preid, so betas go to latest as alpha, against README.md:96 and CONTRIBUTING.md:95. repo/lerna.json:11 allows only develop while repo/scripts/release.sh:20 requires stable, and release.sh has no graduate flag. Small edits fix the plan's core promise."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/CONTRIBUTING.md:110 documents the stable-to-develop return only for hotfixes, so the gap for normal releases is real. But the reason cites semantic-release while the repo uses Lerna (repo/scripts/release.sh:35), roles and the hotfix return are already documented, and the automated merge and blocking process is too heavy for a sole maintainer. It misses the config faults that break releases."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/.github/workflows/build.yml:254 has no dist-tag, so betas reach every user through latest. repo/lerna.json:11 blocks publishing from stable, which repo/scripts/release.sh:20 requires, and release.sh:35-38 lacks --conventional-graduate. The fixes are precise, cheap and needed for the two-channel plan to work."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "task = BuildTask( ... results = task.run() ... success = task.interpret_results(results)",
+ "date": ""
+}

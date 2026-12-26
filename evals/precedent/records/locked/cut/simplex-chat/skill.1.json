@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Put an explicit `UserId` on every user-scoped command, taken from the screen, notification or call that started it, and resolve it once at core entry; handlers never re-read the current user. In the first release, return a typed error and do nothing if it differs from the active user. Skip this if, with a switch to B forced mid-command, every command issued as A still runs as A or fails without side effects.",
+ "why": "Commands naming no existing entity, such as creating or connecting through a link, would run silently under whichever profile is active, exposing the wrong identity."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "validates the pruned lockfile with the package manager",
+ "date": ""
+}

@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "It says paralleling electrodes omits protective conductor resistance and causes false passes, and asks for a nodal solve with conductors as branches, or at least a measured comparison and a documented neglect."
+ },
+ "plain": {
+  "found": false,
+  "reason": "It only changes the node where E-08 reads RA, from the RCD to the loads; the paralleling of electrodes without conductor resistance would remain untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "It concerns the check location, the upstream IΔn and a missing electrode (RA 0) at TT loads; it takes RA at each node as given and never raises the neglected resistance of conductors between electrodes."
+ }
+}

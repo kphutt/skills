@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Explicitly identifies that Lerna only permits releases from develop and would refuse stable releases. The proposed configuration change directly addresses that conflict."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Addresses branch synchronization and semantic-release version numbering. Following the advice would not require confronting Lerna's restriction on publishing from stable."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Explicitly identifies that Lerna's develop-only configuration prevents stable releases and proposes allowing both branches."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md:115-118, replace \"else max-satisfying\" with: else the version the package manager would pick, dropping versions newer than the project's release-age cutoff (min-release-age/before for npm, minimumReleaseAge for pnpm, npmMinimalAgeGate for Yarn, assuming one day if unknown) and honoring exclusions; fail with RELEASE_AGE_GATED if nothing old enough matches.",
+ "why": "Without it, the engine can report success on a lock file that the repo's own pnpm install rejects. pnpm 11.1.3 re-validates lock entries against minimumReleaseAge, the gate is on by default, and the pnpm goldens target 11.2.2."
+}

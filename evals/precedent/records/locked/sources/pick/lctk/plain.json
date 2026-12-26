@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Kubernetes Lease object",
+   "address": "https://kubernetes.io/docs/concepts/architecture/leases/",
+   "claim": "Kubernetes has the same problem with node heartbeats [live, frequently changing status invalidating the resource's version/ETag]. It uses a small Lease object because that [using a small Lease object] is lighter than updating the node's `.status`"
+  },
+  {
+   "name": "Kubernetes node status",
+   "address": "https://kubernetes.io/docs/reference/node/node-status/",
+   "claim": "lighter than updating the node's `.status` [that = using a small Lease object for heartbeats]"
+  },
+  {
+   "name": "AgentTeams PR 1480",
+   "address": "https://github.com/agentscope-ai/AgentTeams/pull/1480",
+   "claim": "AgentTeams recently added ETags only to its stable `spec` view, and excluded every view carrying volatile status. A reviewer there also noted that a `304` saves transfer, not backend work."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

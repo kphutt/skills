@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the one-result-per-pod-log contract (line 99) with a results file: each test writes a v1alpha2 ScorecardOutput list to /scorecard/results/results.json, and scorecard adds an error result when no valid result arrives.",
+ "why": "One result per pod misses the kuttl suite case of up to 8 tests at once (Story 5, line 237), and it steps back from today's per-test, per-custom-resource scorecard results. Pod logs can also corrupt the JSON, and failure cases are undefined."
+}

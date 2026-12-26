@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the canonical /id/ URI an opaque, permanent identifier minted on ingest, and turn the neutral-citation URL into an alias that resolves to it.",
+ "why": "The plan builds /id/ from the citation, so a judgment with no citation gets /id/ewfc/2021/2021-11-03/num/2. A later citation or correction gives it a different canonical ID, and the plan has no rule for either case. If services key on these URIs (ADR 3, a shared document store), a changed citation means changing references everywhere and breaking outside links."
+}

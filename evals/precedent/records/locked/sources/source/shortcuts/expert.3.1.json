@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If Px encounters any libcurl errors during the auth step - for example timeouts - then the proxy is marked as failed.",
+ "date": "2025-07-11 (opened); maintainer quote 2025-09-22; closed 2026-03-11"
+}

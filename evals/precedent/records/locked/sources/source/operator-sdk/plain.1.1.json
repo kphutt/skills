@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The maximum number of tests to run at once. (parallel, default 8); testDirs: Directories containing test cases to run.",
+ "date": ""
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "a provider whose init hook failed would have booted looking healthy.",
+ "date": "2026-10-01"
+}

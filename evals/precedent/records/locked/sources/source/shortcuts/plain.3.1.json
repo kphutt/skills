@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Windows: fall back to the setup script and the manual proxy when auto-detect finds no proxy",
+ "date": "2026-11-18 (PR merged). v0.13.2 was released 2026-11-19, so the 11-18 date in the claim is the merge date, not the release date. The part of the claim about the user's ADR could not be checked."
+}

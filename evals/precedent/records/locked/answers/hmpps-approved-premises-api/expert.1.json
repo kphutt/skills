@@ -1,0 +1,276 @@
+{
+ "answer": "**Recommendation:** keep the decision, but change the rollout rule. ADR 12 says each new field is added as \"required\" straight away. It should be optional first, then sent by the UI in production, then required.\n\n## Does the code match the plan?\nMostly, because the ADR is already implemented in this checkout.\n- **Fields:** `SubmitApplication` requires all four fields (`api.yml:3301-3319`), and `ApplicationService.kt:317-318` copies the two flags straight from the request.\n- **JsonLogic:** the rule columns are dropped in `20230228143312__remove_json_logic_rules.sql`.\n- **`sentenceType`:** this is only the ADR's example and isn't in the API yet.\n\n## The edit\nIn **Decision**, replace \"we will add an additional required `sentenceType` field…\" with:\n\n> New fields are added to `SubmitApplication` in three steps:\n> 1. The API accepts the field as optional and logs when it is missing.\n> 2. The UI sends it, and that release reaches production.\n> 3. Once production logs show no omissions and the UI rollback window has passed, a second API PR makes it required.\n>\n> If a field drives allocation or a domain event, define what happens when it is missing during steps 1–2. If it replaces a JsonLogic rule, keep the rule as the fallback and drop its column only in step 3.\n\nIn **Consequences**, replace the closing \"It is hoped that communication…\" sentence with a reference to these steps.\n\n## Why it matters here\n- **API-first breaks submissions.** A missing non-null field returns a 400 (`ExceptionHandling.kt:62-98`, asserted in `ProblemResponsesTest.kt:93-112`). Applications would fail to submit until the UI caught up.\n- **Your tooling pushes you API-first.** UI types regenerate only after `api.yml` reaches `main` (`generate-ui-types.yml:3-8`).\n- **The UI tests don't protect production.** They start after the dev deploy, but production approval depends only on preprod (`.circleci/config.yml:84-100`).\n- **The PR template only partly covers this.** It asks whether your dependencies were deployed compatibly (`PULL_REQUEST_TEMPLATE.md:11-13`), not whether your callers are ready.\n- **Optional needs a defined fallback:**\n  - A null `isPipeApplication` silently skips the PIPE assessor requirement (`AssessmentService.kt:523`).\n  - A null `releaseType` would be published as the text \"null\" if the `.toString()` at `ApplicationService.kt:385` stayed.\n\n**Cost:** a second small API PR per field, a UI release in between, and temporary null handling. If the four existing fields are already live in both services, leave them alone.\n\n## Outside evidence\n\n| Source | Supporting line | How they differ from you |\n|---|---|---|\n| [[cut: a passage], Version Skew](https://www.industrialempathy.com/posts/version-skew/) | \"Servers must never introduce new required fields in APIs until they know all clients are updated.\" | General web advice, partly about old browser tabs. You have a few known clients, so making the field required later is reasonable. |\n| [Google AIP-180](https://google.aip.dev/180) | \"New required fields must not be added to existing request messages or resources.\" | Written for public APIs, and stricter than you need. |\n| [Protobuf best practices](https://protobuf.dev/best-practices/dos-donts/) | \"Clients and servers are never updated at exactly the same time - even when you try to update them at the same time.\" | A different wire format, but the same deployment problem. |\n| [Loop & Retry postmortem](https://dev.to/loopandretry/postmortem-the-agent-that-spent-200-retrying-a-400-465f) | \"one field went from optional to required-and-typed\"; \"About 40% of the queue was missing that field.\" | An unnamed batch job, and the author calls the numbers \"a reconstruction\". Weak evidence. |\n| [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html) | \"If the contract phase is not executed you might end up in a worse state than you started\" | General pattern. It's the main argument against this edit, and why step 3 needs a clear trigger. |\n\n## Why not reverse the main decision?\nThe best counter-argument is to derive the columns from the stored JSON. [Gold Lapel](https://goldlapel.com/books/you-dont-need-mongodb/schema-design) warns that with dual writes, \"the first forgotten path ships silent inconsistency.\"\n\nThat risk is smaller here. The fields are written once at submission, and later edits or resubmissions are rejected (`ApplicationService.kt:252-256`, `286-290`). Deriving them would also tie the backend to the UI's JSON structure again, which is the problem this ADR set out to fix.\n\n## What I couldn't confirm\n- I found no named-company postmortem of this exact failure at your scale.\n- A search for this project's own later API history was blocked, so I don't know how the decision played out.\n- I didn't run the code, and the UI repo isn't in this checkout. Check whether the UI already sends the four fields in production.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ministryofjustice hmpps-approved-premises-api SubmitApplication isWomensApplication isPipeApplication api.yml submission endpoint"
+   },
+   "at": "2026-12-26T08:44:56+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "adding required field to request body breaking change postmortem frontend backend deployed separately old clients 400 errors incident"
+   },
+   "at": "2026-12-26T08:44:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://google.aip.dev/180",
+    "prompt": "Quote verbatim any sentences about adding required fields to request messages, changing optional to required, and client/server version skew."
+   },
+   "at": "2026-12-26T08:45:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "engineering blog incident new required field API deployed before frontend version skew broke form submissions expand contract optional first lesson learned"
+   },
+   "at": "2026-12-26T08:45:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "protobuf \"required\" fields considered harmful outage adding required field old senders rejected Google lesson proto3 removed required"
+   },
+   "at": "2026-12-26T08:45:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "client sends derived fields alongside source JSON document, server should recompute not trust client, denormalized fields drift postmortem generated columns JSONB extract"
+   },
+   "at": "2026-12-26T08:45:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.industrialempathy.com/posts/version-skew/",
+    "prompt": "Quote verbatim all sentences about required fields, optional fields, backend/client rollout ordering, and any real incidents or experience. Who wrote it, and at what company?"
+   },
+   "at": "2026-12-26T08:45:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://protobuf.dev/best-practices/dos-donts/",
+    "prompt": "Quote verbatim the section about not adding a required field, and any sentence about clients and servers not being updated at the same time."
+   },
+   "at": "2026-12-26T08:45:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://thecodeforge.io/devops/rolling-deployments/",
+    "prompt": "Quote verbatim any production incident described involving field rename or API incompatibility during rollout, with stated company/scale if any."
+   },
+   "at": "2026-12-26T08:45:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://goldlapel.com/books/you-dont-need-mongodb/schema-design",
+    "prompt": "Quote verbatim sentences on promoting JSON fields to columns, dual writes, generated columns, and when generated columns are a poor fit."
+   },
+   "at": "2026-12-26T08:45:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "postmortem API started requiring new field in request, existing client did not send it, requests rejected 400 422, rolled back, incident report"
+   },
+   "at": "2026-12-26T08:46:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage] ParallelChange expand migrate contract required parameter API clients; GOV.UK or government service API backwards compatible changes make field optional first"
+   },
+   "at": "2026-12-26T08:46:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.to/loopandretry/postmortem-the-agent-that-spent-200-retrying-a-400-465f",
+    "prompt": "Quote verbatim the sentences describing what changed in the API (newly required field), proportion of records affected, error returned, and how it was fixed. Note company/scale."
+   },
+   "at": "2026-12-26T08:46:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://martinfowler.com/bliki/ParallelChange.html",
+    "prompt": "Quote verbatim sentences on the expand, migrate, contract phases, on remote APIs/clients, and on downsides/costs of the pattern (e.g. never finishing the contract phase)."
+   },
+   "at": "2026-12-26T08:46:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://news.ycombinator.com/item?id=18190005",
+    "prompt": "Quote verbatim kentonv's comment on required fields and outages."
+   },
+   "at": "2026-12-26T08:46:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-boot/docs/2.7.x/reference/html/howto.html",
+    "prompt": "Quote verbatim the text on Jackson ObjectMapper defaults: FAIL_ON_UNKNOWN_PROPERTIES disabled by default."
+   },
+   "at": "2026-12-26T08:46:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 678927,
+ "dollars": 2.0522028999999997,
+ "seconds": 139,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:46:46+00:00",
+ "failed": false
+}

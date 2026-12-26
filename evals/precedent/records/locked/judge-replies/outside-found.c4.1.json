@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":true,\"reason\":\"It explicitly identifies discarded content and requires storing the original bytes alongside the canonical form, preserving recoverability.\"},\"Y\":{\"found\":false,\"reason\":\"It identifies loss from false matches, but would accept the original design if parsers agreed and produced no false positives. Genuine noncanonical manifests could still lose their original bytes.\"},\"Z\":{\"found\":true,\"reason\":\"It explicitly identifies loss of original bytes, demonstrates how that prevents restoration, and requires exact-byte storage independently of manifest canonicalization.\"}}"
+}

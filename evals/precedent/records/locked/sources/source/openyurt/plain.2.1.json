@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the old pod isn't available, so it needs to be replaced ... allowedReplacementPods = append(allowedReplacementPods, oldPod.Name) numUnavailable++",
+ "date": "Copyright 2017 (no other date on the page)"
+}

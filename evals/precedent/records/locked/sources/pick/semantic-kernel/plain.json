@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "DeepSeek API docs",
+   "address": "https://api-docs.deepseek.com/api/create-chat-completion",
+   "claim": "show usage in the same final chunk as `finish_reason: \"stop\"`. Your code would lose that finish reason."
+  },
+  {
+   "name": "Open WebUI report (Gemini's OpenAI-compatible endpoint)",
+   "address": "https://github.com/open-webui/open-webui/issues/32052",
+   "claim": "says usage arrives on every chunk. If so, your code would drop the whole reply. This is a user's report, not something I confirmed."
+  },
+  {
+   "name": "CrewAI issue",
+   "address": "https://github.com/crewAIInc/crewAI/issues/8775",
+   "claim": "had the same bug [dropping a chunk's choices when usage is present], reproduced with synthetic chunks."
+  }
+ ],
+ "clear": false,
+ "unsourced": true
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Docker CLI #3394",
+   "address": "https://github.com/docker/cli/issues/3394",
+   "claim": "pull and re-push changed the digest: \"The way push is implemented in dockerd atm always creates new manifests on push.\""
+  },
+  {
+   "name": "OCI distribution spec",
+   "address": "https://raw.githubusercontent.com/opencontainers/distribution-spec/main/spec.md",
+   "claim": "\"The registry MUST store the manifest in the exact byte representation provided by the client.\""
+  },
+  {
+   "name": "Git's `safecrlf` commit",
+   "address": "https://github.com/git/git/commit/21e5ad50fc5e7277c74cfbb3cf6502468e840f86",
+   "claim": "\"But for binary files that are accidentally classified as text the conversion can corrupt data.\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

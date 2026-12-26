@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md makes work URIs canonical but builds them from citation or date plus ordinal, with a 'num' form when no citation is defined, and states no rule for a later or corrected citation. A short no-reuse and redirect rule is cheap, fits the adopted scheme, and is conditional on the unseen full specification not covering it."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md builds the /id/ URI from the same court, year and number as the page URL, so a correction changes the identity; repo/doc/adr/0002 shows judgments are reviewed and edited. An opaque ID fixes the cause while keeping readable URLs, and is cheap before launch, despite the plan's wish to invent little of its own."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md ties canonical identity to editable citation metadata, and repo/doc/adr/0003 has several read-write services sharing one MarkLogic database, so a changed identifier would affect all of them. Separating a permanent ID and database key from the citation is cheapest at this early stage and keeps the public URLs."
+ }
+}

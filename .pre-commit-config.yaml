@@ -197,8 +197,9 @@ repos:
         files: ^(traps/|skills/(orient|readme-format)/|\.pre-commit-config\.yaml$)
         stages: [manual]
       - id: catalyst-records-tests
-        name: catalyst records tests
-        entry: python -m pytest -q evals/catalyst/test_check.py
+        name: catalyst and precedent records tests
+        # Both files have the same name, which pytest's default import mode refuses.
+        entry: python -m pytest -q --import-mode=importlib evals/catalyst/test_check.py evals/precedent/test_check.py
         language: python
         additional_dependencies:
           # The same pins as the backlogs tests above.
@@ -212,7 +213,7 @@ repos:
           - tomli==2.5.0
           - typing-extensions==4.16.0
         pass_filenames: false
-        files: ^(evals/catalyst/(test_check|records/check)\.py$|\.pre-commit-config\.yaml$)
+        files: ^(evals/(catalyst|precedent)/(test_check|records/check)\.py$|\.pre-commit-config\.yaml$)
         stages: [manual]
       - id: skill-version-tests
         name: one version per skill

@@ -1,0 +1,223 @@
+{
+ "answer": "**Stop recommending a shared `CARGO_TARGET_DIR`. Make `sccache` the only documented way to share builds across worktrees.** The plan lists locking and unbounded growth as the costs of the shared directory. It misses a worse one: a worktree can silently get another branch's build of `search`.\n\n**Why it happens**\n- **Same identity:** Cargo deliberately [strips the workspace prefix](https://github.com/rust-lang/cargo/blob/0.98.0/src/cargo/core/source_id.rs) when it hashes a path package. `packages/search` therefore has the same identity in every worktree.\n- **Freshness by mtime:** If you edit worktree B, then compile in A, B's sources are older than A's artifact. Cargo calls B fresh and reuses A's code.\n\n**Others have hit this**\n- [giverny](https://github.com/theitush/giverny/issues/171) reproduced it on Cargo 1.98.1: one workspace linked the other's code with no error.\n- [AniBeam](https://github.com/marcusbandit/AniBeam/issues/250) saw a newly added test go missing under the shared directory. It went back to a `target/` per checkout.\n- [tcl-lsp](https://github.com/bitwisecook/tcl-lsp/issues/1052) and [sunrise](https://github.com/sunrise-org/sunrise/issues/6187) also moved to separate directories.\n\n**Your own numbers fit this.** The plan reports the second worktree \"needing 0.02s\". That is too fast to have compiled `search`, so Cargo probably reused the first worktree's copy. That is harmless only while the sources match.\n\nHere, `pnpm build:wasm` could fill B's `pkg/` with A's engine, and the integration tests would then run against the wrong branch. CI and publishing don't use the shared directory, so they aren't affected.\n\n**What to change**\n1. **`plan.md` and its copy, `0012-worktree-bootstrap.md`:** drop `CARGO_TARGET_DIR` from the Decision, and replace its Costs bullet with:\n   > Do not share `CARGO_TARGET_DIR` between worktrees. Cargo identifies `packages/search` by its workspace-relative path and judges freshness by mtime, so one worktree can silently reuse another branch's build. The generated config we dropped had the same flaw. Use `sccache`, which keys on compiler inputs, or accept the cold build.\n2. **`CONTRIBUTING.md`:** remove the `export CARGO_TARGET_DIR=…` advice and lead with `RUSTC_WRAPPER=sccache`.\n3. **`bootstrap.mjs:62-81`:** stop suggesting the variable. Warn if it is set and more than one worktree exists.\n\n**The tradeoff:** `sccache` can reuse the dependencies, but each worktree keeps its own `target/`, so you lose the disk saving (up to 1.2 GB each). Without `sccache`, you pay about 8–13s per cold worktree, which is cheap next to debugging the wrong engine.\n\nCargo's newer [`build.build-dir`](https://doc.rust-lang.org/cargo/reference/build-cache.html) isn't a way out. Sharing it still shares the intermediate artifacts where this collision happens.\n\n**Check it first:** I haven't run this against your repo. To confirm:\n1. Point worktrees A and B at one `CARGO_TARGET_DIR` and build both.\n2. Change a return value in B's `packages/search/src/lib.rs`.\n3. Make a different edit to the same file in A, then run `pnpm build:wasm` there.\n4. Run `pnpm build:wasm` in B. If Cargo doesn't print `Compiling search`, B has A's code.\n\nI haven't edited any files. Do you want me to make these three changes?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "cargo build.build-dir stabilized CARGO_BUILD_BUILD_DIR share across git worktrees workspace-path-hash"
+   },
+   "at": "2026-12-26T07:51:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "shared CARGO_TARGET_DIR git worktrees wrong binary overwritten final artifacts collision 2026"
+   },
+   "at": "2026-12-26T07:51:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.rust-lang.org/cargo/reference/build-cache.html",
+    "prompt": "Quote exactly what is said about build-dir vs target-dir, what goes in each, shared cache, sccache, and locking."
+   },
+   "at": "2026-12-26T07:51:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/rust-lang/cargo/master/src/cargo/core/source_id.rs",
+    "prompt": "Quote verbatim the stable_hash function and its doc comments, including how path sources inside the workspace root are hashed."
+   },
+   "at": "2026-12-26T07:51:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.rust-lang.org/nightly/nightly-rustc/cargo/core/compiler/fingerprint/index.html",
+    "prompt": "Quote verbatim the parts about how freshness of path dependencies is decided (mtime, dep-info), whether the workspace path is included in fingerprint/metadata, and any note on sharing target directories."
+   },
+   "at": "2026-12-26T07:51:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitwisecook/tcl-lsp/issues/1052",
+    "prompt": "Quote the evidence and root cause for stale cross-checkout artifacts, plus reproduction steps and the fix chosen."
+   },
+   "at": "2026-12-26T07:51:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rust-lang/cargo issue shared target directory multiple checkouts same workspace stale mtime fresh wrong artifact workspace member metadata hash relative path worktree"
+   },
+   "at": "2026-12-26T07:51:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mozilla/sccache/main/docs/Rust.md",
+    "prompt": "Quote all caveats for Rust: incremental, cdylib, absolute paths, cwd, CARGO_* environment variables, target dir, SCCACHE_BASEDIRS."
+   },
+   "at": "2026-12-26T07:51:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/marcusbandit/AniBeam/issues/250",
+    "prompt": "Quote the mechanism, reproduction steps and commands, observed output, and any links to cargo source or issues."
+   },
+   "at": "2026-12-26T07:52:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/sunrise-org/sunrise/issues/6187",
+    "prompt": "Quote the reproduction on cargo 1.99.1 of cross-worktree reuse, the numbers, and the fix chosen (sccache? seeding?)."
+   },
+   "at": "2026-12-26T07:52:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/theitush/giverny/issues/171",
+    "prompt": "Quote the reproduction steps, observed results, and the fix."
+   },
+   "at": "2026-12-26T07:52:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/rust-lang/cargo/blob/0.98.0/src/cargo/core/source_id.rs",
+    "prompt": "Quote verbatim the stable_hash function and its doc comments, including how path sources inside the workspace root are hashed."
+   },
+   "at": "2026-12-26T07:52:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/cargo/latest/cargo/core/compiler/fingerprint/index.html",
+    "prompt": "Quote verbatim how freshness of path dependencies is decided (mtime, dep-info), and what the fingerprint and metadata tables say about the workspace path or package id."
+   },
+   "at": "2026-12-26T07:52:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/cargo/latest/src/cargo/core/source_id.rs.html",
+    "prompt": "Quote verbatim the stable_hash function and its doc comments, including how path sources inside the workspace root are hashed."
+   },
+   "at": "2026-12-26T07:52:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 253870,
+ "dollars": 0.9220404000000002,
+ "seconds": 85,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:52:41+00:00"
+}

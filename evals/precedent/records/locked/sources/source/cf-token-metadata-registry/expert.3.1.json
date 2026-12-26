@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "a `decimals` out of range, or a wrong type; Every response with token metadata gets a `validation_errors` array",
+ "date": "2026-10-07"
+}

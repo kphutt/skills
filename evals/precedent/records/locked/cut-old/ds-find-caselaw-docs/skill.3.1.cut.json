@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add an \"Identifier lifecycle\" rule to the Decision section: once published, a work URI is never reassigned to a different judgment. If a judgment later gains or changes its neutral citation, earlier URIs return a 301 to the new primary URI. A URI matching more than one judgment returns a 300 listing the candidates.",
+ "why": "The ADR falls back to citation-based URIs, so a judgment later given a neutral citation would get a second canonical URI, and nothing says what happens to the first. The ADR has no rule for this, though aliasing old identifiers to the primary one fills the gap."
+}

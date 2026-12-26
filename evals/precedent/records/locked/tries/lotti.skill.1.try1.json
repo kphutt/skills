@@ -1,0 +1,337 @@
+{
+ "answer": "# Precedent: ADR 0180, The Evening Plan Is a Register That Taps Fill\n\n**Verdict:** The dialogue design is already at the state of the art, so don't change it. The gap is the storage rule underneath it. \"Newest `updatedAt` wins\" is applied to the whole plan, while the session fills it one answer at a time. Import the per-field merge rule, grouped by card.\n\n## 1. The discovered ideal\n\n**Problem framed:** a fixed-order, six-step form, filled by taps, text or voice. One LLM call extracts several answers from an utterance. The state is one resumable record, synced between one person's devices.\n\n**Principle:** the unit of conflict resolution should match the unit of user intent. If people settle one answer at a time, a write should claim only the answers it settled, dated when they were settled.\n\n**Calibrated to this ADR:**\n- The plan stays one synced row and the next step stays a pure function of it.\n- Each card's answer, and the confirmation, carries its own settled-at time.\n- No tap, late voice result or stale device may erase an answer it did not address.\n\n## 2. The exemplars\n\n**Breadth:** I searched voice-form standards, LLM dialogue frameworks, dialogue state tracking, planning-ritual apps, multiplayer and local-first sync, stale async responses, and spoken confirmation research.\n\n**Closest evidence, for the move**\n\n| Source | Why it is kept |\n|---|---|\n| [Super Productivity PR #10439](https://github.com/super-productivity/super-productivity/pull/10439) and [issue #10422](https://github.com/super-productivity/super-productivity/issues/10422) | Closest in domain: a task planner syncing offline devices. The issue shows a remote rename wiping out an unrelated notes edit. The PR moves to \"one generic rule: per-field last-writer-wins\", with each field keeping the time it was actually written. It was merged on 1 October 2026 and re-landed as #10448. |\n| [Sunrise issue #319](https://github.com/justin13888/Sunrise/issues/319) | Closest in decision: it challenges an accepted ADR for entity-level last-write-wins. \"Two devices that edit different fields of the same task at the same time do not merge.\" Closed as completed in October 2026. |\n| [Figma's multiplayer design](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) | Most battle-tested: it resolves per property, so changes to \"unrelated properties on the same object won't conflict\". |\n\n**Evidence that decisions 2 to 4 are sound**\n- **[VoiceXML 2.0](https://www.w3.org/TR/voicexml20/) (W3C):** its form algorithm visits the first item whose guard is unsatisfied, and by default the guard \"just tests to see if the form item variable has a value\". One utterance can fill several items. That is essentially `eveningPlanStep`.\n- **[Rasa CALM](https://info.rasa.com/hubfs/PDF_Content/CALM_Compliance_Starter_Pack_whitepaper_202401.pdf):** it \"uses LLMs to understand users but does not use them to follow business logic\". I read this in a search excerpt, not the full paper.\n\n## 3. The gap\n\n| Element | What the source does | What the ADR says | Delta |\n|---|---|---|---|\n| Next step | VoiceXML: first unfilled item | \"a pure function of the register\" | None |\n| Model's role | Rasa: interprets, does not run the logic | \"one pinned tool\", cannot reorder steps | None |\n| Unit of conflict | Super Productivity, Figma: the field | \"newest `updatedAt` wins\", on the whole plan | **An edit to one card can discard the others** |\n| Age of a write | Super Productivity: each field keeps its own write time | One `updatedAt` per row | **Old answers are re-dated as new** |\n| Confirmation | Its own field under a per-field rule | \"A draft is the same row without `confirmedAt`\" | **A stale draft can undo a confirmation** |\n\nRead literally, the ADR allows two failures. I have not seen the code, so guards may exist that it doesn't mention.\n\n1. **Lost confirmation.** The phone confirms the plan, which moves the carried-over tasks. An offline tablet still holds the draft, and the user taps one card there later. Its row is newer and has no `confirmedAt`, so it wins. The plan is a draft again, but the task changes have already happened.\n2. **Lost tap.** The user speaks, then taps a card during the roughly three-second model turn. If the result is written from the plan as it stood when the call began, the tap disappears. Decision 4 resolves what the model names \"against the plan\", but doesn't say which version.\n\nThe Consequences section covers sync of the follow link, the plan and its banners, but not two devices editing one plan.\n\n## 4. The one move\n\n**Amend decision 1: keep one register per day, but merge it by card instead of by row.**\n\nSuggested wording:\n\n> The plan is one synced register per planned day. Each card's answer is a group with its own `settledAt`, and confirmation is a group of its own. A write names only the groups it settles and is applied to the register as it is at write time. When two copies meet, the newer `settledAt` wins per group. A copy that lacks a confirmation never removes one.\n\nIn practice:\n- **Tap:** writes one group.\n- **Voice or typed turn:** writes only the groups the user addressed, dated when they submitted the words. A tap made during the wait is newer, so it wins.\n- **Tool arguments:** \"not mentioned\" must differ from \"cleared\". [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) sets the convention: absent leaves a value untouched, null removes it.\n- **Late draft edit to a confirmed plan:** the plan stays confirmed, and the newer answer shows as an unconfirmed change until the user confirms again. Decision 6 already makes carry-over safe to repeat.\n- **Dependent fields:** keep them in one group. [Published guidance](https://agenticdevelopercookbook.com/guidelines/planning/data/conflict-resolution) says to identify \"fields that form semantic groups and resolve them atomically\".\n\nDecisions 2 to 9 otherwise stand.\n\n## 5. Context-fit case-against and the check\n\n**The case against importing it:**\n- **Scale differs.** Figma has many simultaneous editors and a server that orders writes. This is one person in a three-minute session, so cross-device collisions will be rare.\n- **Merging can create a plan nobody saw.** Whole-row wins at least keeps a coherent snapshot. Per-card merging could combine the phone's priorities with the tablet's carry-over choices.\n- **It isn't free.** Super Productivity's PR still lists failing fuzz seeds and untested mixed-version sync. Per-card times also still depend on device clocks.\n\n**Why it survives:** the import is a merge function over a handful of groups, not a CRDT library or a sync engine. Unconfirmed changes stay visible, which limits the incoherent-plan risk. The lost-tap case needs only one device and a slow model turn. The lost-confirmation case is rare but leaves the plan contradicting the tasks.\n\n**The falsifiable check:** write one replay test against the current sync code.\n1. Device A and offline device B hold the same draft.\n2. A settles two more cards and confirms.\n3. B then taps a different card and reconnects.\n\n**If A's confirmation and both of its answers survive alongside B's tap, do not import this.** The sync layer already does the job, and the ADR only needs a sentence saying so. In that case, still make sure a voice result is applied to the current register rather than the one the call started with.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "VoiceXML Form Interpretation Algorithm mixed-initiative form fill multiple fields one utterance next unfilled field guard condition"
+   },
+   "at": "2026-12-26T07:08:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Rasa CALM LLM command generator deterministic flows collect slots correction pattern business logic not decided by LLM"
+   },
+   "at": "2026-12-26T07:08:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "last-writer-wins per property vs whole object sync conflict resolution Figma multiplayer local-first lost update"
+   },
+   "at": "2026-12-26T07:08:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LLM structured output form filling voice and touch multimodal typed fields null not mentioned vs cleared JSON patch state update"
+   },
+   "at": "2026-12-26T07:09:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "daily planning ritual app guided steps Sunsama daily shutdown plan tomorrow workload carry over tasks how it works"
+   },
+   "at": "2026-12-26T07:09:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dialogue state tracking LLM slot operations carryover delete dontcare update \"slot operation\" selectively overwriting memory"
+   },
+   "at": "2026-12-26T07:09:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/voicexml20/",
+    "prompt": "Quote verbatim: the description of the Form Interpretation Algorithm select phase, guard conditions, and mixed-initiative forms where one utterance fills several fields; also any text on clearing fields, confirming values, and what happens to fields filled by one utterance."
+   },
+   "at": "2026-12-26T07:09:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/",
+    "prompt": "Quote verbatim the passages on document structure as Map<ObjectID, Map<Property, Value>>, last-writer-wins register per property, what happens when two clients change different properties vs the same property, and unacknowledged local changes / offline."
+   },
+   "at": "2026-12-26T07:09:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rasa.com/docs/reference/primitives/patterns/",
+    "prompt": "Quote verbatim everything about pattern_correction, how a corrected slot is handled, and any confirmation of corrections, including default YAML."
+   },
+   "at": "2026-12-26T07:09:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rasa.com/docs/pro/customize/command-generator",
+    "prompt": "Quote verbatim how the LLM output commands are defined (set slot, clear, etc.), that commands are processed by deterministic logic, and any latency / prompt guidance."
+   },
+   "at": "2026-12-26T07:09:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mostlylucid.net/blog/building-voice-forms-with-blazor-and-local-llms",
+    "prompt": "Summarize the architecture: who picks next step, what the LLM does, validation, confirmation policy (when is a value confirmed vs auto-accepted), and how corrections and concurrent manual edits are handled. Quote key sentences verbatim."
+   },
+   "at": "2026-12-26T07:09:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc7396",
+    "prompt": "Quote verbatim the semantics of absent members versus null members in a merge patch, and the stated limitations."
+   },
+   "at": "2026-12-26T07:09:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "optimistic UI stale async response overwrites newer user edits race condition rebase pending result onto current state in-flight request"
+   },
+   "at": "2026-12-26T07:09:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "local-first app sync row-level vs column-level last write wins CRDT hybrid logical clock offline devices lost edits Actual Budget cr-sqlite"
+   },
+   "at": "2026-12-26T07:09:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "implicit vs explicit confirmation spoken dialogue system grounding misrecognized slot values correction rate study"
+   },
+   "at": "2026-12-26T07:09:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vlcn-io/cr-sqlite",
+    "prompt": "Quote verbatim how merging works: per-column last-write-wins, CRR tables, tie-breaking/clock, history-free tradeoffs, performance cost, and project maintenance status (latest release date)."
+   },
+   "at": "2026-12-26T07:10:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/voicexml20/",
+    "offset": 340000,
+    "prompt": "Find Appendix C Form Interpretation Algorithm. Quote verbatim the process phase: how results from one utterance are assigned to input items, just_filled, and what happens to values already present."
+   },
+   "at": "2026-12-26T07:10:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://duonary.com/blog/local-first-sqlite-wasm-crdt-sync/",
+    "prompt": "Quote verbatim the reasoning for rejecting whole-row sync in favour of field-level, the clock used, and any stated costs or limits."
+   },
+   "at": "2026-12-26T07:10:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "per-field last-write-wins merge breaks cross-field invariants semantic conflict whole record atomic when row-level LWW is better"
+   },
+   "at": "2026-12-26T07:10:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/super-productivity/super-productivity/pull/10439",
+    "prompt": "State: status (merged/open, date), the problem being fixed, how field conflicts are resolved, what still resolves as whole entity and why, limitations. Quote key sentences verbatim."
+   },
+   "at": "2026-12-26T07:10:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/super-productivity/super-productivity/issues/10422",
+    "prompt": "What user-visible data loss is reported, the reproduction scenario, and the proposed fix? Quote verbatim, and give the issue status."
+   },
+   "at": "2026-12-26T07:10:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/justin13888/Sunrise/issues/319",
+    "prompt": "Status, the ADR it challenges, the lost-edit scenario, and proposed fix. Quote key sentences verbatim."
+   },
+   "at": "2026-12-26T07:10:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://agenticdevelopercookbook.com/guidelines/planning/data/conflict-resolution",
+    "prompt": "Quote verbatim the guidance about interdependent columns / column groups sharing one winner."
+   },
+   "at": "2026-12-26T07:10:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 604887,
+ "dollars": 1.8920008999999995,
+ "seconds": 152,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:11:08+00:00"
+}

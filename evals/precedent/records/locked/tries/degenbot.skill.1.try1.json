@@ -1,0 +1,267 @@
+{
+ "answer": "# Precedent review: ADR-021, solver-state accuracy tripwire\n\n**Verdict:** Keep the stop-and-never-heal posture; it has strong precedent. The weak part is D2: it names the divergence classes but not the evidence that proves each one. The one move is to add a log-evidence pass between detection and exit.\n\nI also read the repo's verifier, pump and incident docs to confirm the gap is real.\n\n## 1. The discovered ideal\n\n**Principle:** a cheap comparison can prove *that* state diverged, but not *why*. Systems that do this well follow the cheap mismatch with a second, more expensive evidence pass before the process dies. They conclude \"nothing is missing\" only from a source proven complete.\n\n**Re-fitted to this ADR's bar** (\"a trip should name the class, not just report a scalar diff\"):\n\n> On mismatch, stop publishing, then run one read-only, time-boxed pass over the chain's own log record. Assign a class only if its evidence is present. Otherwise report `Unclassified` or `Inconclusive` with the evidence attached, then exit.\n\n## 2. The exemplars\n\n| Source | What it contributes | Why it is close |\n|---|---|---|\n| CockroachDB's [`replica_consistency.go`](https://raw.githubusercontent.com/cockroachdb/cockroach/master/pkg/kv/kvserver/replica_consistency.go) and its [design post](https://www.cockroachlabs.com/blog/trust-but-verify-cockroachdb-checks-replication/) | **Structure.** A checksum mismatch triggers a re-run that captures storage checkpoints, then a fatal exit. | Production system with the same fail-stop posture. |\n| [monad-xyz/monte PR #734](https://github.com/monad-xyz/monte/pull/734), merged | **Technique.** Fetches block receipts by hash and accepts them only if their combined blooms reproduce the header's `logsBloom`. Null or partial receipts are retried, not treated as \"no logs\". | Same domain: trading code that depends on complete EVM logs. |\n\n- **Supporting technique:** [EIP-234](https://eips.ethereum.org/EIPS/eip-234) log queries by `blockHash` return an error for an unknown block, so a reorged block is not mistaken for an empty one.\n- **Limit of the precedent:** evidence names the class, not always the cause. In [CockroachDB #31576](https://github.com/cockroachdb/cockroach/issues/31576), the diff showed one replica was missing a key, but the root cause was never confirmed.\n\n**Searches run (9), by topic:**\n- DEX-indexer state validation\n- CockroachDB consistency checking\n- etcd corruption checks\n- AMM state against missed logs, reorgs and blooms\n- TigerBeetle state divergence\n- Exchange order-book checksums and gaps\n- Uniswap V3 mismatch root-causing\n- Geth bad-block handling\n- Reconciliation break classification\n\n**Set aside:** exchange order-book clients discard and re-snapshot on mismatch. That is the auto-heal this ADR rejects.\n\n## 3. The gap\n\n| Element | Exemplar | ADR-021 and current code | Delta |\n|---|---|---|---|\n| Stop, don't heal | Fatal exit | D1: \"detect, classify, stop loudly, never heal\" | None |\n| Evidence before exit | Second pass, then exit | The verifier returns a message string and the pump aborts. It logs scalars and block clocks only. | No evidence pass |\n| Proving absence | Receipts checked against the header bloom | `StorageMutated` means \"changed without a corresponding event\", with no completeness test | An omitted log looks like a storage mutation |\n| Unknown event types | Not directly covered | The completeness check and backfill both filter by `RELEVANT_TOPICS` | An undecoded event is invisible to both |\n| Decode or apply bugs | Not directly covered | Context lists \"a decode bug\", but D2 has no class for it | Missing class |\n| Failed reads | Retried, not treated as a result | An `eth_call` error returns the same `SolverStateMismatch` as a real divergence, so it aborts as a \"verified desync\" | Needs `Inconclusive` |\n\n**The repo's own incidents don't fit D2 cleanly:**\n- **PancakeSwap V3 freeze** (`exploration-no-profit-crash.md`): the pool was honest at its old anchor and roughly 100 blocks behind. By D2's wording that reads as `DeliveryLag{~100}`, \"the WS is slow\". The real cause was a Swap `topic0` the bot did not decode.\n- **Later fixes** (`tracked-failures-log-review-2026-08-03.md`): the in-range liquidity adjustment and the historical-replay guard look like apply bugs, which D2 cannot name.\n\n**`DeliveryLag{blocks}` may also measure the wrong thing.** In the live trip, three hops on one path were 4, 17 and 37 blocks behind. A pool's `update_block` moves only when that pool has an event, so 37 can simply mean a quiet pool. Feed lag has to be measured from the pump's delivery high-water mark.\n\n## 4. The one move\n\n**Amend D2 so that every class is defined by log evidence, gathered in one pass between detection and exit.**\n\n**The pass:**\n1. Stop publishing results.\n2. Fetch the failing pool's logs **without the topic filter**: by address for V2 and V3, and by PoolManager plus pool ID for V4.\n3. Start from the last full-state event at or before the anchor. V2 `Sync` carries reserves, and V3 `Swap` carries [post-swap price, liquidity and tick](https://github.com/Uniswap/v3-core/blob/main/contracts/interfaces/pool/IUniswapV3PoolEvents.sol). End at the block where the mismatch was seen.\n4. Compare those logs with a small per-pool record of received and applied logs: block hash, log index and `topic0`.\n\n**Verdicts, checked in order:**\n\n| Verdict | Required evidence |\n|---|---|\n| `Inconclusive` | A read failed, timed out or could not be proven complete |\n| `UnhandledReorg` | The recorded block hash is not the canonical one |\n| `DeliveryLag{blocks}` | Every missing log is **above** the delivery high-water mark |\n| `MissedLog{stage, block, log_index, topic0}` | A log at or below that mark is missing. `stage` is delivery, decode or apply. |\n| `Misapplied` | All logs were applied, but local state differs from what they imply |\n| `StorageMutated` | Local state matches the logs, the chain does not, **and** receipts prove the log set complete |\n| `Unclassified` | None of the above; attach the evidence |\n\n**Constraints that keep it in scope:**\n- The classifier gets no mutable access to `BotState`, so it cannot become a heal path (D4).\n- The full receipts check is needed only for `StorageMutated`, the one verdict that rests on absence.\n- D3's single backend must cover logs and receipts, not only scalar reads.\n\n## 5. Context-fit case-against and the check\n\n**Case against:**\n- **Different fault model.** CockroachDB compares peer replicas and often cannot tell which is wrong. Here the chain is the authority, so I am not importing its voting, checkpoints or restart-blocking file.\n- **Different purpose.** Monte fetches receipts to recover logs and continue. Here the same data would sit one step from \"apply missed swaps\", so the read-only boundary is essential.\n- **Low trip rate.** The 10.5-hour run on 2026-08-03 had zero desync aborts, so a large diagnostic subsystem would be bloat.\n- **Slower exit.** RPC calls during a fault can hang, so the pass needs a hard timeout that still ends in exit.\n\nThe move survives because the pass runs only after a trip, just before the process dies. The ongoing cost is the small per-pool log record.\n\n**Falsifiable check:** replay the PancakeSwap incident (pool `0x1ac1a8fe`, solve block 25664704) with the pre-fix topic list. Classify it using only what D2 has today: scalars and block clocks. **If that names the undecoded event rather than `DeliveryLag`, don't import this move.** I expect it to fail, but I have not run it.\n\n**Separate correction before relying on this ADR:** D1 says `shutdown` is \"the sanctioned reaction\", but `block_pump.rs` now calls `std::process::abort()`. Its comment says the `shutdown` version left the process idling unnoticed. The ADR and `run_bot.sh` still describe the old behaviour.\n\n**Files checked** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-vogjJO\\home\\cwd\\repo`):\n- `rust\\crates\\degenbot-bot\\src\\bot_core\\solver_state_verifier.rs`\n- `rust\\crates\\degenbot-bot\\src\\bot_core\\block_pump.rs`\n- `docs\\exploration-live-debug-session.md`\n- `docs\\exploration-no-profit-crash.md`\n- `docs\\tracked-failures-log-review-2026-08-03.md`\n- `run_bot.sh`\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tycho indexer protocol state validation on-chain simulation integration test \"skip_balance_check\" OR \"state mismatch\" substreams pool state vs RPC"
+   },
+   "at": "2026-12-26T09:52:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CockroachDB replica consistency checker divergence checksum mismatch fatal node terminate storage checkpoint \"consistency check\""
+   },
+   "at": "2026-12-26T09:52:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "etcd data corruption detection compact hash check revision NOSPACE CORRUPT alarm initial corrupt check same revision compare"
+   },
+   "at": "2026-12-26T09:52:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "AMM pool state reconstruction from events divergence from on-chain storage detect missed logs reorg block hash logsBloom verification indexer"
+   },
+   "at": "2026-12-26T09:52:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TigerBeetle state checker storage determinism divergence detection crash assertion hash chain replicas root cause first divergent operation"
+   },
+   "at": "2026-12-26T09:52:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "order book local copy checksum mismatch sequence number gap detection resubscribe snapshot exchange websocket documentation CRC32"
+   },
+   "at": "2026-12-26T09:52:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cockroachdb/cockroach/master/pkg/kv/kvserver/replica_consistency.go",
+    "prompt": "Quote verbatim the code and comments covering: what happens when a checksum mismatch is found, the second pass / diff, storage checkpoints creation, the prevent-startup / marker file (PreventedStartupFile), and the log.Fatal message text. Also how the minority replica to terminate is chosen."
+   },
+   "at": "2026-12-26T09:53:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/enviodev/hyperindex/pull/1801",
+    "prompt": "Quote verbatim how each RPC head block is checked against its header: logsBloom, blockHash, getLogs by blockHash, what cases are distinguished, what happens on mismatch, limitations, and whether merged."
+   },
+   "at": "2026-12-26T09:53:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/monad-xyz/monte/pull/734",
+    "prompt": "Quote verbatim how empty eth_getLogs is verified against logsBloom and receipts, what is concluded in each case, fail-closed behaviour, limitations, and whether merged."
+   },
+   "at": "2026-12-26T09:53:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.cockroachlabs.com/blog/trust-but-verify-cockroachdb-checks-replication/",
+    "prompt": "Quote what happens on detecting an inconsistency, why crash rather than repair, and how same-snapshot comparison is achieved."
+   },
+   "at": "2026-12-26T09:53:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Uniswap V3 pool local state mismatch slot0 eth_call root cause replay Swap Mint Burn logs between last verified block and mismatch block bisect missing event bot"
+   },
+   "at": "2026-12-26T09:53:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "differential testing execution client bad block handling dump state diff evidence \"debug_getBadBlocks\" geth BAD BLOCK mismatch receipt root gas used invalid merkle root classification"
+   },
+   "at": "2026-12-26T09:53:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eips.ethereum.org/EIPS/eip-234",
+    "prompt": "Quote verbatim the specification of blockHash filter for eth_getLogs and the rationale, including what happens for unknown blocks."
+   },
+   "at": "2026-12-26T09:53:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Uniswap/v3-core/main/contracts/interfaces/pool/IUniswapV3PoolEvents.sol",
+    "prompt": "Quote verbatim the Swap event definition and its natspec, and Mint and Burn events."
+   },
+   "at": "2026-12-26T09:53:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "data reconciliation break classification \"missing\" \"timing difference\" \"unexplained\" root cause break categories unmatched residual category design"
+   },
+   "at": "2026-12-26T09:53:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cockroachdb/cockroach/issues/31576",
+    "prompt": "Summarise what happened: how the consistency checker shut nodes down, what evidence was collected (diff), and what the root cause turned out to be. Quote key lines."
+   },
+   "at": "2026-12-26T09:54:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pratikdhanave.com/blog/posts/fintech-reconciliation-break-detection.html",
+    "prompt": "Quote the break classes, the deterministic rules for each, and the handling of the unknown class."
+   },
+   "at": "2026-12-26T09:54:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 651082,
+ "dollars": 2.3371058499999995,
+ "seconds": 183,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:55:24+00:00"
+}

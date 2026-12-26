@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Unity's canvas update (PlayerUpdateCanvases / Canvas.willRenderCanvases)",
+   "address": "https://docs.unity.com/en-us/engine/7000.0/script-reference/unityengine/playerloop/postlateupdate/playerupdatecanvases",
+   "claim": "\"updates canvases and invokes Canvas.willRenderCanvases before rendering\"; the default player loop puts it in PostLateUpdate, after script Update and LateUpdate. It is the closest match: a game engine with retained UI, changed by arbitrary gameplay code."
+  },
+  {
+   "name": "G12 in the repo's audit (docs/audits/mgui-gaps-from-xaml-screens.md, lines 412-432)",
+   "address": "docs/audits/mgui-gaps-from-xaml-screens.md",
+   "claim": "Reports, on a real GPU, a new cursor drawn on the old layout. It says all Alundra screens show their changes one frame (20 ms) late. It proposes a layout pass called after GameManager.UpdateWorld. [It = G12]"
+  },
+  {
+   "name": "WPF Rendering docs (CompositionTarget.Rendering)",
+   "address": "https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.compositiontarget.rendering?view=windowsdesktop-11.0",
+   "claim": "If a handler modifies layout, \"layout will be computed once more before rendering\". It shows what happens when user code runs after layout: layout runs again."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

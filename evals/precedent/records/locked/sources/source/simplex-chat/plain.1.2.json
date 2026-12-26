@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "as the commands are sent via the same TCP connection, this correlation was already possible, so compared with the previous version it has no downsides",
+ "date": "Jul 23, 2022"
+}

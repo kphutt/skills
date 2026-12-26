@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the log-as-result rule with a result-file contract backed by the termination message: scorecard sets terminationMessagePath on the test container and passes it as SCORECARD_RESULT_PATH; the test writes one JSON Test Result, at most 4096 bytes, to that file, and stdout and stderr are never parsed.",
+ "why": "Logs mix the result with other output, and Kubernetes returns combined stdout and stderr, so one stray warning can make the JSON unparseable. A dedicated file avoids this and adds only one pod field and one environment variable, with no extra containers."
+}

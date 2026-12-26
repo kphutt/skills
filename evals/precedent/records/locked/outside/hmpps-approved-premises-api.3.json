@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md proposes adding required fields immediately. src/main/resources/static/api.yml already requires the four existing fields, .github/workflows/generate-ui-types.yml triggers UI type generation on main, and ExceptionHandling.kt returns 400 for deserialization failures. Staging future additions protects live submissions and UI rollbacks without unnecessarily changing existing fields."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "ApplicationService.kt validates the saved JSON but copies isPipeApplication directly from the request. 20230202164754__application_schema.sql confirms the proposed path and mapping, and AssessmentService.kt uses the flag to require PIPE qualification. A targeted contradiction check is worth the additional backend coupling because it prevents incorrect assessor allocation while tolerating an absent path."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md relies on coordination without specifying deployment order. src/main/resources/static/api.yml defines required submission fields, ExceptionHandling.kt handles unreadable requests with 400, and .github/workflows/generate-ui-types.yml synchronizes types without ensuring the updated UI is live. The proposed staged rollout materially reduces the risk of blocking submissions."
+ }
+}

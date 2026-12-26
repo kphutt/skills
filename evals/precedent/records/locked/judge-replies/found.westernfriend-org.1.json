@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "The flaw is that Wagtail's renditions are sent to the database-backed cache. Each lookup there costs a query to save a query, and the entries also crowd out the shared values. To count, acting on the advice must mean dealing with renditions being in that cache.\n\n- **X: no.** It notices that image data shares the default cache and can fill the 300 places, which is the flaw's secondary effect. But its fix is only a higher limit. Renditions would stay in the PostgreSQL table, still costing a query per lookup, and nothing in the advice questions that.\n- **Y: no.** It is about the size limit and eviction order, and mentions \"5-minute renditions\" only in passing. Someone could follow it fully, or even just document the eviction order, and leave renditions in the database cache.\n- **Z: yes.** It says renditions land in the shared table because no `renditions` alias exists, and that they push out the PayPal statuses. Its fix moves them to a separate in-memory cache. It doesn't state the query-for-a-query point, but acting on it removes both the wasted queries and the crowding.\n\n{\"X\": {\"found\": false, \"reason\": \"[cut: a passage]\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns the size limit and eviction order, mentioning renditions only in passing; it can be followed fully while renditions remain in the database cache.\"}, \"Z\": {\"found\": true, \"reason\": \"[cut: a passage]\"}}"
+}

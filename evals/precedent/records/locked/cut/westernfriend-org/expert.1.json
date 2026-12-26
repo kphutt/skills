@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep DatabaseCache as the shared cache, but add a separate 'renditions' cache (LocMemCache, MAX_ENTRIES 1000) in repo/core/settings.py:287 inside `if CACHE_TABLE:`.",
+ "why": "Wagtail stores image renditions in the shared table because no 'renditions' alias exists. About 75 covers viewed within five minutes fill the 300-entry limit, and overflow deletes by key order, so PayPal subscription statuses go first; a lost entry means two blocking 30-second PayPal calls, and if PayPal fails, subscribers can hit the paywall."
+}

@@ -1,0 +1,402 @@
+{
+ "answer": "**Keep Jolt, but change how the plan handles contact events.** Jolt reports a contact as removed when a body falls asleep, even though the objects are still touching. Ported as the plan describes, resting objects would send scripts a false `collision_end`, then a false `collision_start` on waking.\n\nI found no team that abandoned Jolt for a reason that applies here, and no PhysX-to-Jolt write-up. `InWorldz/Halcyon.Physics` and the spike aren't in this checkout, so I compared the plan with the old plugin only.\n\n## Where the code and plan disagree\n- **Contact events:** the plan says the script API won't change (line 57), and its Sleeping bullet (line 45) mentions only `moving_end`. The code relies on contacts surviving sleep:\n  - `PhysxPrim.cs:2778-2819` adds or subtracts one per contact event and sends `CollisionEnded` at zero. Ground contacts work the same way (`:2562-2590`).\n  - `PhysxPrim.cs:1510` skips touching pairs that aren't moving, which only makes sense if resting pairs stay in the table.\n- **Spin cap:** the plan says to restore the old 7 rad/s, but `PhysxActorFactory.cs:68` multiplies the default by 4, giving 28. A cap of 7 would also clip vehicles, whose own limit is 4π, about 12.6 (`VehicleDynamics.cs:94`). Correct that number too.\n- **Simulation thread:** the plan calls it engine-independent, but its timing thread calls `kernel32.dll` (`PhysxScene.cs:49-53`, `:352-353`), which won't work on Linux.\n\n## The change\nAdd this to \"What will behave differently\", and remove \"the script API\" from line 57:\n\n> **Contact events.** Jolt removes a body's contacts when it sleeps and adds them again when it wakes. Scripts must not see either.\n> - Callbacks only record sub-shape pairs in a thread-safe buffer. The heartbeat thread processes it after the physics update returns.\n> - Touches are stored as a set of sub-shape pairs, not a running count, so a repeated add does nothing.\n> - A removal ends the touch if either body is awake or gone. Otherwise the pair is held.\n> - When a held pair wakes, end it if the next update does not report it again.\n> - Volume-detect sensors are kinematic and kept active.\n\nAdd two tests to the spike:\n1. A scripted box that settles, sleeps and is woken in place sends one `collision_start` and no `collision_end`.\n2. A sleeping box that is knocked away sends exactly one `collision_end`.\n\nThe \"held pair wakes\" rule is my own reasoning: Jolt has already dropped the contact, so no second removal would arrive.\n\n## Why it matters here\n- **Scripts and sounds:** false events reach scripts through `SceneObjectPart.cs:2968-2976`. A false start also replays the prim's collision sound (`:2809-2812`).\n- **Threading:** PhysX delivered contacts through `FetchResults` on the heartbeat thread (`PhysxScene.cs:434-435`), so the touch tables are plain dictionaries. Jolt calls back from several threads, and the buffer fixes that too.\n\n## Evidence\n- **[Jolt's contact listener docs](https://jrouwe.github.io/JoltPhysicsDocs/5.1.0/class_contact_listener.html):** \"as soon as a body goes to sleep the contacts between that body and all other bodies will receive an OnContactRemoved callback\". They also say callbacks come \"from multiple threads at the same time\".\n- **[ezEngine PR #2118](https://github.com/ezEngine/ezEngine/pull/2118), merged October 2026:** \"Fixed an issue where a Jolt trigger would report rigid bodies as if they have left the trigger\", when they fall asleep inside it. Its [listener](https://raw.githubusercontent.com/ezEngine/ezEngine/dev/Code/EnginePlugins/JoltPlugin/System/JoltContacts.cpp) also keeps a running count (`trig.m_iTriggerCount--`). *Difference:* a C++ game engine, and the fix covers triggers only.\n- **[Jolt discussion #1563](https://github.com/jrouwe/JoltPhysics/discussions/1563):** Jolt's author advises \"you should make the sensor kinematic and activate it\". *Difference:* this solves volume detect, not ordinary contacts.\n- **[rtype PR #273](https://github.com/Charles-Mahoudeau/rtype/pull/273):** without handling, \"a resting ship would otherwise get `CollisionEnded`\". It also decides after the step. *Difference:* a small C++ game, so it supports the mechanism, not your scale.\n- **[PhysX 3.3.4 docs](https://archive.docs.nvidia.com/gameworks/content/gameworkslibrary/physx/apireference/3.3.4/files/structPxPairFlag.html):** touch-lost fires when a pair \"stops to be in contact\", with no mention of sleep. That PhysX stays silent on sleep is my inference. You run 3.2, whose page I couldn't open.\n\n## Cost\n- **Code:** one buffer-and-reconcile class, plus reworking the prim and ground touch counters. Avatar touches are already stored as sets. The port has to replace the PhysX types in this code anyway.\n- **Runtime:** a small pass per step over changed and held contacts.\n- **Binding:** no change needed. [JoltPhysicsSharp](https://raw.githubusercontent.com/amerkoleci/JoltPhysicsSharp/main/src/JoltPhysicsSharp/PhysicsSystem.cs) already exposes `OnContactRemoved` and `OnBodyDeactivated`.\n\nSeparately, don't ship on JoltPhysicsSharp 2.23.0. It leaks native memory for shape and body settings, which a long-running region would accumulate. After trying 2.24.0, [the reporter wrote](https://github.com/amerkoleci/JoltPhysicsSharp/issues/149) \"So the leak is fixed for us.\"",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Glob",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jolt Physics ContactListener OnContactRemoved called when body goes to sleep contact removed added again wake"
+   },
+   "at": "2026-12-26T04:53:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jrouwe.github.io/JoltPhysics/class_contact_listener.html",
+    "prompt": "Quote verbatim the full documentation of OnContactRemoved, OnContactAdded, OnContactPersisted and the class description, including all statements on sleep, threads, locks."
+   },
+   "at": "2026-12-26T04:53:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jrouwe/JoltPhysics/discussions/1563",
+    "prompt": "Quote verbatim every message in the discussion, with authors, about sleeping bodies and sensors."
+   },
+   "at": "2026-12-26T04:53:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Charles-Mahoudeau/rtype/pull/273",
+    "prompt": "Quote verbatim the parts of the PR about sleeping bodies, contact removed, false collision ended, and how it is solved. What is the project and scale?"
+   },
+   "at": "2026-12-26T04:53:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot Jolt body_exited emitted when body falls asleep contact monitor area issue godot-jolt sleeping contacts removed"
+   },
+   "at": "2026-12-26T04:53:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JoltPhysicsSharp OnContactRemoved SubShapeIDPair body sleep IsActive issue contact listener C#"
+   },
+   "at": "2026-12-26T04:53:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jrouwe/JoltPhysics/master/Jolt/Physics/Collision/ContactListener.h",
+    "prompt": "Return the comment lines that mention sleep, IsActive, OnContactRemoved, multiple threads, WereBodiesInContact, exactly as written."
+   },
+   "at": "2026-12-26T04:54:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/godotengine/godot/pull/100701",
+    "prompt": "Quote verbatim what mihe says about contacts of sleeping bodies in Jolt, why the PR exists, and what happened to it."
+   },
+   "at": "2026-12-26T04:54:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/godotengine/godot/master/modules/jolt_physics/spaces/jolt_contact_listener_3d.cpp",
+    "prompt": "Show the code of OnContactRemoved, _try_remove_area_overlap, _flush_area_exits, _flush_contacts, and how sleeping bodies are treated. Quote exact code."
+   },
+   "at": "2026-12-26T04:54:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/amerkoleci/JoltPhysicsSharp/main/src/JoltPhysicsSharp/PhysicsSystem.cs",
+    "prompt": "Quote exact code for OnContactRemoved / ContactRemoved events and delegates, WereBodiesInContact, OnBodyActivated / OnBodyDeactivated, and callbacks' UnmanagedCallersOnly methods."
+   },
+   "at": "2026-12-26T04:54:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PhysX 3 documentation sleeping actors contact reports eNOTIFY_TOUCH_LOST not sent when objects go to sleep eNOTIFY_TOUCH_PERSISTS \"sleep\" simulation events"
+   },
+   "at": "2026-12-26T04:54:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ezEngine Jolt contact listener trigger sleeping body OnContactRemoved leave trigger fix jankrassnigg kinematic sensor"
+   },
+   "at": "2026-12-26T04:54:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ezEngine/ezEngine/pull/2118",
+    "prompt": "Quote the PR description, commit titles, review comments and merge status, about triggers and sleeping bodies."
+   },
+   "at": "2026-12-26T04:54:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://documentation.help/PhysX-SDK-3.2-API/structPxPairFlag.html",
+    "prompt": "Quote exactly the descriptions of eNOTIFY_TOUCH_FOUND, eNOTIFY_TOUCH_PERSISTS, eNOTIFY_TOUCH_LOST, including notes on sleep."
+   },
+   "at": "2026-12-26T04:54:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jrouwe.github.io/JoltPhysicsDocs/5.1.0/class_contact_listener.html",
+    "prompt": "In the OnContactAdded documentation, what is the sentence starting \"Note that only active bodies will report contacts\"? Give it in consecutive short quotes. Also the sentences about multiple threads."
+   },
+   "at": "2026-12-26T04:54:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/DaFrancc/Assisi/issues/26",
+    "prompt": "Quote any text regarding Jolt contact removed, sleep, exit events. Is this page about Jolt contact events?"
+   },
+   "at": "2026-12-26T04:54:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/godotengine/godot/issues/100515",
+    "prompt": "Quote the issue description and comments relating to sleeping bodies and contacts under Jolt Physics."
+   },
+   "at": "2026-12-26T04:54:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/apireference/3.3.4/files/structPxPairFlag.html",
+    "prompt": "Quote exactly the descriptions of eNOTIFY_TOUCH_FOUND, eNOTIFY_TOUCH_PERSISTS, eNOTIFY_TOUCH_LOST, including notes on sleep."
+   },
+   "at": "2026-12-26T04:54:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JoltPhysicsSharp issues crash callback garbage collected server production migrated to BepuPhysics OR Jolt C# game server experience"
+   },
+   "at": "2026-12-26T04:54:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSimulator OR \"Second Life\" physics engine Jolt migration region ubODE BulletS Jolt vehicles issues"
+   },
+   "at": "2026-12-26T04:54:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrated from PhysX to Jolt Physics engine postmortem problems contact events sleeping differences ezEngine OR \"Horizon\" OR Godot"
+   },
+   "at": "2026-12-26T04:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Stride engine BepuPhysics replace Bullet integration why Bepu not Jolt C# issues character controller restitution"
+   },
+   "at": "2026-12-26T04:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/JoltPhysicsSharp/issues/149",
+    "prompt": "Quote the issue: which version, which types leak, how much, workaround, status open/closed, and fix release."
+   },
+   "at": "2026-12-26T04:55:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/JoltPhysicsSharp/pull/147",
+    "prompt": "Quote the description, version affected, merge status and date."
+   },
+   "at": "2026-12-26T04:55:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://archive.docs.nvidia.com/gameworks/content/gameworkslibrary/physx/apireference/3.3.4/files/structPxPairFlag.html",
+    "prompt": "Quote exactly the descriptions of eNOTIFY_TOUCH_FOUND, eNOTIFY_TOUCH_PERSISTS, eNOTIFY_TOUCH_LOST, including notes on sleep."
+   },
+   "at": "2026-12-26T04:55:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ezEngine/ezEngine/dev/Code/EnginePlugins/JoltPlugin/System/JoltContacts.cpp",
+    "prompt": "Quote the code of OnContactRemoved and anything related to triggers and sleeping/active bodies."
+   },
+   "at": "2026-12-26T04:55:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1297836,
+ "dollars": 3.344627400000001,
+ "seconds": 185,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:56:00+00:00",
+ "failed": false
+}

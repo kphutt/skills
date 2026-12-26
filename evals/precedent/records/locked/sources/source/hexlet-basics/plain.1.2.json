@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If they don’t finish within `SoftStopTimeout`, their work contexts are cancelled. … Use an external supervisor to enforce a final process deadline.",
+ "date": ""
+}

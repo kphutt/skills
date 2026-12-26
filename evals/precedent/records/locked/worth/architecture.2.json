@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:59-63 does use one pullspec as both version signal and opm source, with only an example trust rule. But it already fails closed on untrusted images, the 4.15 rename came after the 2023-06-08 plan, and a digest-pinned table adds per-release upkeep that the advice itself says may be skippable."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:59-63 does tie target version and opm to one string, and a scratch final stage would lose it. But plan.md:26 deliberately mandates an OCP-specific parent image, and the 4.15 rename was not knowable then. A mandatory label, map and cross-checks are a heavy redesign of a simple, workable convention."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:26 and 59-60 do make the base tag the only record of the target, so a bump retargets the release. But the parent is OCP-specific by design, so the tag change is the explicit retargeting act. A label forced to equal the tag is duplicate data plus an extra Enterprise Contract gate for little gain."
+ }
+}

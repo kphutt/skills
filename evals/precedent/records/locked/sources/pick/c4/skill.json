@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Git clean-filter pipeline (git-hash-object)",
+   "address": "https://git-scm.com/docs/git-hash-object",
+   "claim": "Filters are chosen by path. \"The actual blob put into the object database may differ from the given file,\" and `--no-filters` hashes \"the contents as is\""
+  },
+  {
+   "name": "Git object-file.c, v2.45.0",
+   "address": "https://raw.githubusercontent.com/git/git/v2.45.0/object-file.c",
+   "claim": "In the source, working-tree conversion runs in `index_mem`, only for a blob with a path. The visible part of the object-write code does no such conversion"
+  },
+  {
+   "name": "Docker distribution API spec (schema 1)",
+   "address": "https://distribution.github.io/distribution/spec/api/",
+   "claim": "Its [the Docker schema 1 digest] digest covered the \"manifest body without the signature content\", not the raw bytes"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

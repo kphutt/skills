@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Docker was not running locally, so the runner-versus-image comparison first runs for real on the next tag.",
+ "date": "2026-09-14"
+}

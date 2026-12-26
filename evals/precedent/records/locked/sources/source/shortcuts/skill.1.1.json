@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "--pac=URL ... PAC file URL or local path; --proxyreload=N ... default 60 ... Proxy info refresh interval (seconds)",
+ "date": ""
+}

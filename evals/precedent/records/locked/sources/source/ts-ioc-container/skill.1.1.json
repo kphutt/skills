@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "when an error hits a terminal boundary of the subscription and no error handler was provided",
+ "date": ""
+}

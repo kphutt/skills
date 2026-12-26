@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if (conn->password_needed && (password == NULL || password[0] == '\\0')) return true; ... PQconnectionUsedPassword: if (conn->password_needed) return true;",
+ "date": "Copyright 1996-2026 (file header); no specific publication date"
+}

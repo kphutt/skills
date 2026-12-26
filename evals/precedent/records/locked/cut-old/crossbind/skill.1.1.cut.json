@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Publish the @crossbind/port-<family>-node bindings packages last, after npm serves every addon package they list, checked by the existing verifyOne; if an addon does not appear in time, stop the train and publish no bindings.",
+ "why": "npm skips an unavailable optional dependency without error, so a bindings package that appears first installs without its addon. The pre-publish check uses a local registry and cannot detect this. npm lag has outlasted the 20-minute window for port-geos-wasm, and verification timed out on beta.60."
+}

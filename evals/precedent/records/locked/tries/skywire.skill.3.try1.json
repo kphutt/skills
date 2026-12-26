@@ -1,0 +1,335 @@
+{
+ "answer": "# Precedent: mount vs iframe\n\n**Verdict:** The mount-over-iframe direction already matches established practice, so keep it. The gap is teardown. Mounting gives up cleanup the browser did for free, and `unmount()` is specified only as \"for teardown\". Pull in a **host-owned `AbortSignal` lifetime** before the tpviz pilot fixes the contract.\n\nI worked from the plan's text only and did not inspect the Skywire source.\n\n## 1. The discovered ideal\n\n**Principle:** when a UI leaves its own document, whoever creates the view must own its lifetime. That lifetime should be one explicit signal that every long-lived resource is tied to, including work still in flight.\n\n**Calibrated to this plan:** a UI meets the contract when it can be opened and closed repeatedly in a tab or WinBox window, even mid-load. Afterwards no stream, socket, timer, global listener or WebGL context may remain. Several copies may be open at once. This needs no micro-frontend framework.\n\n## 2. The exemplars\n\n**Closest: [Anywidget Front-End Module (AFM) spec](https://anywidget.dev/en/afm/).** It solves nearly the same problem: one plain ES module rendered into a host-supplied element, reusable across different hosts.\n- `render` receives `{ model, el, signal, host }`. The host aborts `signal` when the view is removed.\n- `render` runs once per view, and several views can coexist.\n- New code should prefer `signal`. Returned cleanup callbacks still work, but they run off the same signal and are \"not two independent cleanup channels.\"\n\n**Supporting sources, each for one reason:**\n- **The failure is real:** [NiceGUI PR #6462](https://github.com/zauberzeug/nicegui/pull/6462), merged November 2026. The host stored cleanup functions but never called them, so listeners and timers outlived deleted elements. The fix added a per-element `AbortController` and handled deletion during pending async work.\n- **The base shape is sound:** [Kibana's `AppMount` type](https://github.com/elastic/kibana/blob/8.14/packages/core/application/core-application-browser/src/app_mount.ts) takes an element and returns an unmount function. [[cut: a passage] \"Micro Frontends\"](https://martinfowler.com/articles/micro-frontends.html) also defaults to JavaScript mounting and calls the function signature \"the key contract\".\n- **What the document did for free:** the [HTML Standard](https://html.spec.whatwg.org/multipage/document-lifecycle.html) closes WebSockets and EventSources and clears timers when a document is destroyed.\n\n**Search breadth:** I also covered single-spa parcels, qiankun, VS Code notebook renderers, Swagger UI, Prometheus/Thanos UI reuse, multi-Angular pages and three.js context leaks. One search, for Skywire's public tpviz code, was blocked by the environment, so I have no findings from it.\n\n## 3. The gap\n\n| Element | Exemplar | The plan | Delta |\n|---|---|---|---|\n| Mount target | Host passes `el` | `mount(root: HTMLElement, ...)` | None |\n| Shared artifact | One module, many hosts | \"Same artifact, so standalone and embedded never drift\" | None |\n| Lifetime owner | Host aborts a signal | UI returns `{ unmount(): void }` | Host has no lifetime of its own to enforce |\n| Close during load | NiceGUI's fix handles it explicitly | \"starts data fetches, and returns a handle\" | Undefined |\n| Concurrent copies | `render` runs per view | Tab and WinBox are both targets | Per-mount state is never required |\n| Proof of cleanup | NiceGUI added a lifecycle test | Pilot gate is only \"at parity\" | No teardown gate |\n\nThe planned UIs hold the resources most likely to leak:\n- **skychat** uses SSE.\n- **pty** is a live terminal session, presumably over a WebSocket.\n- **tpviz** uses three.js. Browsers cap live WebGL contexts at [roughly 8 to 16](https://github.com/greggman/virtual-webgl), and one project found [`dispose()` alone left contexts waiting on garbage collection](https://github.com/rose-korn/valorant-list/pull/23).\n\nAt least tpviz, skychat and pty have their own page today, so they may never have needed teardown code. That is my inference; check it in the source.\n\n## 4. The one move\n\n**Make the lifetime a required, host-owned input to `mount()`, and gate the pilot on it.**\n\n```ts\nmount(root: HTMLElement, ctx: { signal: AbortSignal; [k: string]: unknown }): void | Promise<void>;\n```\n\n- **One cleanup channel:** this replaces `MountHandle`. The Angular wrapper aborts on destroy, WinBox aborts on close, and the standalone shell passes a signal it never aborts.\n- **Contract rule:** everything created by `mount()` ends on abort. After each `await`, check `signal.aborted` before touching the DOM or opening a resource. Keep no per-view state at module level.\n- **Direct use:** pass `signal` to `fetch` and [`addEventListener`](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener).\n- **Explicit bridges:** [`EventSource` has no signal option](https://developer.mozilla.org/en-US/docs/Web/API/EventSource/EventSource), so close it in an abort listener. Do the same for WebSockets, xterm, animation loops and the three.js renderer.\n- **Pilot gate, added to migration step 1:** open and close tpviz 20 times, including mid-load, and run two copies while closing one. Live resources must return to baseline, and the surviving copy must keep working. Delete the `vis-network` component only after this passes.\n\n## 5. Context-fit case-against and the check\n\n**Case against:**\n- AFM serves third-party widget authors across many hosts. Skywire has a handful of first-party UIs, so a disciplined `unmount()` could be enough. Kibana uses exactly that shape.\n- The signal does not clean up SSE, sockets or WebGL by itself. Treating it as automatic would give false confidence.\n- Importing all of AFM, including its model interface, widget registry and hot reload, would be cargo-culting.\n\n**Why it survives:** the import is one parameter and one test, with no dependency. It costs least now, before five UIs implement the contract.\n\n**Falsifiable check:** prototype tpviz with the plan's current `unmount()` and run the same gate. If resources return to baseline, including on mid-load closes, and teardown sits in one short function, **do not import the signal**. Keep `MountHandle` and adopt only the test.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "single-spa parcel mount unmount update lifecycle framework agnostic mountParcel domElement"
+   },
+   "at": "2026-12-26T11:13:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "micro frontends mount unmount function contract container window.renderApp vs iframe [cut: a passage] "
+   },
+   "at": "2026-12-26T11:13:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana panel embedding Jupyter anywidget render function returns cleanup AbortSignal initialize lifecycle AFM spec"
+   },
+   "at": "2026-12-26T11:13:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multiple Angular applications same page createApplication zone.js shared bootstrap micro frontend Angular Elements two Angular versions one document"
+   },
+   "at": "2026-12-26T11:13:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kibana application mount params element return unmount function core.application.register migration legacy iframe"
+   },
+   "at": "2026-12-26T11:13:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js dispose WebGL context leak SPA unmount \"Too many active WebGL contexts\" forceContextLoss renderer dispose"
+   },
+   "at": "2026-12-26T11:13:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "VS Code webview iframe vs DOM embedding trusted first-party notebook renderer activate renderOutputItem disposeOutputItem"
+   },
+   "at": "2026-12-26T11:13:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://anywidget.dev/en/afm/",
+    "prompt": "Quote verbatim the lifecycle methods (initialize, render), their arguments, what they return, cleanup/AbortSignal semantics, host responsibilities, and rationale (why ESM, why host-injected model). Include type signatures."
+   },
+   "at": "2026-12-26T11:13:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/8.14/packages/core/application/core-application-browser/src/app_mount.ts",
+    "prompt": "Quote verbatim the AppMount, AppUnmount, AppMountParameters types and doc comments, including element, history, appBasePath, theme$."
+   },
+   "at": "2026-12-26T11:13:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://martinfowler.com/articles/micro-frontends.html",
+    "prompt": "Quote verbatim: passages on run-time integration via iframes and via JavaScript, the render/unmount global function contract, standalone mode, styling, cross-application communication, shared component and backend/API communication, and payload/duplication downsides."
+   },
+   "at": "2026-12-26T11:13:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/zauberzeug/nicegui/pull/6462",
+    "prompt": "Quote what the bug was, what leaked, how unmount during pending async initialization/render was handled, tests, and whether it is merged."
+   },
+   "at": "2026-12-26T11:13:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://single-spa.js.org/docs/parcels-api/",
+    "prompt": "Quote the parcel object API: mount, unmount, update, getStatus, loadPromise, mountPromise, unmountPromise and required props."
+   },
+   "at": "2026-12-26T11:13:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://anywidget.dev/blog/anywidgets-all-the-way-down/",
+    "prompt": "Quote verbatim the section on AbortSignal for cleanup: rationale versus returned cleanup functions, code examples, and host behaviour."
+   },
+   "at": "2026-12-26T11:13:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "skycoin skywire pkg/tpviz legacy bundle.js transport visualizer three.js github"
+   },
+   "at": "2026-12-26T11:13:58+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Swagger UI SwaggerUIBundle dom_id domNode same bundle standalone and embedded Redoc.init element mount spec url options"
+   },
+   "at": "2026-12-26T11:13:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Prometheus Alertmanager Thanos shared UI module embed; Jaeger UI Temporal UI Go binary embed mountable component reuse in host app instead of iframe"
+   },
+   "at": "2026-12-26T11:14:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/manzt/anywidget/main/docs/src/pages/en/afm.mdx",
+    "prompt": "Quote verbatim all sentences about signal, abort, cleanup callback, multiple views, and errors in hooks."
+   },
+   "at": "2026-12-26T11:14:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventSource/EventSource",
+    "prompt": "What constructor parameters and options exist? Is an AbortSignal option supported? Quote the syntax and options."
+   },
+   "at": "2026-12-26T11:14:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener",
+    "prompt": "Quote the description of the signal option."
+   },
+   "at": "2026-12-26T11:14:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://threejs.org/docs/pages/WebGLRenderer.html",
+    "prompt": "Quote the descriptions of dispose(), forceContextLoss(), and setAnimationLoop()."
+   },
+   "at": "2026-12-26T11:14:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://html.spec.whatwg.org/multipage/document-lifecycle.html",
+    "prompt": "Quote the text on \"unloading document cleanup steps\" and destroying a document: what happens to WebSocket, EventSource, timers when a document is unloaded or destroyed."
+   },
+   "at": "2026-12-26T11:14:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.angulararchitects.io/blog/micro-frontends-with-modern-angular-part-2-multi-version-and-multi-framework-solutions-with-angular-elements-and-web-components/",
+    "prompt": "Quote what it says about running multiple Angular applications/versions in one page, sharing NgZone, and caveats."
+   },
+   "at": "2026-12-26T11:14:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrating from iframe to in-page mounted micro frontend memory leak event listeners timers not cleaned up unmount lessons learned sandbox qiankun"
+   },
+   "at": "2026-12-26T11:14:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 444100,
+ "dollars": 1.75422235,
+ "seconds": 122,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:15:15+00:00"
+}

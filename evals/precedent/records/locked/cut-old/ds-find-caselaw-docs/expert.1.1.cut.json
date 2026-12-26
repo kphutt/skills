@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the Works section so each document gets an opaque, permanent TNA identifier at ingestion, never derived from metadata. Use /id/{tna-id} as the Work URI and the MarkLogic document key. Keep neutral citations as editable metadata resolving to that ID, with /id/{citation} returning 303 to the current expression URL.",
+ "why": "The plan builds Work URIs from editable metadata, so a citation assigned later, such as /id/ewfc/2021/2021-11-03/num/2, or a corrected court, year, number or date changes the document's identity for every service holding the old one."
+}

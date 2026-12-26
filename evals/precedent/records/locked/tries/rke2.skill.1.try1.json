@@ -1,0 +1,408 @@
+{
+ "answer": "# Precedent verdict: adopt one move\n\nThe ADR's main choice, to stop with an error rather than ignore flags, matches the best precedent I found. The gap is that it never says which flag combinations are errors. It also silently overrides one flag itself.\n\n**Limit on this verdict:** every request for RKE2-specific material was refused, so I did not see RKE2's docs, source or issues. RKE2 may already handle some of this.\n\n## 1. The discovered ideal\n\n**Principle:** when one setting selects a backend, the backend choice becomes a contract. Each option that only makes sense for another backend gets a named outcome, checked before anything starts and pinned by a test. Existing state on disk counts as an input too.\n\n**Calibrated to this ADR:** its stated bar is \"transparency to the user\". So when `--datastore-endpoint` is set, no etcd-related input should be dropped or overridden without the user being told. This needs a short table in the ADR and a few startup checks, not a validation framework.\n\n## 2. The exemplars\n\n**Closest: the k3s fail-fast checks, [issue #9765](https://github.com/k3s-io/k3s/issues/9765) and [PR #9766](https://github.com/k3s-io/k3s/pull/9766).**\n- **Relevance:** k3s is the codebase RKE2 builds on, and this is the same flag and the same panic. It is probably the k3s work this ADR calls for, so it confirms the decision rather than offering an outside alternative.\n- **Credibility:** the issue records a nil-pointer panic before the fix and a clear fatal message after it. The checks are in [`server.go`](https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cli/server/server.go), and [integration tests](https://raw.githubusercontent.com/k3s-io/k3s/main/tests/integration/startup/startup_int_test.go) assert the exact error strings.\n\n**Counter-example: k3s's remaining silent paths.** These show what happens when the contract is incomplete.\n- [`managed.go`](https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cluster/managed.go) ignores `--cluster-init` when an endpoint is set, with no error or warning.\n- The [k3s docs](https://docs.k3s.io/datastore/ha-embedded) say that if etcd data is found on disk, \"the datastore arguments (`--cluster-init`, `--server`, `--datastore-endpoint`, etc) are ignored.\"\n- [Issue #4270](https://github.com/k3s-io/k3s/issues/4270) is a user hitting that: their endpoint had no effect because of leftover etcd files.\n\n**Search breadth:** I also looked at k0s's kine and etcd socket design, kine and etcd TLS source, Kubernetes union-type validation, Kairos's k3s provider and ADR templates. None was closer.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Which flags conflict | Named pairs: `--disable-etcd` and `--disable-apiserver` with `--datastore-endpoint` | \"other flags related to `etcd only` nodes\" | No list, so it can't be implemented or tested consistently |\n| `--cluster-init` | Silently ignored by k3s | \"set the `cluster-init` flag to be `false`\" | A silent override, which contradicts the ADR's own error policy |\n| Snapshot and S3 flags | The [k3s server docs](https://docs.k3s.io/cli/server) list many and note no external-datastore conflict | Not mentioned | A user could believe backups are running when there is no etcd to snapshot |\n| Existing etcd data | Documented: the endpoint is ignored | \"it will disable the etcd pod\" | No stated outcome for a node that already ran etcd |\n| Error text | Consistent form: \"invalid flag use; cannot use X with Y\" | \"a error message\" | No wording or test requirement |\n| Flag name | `--datastore-endpoint` | Also written `--database-endpoint` | Likely typo in the sentence that defines the rule |\n\n**Separate factual correction (not the move):** the ADR says kine \"will use the etcd client certificate to authenticate the connection\". Current k3s source does not appear to enforce that:\n- [k3s](https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cluster/cluster.go) sets the listener's `CAFile`, certificate and key. I saw no `TrustedCAFile` being set.\n- [kine](https://raw.githubusercontent.com/k3s-io/kine/master/pkg/tls/config.go) passes only `TrustedCAFile` to etcd's server-side TLS code.\n- [etcd](https://raw.githubusercontent.com/etcd-io/etcd/main/client/pkg/transport/listener.go) stays at `NoClientCert` unless `TrustedCAFile` or `ClientCertAuth` is set.\n\nThat reads as server-side TLS only, leaving socket file permissions as the access control. I inferred this from current main branches, not the version the ADR targeted. Confirm it by connecting without a client certificate, then correct the sentence or enable enforcement.\n\n## 4. The one move\n\n**Replace the \"Other changes needed\" prose with a datastore conflict table, and require one startup test per row.** A starting point:\n\n| Input alongside `--datastore-endpoint` | Outcome |\n|---|---|\n| `--disable-etcd`, `--disable-apiserver` | Fatal (already in k3s) |\n| `--cluster-init` set by the user | Fatal, instead of forcing it to `false` |\n| `--cluster-reset`, `--cluster-reset-restore-path` | Fatal |\n| Explicitly set `--etcd-snapshot-*`, `--etcd-s3*`, `--etcd-arg` | Fatal or a loud warning; the ADR should choose |\n| Existing etcd data on disk | Fatal, naming the path and saying the data is not migrated |\n\nOnly the first row is proven by the exemplar. The rest extend its principle and need maintainer review. Reuse the k3s message format, and trigger only on values the user set, never on defaults.\n\nThe on-disk row matters most. k3s ignores the endpoint there, but this ADR also disables the etcd pod. The result could be a failed start or an apparently empty cluster. I could not verify which.\n\n## 5. Context-fit case against, and the check\n\n**Reinvention:** RKE2 may inherit the k3s checks. Any row already enforced there should link to k3s, not be reimplemented.\n\n**Cargo-cult:**\n- k3s made only two pairs fatal, both tied to a broken control plane. Making harmless flags fatal could block upgrades for users with shared config files.\n- k3s documents ignoring the endpoint when etcd data exists. That protects a node with a stale setting, and a fatal error would turn it into an outage.\n- A long table can drift as flags are added.\n\nThe move survives because it requires a decision for each input, not a fatal error for each. Warning is a valid outcome if it is written down.\n\n**Falsifiable check:** on a current RKE2 build, start a server with `--datastore-endpoint` plus each table input, including a node with existing etcd data. If every case already gives a clear error or warning naming the conflict, don't import this. Just fix the flag name and link to the k3s checks.\n\n---\n\n**Retrieval failures:** four calls were refused: two RKE2 searches (\"RKE2 external datastore --datastore-endpoint kine support documentation disable etcd\" and \"RKE2 server etcd-only node etcd-snapshot flags with external database kine panic issue\"), the RKE2 external datastore docs page and RKE2's `rke2.go`. The direct fetch of [PR #9572](https://github.com/k3s-io/k3s/pull/9572) also failed, so I saw it only through a search summary.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kine etcd shim TLS unix socket unixs kube-apiserver etcd-servers client certificate k3s pull 9572"
+   },
+   "at": "2026-12-26T06:40:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RKE2 external datastore --datastore-endpoint kine support documentation disable etcd"
+   },
+   "at": "2026-12-26T06:40:03+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "k3s \"datastore-endpoint\" \"disable-etcd\" OR \"cluster-init\" invalid flag combination error fatal server flags validation"
+   },
+   "at": "2026-12-26T06:40:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "k0s kine storage configuration spec.storage.type etcd kine unix socket controller validation"
+   },
+   "at": "2026-12-26T06:40:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes API conventions discriminated union validation reject fields not matching type error vs ignore"
+   },
+   "at": "2026-12-26T06:40:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/pull/9572",
+    "prompt": "Summarize the PR: what it changes, why TLS for kine is needed, flags added, reviewers' concerns, quote key text."
+   },
+   "at": "2026-12-26T06:40:05+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore",
+    "prompt": "List supported external datastores with versions, flags, TLS parameters, and any documented caveats (prepared statements, HA, etcd-only roles, snapshots)."
+   },
+   "at": "2026-12-26T06:40:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rke2.io/datastore/external",
+    "prompt": "Quote what RKE2 docs say about external datastore: support status, supported databases and versions, flags, caveats, incompatible flags."
+   },
+   "at": "2026-12-26T06:40:19+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/issues/9765",
+    "prompt": "Quote the issue in full: title, description, repro steps, expected and actual behaviour, versions, validation comments."
+   },
+   "at": "2026-12-26T06:40:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k3s-io/k3s/pull/9766",
+    "prompt": "Quote PR description, review discussion on error vs ignore, and the code changed including exact error strings."
+   },
+   "at": "2026-12-26T06:40:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cli/server/server.go",
+    "prompt": "Quote verbatim every flag-combination validation that returns an error (\"invalid flag use\" etc.), and all code handling Datastore.Endpoint, ClusterInit, DisableETCD, KineTLS."
+   },
+   "at": "2026-12-26T06:40:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/rancher/rke2/master/pkg/rke2/rke2.go",
+    "prompt": "Quote verbatim all code dealing with datastore-endpoint, kine, KineTLS, disabling etcd, cluster-init, and related validation."
+   },
+   "at": "2026-12-26T06:40:23+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/community/master/contributors/devel/sig-architecture/api-conventions.md",
+    "prompt": "Quote verbatim the Unions section, especially about validation of discriminator and non-matching members."
+   },
+   "at": "2026-12-26T06:40:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/k0sproject/k0s/pull/8360",
+    "prompt": "Quote description, merged status, how TLS client auth and server name verification over unixs sockets work."
+   },
+   "at": "2026-12-26T06:40:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RKE2 server etcd-only node etcd-snapshot flags with external database kine panic issue"
+   },
+   "at": "2026-12-26T06:40:25+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Architecture Decision Record template [cut: a passage] consequences status context decision confirmation MADR"
+   },
+   "at": "2026-12-26T06:40:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cluster/cluster.go",
+    "prompt": "Quote verbatim all code handling kine, KineTLS, ServerTLSConfig, BackendTLSConfig, datastore endpoint, client cert/trusted CA, and etcd runtime cert settings passed to the apiserver."
+   },
+   "at": "2026-12-26T06:40:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cluster/managed.go",
+    "prompt": "Quote verbatim code that decides between managed etcd and external datastore, including how ClusterInit interacts with Datastore.Endpoint and any errors or silent ignoring."
+   },
+   "at": "2026-12-26T06:40:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/kine/master/pkg/endpoint/endpoint.go",
+    "prompt": "Quote verbatim code for listener TLS: server cert, trusted CA, client cert auth, unixs scheme, and what ETCDConfig is returned."
+   },
+   "at": "2026-12-26T06:40:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/cli/server",
+    "prompt": "List all flags that are etcd-specific (etcd-*, cluster-init, cluster-reset, disable-etcd, etcd-snapshot-*, etcd-s3-*), datastore-* and kine-tls, with descriptions verbatim, noting any that say they conflict with or are ignored with an external datastore."
+   },
+   "at": "2026-12-26T06:40:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/tests/integration/startup/startup_int_test.go",
+    "prompt": "Quote verbatim tests involving datastore-endpoint, disable-etcd, disable-apiserver, and kine-tls."
+   },
+   "at": "2026-12-26T06:40:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kairos-io/kairos/pull/4777",
+    "prompt": "What is said about cluster-init and external datastore incompatibility, and what went wrong with flags being dropped silently? Quote."
+   },
+   "at": "2026-12-26T06:40:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/kine/master/pkg/tls/config.go",
+    "prompt": "Quote verbatim the full Config struct, ClientConfig and ServerConfig methods, focusing on ClientAuth, ClientCertAuth and TrustedCAFile."
+   },
+   "at": "2026-12-26T06:41:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cluster/cluster.go",
+    "prompt": "Quote verbatim, in order and with comments, the functions startStorage and setupKinePeering and the parts of Start/ListenAndServe that mention KineTLS or args for api-server. State what cert files end up in Runtime.EtcdConfig.TLSConfig in the KineTLS case, before and after bootstrap."
+   },
+   "at": "2026-12-26T06:41:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/daemons/control/server.go",
+    "prompt": "Quote verbatim code setting etcd-servers, etcd-cafile, etcd-certfile, etcd-keyfile for the apiserver, including any kine or unixs condition."
+   },
+   "at": "2026-12-26T06:41:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "k3s managed etcd data exists on disk \"datastore-endpoint\" ignored \"Managed etcd cluster\" warning switch embedded etcd to external database"
+   },
+   "at": "2026-12-26T06:41:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/etcd-io/etcd/main/client/pkg/transport/listener.go",
+    "prompt": "Quote verbatim the lines in TLSInfo.ServerConfig that set cfg.ClientAuth, including the condition on TrustedCAFile and ClientCertAuth."
+   },
+   "at": "2026-12-26T06:41:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.k3s.io/datastore/ha-embedded",
+    "prompt": "Quote verbatim any statement about existing etcd data on disk and --datastore-endpoint, --cluster-init, --server being ignored."
+   },
+   "at": "2026-12-26T06:41:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 514504,
+ "dollars": 1.3608414499999995,
+ "seconds": 146,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:42:18+00:00"
+}

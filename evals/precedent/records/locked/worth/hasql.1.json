@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "[cut: a passage] But the proposed Supplied value stays ambiguous (wrong password, missing database, other post-login failures), so a new exported three-way type gives callers little to act on; only the minor prose fix is useful."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:46-51 overstates the lack of a structured signal, since the server does send a SQLSTATE on a rejected login. But libpq has no public accessor for it after a failed connect (repo/src/library/Hasql/Connection.hs:126-128 notes the same limit), so with the default pqi-ffi the field would be almost always empty, and filling it needs changes in other packages."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:65-68 claims initialization failure rules out a missing database and bad credentials, but PgBouncer can accept the login and fail on the backend only at the first query, the SET in repo/src/library/Hasql/Connection.hs:88-92. repo/README.md:138 and Settings.hs:87-89 show PgBouncer is a considered use case; a few sentences correct a misleading central guarantee."
+ }
+}

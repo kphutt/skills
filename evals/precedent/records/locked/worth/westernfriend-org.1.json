@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/settings.py:286-292 sets only a default DatabaseCache with no MAX_ENTRIES, and magazine_issue_cover.html:8 makes four renditions per cover. Culling by key order drops paypal_subscription keys first, and paypal/subscriptions.py:54 returns False on PayPal failure. A one-line limit cheaply protects paying subscribers."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 55-57 mention the 300 limit only as more cache misses, not that 24-hour PayPal statuses in repo/paypal/subscriptions.py:46-64 are evicted before renditions. A moderate limit plus a documented eviction rule is cheap and fixes a real gap, though the sampling step adds some effort."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/core/settings.py:287 has no renditions alias, so Wagtail renditions share the 300-entry table with PayPal statuses. repo/paypal/constants.py:13 confirms the 30s timeout, used by both the auth and subscription calls. A small separate LocMemCache removes the main source of eviction pressure and saves database cache traffic."
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "pnpm 11.1.3 release notes",
+   "address": "https://github.com/pnpm/pnpm/releases/tag/v11.1.3",
+   "claim": "`pnpm install` now re-validates `pnpm-lock.yaml` entries against the active `minimumReleaseAge`"
+  },
+  {
+   "name": "pnpm's docs",
+   "address": "https://pnpm.io/settings/dependency-resolution",
+   "claim": "give a default of 1440 minutes and say it \"applies to **all dependencies**, including transitive ones.\""
+  },
+  {
+   "name": "Yarn's docs",
+   "address": "https://yarnpkg.com/configuration/yarnrc",
+   "claim": "list `npmMinimalAgeGate` as `\"1d\"`."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

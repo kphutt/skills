@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Limit how many pods the \"auto\" controller can have down at once (`plan.md:124`): `apps.openyurt.io/max-unavailable`, number or percentage, default 1. Count new-version pods that aren't available, even on not-ready nodes, plus ready nodes whose pod is missing, terminating or unavailable. Don't count not-ready nodes on the old version; update them on reconnect. Replace unavailable old pods first, only while there is room.",
+ "why": "Step 2 deletes the old pod on every ready node, so a bad image takes the app down on every connected node. `OnDelete` gives up Kubernetes' `maxUnavailable` protection, whose counting lets offline nodes use up the limit."
+}

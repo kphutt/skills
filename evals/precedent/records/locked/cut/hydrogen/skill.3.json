@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define `m_sName` in the ADR as a cross-instrument mic-role key, not just a label: unique within an instrument, same name means same role, no role required, edits affect only their own instrument. Older kits take it from the matching `DrumkitComponent`; importers write the source mic name. Don't build a room slider now. If one representative kit to import has no sampled mic name in two or more instruments, keep a plain label.",
+ "why": "Dropping `DrumkitComponent` is supported, but a shared name's meaning is undefined. `2.0` already breaks the format; defining it now lets later mic controls avoid a second break."
+}

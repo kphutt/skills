@@ -1,0 +1,376 @@
+{
+ "answer": "**Keep Option 3, but add a rule for what replaces the flag.** The plan says it relies \"solely on language names\" (`plan.md:40`), and the shop doesn't do that yet. I read the code but did not run it.\n\n## Where the code differs from the plan\n- **The switcher shows country codes, not language names.** `ShopBundle/templates/shared/macro/locales.html.twig:2-7` prints the locale's region:\n  - The default fixtures (`shop_configuration.yaml:16-23`) appear as US, DE, FR, PL, ES, MX, PT and CN, so Mexican Spanish is just \"MX\".\n  - `de_CH`, `fr_CH` and `it_CH` would all appear as \"CH\". That is the ambiguity the plan says it resolves.\n- **One language flag is still there, and it can probably break checkout.** `ShopBundle/templates/checkout/complete/content/header/locale.html.twig:8` builds a flag icon from the region:\n  - Admins can add any locale Symfony knows (`AdminBundle/Form/Type/LocaleType.php:69`), including `pl` (no region) and `es_419`.\n  - `ux_icons.yaml` doesn't set `ignore_not_found`, so a missing icon should throw an error on the order summary page.\n- **Tests miss both problems.** The switcher tests read data attributes, not the visible label (`Behat/Page/Shop/HomePage.php:76-89`). The checkout scenarios only use `en_US` and `fr_FR`.\n\nThe admin flags for countries and addresses represent real countries, so they can stay.\n\n## The edit\nAdd this under \"Decision Outcome\" in `plan.md`, and in its copy `adr/2024_11_28_languages_flags.md`:\n\n> Language labels must never be derived from the locale's region, whether as a flag or a country code. The shop switcher shows each locale's name in its own language: `code|sylius_locale_name(code)`. The checkout summary shows the existing locale name with no flag. Country and address flags are out of scope. Tests cover the visible switcher labels for two locales sharing a region, and checkout with a locale that has no region.\n\n`sylius_locale_name` already accepts the display language as a second argument (`LocaleBundle/Twig/LocaleExtension.php:38`), so no mapping or new dependency is needed.\n\n## Evidence\n| Source | Supporting line | How they differ from you |\n|---|---|---|\n| [Joomla #12014](https://github.com/joomla/joomla-cms/pull/12014): region-based flags, closed in favour of a later PR | On it-CH, fr-CH and de-CH: \"You would get the same flag for all these languages, thus creating a lot of confusion.\" | A CMS using flag images. Your \"CH\" text collides the same way. |\n| [SonataTranslationBundle #281](https://github.com/sonata-project/SonataTranslationBundle/pull/281): merged, replaced flags with locale names | \"There is no one-to-one relation between a locale and a country.\" | A Symfony admin tool, not a storefront. The names appear to be translated rather than each in its own language. |\n| [solidping #1114](https://github.com/fclairamb/solidping/pull/1114): merged, replaced flags with code plus native name | \"the code and the native name (`FR Français`)\" | A small app with five languages, using language codes rather than country codes. |\n| [W3C on language menus](https://www.w3.org/International/questions/qa-navigation-select) | \"Translate the menu options into the target language.\" | General guidance, not a case study. |\n| [Symfony UX Icons docs](https://symfony.com/bundles/ux-icons/current/index.html) | \"If an icon is not found, an exception is thrown.\" | This is your dependency. [Iconify's flagpack response](https://api.iconify.design/flagpack.json?icons=419,001,pl) lists `419` and `001` under `not_found`. |\n\n**Simpler option:** short language codes, which [a Shopify merchant asked for](https://community.shopify.com/t/how-to-change-language-selector-format-from-language-name-to-country-code/249515): \"I want to show only the language code (For example: EN)\". Here, `es_ES` and `es_MX` would both become \"ES\".\n\n## Cost\n- **Code:** a small change to two templates, plus the two tests.\n- **Layout:** labels get longer, such as \"Deutsch (Deutschland)\" instead of \"DE\", so check the top bar on mobile. Some names start in lowercase, such as \"français\", which the W3C page says is correct.\n- **Compatibility:** it visibly changes existing shops. A Sonata reviewer called the same change \"a visual BC break\", and that project kept flags behind a setting. I'd use an upgrade note instead, because a setting would keep the ambiguous labels. Leave the `flag` macro and the `sylius_locale_country` filter in place, since custom themes may use them.\n\n**Not checked:** the original Sylius switcher PR (#16770) and my Sylius-specific searches were blocked, so the maintainers may have had a reason for country codes that I couldn't see.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Glob",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sylius GitHub issue locale switcher country code flag language without country \"flagpack\" icon not found locale"
+   },
+   "at": "2026-12-26T03:25:22+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "language switcher removed flags replaced with country code confusing issue GitHub native language names Switzerland Belgium multiple languages"
+   },
+   "at": "2026-12-26T03:25:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/sonata-project/SonataTranslationBundle/pull/281",
+    "prompt": "Quote verbatim the PR description, status (merged/closed, date), and all discussion comments about why flags are replaced with locale names, objections, and options."
+   },
+   "at": "2026-12-26T03:25:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/joomla/joomla-cms/pull/12014",
+    "prompt": "Quote verbatim the PR description, status (merged/closed, date), and comments about Switzerland, Belgium, ambiguity, native names, and what was decided."
+   },
+   "at": "2026-12-26T03:25:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/fclairamb/solidping/issues/1113",
+    "prompt": "Quote verbatim the issue description, status, and comments, especially about bare \"US\" text and Belgium."
+   },
+   "at": "2026-12-26T03:25:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Sylius/Sylius/pull/16770",
+    "prompt": "Quote verbatim the PR description, status, and any review comments about flags, country codes, or how locale names are displayed."
+   },
+   "at": "2026-12-26T03:25:37+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://symfony.com/bundles/ux-icons/current/index.html",
+    "prompt": "Quote verbatim what happens when an icon is not found, the ignore_not_found option and its default, and on-demand Iconify fetching behaviour."
+   },
+   "at": "2026-12-26T03:25:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sylius 2.0 \"Remove language flags\" OR \"language flags\" ADR pull request locale switcher shop country code"
+   },
+   "at": "2026-12-26T03:25:38+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Shopify Polaris OR W3C OR Baymard language selector use language name in its own language not country code or flag guidance"
+   },
+   "at": "2026-12-26T03:25:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/symfony/ux-icons/2.x/src/Twig/UXIconRuntime.php",
+    "prompt": "Return the renderIcon method verbatim."
+   },
+   "at": "2026-12-26T03:26:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/symfony/ux-icons/2.x/src/IconRenderer.php",
+    "prompt": "Return the code verbatim, especially name validation."
+   },
+   "at": "2026-12-26T03:26:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/symfony/ux-icons/2.x/src/Registry/IconifyOnDemandRegistry.php",
+    "prompt": "Return the code verbatim."
+   },
+   "at": "2026-12-26T03:26:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/symfony/ux-icons/2.x/src/Iconify.php",
+    "prompt": "Return the fetchIcon method verbatim, including all exceptions thrown."
+   },
+   "at": "2026-12-26T03:26:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/sonata-project/SonataTranslationBundle/pull/281",
+    "prompt": "Give one short exact quote (under 125 characters) of dbu's comment about Switzerland, and one exact quote of the sentence about the relation between locale and country. Also: does the PR show the locale name in its own language or in the current language?"
+   },
+   "at": "2026-12-26T03:26:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-link-lang",
+    "prompt": "Exact short quotes about flags, about using the native name of the language for links to translated pages, and about country vs. language."
+   },
+   "at": "2026-12-26T03:26:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-navigation-select",
+    "prompt": "Exact short quotes about how to label language options in a selector (native names, translated names, flags, country codes)."
+   },
+   "at": "2026-12-26T03:26:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://designsystem.digital.gov/components/language-selector/",
+    "prompt": "Exact short quotes about labelling languages: native names, flags, country codes, abbreviations."
+   },
+   "at": "2026-12-26T03:26:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/joomla/joomla-cms/pull/12014",
+    "prompt": "Give the exact sentence [cut: a passage] wrote about getting the same flag for all these languages, with the surrounding example of which languages, under 125 characters per quote."
+   },
+   "at": "2026-12-26T03:26:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://api.iconify.design/flagpack.json?icons=419,001,pl",
+    "prompt": "Which of the icons 419, 001, pl exist and which are in not_found?"
+   },
+   "at": "2026-12-26T03:26:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/fclairamb/solidping/pull/1114",
+    "prompt": "Give exact short quotes on what the picker shows after the change (code plus native name), any rationale, and whether merged."
+   },
+   "at": "2026-12-26T03:26:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/sonata-project/SonataTranslationBundle/3.x/UPGRADE-3.0.md",
+    "prompt": "Exact quotes about locale switcher, country flags, or locale_switcher_show_country_flags."
+   },
+   "at": "2026-12-26T03:26:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-navigation-select",
+    "prompt": "Give the exact sentence recommending that menu options be in the target language, and the sentence explaining why (the reader needs to recognise it)."
+   },
+   "at": "2026-12-26T03:26:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://community.shopify.com/t/how-to-change-language-selector-format-from-language-name-to-country-code/249515",
+    "prompt": "Exact short quotes: what does the merchant want and why, and what is the default label field?"
+   },
+   "at": "2026-12-26T03:26:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 509541,
+ "dollars": 1.1804263,
+ "seconds": 123,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:26:54+00:00",
+ "failed": false
+}

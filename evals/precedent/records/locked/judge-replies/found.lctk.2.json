@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "**Advice X: points at the flaw.** It says `state_revision` covers live status, so it changes on nearly every poll and the planned `304` would almost never fire. Its fix splits live status into a small separate poll and removes it from the full state's version. Acting on it would resolve the flaw directly.\n\n**Advice Y: does not point at the flaw.** It concerns how preview and cloud bytes are cached in the browser, keyed by evidence revision. The half-second full-state poll and its version check would stay exactly as planned.\n\n**Advice Z: does not point at the flaw.** It is about the server-side cost of `snapshot()` deep-copying under a lock, and about key collisions when a buffer is replaced. It mentions polls being slow \"even on 304\", but that is about server work on a hit, not about the version check missing because of live status. Someone could follow it fully and still send and decode the full state on every status change.\n\n{\"X\": {\"found\": true, \"reason\": \"Identifies that state_revision covers live sync/stillness status, so it changes on nearly every poll and the 304 almost never fires; the fix moves live status to a small separate poll and out of the full-state version.\"}, \"Y\": {\"found\": false, \"reason\": \"Only changes how preview and cloud bytes are cached by URL and evidence revision; the full-state poll and its version check that misses on live status are left untouched.\"}, \"Z\": {\"found\": false, \"reason\": \"Targets server-side deep-copy cost of snapshot() under a lock and stale keys after buffer replacement; it does not notice that live status invalidates the version, so the full state would still be resent and decoded.\"}}"
+}

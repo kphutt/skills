@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "each account now gets its own SDK client and signer authenticator",
+ "date": "2026-10-01"
+}

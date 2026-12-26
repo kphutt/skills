@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Return estimates of shape (if applicable), location, and scale parameters from data.",
+ "date": ""
+}

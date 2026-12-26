@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "ApplicationService.kt validates the saved JSON but copies isPipeApplication unchecked. The schema in 20230215150546__update_ap_applications_json_schema_nullable_oasys_summaries.sql distinguishes pipe from other answers, and AssessmentService.kt uses the flag to require PIPE qualification. Preventing incorrect assessor allocation justifies a targeted consistency check despite the added dependency on the form structure."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md leaves deployment coordination unresolved. api.yml already requires the four fields, ExceptionHandling.kt returns 400 for unreadable requests, and generate-ui-types.yml triggers UI type generation on changes reaching main. Staging future requirements and accounting for rollback would materially reduce submission failures. The existing rules were dropped in 20230228143312__remove_json_logic_rules.sql, so the conditional scope matters."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md proposes adding required fields without specifying a compatible release sequence. generate-ui-types.yml triggers type generation but cannot establish which UI version is deployed, and ExceptionHandling.kt confirms the 400 risk. An optional transition followed by observed adoption before enforcement would protect submissions during deployment."
+ }
+}

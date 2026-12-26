@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "OCI image-spec",
+   "address": "https://github.com/opencontainers/image-spec/blob/main/considerations.md",
+   "claim": "OCI images split this by role. Producers SHOULD use a canonical serialization, but anything storing or copying content MUST NOT alter it. [\"this\" is canonicalization of content]"
+  },
+  {
+   "name": "Nix",
+   "address": "https://nix.dev/manual/nix/2.34/store/file-system-object/content-address.html",
+   "claim": "Nix has separate flat and NAR (its [Nix's] canonical archive format) hashing methods. Flat hashes still match `sha256sum`."
+  },
+  {
+   "name": "Git (git hash-object)",
+   "address": "https://git-scm.com/docs/git-hash-object",
+   "claim": "Git does normalize before hashing, but its [Git's] filters are chosen by path attributes. `--no-filters` gives the raw hash, and stdin is raw by default."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

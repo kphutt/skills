@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": null,
+ "words": "kine-backed HA clusters need both the apiserver and etcd enabled; running without them can cause panics",
+ "date": "2024-03-21 (opened); merged 2024-03-27"
+}

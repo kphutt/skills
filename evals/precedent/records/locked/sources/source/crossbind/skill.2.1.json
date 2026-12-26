@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "left macOS installs without their binary; npm publish returned while the registry was still processing a large tarball; darwin-arm64 package \"took ~10 min\"",
+ "date": "2026-09-11"
+}

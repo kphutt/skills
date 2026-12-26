@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Attributes the failure to an esbuild version/binary mismatch and drops NPM_CACHE_KEY because it never reaches the mounts. Never mentions that release version bumps change the lockfile hash and force full dependency rebuilds."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Proposes a tsup/esbuild override and removes NPM_CACHE_KEY because it is declared before the first FROM and has no effect. Says nothing about the project's version in the lockfile invalidating the cache on every release."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Proposes an esbuild override and a return to fixed mount IDs because the error would occur even with an empty cache. Retiring the key is incidental to that diagnosis; it does not identify needless invalidation from release version bumps."
+ }
+}

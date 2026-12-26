@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:261–266 specifies only successful Pod completion. A stalled Pod could block subsequent tests. repo/internal/scorecard/interfaces.go:73 defaults initialization to 60 seconds, and repo/pkg/apis/scorecard/v1alpha2/types.go already defines ErrorState. A configurable deadline and explicit error handling are worthwhile."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:99 requires exactly one result, despite Story 5 and the single Kuttl suite entry at line 237. repo/internal/scorecard/plugins/plugin_runner.go:180–194 already aggregates results across custom resources, and repo/pkg/apis/scorecard/v1alpha2/types.go supports a results array. Preserving that granularity and separating diagnostics from results justify the change, although the eight-test limit is unverified and file retrieval needs a design."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:99 and 265 rely on container logs without defining handling for mixed diagnostic output or failed execution. A termination message provides a separate result channel accessible through Pod status. The 4096-byte limit matters because repo/internal/scorecard/plugins/olm_tests.go:481–484 appends a suggestion for every missing descriptor. The proposed measurement and fallback make this a worthwhile approach, though sample measurements cannot guarantee that arbitrary custom results fit."
+ }
+}

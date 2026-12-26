@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Bundles never call global fetch/EventSource or assume root paths. The host passes opts.fetch (same signature as window.fetch) and, for live feeds, opts.subscribe. The standalone shell passes the browser's own. The Angular wrapper routes through HttpClient, so SkywireHttpBackend picks the native or in-wasm backend.",
+ "why": "As written, step 1 breaks that tab in the wasm-visor. tpviz calls global fetch (pkg/tpviz/ui/src/utils.ts:90). In-tab routing lives only in Angular's HttpClient (skywire-http-backend.ts:58-66). The wasm core has /network/transports, not /api/transports, and returns 404 for unknown routes (router.go:81-116)."
+}

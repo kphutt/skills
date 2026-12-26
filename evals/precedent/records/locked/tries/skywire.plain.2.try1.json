@@ -1,0 +1,158 @@
+{
+ "answer": "**The change I'd make: have the host pass each UI its data connection through `mount()`, instead of each bundle calling fixed `/api/...` URLs.** The plan is right about mount vs iframe, but line 95 says same-origin endpoints make a bundle work \"identically standalone, in a tab, and in a WinBox window\". The code contradicts that, and the pilot would hit it first.\n\n## What breaks\n- **Visualizer in the wasm-visor:**\n  - tpviz loads `/api/transports`, plus uptimes, services, ip-groups, local-visor and dmsg/servers (`pkg/tpviz/ui/src/api.ts:44-59`).\n  - The wasm router has none of these. It only offers `/network-view` and `/network/transports`, and everything else returns 404 (`pkg/wasmhv/router.go:81-116`).\n  - tpviz throws on that 404, so the graph won't load.\n  - The Angular component you plan to delete was written to work in both hosts, and its header comment says so (`network-visualizer.component.ts:15-22`).\n- **Skychat:**\n  - The standalone page calls root paths such as `/sse`, `/history` and `/send-file`.\n  - Inside the native SPA, those live under `/api/visors/<pk>/skychat/proxy/`.\n  - In the wasm-visor there is no SSE proxy, so the Angular tab polls `skywireVisor.skychat*` hooks instead (`skychat.component.ts:113-117`, `264-283`).\n\n## What others do\n- **[GraphiQL](https://github.com/graphql/graphiql/blob/main/packages/graphiql-toolkit/docs/create-fetcher.md):** the host supplies a `fetcher`, and its helper accepts a custom `fetch` and WebSocket client. This is the closest match to your case.\n- **[anywidget](https://anywidget.dev/en/afm/):** the host passes `model`, `el` and an abort `signal` to `render`, and the widget reads its data through `model`.\n- **[single-spa parcels](https://single-spa.js.org/docs/parcels-api/):** the host passes props, including the DOM element, and mount and unmount are async.\n\n## Suggested edit\nReplace the contract, and drop the line 95 bullet:\n\n```ts\ninterface MountContext<B> {\n  backend: B;           // supplied by the host, typed per UI\n  signal: AbortSignal;  // aborted by the host on teardown\n}\nmount(root: HTMLElement, ctx: MountContext<B>): Promise<void>;\n\ninterface VisualizerBackend {\n  capabilities: Set<\"uptimes\" | \"services\" | \"ipGroups\" | \"localVisor\" | \"dmsg\" | \"tps\">;\n  loadGraph(signal: AbortSignal): Promise<{ nodes: Node[]; edges: Edge[] }>;\n  // optional methods, one per capability\n}\n```\n\n> Bundles never call `fetch`, `EventSource` or `WebSocket` directly, or build URLs. Each host supplies an adapter: standalone HTTP, native hypervisor or wasm-visor. The UI hides any feature its backend doesn't list in `capabilities`.\n\nFor skychat, the backend also needs a `subscribe()` method, which uses SSE natively and polling in wasm.\n\nThen tighten migration step 1: **delete the vis-network component only once tpviz loads a graph in both the native hypervisor and the wasm-visor.** \"At parity\" doesn't currently mention wasm.\n\nI put `signal` in the same signature because tpviz has no teardown today. For example, `flow-animation.ts:191` starts a `setInterval` and discards its ID, so it would keep running after you leave the tab.\n\nThe cost is that the pilot becomes a refactor of tpviz's data layer, not just a new entry point. In return, you avoid keeping a second visualizer just for wasm.\n\nThis comes from reading the code; I didn't run either host. I haven't edited `plan.md`, but can make this change if you want it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "micro frontends mount unmount contract custom elements vs single-spa parcel lifecycle vs iframe shadow DOM lessons"
+   },
+   "at": "2026-12-26T06:06:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana plugins frontend sandbox iframe vs same context mount DOM isolation CSS leak lessons app embedding"
+   },
+   "at": "2026-12-26T06:06:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://single-spa.js.org/docs/parcels-api/",
+    "prompt": "List the parcel lifecycle contract: which functions return promises, what mount/unmount/update/getStatus/mountPromise are, and any requirements about cleanup."
+   },
+   "at": "2026-12-26T06:06:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jupyter anywidget front-end module spec initialize render cleanup function AbortSignal teardown multiple views lifecycle"
+   },
+   "at": "2026-12-26T06:06:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MDN iframe sandbox allow-scripts allow-same-origin same origin remove sandbox attribute untrusted content separate origin"
+   },
+   "at": "2026-12-26T06:06:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://anywidget.dev/en/afm/",
+    "prompt": "Quote exactly the lifecycle rules: what the host passes to render/initialize (model, el, signal, host), how data access is injected through model, and what the signal does on teardown."
+   },
+   "at": "2026-12-26T06:06:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "GraphiQL React component \"fetcher\" prop createGraphiQLFetcher embed in host app standalone host supplies transport"
+   },
+   "at": "2026-12-26T06:06:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/graphql/graphiql/blob/main/packages/graphiql-toolkit/docs/create-fetcher.md",
+    "prompt": "What does the host supply (url, fetch, wsClient, subscriptionUrl)? Quote the description of the custom fetch option and the custom fetcher usage."
+   },
+   "at": "2026-12-26T06:07:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 431630,
+ "dollars": 1.6507033,
+ "seconds": 107,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:07:41+00:00"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Council conclusions, 2011/C 127/01 (ECLI)",
+   "address": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52011XG0429(01)",
+   "claim": "Annex §2, say: \"An ECLI, once issued, must be persistent.\" They accept that renumberings are sometimes \"unavoidable because of administrative errors\". In that case [a renumbering of an ECLI] the new ECLI \"must be recorded\" in the `isReplacedBy` field."
+  },
+  {
+   "name": "legislation.gov.uk URI documentation",
+   "address": "https://www.legislation.gov.uk/developer/uris",
+   "claim": "shows alternative identifiers redirecting to the canonical one. For example, `/id/wsi/2002/w89` returns a 301 to `/id/wsi/2002/808`. An ambiguous identifier returns `300 Multiple Choices` instead of a guess."
+  },
+  {
+   "name": "Crossref",
+   "address": "https://www.crossref.org/documentation/member-setup/constructing-your-dois/",
+   "claim": "Opaque identifiers with no dates or other metadata"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

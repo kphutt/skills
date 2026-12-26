@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Release-age filtering changes version selection and can be implemented without addressing the missing installed-tree model."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Registry-level age filtering and manager-specific fallback policies leave placement, peer relationships, and text-based patching untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Differential testing could expose incorrect locks, but it neither identifies the missing tree model nor requires addressing it. The existing engine could pass by refusing unsupported shapes."
+ }
+}

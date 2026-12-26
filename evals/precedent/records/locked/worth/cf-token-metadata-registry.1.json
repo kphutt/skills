@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 17 lists bytes-encoded decimals as a rejected datum, but getDecimalsProperty in Cip68FTDatumParser.java returns empty for the field only, and Cip68EventListener.java still stores the row at a higher slot with null decimals. A valid earlier 6 is lost, against the ADR's own promise. The fix is small, hits a critical field, and is gated by a query on affected rows."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "Cip68EventListener.java stores nothing for a missing or rejected datum and V2ApiController.java exposes no staleness, so the gap is real. But plan.md knowingly accepts it and avoids tombstone-like state; recording supersession needs new storage, rollback handling, a re-sync and an API field for unproven demand, which the advice itself doubts."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "Metadata.java merge keeps the first non-null value and application.properties:64 defaults to CIP_68,CIP_26, so a stale CIP-68 value can override CIP-26 with no sign of it. But a default flag needs current-output tracking that plan.md deliberately avoids, plus schema, rollback and re-sync work, with only 8 of 75 preprod tokens as evidence and no known consumer that would use it."
+ }
+}

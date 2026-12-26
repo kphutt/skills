@@ -1,0 +1,445 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**An embedded UI should never decide how it reaches its data. The host passes in the connection at mount, and the UI uses only that.** The same bundle then runs against a real server, a proxied server or an in-browser backend, and only the host's adapter changes.\n\nCalibrated to your bar (\"one implementation per UI\", standalone, tab and WinBox), `mount()` has to work across **backends** as well as containers. You have three:\n- the native hypervisor\n- the per-visor skychat proxy\n- the serverless wasm-visor, which has no HTTP `/api` server\n\nThe plan standardizes the container and assumes the backend.\n\n## 2. The exemplar: Home Assistant custom panels\n\nHome Assistant is the closest match found: a self-hosted admin SPA that embeds independently built UIs, in the same page by default and in an iframe as an option.\n\n- **The host injects the connection.** Panels receive a `hass` object, \"set again on every change\" ([panel docs](https://contributors.home-assistant.io/frontend/custom-ui/panel/)). It carries `callApi`, `callWS` and `connection` ([hass reference](https://contributors.home-assistant.io/frontend/reference/hass-object/)).\n- **The backend is swappable.** Its [`provide_hass.ts`](https://github.com/home-assistant/frontend/blob/dev/src/fake_data/provide_hass.ts) implements the same object with in-page handlers and no network. Unhandled calls are rejected explicitly. That is structurally your wasm-visor case.\n- **The iframe is only a mode.** Panels get the same properties mounted directly or with [`embed_iframe`](https://www.home-assistant.io/integrations/panel_custom/) ([host source](https://github.com/home-assistant/frontend/blob/dev/src/panels/custom/ha-panel-custom.ts)).\n\n**Breadth:** I also searched single-spa, Kibana, Grafana, JupyterLab, VS Code webviews, multi-Angular pages, and xterm.js and three.js teardown. Two results matter:\n- **Your mount shape is already standard.** [Kibana's `AppMount`](https://github.com/elastic/kibana/blob/8.17/packages/core/application/core-application-browser/src/app_mount.ts) takes an element and returns an unmount function, so leave that part alone.\n- **Fix the contract before the pilot.** [[cut: a passage]'s site](https://martinfowler.com/articles/micro-frontends.html) calls the global function's signature \"the key contract\" and advises changing it carefully.\n\n## 3. The gap\n\nI checked the plan against the repo by reading code, not running it.\n\n| Element | Home Assistant | Your plan and code | Delta |\n|---|---|---|---|\n| Data access | Host passes it in | \"Data endpoints stay same-origin (`/api/...`) so the mounted bundle works identically\" | False in the wasm-visor |\n| Pilot (tpviz) | Panel calls `hass.callApi` | `api.ts` calls bare `fetch('/api/transports')`, `/api/uptimes`, `/api/services` and others | The wasm core's `router.go` has none of these routes and returns 404 |\n| Request routing | One injected object | Only Angular's `SkywireHttpBackend` redirects `/api`. `hv-boot.js` says it \"REPLACES override.js's fetch/XHR monkey-patch\" | In the served wasm-visor, a mounted vanilla bundle bypasses the redirect |\n| Skychat | Same object for live updates | Standalone calls `/sse`, `/history` and `/pair`. The Angular tab uses `/api/visors/<pk>/skychat/proxy/...`, or `skywireVisor.skychat*` hooks in wasm | Standalone paths are wrong in both embedded hosts |\n| Contract type | Documented properties | `opts?: Record<string, unknown>` | The dependency is invisible |\n\nThe Angular visualizer's own header comment says it was built to work \"in BOTH the native HV UI and the serverless wasm-visor\". Deleting it \"at parity\" without this fix would bring back the problem it solved.\n\n## 4. The one move\n\n**Make a small `host` object a required argument of `mount()`, and ban direct `fetch`, `EventSource` and `WebSocket` calls inside mountable bundles.**\n\n```ts\ninterface SkywireHost {\n  api(method: string, path: string, body?: BodyInit | null): Promise<Response>;\n  stream(path: string, onMessage: (data: string) => void): () => void; // returns close\n}\nmount(root: HTMLElement, host: SkywireHost, opts?: ...): MountHandle\n```\n\nYou already have half of this. `browse.js` takes an `opts.api(method, path, body)`, which `pkg/wasmhv/generate.go:319` wires to `hvApi`.\n\n- **Standalone shell:** `api` wraps `fetch`, and `stream` wraps `EventSource`.\n- **Angular wrapper, native:** the same, plus the skychat proxy prefix for the current visor.\n- **Angular wrapper, wasm:** `api` goes to `skywireVisor.hvApi`. `stream` polls the existing skychat hooks.\n\nIn the plan, replace the \"Data endpoints stay same-origin\" bullet with this rule. Then change the pilot's exit test to \"renders nodes and edges in the native hypervisor **and** the served wasm-visor\".\n\n**Injection alone does not create missing endpoints.** The wasm core serves `/api/network-view` and `/api/network/transports`, which the Angular visualizer already uses. The pilot must move tpviz's core graph to those, or add routes to the core. Features with no wasm backend, such as `/api/tps/*`, should be hidden there.\n\n## 5. Context-fit case-against and the check\n\n**Where the contexts differ**\n- **Home Assistant serves third-party panel authors.** You own every bundle, so copying the full `hass` object would be cargo-culting. Two methods are enough. Leave out state pushing, theming and an iframe toggle until a UI needs them.\n- **A cheaper route exists.** You could restore the global `fetch` shim and add the missing routes. But `hv-boot.js` deliberately dropped that shim, and it never covered `EventSource` or `WebSocket`.\n- **The cost is real.** Skychat's standalone page has dozens of direct `fetch` calls to convert. They need new paths when embedded anyway.\n- **The pty terminal is two-way.** `stream` does not cover it, so extend the interface at step 3 rather than guessing now.\n\n**The check:** in the served wasm-visor, open the console on the visualizer tab and run `fetch('/api/transports').then(r => r.status)`.\n- **200 with transport JSON:** the plan's same-origin assumption holds for the pilot, so don't import this.\n- **404, which I expect from the code:** the move stands.\n\nAlso skip it if you decide mounted UIs don't need to work in the wasm-visor. The plan's problem statement currently says they do.\n\n**Verdict:** the move survives in its two-method form.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Glob",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "single-spa parcel mountRootParcel mount unmount update lifecycle framework agnostic DOM element custom props"
+   },
+   "at": "2026-12-26T06:02:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana panel plugin or app plugin mount lifecycle root element iframe sandbox frontend plugins"
+   },
+   "at": "2026-12-26T06:02:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kibana core application.register mount function AppMountParameters element returns unmount legacy iframe migration"
+   },
+   "at": "2026-12-26T06:02:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "micro frontends iframe vs mount function custom elements shadow DOM tradeoffs global function renderX unmountX containerId"
+   },
+   "at": "2026-12-26T06:02:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JupyterLab widget lifecycle onResize dispose attach detach xterm terminal fit hidden container"
+   },
+   "at": "2026-12-26T06:02:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "VS Code webview iframe vs native DOM contributed view origin isolation same-origin sandbox allow-scripts allow-same-origin escape"
+   },
+   "at": "2026-12-26T06:02:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "running multiple Angular applications on same page zone.js createApplication Angular elements micro frontend different versions"
+   },
+   "at": "2026-12-26T06:02:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://single-spa.js.org/docs/parcels-api/",
+    "prompt": "Quote verbatim the parcel object methods (mount, unmount, update, getStatus, loadPromise, bootstrapPromise, mountPromise, unmountPromise), what they return, parcelProps, and the list of statuses."
+   },
+   "at": "2026-12-26T06:02:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://single-spa.js.org/docs/parcels-overview/",
+    "prompt": "Quote verbatim the parcel lifecycle definitions (bootstrap, mount, unmount, update), use cases, and any advice about when NOT to use parcels or whether a parcel is needed with a single framework."
+   },
+   "at": "2026-12-26T06:02:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/8.17/packages/core/application/core-application-browser/src/app_mount.ts",
+    "prompt": "Quote verbatim the AppMount type, AppUnmount type, and each AppMountParameters field with its doc comment summary."
+   },
+   "at": "2026-12-26T06:02:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/terminal/src/widget.ts",
+    "prompt": "Quote verbatim the bodies of dispose, onAfterAttach, onAfterShow, onResize, onUpdateRequest, onFitRequest, _resizeTerminal and onCloseRequest, and anything checking isVisible."
+   },
+   "at": "2026-12-26T06:02:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://martinfowler.com/articles/micro-frontends.html",
+    "prompt": "Quote verbatim the sections on run-time integration via iframes, via JavaScript (window.renderX, unmount), via Web Components, and statements about styling and cross-application communication."
+   },
+   "at": "2026-12-26T06:02:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nextapps-de/winbox",
+    "prompt": "Quote what the README says about mount, unmount, url (iframe), onresize, onclose, onhide/onshow/onminimize callbacks, and what happens to mounted content on close."
+   },
+   "at": "2026-12-26T06:02:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.mattbierner.com/vscode-webview-web-learnings/",
+    "prompt": "Quote what it says about why webviews must be on a different origin, allow-same-origin and service workers, and the security consequences of same origin."
+   },
+   "at": "2026-12-26T06:02:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "xterm.js open() terminal hidden element zero dimensions fit addon must be visible issue ResizeObserver"
+   },
+   "at": "2026-12-26T06:02:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js dispose WebGLRenderer unmount \"Too many active WebGL contexts\" single page app forceContextLoss"
+   },
+   "at": "2026-12-26T06:02:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Backstage OR Grafana OR Home Assistant custom panel embed_iframe option custom element panel \"embed_iframe\" same context vs iframe"
+   },
+   "at": "2026-12-26T06:02:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.home-assistant.io/docs/frontend/custom-ui/creating-custom-panels/",
+    "prompt": "Quote verbatim the properties passed to a custom panel element (hass, narrow, route, panel), when they are updated, and the embed_iframe / trust_external options."
+   },
+   "at": "2026-12-26T06:02:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/frontend/dev/src/panels/custom/ha-panel-custom.ts",
+    "prompt": "Quote verbatim the key code: how properties are pushed on update (setProperties, update()), how embed_iframe branches, how the panel is cleaned up on disconnect, and how the iframe receives properties."
+   },
+   "at": "2026-12-26T06:02:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/frontend/dev/src/entrypoints/custom-panel.ts",
+    "prompt": "Quote verbatim how the iframe entrypoint loads the panel and receives initial properties and later updates from the parent."
+   },
+   "at": "2026-12-26T06:02:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.home-assistant.io/integrations/panel_custom/",
+    "prompt": "Quote verbatim the embed_iframe option description, default and any trust/security warnings."
+   },
+   "at": "2026-12-26T06:02:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xtermjs/xterm.js/issues/3029",
+    "prompt": "Summarise the issue, the maintainer response, and resolution. Quote maintainers on display none and visibility."
+   },
+   "at": "2026-12-26T06:02:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xtermjs/xterm.js/master/typings/xterm.d.ts",
+    "prompt": "Quote verbatim the doc comment for the open(parent: HTMLElement) method and for dispose()."
+   },
+   "at": "2026-12-26T06:02:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/frontend/custom-ui/panel/",
+    "prompt": "Quote verbatim the properties passed to a custom panel element (hass, narrow, route, panel) with descriptions, any statement on when they are updated, and the embed_iframe / trust_external options."
+   },
+   "at": "2026-12-26T06:03:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/grafana/scenes/main/packages/scenes/src/index.ts",
+    "prompt": "Ignore if unavailable. List exports mentioning runtime data source."
+   },
+   "at": "2026-12-26T06:03:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.home-assistant.io/docs/frontend/data/",
+    "prompt": "Quote verbatim what hass.callApi, hass.callWS, hass.callService, hass.fetchWithAuth and hass.connection do, and how the hass object is given to custom panels/cards."
+   },
+   "at": "2026-12-26T06:03:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/frontend/reference/hass-object/",
+    "prompt": "Quote verbatim what callApi, callWS, callService, fetchWithAuth and connection do, how hass is given to custom panels/cards, and any caveats about which parts are internal."
+   },
+   "at": "2026-12-26T06:04:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/home-assistant/frontend/dev/src/fake_data/provide_hass.ts",
+    "prompt": "Quote verbatim how callApi, callWS, connection.sendMessagePromise, mockAPI and mockWS are implemented: does it replace the network transport with in-browser handlers? What happens for unmocked commands?"
+   },
+   "at": "2026-12-26T06:04:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1036151,
+ "dollars": 2.7341576,
+ "seconds": 202,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:05:03+00:00",
+ "failed": false
+}

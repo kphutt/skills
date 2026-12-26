@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":false,\"reason\":\"plan.md leaves name semantics undefined, but explicitly treats shared room controls as a future song-level mixer concern. The five-kit survey and role-key constraint have little demonstrated benefit for this redesign. DrumkitComponent.cpp also shows mute and solo are not persisted, though volume migration matters.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"Sampler.cpp:769-770 multiplies component gain by drumkit component volume, so losing 0.4 really makes that signal 2.5 times louder. Drumkit.h and src/tests/data/drumkits/format-integrity/drumkit.xml confirm version 2 already contains componentList. Explicit migration and a non-unit-volume regression test would materially improve compatibility, even if shared naming is less compelling.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"DrumkitComponent.cpp saves volume, Sampler.cpp applies it, and Song.cpp confirms both Drumkit::loadFrom and Legacy::loadEmbeddedSongDrumkit are relevant loading paths. The stated decibel changes are correct. Specifying conversion in both paths closes a real compatibility gap in plan.md and prevents permanent loss on re-save. Unity for unmatched IDs is a reasonable fallback.\"}}"
+}

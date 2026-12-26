@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "invalid flag use; cannot use --disable-etcd with --datastore-endpoint",
+ "date": ""
+}

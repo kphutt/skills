@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "SciPy PR #462",
+   "address": "https://github.com/scipy/scipy/pull/462",
+   "claim": "introduced the penalised objective. A maintainer reported that fits \"succeed for 29 more distributions\" than in 0.12.0. That figure covers the whole PR, which also changed start estimation. Reviewers kept `nnlf()` returning `inf` as the mathematically correct value and put the penalty in a separate method."
+  },
+  {
+   "name": "SciPy rv_continuous.fit",
+   "address": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html",
+   "claim": "It has the same problem shape: a large distribution library, one generic fitter, and per-distribution overrides."
+  },
+  {
+   "name": "fitdistrplus (R)",
+   "address": "https://rdrr.io/cran/fitdistrplus/man/mledist.html",
+   "claim": "uses Nelder-Mead for two or more parameters. Its starting values come from the data, mostly via moments."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

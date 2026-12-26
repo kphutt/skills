@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Improves divergence classification while allowing the entire bot to stop on any mismatch.\"},\"Y\":{\"found\":false,\"reason\":\"Explicitly preserves the process-wide shutdown after gathering diagnostic evidence.\"},\"Z\":{\"found\":false,\"reason\":\"Improves failure classification without requiring isolation of the affected pool or continued operation of healthy pools.\"}}"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Put a limit on how many pods the \"auto\" controller can have down at once.",
+ "why": "As written, step 2 of the New-controller section (`plan.md:124`) deletes the old pod on every ready node when the DaemonSet changes. A mistyped image tag or a crash-looping build would take the app down on every connected node, with nothing to stop it."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add an \"Identifier changes and aliases\" rule to the Decision section: one canonical Work URI per judgment, built from the neutral citation where one exists; every other published identifier returns 301 to it at Work, Expression and Manifestation levels; TNA ordinal numbers never reused; 300 if one identifier matches several judgments; corrected judgments keep theirs. Store past and alternative identifiers.",
+ "why": "The num/ fallback changes if a citation arrives later, and nothing covers the old URI. Skip if the omitted full specification covers aliases, or no judgments in the initial dataset plus latest year gained, changed or shared identifiers after publication."
+}

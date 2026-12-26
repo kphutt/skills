@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "strongly discouraged for production environments",
+ "date": "2025-11-05"
+}

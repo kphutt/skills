@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move `ValidateLayout()` from the end of `UIRoot.RunFrame` to the start of `UIRoot.Draw`, just before `Desktop.Draw()`.",
+ "why": "Gameplay changes UI between `RunFrame` and `Draw` (`CasaEngineGame.cs:629-673`). Visibility is read live, but bounds stay a frame old. A cutscene's `OpenScreen` also pushes after the layout pass (`CutsceneActionCoroutineFactory.cs:200`, `ScreenStack.cs:65`)."
+}

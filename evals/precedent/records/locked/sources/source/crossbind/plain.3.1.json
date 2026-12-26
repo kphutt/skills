@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if you need to perform very slow queries, you have the option of using worker threads",
+ "date": ""
+}

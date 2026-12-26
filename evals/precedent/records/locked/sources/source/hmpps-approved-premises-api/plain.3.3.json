@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The values are stored physically alongside the row and kept in sync automatically ... Their value is always derived from the source column.",
+ "date": "May 11, 2026"
+}

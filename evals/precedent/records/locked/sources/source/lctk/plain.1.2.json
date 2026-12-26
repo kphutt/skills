@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": false,
+ "words": "every kubelet heartbeat is an **update** request to this `Lease` object, updating the `spec.renewTime` field for the Lease.",
+ "date": "Last modified November 20, 2026"
+}

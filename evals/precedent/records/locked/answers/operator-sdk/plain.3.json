@@ -1,0 +1,182 @@
+{
+ "answer": "**Rewrite the \"Test Image\" and \"Test Output\" contract.** A test pod should return a *list* of results, and scorecard should record an `error` whenever a pod doesn't deliver a valid one. The plan covers only a pod that finishes and logs one clean JSON object.\n\n## Why this one\n- **It could hide failures.** The plan doesn't cover crashes, hangs, failed image pulls or unparseable output. The current exit logic only loops over the results it has (`repo/internal/scorecard/scorecard.go:103-109`). If a crashed pod adds no result and that loop is reused, scorecard exits 0.\n- **It conflicts with Story 5.** Line 99 allows exactly one result per image run, but the config has one image entry for the whole kuttl suite. You'd lose the per-test results.\n- **It's hard to change later.** Every third-party test image will depend on this contract.\n\nPod logs also combine stdout and stderr, so one stray log line breaks a parser that expects only JSON.\n\n## What others do\n| Project | Relevant behaviour |\n|---|---|\n| [Sonobuoy](https://sonobuoy.io/docs/main/plugins/) | Records an error if a plugin fails to launch or doesn't report before the timeout. One plugin can [return many results](https://raw.githubusercontent.com/vmware-tanzu/sonobuoy/main/site/content/docs/main/results.md). |\n| [kuttl](https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md) | Runs directories of test cases, with a timeout and JSON or XML reports. |\n| [Helm](https://helm.sh/docs/topics/chart_tests/) | Uses the container's exit code as the verdict. |\n| [Tekton](https://tekton.dev/docs/pipelines/tasks/) | Keeps results separate from logs, but by default uses the termination message, which [Kubernetes caps at 4096 bytes](https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/). |\n\nI'd borrow Sonobuoy's failure handling but keep pod logs as the transport. Its sidecar is more machinery than you need, and 4096 bytes is too small for a suite's results.\n\n## Suggested text\nThis would replace the one-result rule at line 99 and extend \"Test Output\":\n\n> A test image runs one or more tests. The last non-empty line of its log MUST be a single-line JSON v1alpha2 `ScorecardOutput` with at least one entry in `results`. Earlier lines are treated as diagnostics.\n>\n> Exit code 0 means the tests ran and reported, even if some failed. Non-zero means the image itself failed.\n>\n> Each config entry has a `timeout` (default 60s), measured by scorecard from pod creation so that scheduling and image pulls count.\n>\n> Scorecard MUST add a result with `state: error`, the reason and the log tail if the pod times out, cannot start, exits non-zero, or returns missing, invalid or empty results. Any valid results are kept. The command exits non-zero unless there is at least one result and every result is `pass`.\n\n`ScorecardOutput` already holds a results list, so this needs no new type. Set `state: error` explicitly, because the existing `failedPlugin` helper leaves it blank, which means \"not run\" (`repo/internal/scorecard/interfaces.go:93`).\n\nFor the test plan, use one deliberately bad image per failure case and check that each gives an `error` and a non-zero exit.\n\n## What I couldn't check\nThe Operator SDK's scorecard docs and web search were blocked here, so I haven't compared this with what the project eventually shipped. From memory, the later version does return a list of results per test image. The plan dates from March 2020, so check the current docs before building this.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/",
+    "prompt": "Quote details on: config file format (stages, parallel, entrypoint, storage), test pod execution, service account / RBAC, namespace, wait-time/timeouts, how bundle is mounted, output format (single vs multiple results), exit status, cleanup."
+   },
+   "at": "2026-12-26T11:59:15+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/custom-tests/",
+    "prompt": "Quote details on: test image contract, output format (TestStatus with results list?), service account, permissions, how bundle is passed to test, pod definition, wait time, cleanup, debugging failing tests."
+   },
+   "at": "2026-12-26T11:59:17+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/main/plugins/",
+    "prompt": "Quote how plugins report results (done file, results directory), result formats, timeouts, and what happens when a plugin fails or crashes without reporting; service account/RBAC."
+   },
+   "at": "2026-12-26T11:59:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom tests issue test pod log parse error \"TestStatus\" crash timeout service account RBAC kuttl multiple results"
+   },
+   "at": "2026-12-26T11:59:18+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kuttl.dev/docs/testing/reference.html",
+    "prompt": "Quote the TestSuite options: timeout, parallel, reportFormat, reportName, artifactsDir, testDirs, namespace. How many tests does one run cover and how are results reported?"
+   },
+   "at": "2026-12-26T11:59:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://helm.sh/docs/topics/chart_tests/",
+    "prompt": "Quote how a chart test determines success or failure (exit code), and how it is run, timeouts, logs, and cleanup."
+   },
+   "at": "2026-12-26T11:59:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+    "prompt": "Quote details on termination messages: path, size limits, terminationMessagePolicy FallbackToLogsOnError."
+   },
+   "at": "2026-12-26T11:59:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://tekton.dev/docs/pipelines/tasks/",
+    "prompt": "Quote how Task results are emitted (files under /tekton/results), size limits, and how step failure is determined."
+   },
+   "at": "2026-12-26T11:59:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md",
+    "prompt": "Quote the TestSuite options: timeout, parallel, reportFormat, reportName, artifactsDir, testDirs, namespace. How many tests does one run cover and how are results reported?"
+   },
+   "at": "2026-12-26T11:59:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kudobuilder/kuttl",
+    "prompt": "What does kuttl run in one invocation (suite with many test cases?), and what output/report formats does it support?"
+   },
+   "at": "2026-12-26T11:59:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vmware-tanzu/sonobuoy/main/site/content/docs/main/results.md",
+    "prompt": "Quote how multiple test results from one plugin are represented, and how status is aggregated, including failed/unknown/timeout states."
+   },
+   "at": "2026-12-26T11:59:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 239123,
+ "dollars": 0.5210479,
+ "seconds": 67,
+ "version": "2.1.353",
+ "at": "2026-12-26T12:00:15+00:00",
+ "failed": false
+}

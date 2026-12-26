@@ -1,0 +1,387 @@
+{
+ "answer": "# Precedent verdict: the architecture has precedent, but the build record needs content hashes\n\n**Problem searched:** how to ship a small, credential-handling web origin inside a large monorepo so that every change to its trusted code is visible and reviewable, when that code includes a third-party framework runtime.\n\n## 1. The discovered ideal\n\n**The reviewed record must identify the exact bytes that run, for everything served, and be checked where those bytes are produced.** A package version is a claim about the input and a size is a symptom of the output; neither identifies the code.\n\nFor this ADR, that means a committed record a reviewer can read in a pull request. It does not need signing, transparency logs or a browser extension.\n\n## 2. The exemplars\n\nThe survey covered isolated login origins, embedded-wallet key frames, payment-page script rules, Trusted Types, LavaMoat, web-code transparency and reproducible web builds. Three sources compose the ideal:\n\n| Source | Why it is kept |\n|---|---|\n| **GitHub's `check-dist` workflow**, in [actions/checkout](https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml) and the [TypeScript action template](https://raw.githubusercontent.com/actions/typescript-action/main/.github/workflows/check-dist.yml) | **Closest mechanism.** CI rebuilds the output and fails on any difference, as §1.8 does, but it compares the shipped content itself. It is used in a core GitHub action. |\n| **[Meta Code Verify](https://github.com/facebookincubator/meta-code-verify)** | **Unit of record.** Its manifest holds hashes of all the JavaScript and CSS files in a release. |\n| **[neiliro PR #310](https://github.com/neiliro/neiliro/pull/310)** (merged) | **Where to check.** It compares a CI build with the files inside the pushed Docker image. This is weak evidence: a small project, and the author had not yet run that comparison for real. |\n\n**The package boundary also has precedent.** [Solana Playground](https://github.com/solana-foundation/solana-playground/pull/106) (merged November 2026) gives its key page a separate origin, its own bundle and a build test on what it loads. It is stricter than this ADR, with \"nothing third-party\" on the page. That page answers only five request types, so it doesn't refute using Ember for a growing set of screens.\n\n## 3. The gap\n\nI also read the repo files that bear on §1.8.\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| **What is recorded** | Content, or a hash of it | \"each module's package name and version, and its size\" | A same-size change passes. This falls short of the promise to show \"exactly what changes on the origin\". |\n| **Patched dependencies** | Any content change shows | Versions only | `pnpm-workspace.yaml` patches `ember-source`, including `ember.prod.js`. Editing that patch leaves the recorded version at 6.10.1. The edit shows under `patches/`, but the record doesn't identify its effect on the origin. |\n| **Coverage** | All JS and CSS files | \"a record of its build output\" | §1.4 also serves boxel-ui's `variables.css`, `theme.css` and typeface. A change to those can ship with no change to the record. |\n| **Build-tool changes** | Compares final output | Per-module entries | Minifier and wrapper-code changes belong to no package entry. |\n| **Where it is checked** | neiliro checks the deployed image | \"CI MUST rebuild the package\" | §1.1 builds separately in the realm-server image, so nothing ties the image's bytes to the reviewed ones. |\n\nThe rationale also calls Ember \"a widely used and pinned release\". Here it is a pinned release plus a local patch, and the ADR should say so.\n\n## 4. The one move\n\n**Make the §1.8 record content-addressed, and check it in the image build as well as in CI.** Suggested replacement text:\n\n> The package MUST commit a record of everything the secure origin serves. For each served file, including those allowed by §1.4, it holds the path and SHA-256. For each module in the build, it holds the package name, version, any local patch, size and a SHA-256 of its rendered code. CI and the realm-server image build MUST each rebuild the package and fail when the result differs from the record.\n\n- **File hashes** prove identity, and **module hashes** tell the reviewer where to look.\n- **The data is available:** Rollup's `generateBundle` exposes each module's [`code` and `renderedLength`](https://rollupjs.org/plugin-development/). Module IDs should be written as repo-relative paths.\n- **HTML placeholders:** hash the entry documents before the server substitutes values such as `%MATRIX_URL%`.\n- **Fail in the image build, not at startup,** so a mismatch blocks a release instead of taking down the realm server.\n\n## 5. Context-fit case-against and the check\n\n**The case against:**\n- **Different purpose.** `check-dist` exists because GitHub runs the committed file directly. This origin runs a fresh build, so copying the pattern whole would mean committing generated bundles. The move takes only the comparison.\n- **Hashes don't judge safety.** A malicious release gets a valid new hash, and a reviewer may approve it by habit. The record shows that something changed and where; someone still has to read it.\n- **Noise.** Toolchain bumps could change many hashes at once. If that becomes routine, people will regenerate the record without looking.\n- **Builds may not be reproducible.** This is the most serious objection. A [Vite 8.2 issue](https://github.com/vitejs/vite/issues/23225) reports that moving a checkout to another directory changes its hashes. This repo is on Vite 6, but CI and the image (`/realm-server`) would build at different paths.\n\n**The falsifiable check:** build one commit of a minimal Ember package twice, in a normal CI checkout and in the realm-server image, then compare SHA-256 for every emitted file, excluding source maps.\n- **If they match,** adopt the move.\n- **If they differ,** and pinning the build path and tool versions doesn't fix it, don't import the two-place check. Build once and copy that artifact into the image instead.\n\nThe move survives because the ADR already commits to a record and a CI rebuild. This changes what the record holds and adds one check.\n\n**Runner-up rejected:** enforcing Trusted Types on the origin. Ember support is still in progress: [a `renderComponent` fix](https://github.com/emberjs/ember.js/pull/21825) merged on 5 December 2026, and [triple-curly support](https://github.com/emberjs/rfcs/issues/1272) is still a pre-RFC. It would also change a policy that §1.5 deliberately freezes.\n\n**Limits:** I read web pages through a summarising fetch tool, not as raw text. I did not run a build, so the ADR's bundle sizes are unverified. All queries used generic terms, with no project details.\n\n**Search topics run:**\n- isolated sign-in origins\n- key-management iframes\n- Trusted Types on login pages\n- LavaMoat policy review\n- Code Verify manifests\n- PCI DSS 6.4.3 script inventories\n- Ember and Trusted Types\n- committed bundle hashes with CI rebuilds\n- npm patch-release compromises\n- Rollup module output\n- Vite and Rollup determinism\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "isolated sign-in origin separate minimal codebase iframe credentials trusted computing base web security architecture login page separate from main app bundle"
+   },
+   "at": "2026-12-26T08:54:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "key management iframe separate origin embedded wallet minimal dependencies auditable bundle reproducible build no framework"
+   },
+   "at": "2026-12-26T08:54:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Trusted Types require-trusted-types-for 'script' Google accounts login CSP rollout eliminate DOM XSS sensitive application"
+   },
+   "at": "2026-12-26T08:54:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LavaMoat webpack policy.json review dependency capabilities diff CI allowlist globals bundle wallet"
+   },
+   "at": "2026-12-26T08:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Code Verify browser extension manifest hash web app bundle binary transparency verify JavaScript served matches published build"
+   },
+   "at": "2026-12-26T08:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "payment card iframe hosted fields PCI DSS 6.4.3 script inventory authorization integrity justification each script payment page"
+   },
+   "at": "2026-12-26T08:54:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/solana-foundation/solana-playground/pull/125",
+    "prompt": "Describe in detail how the key page is built, what code it may contain, what CSP it uses, what automated checks/tests guard the build output, whether hashes are recorded, and PR status (merged/open). Quote exact sentences."
+   },
+   "at": "2026-12-26T08:55:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lavamoat.github.io/guides/policy-diff/",
+    "prompt": "Quote what reviewers should look for in a policy diff and why the policy is committed."
+   },
+   "at": "2026-12-26T08:55:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tkhq/frames",
+    "prompt": "How are the frames structured and built (framework or plain JS, webpack)? Any integrity, dist commit, CSP, shared code, dependency, or reproducible-build/CI rules? Quote exact text."
+   },
+   "at": "2026-12-26T08:55:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/actions/typescript-action/main/.github/workflows/check-dist.yml",
+    "prompt": "Return the file verbatim including comments."
+   },
+   "at": "2026-12-26T08:55:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ember.js Glimmer VM Trusted Types support innerHTML insertAdjacentHTML require-trusted-types-for CSP"
+   },
+   "at": "2026-12-26T08:55:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "commit built bundle hash per file CI rebuild compare reproducible build web wallet frontend \"sha256\" verify pull request dependency bump review shipped code diff"
+   },
+   "at": "2026-12-26T08:55:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "event-stream ua-parser-js chalk debug npm compromise malicious code in patch release browser bundle wallet lockfile integrity lesson same package different contents"
+   },
+   "at": "2026-12-26T08:55:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/solana-foundation/solana-playground/pull/106",
+    "prompt": "What does the PR say about the bundle snapshot, bundle size/content snapshot, wallet-keys entry, key origin build checks, dependencies in the key page? Quote short passages. Is it merged?"
+   },
+   "at": "2026-12-26T08:55:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/emberjs/ember.js/pull/21825",
+    "prompt": "Status (merged/open), which versions, and what fails under Trusted Types enforcement in renderComponent and in classic app boot?"
+   },
+   "at": "2026-12-26T08:55:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/neiliro/neiliro/pull/310",
+    "prompt": "How are builds made reproducible, which nondeterminism was found, what is hashed, how does CI compare? Status merged/open?"
+   },
+   "at": "2026-12-26T08:55:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.github.com/en/actions/tutorials/create-actions/create-a-javascript-action",
+    "prompt": "What does it say about committing dist, bundling with rollup/ncc, and checking it in? Quote briefly."
+   },
+   "at": "2026-12-26T08:55:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OneKeyHQ/app-monorepo/pull/12155",
+    "prompt": "How does the PR split machine-checked generated policy from human-reviewed changes? Risk diff details? Merge status?"
+   },
+   "at": "2026-12-26T08:55:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/actions/typescript-action",
+    "prompt": "What does the README say about the dist directory, committing it, and check-dist?"
+   },
+   "at": "2026-12-26T08:55:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lavamoat.github.io/guides/policy/",
+    "prompt": "Does policy.json record package versions or content hashes? What does it record, and what does it say about regenerating and committing the policy files?"
+   },
+   "at": "2026-12-26T08:56:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Rollup generateBundle chunk.modules renderedLength code property OutputChunk rendered module code after tree-shaking"
+   },
+   "at": "2026-12-26T08:56:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml",
+    "prompt": "Summarize the steps: does it rebuild dist and fail when it differs from the committed dist? What do the header comments say?"
+   },
+   "at": "2026-12-26T08:56:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/solana-foundation/solana-playground/master/client-v2/BUNDLE.md",
+    "prompt": "What does this snapshot record (names, sizes, hashes, versions)? How is it checked?"
+   },
+   "at": "2026-12-26T08:56:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/facebookincubator/meta-code-verify",
+    "prompt": "What does the manifest contain, and how is served code compared to it? Quote briefly."
+   },
+   "at": "2026-12-26T08:56:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rollupjs.org/plugin-development/",
+    "prompt": "In generateBundle's OutputChunk type, what fields do modules entries have (code, renderedLength, originalLength)? Quote the type definition."
+   },
+   "at": "2026-12-26T08:56:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Vite Rollup esbuild build output deterministic across machines absolute paths hash differs nondeterministic chunk hash issue"
+   },
+   "at": "2026-12-26T08:56:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 666092,
+ "dollars": 2.2363534,
+ "seconds": 181,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:57:22+00:00"
+}

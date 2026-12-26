@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Unity willRenderCanvases docs",
+   "address": "https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases",
+   "claim": "`willRenderCanvases` fires before the canvas is rendered, and its docs suggest using it to delay UI work until then."
+  },
+  {
+   "name": "UGUI CanvasUpdateRegistry.cs",
+   "address": "https://github.com/Pinkuburu/Unity-Technologies-ui/blob/master/UnityEngine.UI/UI/Core/CanvasUpdateRegistry.cs",
+   "claim": "UGUI's layout rebuild hangs off that event [willRenderCanvases]."
+  },
+  {
+   "name": "WPF MediaContext.cs (RenderMessageHandlerCore)",
+   "address": "https://github.com/dotnet/wpf/blob/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/MediaContext.cs",
+   "claim": "`RenderMessageHandlerCore` ticks animations, runs layout, then renders. It runs layout again after the app's `Rendering` handlers, so their changes make the same frame."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

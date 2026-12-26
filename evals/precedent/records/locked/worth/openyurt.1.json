@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:124 deletes pods on all ready nodes when the DaemonSet changes, with no limit or health gate, so a bad image would hit every connected node. A max-unavailable budget that counts failed new pods but not disconnected old-version nodes stops that and still meets Story 2 (plan.md:69)."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:124 has no cap on deletions, and repo/pkg/controller/util/node/controller_utils.go:129-131 does skip marking pods not ready on autonomous nodes. Counting over Ready nodes suits edge clusters and limits the damage, though playing down pod readiness weakens its protection against a bad image."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:123-124 states no limit and is triggered only by DaemonSet changes, although plan.md:55 promises later updates for not-ready nodes and plan.md:117 lists Node as a resource. A budgeted reconcile loop with node-readiness triggers fixes both gaps, and the small native RollingUpdate test is a cheap check on whether the controller is needed."
+ }
+}

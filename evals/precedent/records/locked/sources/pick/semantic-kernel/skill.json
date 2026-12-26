@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Stream accumulator in OpenAI's Python SDK (_completions.py)",
+   "address": "https://raw.githubusercontent.com/openai/openai-python/main/src/openai/lib/streaming/chat/_completions.py",
+   "claim": "It is the closest match because it solves the same problem in the same language, against the same API. It merges each choice by `choice.index`. It sets usage once, on the whole completion: `completion_snapshot.usage = chunk.usage`. That overwrites; it does not add."
+  },
+  {
+   "name": "LangChain's OpenAI connector",
+   "address": "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/partners/openai/langchain_openai/chat_models/base.py",
+   "claim": "Shows that replication is accepted practice. Its non-streaming path assigns the same `token_usage` to every choice's message, but also keeps one result-level copy in `llm_output`. When streaming, it emits a single usage chunk for empty `choices`."
+  },
+  {
+   "name": "LiteLLM",
+   "address": "https://github.com/BerriAI/litellm/issues/28735 ; https://github.com/BerriAI/litellm/pull/47109",
+   "claim": "Shows the risk. It attached a placeholder choice to the usage chunk, and LangChain.js then counted tokens twice. The PR page shows the fix as merged, although the issue page suggested otherwise."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

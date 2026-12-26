@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make separate transport connections per profile a designed, blocking piece of work in the SMP agent before subscribing all users: store user IDs on agent connections, key server sessions by (user, server), never batch across users, keep server lists per user, and use different SOCKS credentials per user. If too much for this release, subscribe only the active profile, drop notifications for others, and close old sessions when switching.",
+ "why": "plan.md:15 promises it, but the Design doesn't deliver it. One shared agent would let servers correlate profiles' queues, which can't be undone. Agent internals were inferred, not read from simplexmq source; check before starting."
+}

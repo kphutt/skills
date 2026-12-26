@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Identifies that state_revision covers live sync/stillness status, so it changes on nearly every poll and the 304 almost never fires; the fix moves live status to a small separate poll and out of the full-state version."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Only changes how preview and cloud bytes are cached by URL and evidence revision; the full-state poll and its version check that misses on live status are left untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets server-side deep-copy cost of snapshot() under a lock and stale keys after buffer replacement; it does not notice that live status invalidates the version, so the full state would still be resent and decoded."
+ }
+}

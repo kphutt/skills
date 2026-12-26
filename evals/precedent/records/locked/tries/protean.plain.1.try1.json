@@ -1,0 +1,165 @@
+{
+ "answer": "**Make the plugin treat `required=True` fields as required constructor arguments, and make that a condition of this ADR.** The ADR says mypy catches \"a missing required field\" (line 49). From reading the code, it doesn't, on either way of declaring a class. I had no shell here, so I haven't confirmed this by running mypy.\n\n**Why it fails today**\n- **Decorated classes (`@domain.aggregate`):** the plugin builds `__init__` with every field marked `ARG_NAMED_OPT` (`repo/src/protean/ext/mypy_plugin.py:775-781`). `Book()` therefore passes strict even when `title` is required.\n- **Explicit inheritance (`class Book(BaseAggregate)`):** `BaseEntity` lists `FieldSpec` as a field specifier, but not `String` (`repo/src/protean/core/entity.py:152`). [mypy treats any other assigned value as a default](https://raw.githubusercontent.com/python/mypy/master/mypy/plugins/dataclasses.py), so `title` is optional here too.\n- **Tests:** the existing fixtures put `# type: ignore[call-arg]` on their constructor calls, which would hide such errors. My search found no `name: str = String(...)` declaration anywhere in the repo outside the ADR.\n\n**What others do**\n- **Pydantic:** its mypy plugin includes required fields [as required keyword arguments](https://pydantic.dev/docs/validation/latest/integrations/dev-tools/mypy/).\n- **The typing spec:** a field is required [when its specifier call has no `default` or factory](https://typing.python.org/en/latest/spec/dataclasses.html). `required=` means nothing to it.\n\nSo adding `String` to `BaseEntity`'s specifiers would backfire: optional `String()` fields would then look required. Because Protean fields are optional by default, the plugin has to do this work.\n\n**The change**\n1. Use `ARG_NAMED` for fields with `required=True` and no `default`. Leave auto-generated identifiers optional.\n2. Run the same `__init__` synthesis for explicitly inherited classes.\n3. Add a strict-mode fixture with no ignores, covering both class forms:\n\n```python\nBook(title=\"x\")             # ok, subtitle is optional\nBook()                      # error: missing \"title\"\nBook(title=1)               # error: wrong type\nBook(title=\"x\", sbtitle=\"\") # error: unknown keyword\n```\n\n**Suggested text for the Decision section:**\n\n> The mypy plugin synthesizes a constructor in which `required=True` fields without a default are required keyword arguments, for both decorated and explicitly inherited elements. This ADR is implemented when a strict-mode fixture proves it. The guarantee is specific to mypy: checkers that rely only on `dataclass_transform` cannot read `required=`, and may report optional `String()` fields as missing.\n\n**Next in line:** the annotation has no effect at runtime, because `resolve_fieldspecs` overwrites it (`repo/src/protean/fields/spec.py:538`). Without mypy, `name: str = String()` silently accepts `None`. In [SQLAlchemy](https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html), the annotation sets nullability unless `nullable=` or `primary_key=` does. The ADR's comparison with SQLAlchemy should say so, and a warning at class creation when the two disagree would be a good follow-up.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dataclass_transform field_specifiers \"required\" default overload type checker plugin-free pydantic SQLAlchemy MappedAsDataclass typing spec"
+   },
+   "at": "2026-12-26T06:26:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLAlchemy 2.0 deprecates mypy plugin Mapped annotation nullability derived from Optional mapped_column"
+   },
+   "at": "2026-12-26T06:26:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://typing.python.org/en/latest/spec/dataclasses.html",
+    "prompt": "Quote exactly the text on field specifier parameters: `default`, `default_factory`, `factory`, `kw_only`, and what happens when none is given (is the field required?). Also what is said when a class member is assigned a value that is not a field specifier call."
+   },
+   "at": "2026-12-26T06:27:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html",
+    "prompt": "Quote exactly how mapped_column() derives datatype and nullability from the Mapped annotation, including what happens when nullable= is given explicitly and disagrees with the annotation."
+   },
+   "at": "2026-12-26T06:27:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.pydantic.dev/latest/concepts/fields/",
+    "prompt": "Quote exactly what the docs say about whether a field is required or optional, how the default affects this, and how static type checkers see defaults (e.g. default in Annotated, dataclass_transform, __init__ synthesis)."
+   },
+   "at": "2026-12-26T06:27:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.pydantic.dev/latest/integrations/mypy/",
+    "prompt": "Quote exactly what the pydantic mypy plugin does for the generated __init__ signature, required fields, and options such as init_typed and warn_required_dynamic_aliases."
+   },
+   "at": "2026-12-26T06:27:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pydantic.dev/docs/validation/latest/integrations/dev-tools/mypy/",
+    "prompt": "Quote exactly what the pydantic mypy plugin does for the generated __init__ signature, required fields, and options such as init_typed."
+   },
+   "at": "2026-12-26T06:27:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pydantic.dev/docs/validation/latest/concepts/fields/",
+    "prompt": "Quote exactly what the docs say about whether a field is required, how the default affects this, and how static type checkers see defaults."
+   },
+   "at": "2026-12-26T06:27:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/python/mypy/master/mypy/plugins/dataclasses.py",
+    "prompt": "Quote verbatim: (1) the condition under which __init__ is added (checks for \"__init__\" in info.names / plugin_generated), (2) the code computing has_default from field args, including the branch when the rvalue is not a field specifier call, (3) the _collect_field_args method."
+   },
+   "at": "2026-12-26T06:27:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 438130,
+ "dollars": 1.4331058999999997,
+ "seconds": 106,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:27:54+00:00"
+}

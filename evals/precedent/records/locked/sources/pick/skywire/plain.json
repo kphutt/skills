@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Element (Matrix chat)",
+   "address": "https://web-docs.element.dev/readme-element-web.html",
+   "claim": "advises against sharing a domain with the homeserver, because malicious user content could gain trusted access to other apps there. It says its [Element's] existing mitigations don't make sharing [a domain with the homeserver] good practice."
+  },
+  {
+   "name": "VS Code",
+   "address": "https://code.visualstudio.com/api/extension-guides/webview",
+   "claim": "puts extension UIs in isolated iframes that communicate by messages, and says \"Never rely on sanitization alone for security.\""
+  },
+  {
+   "name": "Rocket.Chat",
+   "address": "https://blog.redteam.pl/2020/08/rocket-chat-xss-rce-cve-2020-15926.html",
+   "claim": "shows the failure: a chat XSS became code execution in its [Rocket.Chat's] desktop app (I only read the search summary)."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns keeping a per-entity table because each datagram holds only part of the scene; says nothing about a duplicated parser or an unversioned format drifting."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns datagram loss, reordering and interpolation using per-entity hlc history; it relies on the second parser without addressing divergence from the server's format."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Questions the justification for a Three.js client on wasm rebuild grounds and only edits the Problem Statement; it never mentions the duplicate packet reader, missing versioning or silent drift, so acting on it would not require dealing with the flaw."
+ }
+}

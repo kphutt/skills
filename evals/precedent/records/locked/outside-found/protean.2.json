@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "Explicitly identifies disagreement between annotations and field declarations, including nullability, and requires runtime detection of those conflicts."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Addresses Pydantic mishandling descriptors. Its fix discards annotations without checking whether they agree with field declarations."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Addresses missing required constructor arguments in mypy. Its fix can rely entirely on required=True without resolving disagreement between annotations and field declarations."
+ }
+}

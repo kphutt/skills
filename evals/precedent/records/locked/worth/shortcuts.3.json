@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md Consequences and repo/docs/backlog/sc-067.md admit that px authenticating after a pre-VPN start is unverified, and px-proxy.ps1 sets no authretry, so the gap is real. The blocked-login case is unconfirmed, UAT step 4 already tests for it, and the px version is unrecorded. A version gate plus faster retries adds lockout risk for a speculative gain that may only cut a 10-minute wait."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Write-PxConfig in repo/tools/proxy/px-proxy.ps1 always pins server, so px goes stale when the proxy changes (accepted in plan.md) and has no working route off VPN. sc-067.md confirms pxw comes from uv. The ADR never considers per-request resolution by px; it is a small change that could remove manual restarts, and it is tested first with the pinned server as fallback."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "The fixed server in repo/tools/proxy/px-proxy.ps1 and the stale-config cost in plan.md are real. But writing a pac URL adds two config modes, a new managed key, environment clearing and a timed trial, and relies on px loading a PAC that is unreachable at logon. With hang, trust and DIRECT-policy risks, that is too much for a proxy host that sc-067.md says has been stable for years."
+ }
+}

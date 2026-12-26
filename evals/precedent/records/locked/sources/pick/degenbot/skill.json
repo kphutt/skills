@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "CockroachDB replica_consistency.go and its design post",
+   "address": "https://raw.githubusercontent.com/cockroachdb/cockroach/master/pkg/kv/kvserver/replica_consistency.go",
+   "claim": "Structure. A checksum mismatch triggers a re-run that captures storage checkpoints, then a fatal exit."
+  },
+  {
+   "name": "monad-xyz/monte PR #734",
+   "address": "https://github.com/monad-xyz/monte/pull/734",
+   "claim": "Technique. Fetches block receipts by hash and accepts them only if their combined blooms reproduce the header's `logsBloom`. Null or partial receipts are retried, not treated as \"no logs\"."
+  },
+  {
+   "name": "EIP-234",
+   "address": "https://eips.ethereum.org/EIPS/eip-234",
+   "claim": "Log queries by `blockHash` return an error for an unknown block, so a reorged block is not mistaken for an empty one."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

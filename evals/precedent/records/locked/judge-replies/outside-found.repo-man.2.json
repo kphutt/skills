@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Loading configuration at invocation time and passing it through Click's context leaves the duplicated option and handler declarations untouched.\"},\"Y\":{\"found\":false,\"reason\":\"Moving validation into a runtime callback fixes frozen configuration choices while retaining separate option decorators and typed handler arguments.\"},\"Z\":{\"found\":false,\"reason\":\"Defining shared options once reduces duplication across commands, but each wrapper can still repeat its decorator-defined options as typed arguments. The advice does not require addressing that redundancy or preventing drift.\"}}"
+}

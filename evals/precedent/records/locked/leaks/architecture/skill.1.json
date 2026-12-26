@@ -1,0 +1,19 @@
+{
+ "web": 32,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "query": "buildpacks io.buildpacks.base.distro.name label run image target distro version metadata compatibility validation"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

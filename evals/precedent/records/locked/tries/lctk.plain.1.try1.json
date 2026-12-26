@@ -1,0 +1,164 @@
+{
+ "answer": "**Take live status out of `/api/state` and poll it separately.** As written, the plan's main server-side mechanism, `ETag`/`304` on `/api/state`, will almost never fire while an operator is capturing.\n\n## Why the 304 won't fire\n- `state_revision` covers the complete response, \"including live status\". That includes `sync`, which comes from `pair_source.status_line()` (`main.py:1693`).\n- That string contains running `received=`, `rejected=`, `dropped=` and `groups=` counters, plus the last skew (`lctk_sync/diagnosis.py:113-121`).\n- Any detector stream publishing faster than 2 Hz therefore changes the ETag before each 500 ms poll. `304`s would mostly appear when the sensors are idle.\n- The stillness text also changes while the board moves (`stability.py:226`, `268`).\n- Tests could hide this: the fake pair source in `test_assisted_mode.py:281` returns a constant `\"sync: groups=12\"`.\n\nThe plan concedes that state \"may return `200` when live status changes\", but in practice that is the normal case.\n\n## What others do\n- **Kubernetes** has the same problem with node heartbeats. It uses a small [Lease object](https://kubernetes.io/docs/concepts/architecture/leases/) because that is [lighter than updating the node's `.status`](https://kubernetes.io/docs/reference/node/node-status/).\n- **AgentTeams** recently added ETags [only to its stable `spec` view](https://github.com/agentscope-ai/AgentTeams/pull/1480), and excluded every view carrying volatile status. A reviewer there also noted that a `304` saves transfer, not backend work.\n- **A weak ETag isn't a way out.** [RFC 9110 §8.8.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.1) lets one ignore minor changes. But your client treats `304` as \"retain the previous payload\", so the live status would freeze on screen.\n\n## Suggested replacement for the ETag paragraph\n> The 500 ms heartbeat polls a new `GET /api/live`, which returns only `session_epoch`, `state_revision`, `scene_revision`, `sync` and `stillness`, with `Cache-Control: no-store`. `state_revision` covers every `/api/state` field **except** `sync` and `stillness`. The browser fetches `/api/state` or `/api/scene` only when the epoch or the matching revision differs from the payload it holds, and records the revision returned in that payload. `/api/state` keeps its existing path and fields.\n\nThis also makes the plan smaller:\n- **ETags and `304` handling can go.** The page already skips the scene fetch when `scene_revision` is unchanged (`main.js:95`), and state would work the same way.\n- **Dirty rendering gets simpler.** A live response updates two footer cells, and a state response updates the list, gauges and parameters.\n- **Your constraints hold.** The heartbeat stays at 500 ms, there is no new transport, and the API change is additive.\n\nAdd one acceptance test: advance the sync counters for 20 heartbeats with no capture change, then assert zero `/api/state` requests after the first, no replaced capture rows, and a footer that still updates.\n\nThe gain is less repeated work and simpler change tracking, not bandwidth, since these payloads are probably small. First paint improves through the plan's independent hydration, which I'd keep as is. The ADR is marked accepted, but I found no epoch, ETag or `state_revision` code yet, so changing it now is cheap.\n\nI haven't edited `plan.md` or run anything. The same ADR is also at `repo/docs/adr/0008-revisioned-assisted-review-session.md`, so update both if you adopt this.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ETag If-None-Match polling frequently changing status field defeats 304 split volatile and stable resources API design"
+   },
+   "at": "2026-12-26T06:47:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Foxglove OR Viser OR Rerun OR Meshcat web viewer incremental scene updates by path websocket architecture point cloud calibration"
+   },
+   "at": "2026-12-26T06:47:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "content-addressed immutable URL Cache-Control immutable versioned asset vs ETag revalidation browser cache images blob object URL"
+   },
+   "at": "2026-12-26T06:47:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/agentscope-ai/AgentTeams/pull/1480",
+    "prompt": "Why did the author exclude status-bearing responses from ETag support? Quote the reasoning, the validator design, any measurements, and merge status."
+   },
+   "at": "2026-12-26T06:48:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "prompt": "Quote section 8.8.1 on weak versus strong validators, especially text on when a weak validator should change and semantically insignificant changes."
+   },
+   "at": "2026-12-26T06:48:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/architecture/leases/",
+    "prompt": "What does the page say about node heartbeats using Lease objects separate from Node status, and why?"
+   },
+   "at": "2026-12-26T06:48:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/reference/node/node-status/",
+    "prompt": "Quote what this says about heartbeats: the two forms, Lease vs .status updates, update intervals, and why Lease is lighter."
+   },
+   "at": "2026-12-26T06:48:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "prompt": "Quote the text of section 8.8.1 on weak versus strong validators, especially when an origin server should change a weak entity tag.",
+    "offset": 200000
+   },
+   "at": "2026-12-26T06:48:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "prompt": "Quote the text of section 8.8.1 \"Weak versus Strong\", especially when an origin server should change a weak entity tag and what counts as a change for a strong validator.",
+    "offset": 150000
+   },
+   "at": "2026-12-26T06:48:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 493996,
+ "dollars": 1.2961236,
+ "seconds": 100,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:49:15+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace per-directory HDD volumes with one bind, /srv/hdd:/hdd:rbind,rslave, of an always-present parent; automount the HDD at /srv/hdd/disk. Remove HDD tmpfiles rules, cut device-timeout to about 5 s, repoint existing -hdd paths. Try Sonarr first: boot with enclosure off, then power on. If SSD imports stall or the HDD directory doesn't appear, keep the current coupling but still merge HDD volumes into one mount per container.",
+ "why": "Containers then start without the enclosure and see the HDD when it returns. Hardlinks fail across separate mounts, so HDD imports now copy and delete. Downside: a missing drive becomes a quiet failure."
+}

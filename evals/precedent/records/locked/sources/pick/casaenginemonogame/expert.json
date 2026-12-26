@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "MGUI source at your pinned commit",
+   "address": "https://raw.githubusercontent.com/xcasadio/MGUI/146ffa44/MGUI.Core/UI/MGDesktop.cs",
+   "claim": "For a host that changes elements after Update and draws next"
+  },
+  {
+   "name": "Unity",
+   "address": "https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases",
+   "claim": "called before Canvas is rendered"
+  },
+  {
+   "name": "RmlUi's main loop",
+   "address": "https://mikke89.github.io/RmlUiDoc/pages/cpp_manual/main_loop.html",
+   "claim": "we should no longer change any elements, or submit input or other events until"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

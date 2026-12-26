@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move the ValidateLayout() call from the end of RunFrame to the start of UIRoot.Draw, immediately before Desktop.Draw().",
+ "why": "The current call runs before the world update, so UI changed by world code is drawn one frame late (G12, 20 ms). The new position covers every source of change, since per-view and window UI both draw through UIRoot.Draw, and it needs no interface change."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move the `ValidateLayout()` call from the end of `RunFrame` to the start of `UIRoot.Draw`, immediately before `Desktop.Draw()`. If world code reads `LayoutBounds`, keep both calls. If no window has an invalid layout on entry to `UIRoot.Draw` in a real play session, don't move it; just correct the ADR's wording.",
+ "why": "World, cutscene and component updates run after `RunFrame`, so their UI changes are drawn on the old layout. G12 measured screens' changes one frame (20 ms) late. Bindings may still lag, so don't claim G12 closed without a bound-screen test."
+}

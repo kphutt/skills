@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "// undefined defaults to \"latest\" OR whatever is in pkg.publishConfig.tag",
+ "date": ""
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the datastore arguments (`--cluster-init`, `--server`, `--datastore-endpoint`, etc) are ignored.",
+ "date": "Dec 22, 2026"
+}

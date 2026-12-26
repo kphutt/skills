@@ -1,0 +1,275 @@
+{
+ "answer": "**Keep the typed-annotation style, but don't move the docs until the runtime supports it for `ValueObject`, `HasMany`, `HasOne` and `Reference`.** On aggregates and entities, that form passes mypy but breaks at runtime. I traced this by reading Protean and Pydantic 2.13.4 (your locked version); I had no way to run code here.\n\n## What breaks\n\nThe ADR makes `name: T = Factory(...)` canonical for every field. That works for `String`, `Integer` and similar, because `resolve_fieldspecs` overwrites the annotation (`fields/spec.py:534-545`).\n\nThe four descriptor fields take another path. `BaseEntity._resolve_fieldspecs` only handles descriptors that sit in the annotation slot (`core/entity.py:271-283`). In the new style, the annotation stays and Pydantic also claims the field:\n\n| Declaration on an aggregate | mypy with the plugin | Runtime |\n|---|---|---|\n| `items: list[Item] = HasMany(Item)` | Passes (`mypy_plugin.py:1054-1056`) | Pydantic makes `items` a required field. `__init__` removes `items` from the kwargs first (`entity.py:448-452`), so `Order(items=[...])` fails as missing. |\n| `addr: Address \\| None = ValueObject(Address)` | Passes (`mypy_plugin.py:1059`) | Pydantic reads a default of `None` (`fields/base.py:184-186`) and deletes the descriptor. The `addr_street`-style columns disappear, and SQLAlchemy maps one `PickleType` column instead (`sqlalchemy.py:605-609`). |\n\nThe value object case is worse because it is silent: the object can still look correct in memory. `BaseProjection` has the same gap (`core/projection.py:151-164`). Events, commands and value objects already handle it (`utils/eventing.py:402-411`, `core/value_object.py:152-166`).\n\nNothing would catch this today. I found no use of the typed form in the repo outside the ADR, including `tests/ext/fixtures`. About 26 `docs_src` files use these four fields, so the docs move would run into it.\n\n## The edit\n\nAdd this to **Decision**, after \"The docs teach this style\":\n\n> For `ValueObject`, `HasMany`, `HasOne` and `Reference`, the annotation informs the type checker only, and the descriptor in the class namespace wins. `BaseEntity` and `BaseProjection` must drop the annotation for any such name before Pydantic collects fields. Until that ships with tests, docs keep the assignment style for these four.\n\n**Cost:**\n- **Code:** a few lines in each of the two `_resolve_fieldspecs` methods, removing the annotation when `vars(cls)[name]` is a descriptor.\n- **Tests:** typed-form versions of the cases in `tests/field/test_annotation_style_descriptors.py`, plus one check that `attributes()` still returns the flattened columns.\n- **Remaining limits:** two forms would still fail in mypy, though visibly. `ValueObject(X, required=True)` is always typed `X | None`, and `HasMany(\"Item\")` falls back to the descriptor type. Both need plugin work or the assignment style.\n\n## Outside evidence\n\n- **SQLModel** has the same design and needed this separation. Its docs declare `heroes: list[\"Hero\"] = Relationship(back_populates=\"team\")` and say [\"These new attributes are not the same as fields.\"](https://sqlmodel.tiangolo.com/tutorial/relationship-attributes/define-relationships-attributes/) Its metaclass splits them out with [`if k in relationships:`](https://raw.githubusercontent.com/fastapi/sqlmodel/main/sqlmodel/main.py) and passes Pydantic only the rest. *Difference:* SQLModel filters before the class is built, while Protean would do it in `__init_subclass__`.\n- **Pydantic** has an open feature request on this: [\"`collect_model_fields()` will actually delete descriptors in some cases.\"](https://github.com/pydantic/pydantic/issues/11148) *Difference:* that author wants descriptors to be model fields, while Protean wants them left alone. The quote is from a user, not a maintainer.\n- **SQLAlchemy** supports your main choice. It dropped plugin-based inference because the plugin [\"cannot be maintained across constantly changing releases of mypy\"](https://docs.sqlalchemy.org/en/20/orm/extensions/mypy.html). *Difference:* its 2.0 typing needs no plugin, while Protean still depends on one.\n\nI found no team whose experience argues for making the assignment style canonical instead.\n\n## One claim to correct\n\n**Consequences** says mypy catches \"a missing required field\". For `@domain.aggregate` and the other decorators, it doesn't: the plugin makes every constructor argument optional (`mypy_plugin.py:775-781`). Remove that claim, or track the plugin fix separately.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pydantic/pydantic/v2.12.0/pydantic/_internal/_fields.py",
+    "prompt": "Quote verbatim the body of collect_model_fields from \"assigned_value = getattr\" to the end of the loop, including comments about delattr / removing attributes from the class namespace."
+   },
+   "at": "2026-12-26T06:29:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLAlchemy mypy plugin deprecated Mapped annotation Optional nullable why removed \"mypy plugin\" 2.0 migration"
+   },
+   "at": "2026-12-26T06:29:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pydantic mypy plugin dataclass_transform required field Optional without default \"missing named argument\" field_specifiers default issue"
+   },
+   "at": "2026-12-26T06:29:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pydantic/pydantic/v2.13.4/pydantic/_internal/_fields.py",
+    "prompt": "In collect_model_fields: list in order each branch after `assigned_value = getattr(cls, ann_name, PydanticUndefined)`. What happens when assigned_value is PydanticUndefined (which FieldInfo constructor)? What happens when it is not (from_annotated_attribute, then delattr)? Quote the key lines."
+   },
+   "at": "2026-12-26T06:29:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/fastapi/sqlmodel/main/sqlmodel/main.py",
+    "prompt": "In SQLModelMetaclass.__new__, how are RelationshipInfo values and their annotations separated from what is passed to Pydantic? Quote the lines and comments (relationships, dict_for_pydantic, relationship_annotations, pydantic_annotations)."
+   },
+   "at": "2026-12-26T06:29:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.sqlalchemy.org/en/20/orm/extensions/mypy.html",
+    "prompt": "Quote verbatim the deprecation note and why it is deprecated, and any statement about the plugin not detecting type, nullable or requiring explicit annotations for relationship()."
+   },
+   "at": "2026-12-26T06:29:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pydantic v2 descriptor default annotated class attribute removed from class namespace collect_model_fields delattr descriptor ignored_types annotated issue"
+   },
+   "at": "2026-12-26T06:29:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "django-stubs annotate model fields explicit type vs plugin inferred \"Mapped\" OR \"nullable\" annotation disagrees runtime SQLModel nullable Optional mismatch issue typed annotation field required"
+   },
+   "at": "2026-12-26T06:29:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pydantic/pydantic/issues/11148",
+    "prompt": "Quote exact short sentences describing the problem (descriptors removed by collect_model_fields), the workaround, maintainers' replies, and whether the issue is open or closed."
+   },
+   "at": "2026-12-26T06:30:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sqlmodel.tiangolo.com/tutorial/relationship-attributes/define-relationships-attributes/",
+    "prompt": "Quote exact code and sentences showing how relationship attributes are declared with annotation plus Relationship(), and what is said about them not being fields/columns."
+   },
+   "at": "2026-12-26T06:30:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.pydantic.dev/latest/concepts/models/",
+    "prompt": "Quote what is said about class attributes with annotations being treated as fields, and any statement on defaults, descriptors, ClassVar or ignored types."
+   },
+   "at": "2026-12-26T06:30:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLModel issue Relationship annotation treated as pydantic field pydantic v2 \"Relationship\" validation field required metaclass annotations stripped"
+   },
+   "at": "2026-12-26T06:30:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLModel Python 3.14 Relationship annotations __annotations__ namespace metaclass \"Relationship\" broken fix issue release notes"
+   },
+   "at": "2026-12-26T06:30:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pydantic/pydantic/v2.13.4/pydantic/_internal/_model_construction.py",
+    "prompt": "In inspect_namespace, quote the lines where ignored_types is checked and where non-annotated attributes raise. Does ignored_types affect annotated names when fields are collected (set_model_fields / collect_model_fields)? Also in ModelMetaclass.__new__, does super().__new__ (hence __init_subclass__) run before set_model_fields?"
+   },
+   "at": "2026-12-26T06:30:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/python/mypy/issues/14293",
+    "prompt": "Summarize what is supported vs unsupported for dataclass_transform in mypy; quote anything about decorators as methods, field_specifiers, or default detection."
+   },
+   "at": "2026-12-26T06:30:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1151336,
+ "dollars": 3.1873270000000002,
+ "seconds": 207,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:31:28+00:00"
+}

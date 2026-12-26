@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json marks tsx's nested esbuild 0.28.0 devOptional but its linux-x64 binary dev, so --omit=dev leaves only the 0.27.3 binary, matching the error in plan.md. repo/Dockerfile declares NPM_CACHE_KEY before the first FROM and never redeclares it, so the plan's fix does nothing. A single 0.27.3 override removes the mismatch, and the advice tests first and flags the tsx range risk."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json shows tsup pulling top-level esbuild 0.27.3 while tsx needs ~0.28.0, whose platform binary is dev-only and dropped by the --omit=dev install in repo/Dockerfile. The cache key never reaches the stages. A tsup-scoped override to ~0.28.0 is a small, targeted fix that aligns both versions, with before and after no-cache builds to confirm it."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json confirms the 0.27.3/0.28.0 split and the dev-only 0.28.0 linux-x64 binary, so the install fails even with an empty cache and the plan's cache decision misses the cause. A single esbuild override plus a clean-builder test first would fix the recurring build failure. The ^0.28.1 floor is not evidenced in the lockfile and might need adjusting to 0.28.0, but the core change is worthwhile."
+ }
+}

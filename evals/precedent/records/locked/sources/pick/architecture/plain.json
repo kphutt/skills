@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "opm Dockerfile template",
+   "address": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/alpha/action/generate_dockerfile.go",
+   "claim": "`opm`'s current Dockerfile template supports a `scratch` final stage, with `opm` only in the builder stage."
+  },
+  {
+   "name": "OCI annotations spec",
+   "address": "https://github.com/opencontainers/image-spec/blob/main/annotations.md",
+   "claim": "`base.name` should not refer to builder stages."
+  },
+  {
+   "name": "Konflux sample onboarding docs",
+   "address": "https://raw.githubusercontent.com/konflux-ci/olm-operator-konflux-sample/main/docs/konflux-onboarding.md",
+   "claim": "Konflux's sample docs use `ose-operator-registry` up to 4.14 and `ose-operator-registry-rhel9` from 4.15."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

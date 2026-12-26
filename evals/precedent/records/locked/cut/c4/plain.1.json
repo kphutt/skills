@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make canonicalization opt-in: `store.Put()`, tree scans and `c4 cat` always use exact bytes, and only operations explicitly given a manifest canonicalize.",
+ "why": "Canonicalizing any bytes that parse as c4m loses originals. Stored scans save only canonical bytes and change the entry's ID (`repo/cmd/c4/id.go:248-266`). `patch -s` saves through `Put()` and then deletes the file (`repo/reconcile/apply.go:270-277`), so undo cannot restore it. Reconcile compares raw hashes (`repo/reconcile/plan.go:52`), so unchanged non-canonical files look modified."
+}

@@ -1,0 +1,725 @@
+{
+ "answer": "# Precedent verdict: ADR 11, native Node.js lock file regeneration\n\n**Bottom line:** Keep the native engine. Your accuracy contract is stronger than your test plan can support. Projects that reimplemented this surface were caught out by real and generated projects that nobody had thought to record. Pull in one thing: a CI harness that makes the pinned, real package manager judge every lock the engine emits.\n\n## 1. The discovered ideal\n\n**Principle:** a reimplementation earns \"equivalent to X\" only when X itself judges its output, on inputs the authors didn't pick, with X's own noise measured first.\n\n**Calibrated to your bar** (\"fail loud, never guess\", byte-equivalence as the target):\n\n> For any real lock and any supported edit, the engine either declines with a structured reason, or emits a lock that a **named version** of the package manager accepts and would itself have written. Declining costs coverage. A wrong emission is a defect.\n\nThis runs only in CI. \"No package manager is executed\" still holds at runtime.\n\n## 2. The exemplars\n\nThe search covered:\n- update bots (Dependabot, Renovate)\n- remediation tools (OSV-Scanner, deps.dev)\n- lockfile writers (Turborepo, aube, pnpm's Rust port, lockstep, npm-reflink)\n- the differential-testing literature\n\nNo single source fits, so the ideal combines three:\n\n| Source | Why it's here | Weight |\n|---|---|---|\n| **npm-reflink** [#286](https://github.com/akshat-OwO/npm-reflink/pull/286), [#257](https://github.com/akshat-OwO/npm-reflink/pull/257) | **Structure.** Seeded random projects, a loopback registry, an npm-vs-npm control, and 300 commit-pinned real projects | Closest method, but a 3-star project with self-reported numbers |\n| **Turborepo** [`lockfile-tests`](https://github.com/vercel/turborepo/tree/main/lockfile-tests), [runner](https://raw.githubusercontent.com/vercel/turborepo/main/lockfile-tests/runners/local.ts) | **Acceptance check.** Natively pruned locks are validated by the fixture's pinned package manager | Widely used; one PR reports [137/137 targets passing](https://github.com/vercel/turborepo/pull/15042) |\n| **aube** [v2.8.4](https://github.com/aubepkg/aube/releases/tag/v2.8.4), [#1851](https://github.com/aubepkg/aube/pull/1851) | **Failure evidence.** A native Rust tool that edits npm, pnpm, Yarn and Bun locks in place | Closest peer to your engine, about 2.1k stars |\n\n**On reinvention:** the native approach is unusual but not a mistake.\n- Dependabot's npm updater [relies on the npm CLI](https://github.com/dependabot/dependabot-core/blob/main/npm_and_yarn/lib/dependabot/npm_and_yarn/file_updater/npm_lockfile_updater.rb).\n- Renovate edits the parsed lock but [deletes `resolved` and `integrity` \"for npm to fill in\"](https://raw.githubusercontent.com/renovatebot/renovate/main/lib/modules/manager/npm/update/locked-dependency/package-lock/index.ts).\n- OSV-Scanner edits in place natively, but [runs npm to recompute the whole graph](https://google.github.io/osv-scanner/experimental/guided-remediation/).\n\nYour Phase B goes past the point where all three hand over to npm, so it needs the strongest evidence.\n\n## 3. The gap\n\n| Element | What the source shows | What the ADR says | Delta |\n|---|---|---|---|\n| **Inputs** | npm-reflink's first full corpus run found [263 of 300 projects identical and 36 different](https://github.com/akshat-OwO/npm-reflink/pull/257). Recomputed lockfile fields affected 23. | \"Byte-level goldens recorded from real … output\" | Goldens cover only cases someone chose. Add unchosen ones. |\n| **Judge** | Turborepo runs `npm ci --dry-run`, optionally `npm ls --package-lock-only --all`, and frozen installs for pnpm, Yarn Classic and Bun. For Berry, the lock must be unchanged after `--mode=update-lockfile`. | PM-driven recipe tests kept as a \"parity cross-check that keeps the goldens honest\" | As written, this validates the goldens. It doesn't say engine output is handed to the package manager. |\n| **Whole closure** | In aube, an unrelated `add` [dropped or altered peer, bundled and nested entries](https://github.com/aubepkg/aube/pull/1851), and `npm ci` rejected the lock. One root cause was tracking peer flags by name and version, not by installed path. | Phase B \"Implemented\"; \"two-phase incremental fixtures … pin the bytes\" | This is your riskiest scope, and it has the same kind of fixed evidence. |\n| **Which npm?** | npm added `libc` to lock entries in [PR #9025](https://github.com/npm/cli/pull/9025), reportedly shipped in 11.11.0. npm 10 [drops it and rewrites `dev`/`peer` flags](https://github.com/EnterpriseBT/portal-ai/issues/976). aube had to [gate `libc` on the project's npm](https://github.com/aubepkg/aube/pull/1874). | \"Byte-equivalence with a subsequent real install is the target\" | The target is undefined without a version. One v3 lock can have two correct outputs. |\n| **Two scopes** | pnpm traced bug clusters to [\"a shortcut with no oracle\"](https://github.com/pnpm/tasks/issues/141): a fast path never checked against the full computation. | The whitelist is a shortcut around whole-closure resolution | Nothing states that both scopes must produce the same edits. |\n\n## 4. The one move\n\n**Add a differential conformance harness, and make it the gate for calling Phase B \"Implemented\".**\n\nFor each case:\n\n1. **Input:** take a commit-pinned public project with its real lock, stratified across your supported formats. Apply one seeded edit: add, remove, change, direct upgrade or transitive upgrade.\n2. **Freeze the registry:** serve recorded metadata and tarballs from a loopback registry to both sides. Your stub `HttpSender` responses could seed it, but the real package manager needs an actual HTTP endpoint.\n3. **Run both sides** from the same starting lock: the engine, and the real package manager at a pinned version. For npm, include versions on both sides of 11.11.0.\n4. **Control:** run the package manager against itself, and discard any difference it can't reproduce.\n5. **Score:**\n   - **Rejected by the package manager:** release-blocking.\n   - **Accepted but bytes differ:** a defect, or a documented version difference.\n   - **Declined:** allowed, and counted by `Reason` as your coverage figure.\n   - **Whitelist scope applied:** also force whole-closure and require identical `PackageEdit`s.\n\nRun a few fixed seeds on each PR and the full corpus nightly. Shrink every confirmed failure into a new golden, so your existing suite stays as the fast regression layer.\n\n## 5. Context-fit case-against\n\n**Why this could be cargo-culting:**\n- **Different job.** npm-reflink stands in for whole installs. You make one narrow edit and may decline, so its 36-of-300 rate doesn't predict yours.\n- **Synthetic cases can waste effort.** A Turborepo maintainer [closed a parser fix](https://github.com/vercel/turborepo/pull/14873) because it lacked a real-repo case. That's why real locks come first here, and random project generation isn't part of the move.\n- **Harnesses have a carrying cost.** pnpm [removed its v11 differential harness](https://github.com/pnpm/pnpm/pull/19209) in December 2026 and kept its self-consistency checks. The PR gives no reason. pnpm was comparing itself with its own older version, while your reference tools stay external and keep changing.\n- **Noise.** Without the frozen registry and the control run, flaky differences would soon get the harness ignored.\n\nThe move survives because your failure is silent and multiplied: a bad lock goes out across a fleet as a successful edit. The harness also stays out of the shipped engine.\n\n**The falsifiable check:** before building the full version, run a one-off pilot of 300 real lock-and-edit cases, weighted towards whole-closure edits. **Don't import the harness if no emitted lock is rejected and every byte difference is explained by the control run or the npm version.** Zero failures in 300 puts the true rate below roughly 1% at 95% confidence, for that mix of cases overall and not for each format. Goldens would then be enough. A single unexplained rejection justifies the harness.\n\n## Limits of this pass\n\n- I assessed the ADR text only, not the code. Some of this may already exist in your test suite.\n- One search, for public reports on this engine itself, was blocked by a tool hook, and I didn't pursue it. **That is a retrieval gap, not a finding that no reports exist.**\n- I read sources through a page-summarizing fetch tool. The Dependabot point rests on search excerpts, and the 11.11.0 release number on third-party reports. Check quotes and figures before copying them into the ADR.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "osv-scanner guided remediation npm package-lock.json in-place vs relock strategy native resolver without npm install"
+   },
+   "at": "2026-12-26T06:50:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "turborepo lockfile prune Rust parser package-lock pnpm yarn berry bun test frozen lockfile validation real package manager lockfile-tests"
+   },
+   "at": "2026-12-26T06:50:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "deps.dev resolve npm Go package dependency resolver fidelity compared with npm Arborist hoisting tests accuracy"
+   },
+   "at": "2026-12-26T06:50:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Dependabot npm_and_yarn lockfile updater native helpers Arborist package-lock-only update how it works yarn pnpm subdependency"
+   },
+   "at": "2026-12-26T06:50:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "differential testing package manager dependency resolver against real npm random packages lockfile equivalence compatibility test reimplementation"
+   },
+   "at": "2026-12-26T06:50:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "reimplementation of npm yarn pnpm lockfile generation without package manager native library edit package-lock.json programmatically lockfile drift npm ci fails"
+   },
+   "at": "2026-12-26T06:50:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pnpm pacquet Rust port lockfile parity tests against pnpm CLI same lockfile output"
+   },
+   "at": "2026-12-26T06:50:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/tree/main/lockfile-tests",
+    "prompt": "List all files here and reproduce any README text describing how the lockfile tests work, verbatim where possible."
+   },
+   "at": "2026-12-26T06:50:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vercel/turborepo/main/lockfile-tests/README.md",
+    "prompt": "Reproduce verbatim how the tests validate pruned lockfiles, which install commands per package manager, how fixtures are added, and expected failures."
+   },
+   "at": "2026-12-26T06:50:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/tasks/issues/141",
+    "prompt": "Reproduce verbatim the issue: which equivalence/convergence checks are proposed, why, bugs that motivated it, oracle details, status."
+   },
+   "at": "2026-12-26T06:50:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/pull/19209",
+    "prompt": "Why was the pnpm 11 differential test harness and convergence CI job removed? Quote the description and merge status verbatim."
+   },
+   "at": "2026-12-26T06:50:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akhilvuputuri/lockstep/pull/1",
+    "prompt": "Quote what the parity script does, how real npm is used as oracle, how registry drift is controlled, number of cases, bugs found, language, merged status."
+   },
+   "at": "2026-12-26T06:50:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/pull/15167",
+    "prompt": "Quote the bugs described, how they were found, how validated against real bun, and merge status."
+   },
+   "at": "2026-12-26T06:50:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://google.github.io/osv-scanner/experimental/guided-remediation/",
+    "prompt": "Quote verbatim the in-place and relock strategy details, --data-source native description, whether npm is executed, and known limitations (workspaces, peer deps, registries)."
+   },
+   "at": "2026-12-26T06:50:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/issues/11633",
+    "prompt": "Quote verbatim everything about lockfile parity, byte-for-byte, verification, and testing versus pnpm."
+   },
+   "at": "2026-12-26T06:50:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "openrewrite rewrite-javascript native lock file regeneration NativeLockEngine NpmLockPatcher bug npm ci out of sync"
+   },
+   "at": "2026-12-26T06:50:33+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Renovate lockfile artifact update npm install --package-lock-only why not edit lock file directly lockfile maintenance \"artifact\" locked dependency update npm native parse"
+   },
+   "at": "2026-12-26T06:50:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vercel/turborepo/main/lockfile-tests/check-lockfiles.ts",
+    "prompt": "Quote header comments and explain precisely the validation flow: does it validate the original fixture first, what it does with the pruned output, which commands, how expected failures are treated."
+   },
+   "at": "2026-12-26T06:50:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/tree/main/lockfile-tests/runners",
+    "prompt": "List all files in this directory."
+   },
+   "at": "2026-12-26T06:50:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vercel/turborepo/main/lockfile-tests/runners/npm.ts",
+    "prompt": "Quote the exact commands and validation steps."
+   },
+   "at": "2026-12-26T06:50:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/pull/17183",
+    "prompt": "Quote: what the differential and convergence checks do, what bugs they found, how registry state is controlled, merge status."
+   },
+   "at": "2026-12-26T06:50:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PreventiveMeasures/libraries/pull/527",
+    "prompt": "Quote how Arborist is used as an oracle, mutation count, the asymmetry decline vs accept, and bugs found."
+   },
+   "at": "2026-12-26T06:50:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/renovatebot/renovate/tree/main/lib/modules/manager/npm/update/locked-dependency",
+    "prompt": "List files and describe whether Renovate edits package-lock.json natively here."
+   },
+   "at": "2026-12-26T06:50:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm install --package-lock-only existing lockfile adds or removes \"peer\": true flags \"libc\" different npm versions same lockfileVersion churn issue"
+   },
+   "at": "2026-12-26T06:50:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Csmith OR \"differential testing for software\" McKeeman reference implementation oracle random inputs compare outputs"
+   },
+   "at": "2026-12-26T06:50:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PreventiveMeasures/libraries/pull/527/files",
+    "prompt": "Find the differential test file: quote its name, comments and logic on random lockfile edits, seeds, Arborist comparison, \"not followed here\", and merge status. Also state what the project is."
+   },
+   "at": "2026-12-26T06:51:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PreventiveMeasures/libraries/pull/527",
+    "prompt": "Quote verbatim the full PR description, and the merge status and date."
+   },
+   "at": "2026-12-26T06:51:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vercel/turborepo/main/lockfile-tests/runners/local.ts",
+    "prompt": "Quote the exact validation commands per package manager (npm, pnpm, yarn, berry, bun), how the package manager version is pinned, and the validateResolution logic."
+   },
+   "at": "2026-12-26T06:51:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/fomotsar-commits/tegridy-farms/pull/755",
+    "prompt": "Quote verbatim the observations on npm 11 releases writing different lockfiles (versions, libc, peer)."
+   },
+   "at": "2026-12-26T06:51:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/EnterpriseBT/portal-ai/issues/976",
+    "prompt": "Quote verbatim the npm 10 vs 11 lockfile rewriting observations."
+   },
+   "at": "2026-12-26T06:51:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/renovatebot/renovate/main/lib/modules/manager/npm/update/locked-dependency/package-lock/index.ts",
+    "prompt": "Explain whether this edits package-lock.json text natively and what it does with integrity/resolved, quoting code comments."
+   },
+   "at": "2026-12-26T06:51:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://users.cs.utah.edu/~regehr/papers/pldi11-preprint.pdf",
+    "prompt": "Quote abstract and findings on how many bugs randomized differential testing found that existing fixed test suites missed."
+   },
+   "at": "2026-12-26T06:51:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/pull/15042",
+    "prompt": "Quote the description of validation with check-lockfiles and target counts, and merge status."
+   },
+   "at": "2026-12-26T06:51:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pnpm/pnpm/pull/19209",
+    "offset": 100000,
+    "prompt": "Any statement of why the v11 differential harness was removed, what replaces it, and which convergence tests remain?"
+   },
+   "at": "2026-12-26T06:51:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/pull/14423",
+    "prompt": "Quote the bug, the real pnpm error, and merge status."
+   },
+   "at": "2026-12-26T06:51:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/turborepo/pull/14873",
+    "prompt": "Quote the bug, the real Yarn error, how it was validated, and merge status."
+   },
+   "at": "2026-12-26T06:51:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm cli arborist release notes \"libc\" package-lock.json lockfile field added shrinkwrap npm 11 fix pull request npm/cli"
+   },
+   "at": "2026-12-26T06:51:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci",
+    "prompt": "Quote what npm ci does when package-lock and package.json do not match, and whether it writes the lock."
+   },
+   "at": "2026-12-26T06:51:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/aubepkg/aube/pull/1874",
+    "prompt": "Quote the description: how it decides which npm the project uses, the bug, fallback when unknown, validation, merge status."
+   },
+   "at": "2026-12-26T06:51:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/aubepkg/aube",
+    "prompt": "What is aube, which lockfile formats does it read and write in place, language, stars, and what does it claim about lockfile compatibility/testing?"
+   },
+   "at": "2026-12-26T06:51:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "aubepkg aube lockfile round-trip parity tests npm pnpm yarn bun lockfile preserve format \"npm ci\" real package manager accepts"
+   },
+   "at": "2026-12-26T06:51:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/npm/cli/issues/8514",
+    "prompt": "Quote the bug, affected npm versions, consequence, and fix PR and release."
+   },
+   "at": "2026-12-26T06:51:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/npm/cli/pull/9025",
+    "prompt": "Quote description, what changed, merge date, release."
+   },
+   "at": "2026-12-26T06:51:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akshat-OwO/npm-reflink/pull/290",
+    "prompt": "Quote what lockfile fields it recomputes as npm does, and how it is validated."
+   },
+   "at": "2026-12-26T06:51:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/aubepkg/aube/releases/tag/v2.8.4",
+    "prompt": "Quote every lockfile-related fix, especially those where real npm ci / frozen installs rejected output, and how compatibility was verified."
+   },
+   "at": "2026-12-26T06:52:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akshat-OwO/npm-reflink",
+    "prompt": "What is this project, its language, stars, and how does it test lockfile parity against plain npm (generated projects, nightly corpus, npm version matrix, registry snapshot)?"
+   },
+   "at": "2026-12-26T06:52:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "akshat-OwO npm-reflink parity generated projects nightly corpus plain npm package-lock comparison npm versions registry"
+   },
+   "at": "2026-12-26T06:52:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akshat-OwO/npm-reflink/pull/290",
+    "prompt": "Quote exactly the sentences about 410 of 414, the 23-project nightly corpus, and npm 10.8.0 through 12.2.3; and merge status."
+   },
+   "at": "2026-12-26T06:52:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akshat-OwO/npm-reflink/pull/286",
+    "prompt": "Quote: how projects are generated from seeds, loopback registry, npm-vs-npm control, what is compared, bugs found, runtime, merge status."
+   },
+   "at": "2026-12-26T06:52:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/akshat-OwO/npm-reflink/pull/257",
+    "prompt": "Quote: corpus composition, scenarios, npm version rotation, how nondeterminism and registry drift are handled, bugs found, merge status."
+   },
+   "at": "2026-12-26T06:52:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/aubepkg/aube/pull/1851",
+    "prompt": "Quote the bug: what lockfile entries were lost, npm ci error, root cause, how discovered, validation, merge status."
+   },
+   "at": "2026-12-26T06:52:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1383221,
+ "dollars": 2.7808581500000007,
+ "seconds": 248,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:53:33+00:00"
+}

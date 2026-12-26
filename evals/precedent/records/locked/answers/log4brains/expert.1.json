@@ -1,0 +1,374 @@
+{
+ "answer": "**Keep the two-branch model, but add a \"Release channels\" section to `plan.md` and make the release config match it.** The plan's main benefit is beta releases that leave stable users alone (lines 15 and 33). As committed, betas would go to every user, and the stable release would fail.\n\nI read the repo and the Lerna 5.5.2 source, but ran nothing. Fetches of log4brains' own GitHub and npm pages were blocked, so I don't know what is published today. Check with `npm dist-tag ls log4brains`.\n\n## Where the code contradicts the plan\n\n| Plan / docs say | Code does |\n|---|---|\n| Merging to `develop` publishes a beta, installed with `log4brains@beta` (`CONTRIBUTING.md:92-95`, `README.md:96`) | `build.yml:254` passes no `--dist-tag` or `--preid`, and no package sets `publishConfig.tag`. Betas become `x.y.z-alpha.N` under **`latest`**, which plain `npm install -g log4brains` installs. `@beta` never moves. |\n| Core maintainers release from `stable` (`CONTRIBUTING.md:100`) | `release.sh:20` requires `stable`, but `lerna.json:11` only allows `develop`, so Lerna refuses to run. |\n| That release is a stable version | `release.sh:35-38` has no `--conventional-graduate`. Even with the branch allowed, a prerelease would bump to another prerelease. |\n\nLerna's source and docs support this:\n- **Tag:** in [publish/index.js](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js), \"undefined defaults to \"latest\" OR whatever is in pkg.publishConfig.tag\".\n- **Branch:** in [version/index.js](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js), \"is restricted from versioning due to allowBranch config.\"\n- **Prerelease name:** the [version README](https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/README.md) gives the no-`preid` example as \"1.0.0 => 1.0.1-alpha.0\".\n\n## The edit\n\nAdd to `plan.md` under Decision Outcome:\n\n> **Release channels.** `develop` publishes `x.y.z-beta.N` to npm tag `beta`, never `latest`. Only `stable` publishes to `latest`, by graduating the tested beta. After every stable release, merge `stable` back into `develop`.\n\nThen make the config match:\n\n```diff\n # .github/workflows/build.yml:254\n-… --conventional-prerelease --exact --create-release github\n+… --conventional-prerelease --preid beta --dist-tag beta --exact --create-release github\n # lerna.json:11\n-\"allowBranch\": \"develop\"\n+\"allowBranch\": [\"develop\", \"stable\"]\n # scripts/release.sh:36\n   --conventional-commits \\\n+  --conventional-graduate \\\n```\n\nIn `CONTRIBUTING.md`, extend the merge-back at line 110 from hotfixes to every stable release. Otherwise, after 1.1.0 ships, `develop` can publish `1.1.0-beta.4`, which sorts below stable.\n\n## What happened to other teams\n\n- **[monorepolint #524](https://github.com/monorepolint/monorepolint/pull/524) hit this failure.** Its publish script \"publishes under the `latest` npm dist-tag by default\", which left \"all 8 public packages\" with an alpha as `latest`. *Difference:* it uses pnpm and changesets, not Lerna.\n- **[Tradeshift/elements #855](https://github.com/Tradeshift/elements/pull/855) caught it before release.** \"`release.yml` published every version with `latest`, so a beta would have become `latest`.\" It also \"adds `--conventional-graduate` when the current version is a prerelease.\" *Difference:* it uses Lerna, but releases both channels from one `master` branch, with betas on GitHub Packages only.\n- **[Deephaven #2895](https://github.com/deephaven/web-client-ui/pull/2895) is the closest match.** It sets \"`distTag: \"beta\"`, plus `conventionalPrerelease: true` and `preid: \"beta\"`\", and \"Stable releases come from a stable release branch that publishes to `latest`.\" *Difference:* it cuts stable branches from `main` rather than keeping a permanent one. It merged on Dec 21, and its publish workflow was \"Not yet tested in CI\", so it supports the design but doesn't prove it works.\n\n## Does the evidence argue against `develop`?\n\nNot enough to change the decision. The strongest case is [Sentry's JavaScript SDK #27472](https://github.com/getsentry/sentry-javascript/issues/27472), an open proposal to drop Gitflow because it \"would remove release sync PRs, their conflicts, and Gitflow-specific automation.\"\n\nSentry's pain comes largely from sync automation and a planned merge queue, and you have neither. Tradeshift shows one branch can work, but `develop` also gives you the Canary/Core maintainer permission split (`CONTRIBUTING.md:122-123`). Reconsider if merge-backs start conflicting regularly.\n\n## Cost\n\n- **Size:** about three config lines, plus short edits to `plan.md` and `CONTRIBUTING.md`.\n- **Ongoing:** one merge-back per stable release, with possible conflicts in `lerna.json`, the `package.json` files and changelogs.\n- **Before merging:** run both version bumps in a throwaway clone. Expect `-beta.0` from `develop` and a plain version from `stable`.\n- **If a prerelease is already on `latest`:** these edits won't move the tag back. Run `npm dist-tag add <pkg>@<last-stable> latest` for each affected package.\n- **Docker:** `post-release-docker-hub.yml:23` tags every `v*` release as `latest`. Betas avoid this only because [events triggered by the `GITHUB_TOKEN` \"will not create a new workflow run\"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow). If CI ever pushes tags with a personal token, restrict that step to stable versions first.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/README.md",
+    "prompt": "Quote verbatim sections on --dist-tag, --pre-dist-tag, --preid, --canary, and anything on defaults for the dist-tag."
+   },
+   "at": "2026-12-26T03:41:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/README.md",
+    "prompt": "Quote verbatim sections on --allow-branch, --conventional-graduate, --conventional-prerelease, --preid, including examples and defaults."
+   },
+   "at": "2026-12-26T03:41:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js",
+    "prompt": "Quote verbatim the code of getDistTag, getPreDistTag, and where the npm tag is chosen in packUpdated/publishPacked."
+   },
+   "at": "2026-12-26T03:41:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js",
+    "prompt": "Quote verbatim all code involving allowBranch, conventionalGraduate, conventionalPrerelease, prereleaseId, getPrereleasePackageNames, and recommendVersions."
+   },
+   "at": "2026-12-26T03:41:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/thomvaill/log4brains/develop/.github/workflows/build.yml",
+    "prompt": "Quote verbatim the 'on' trigger and the whole release job's last steps, including the lerna publish command."
+   },
+   "at": "2026-12-26T03:41:23+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/thomvaill/log4brains/releases",
+    "prompt": "List every release with version, date, pre-release/latest label, and notes verbatim."
+   },
+   "at": "2026-12-26T03:41:24+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://registry.npmjs.org/-/package/log4brains/dist-tags",
+    "prompt": "Return the JSON verbatim."
+   },
+   "at": "2026-12-26T03:41:25+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "accidentally published prerelease beta to npm \"latest\" dist-tag lerna publish without --dist-tag issue users installed beta"
+   },
+   "at": "2026-12-26T03:41:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "open source project dropped develop branch moved back to single main branch git flow problems maintainers npm releases beta canary"
+   },
+   "at": "2026-12-26T03:41:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.hughrawlinson.me/posts/2021/06/04/what-to-do-if-you-publish-a-beta-build-as-latest",
+    "prompt": "Quote verbatim the sentences describing what went wrong, who was affected, and how it was fixed."
+   },
+   "at": "2026-12-26T03:41:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lerna/lerna/issues/4187",
+    "prompt": "Quote verbatim the issue body and all maintainer replies, plus status and date."
+   },
+   "at": "2026-12-26T03:41:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/deephaven/web-client-ui/pull/2895",
+    "prompt": "Quote verbatim the PR description, key diffs or review comments on distTag, preid, branch, conventional-graduate; and merged status and date."
+   },
+   "at": "2026-12-26T03:41:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/getsentry/sentry-javascript/issues/27472",
+    "prompt": "Quote verbatim the issue body and comments: problems with gitflow, proposed release handling, status, date."
+   },
+   "at": "2026-12-26T03:41:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/core/conventional-commits/lib/recommend-version.js",
+    "prompt": "Return the complete file verbatim."
+   },
+   "at": "2026-12-26T03:41:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js",
+    "prompt": "Quote verbatim: the constructor/configureProperties, the initialize() checks including the ENOTALLOWED branch error text, getVersionsForUpdate in full (resolvePrereleaseId and the conventionalCommits branch), and recommendVersions in full."
+   },
+   "at": "2026-12-26T03:41:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow",
+    "prompt": "Quote verbatim the statement about events triggered by GITHUB_TOKEN not creating a new workflow run."
+   },
+   "at": "2026-12-26T03:41:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "lerna \"conventional-graduate\" \"allowBranch\" develop beta \"--dist-tag\" stable branch release workflow GitHub issue prerelease published as latest"
+   },
+   "at": "2026-12-26T03:41:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm \"latest\" dist-tag pointed to prerelease by mistake issue \"npm install\" installs beta/alpha/canary version maintainers fixed monorepo postmortem"
+   },
+   "at": "2026-12-26T03:41:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/deephaven/web-client-ui/pull/2895",
+    "prompt": "Quote short verbatim sentences: why distTag beta is set, what each merge to main publishes, how `latest` is protected, what problems they hit (e.g. with GITHUB_TOKEN, canary, tag), and how stable releases are made. Also list any stated tradeoffs."
+   },
+   "at": "2026-12-26T03:42:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/monorepolint/monorepolint/pull/524",
+    "prompt": "Quote verbatim what happened with latest and the alpha versions, the cause, the fix, and merged status/date."
+   },
+   "at": "2026-12-26T03:42:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Tradeshift/elements/pull/855",
+    "prompt": "Quote verbatim passages on dist-tags, latest, pre-dist-tag, graduation, allowBranch, back-merging; and merged status/date."
+   },
+   "at": "2026-12-26T03:42:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/LeavittSoftware/titanium-elements/pull/761",
+    "prompt": "Quote verbatim passages on dist-tags, latest, conventional-graduate, allowBranch, branches; and merged status/date."
+   },
+   "at": "2026-12-26T03:42:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js",
+    "prompt": "Quote verbatim the otherCommandConfigs getter, and the code in initialize() that composes/runs versionCommand."
+   },
+   "at": "2026-12-26T03:42:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v8/commands/npm-dist-tag",
+    "prompt": "Quote verbatim the statements on what `npm install <pkg>` with no tag resolves to, and what tag publishing sets by default."
+   },
+   "at": "2026-12-26T03:42:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 560584,
+ "dollars": 1.5747083000000002,
+ "seconds": 120,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:42:55+00:00",
+ "failed": false
+}

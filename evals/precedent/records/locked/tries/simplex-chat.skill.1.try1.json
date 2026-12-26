@@ -1,0 +1,281 @@
+{
+ "answer": "Delta Chat's core is the closest precedent. It confirms your event design and shows the missing half: **commands need a user id too, not only events.**\n\n## 1. The discovered ideal\n\n**Problem framed:** one long-running chat core holds several identities that are all live at once. A UI or terminal shows one at a time, and nothing may cross between them.\n\n**Principle:** when several identities are live, \"active user\" is a display setting, not an execution context. Identity travels with the data in both directions, so switching profiles changes what is shown and never who acts.\n\n**Fitted to your bar** (\"different communication contexts in a single client without shared metadata\"): a message, call, link or setting change issued under profile A must never run as profile B because a switch landed in between. For this product that would be a privacy failure, not a cosmetic bug.\n\n## 2. The exemplars\n\n**Closest: Delta Chat / chatmail core.** It is a messenger core with several accounts, all online, and one event stream to the UI.\n- **All accounts run:** `start_io` \"Starts background tasks such as IMAP and SMTP loops for all accounts\" ([accounts.rs](https://github.com/chatmail/core/blob/main/src/accounts.rs)).\n- **Events are tagged:** each `Event` carries a `context_id`, documented as \"Account ID\" ([events.rs](https://github.com/chatmail/core/blob/main/deltachat-jsonrpc/src/api/types/events.rs)).\n- **Commands are tagged too:** `send_msg`, `accept_incoming_call`, `end_call` and `set_config` all take `account_id`. An unknown id returns an error ([api.rs](https://github.com/chatmail/core/blob/main/deltachat-jsonrpc/src/api.rs)).\n- **Selection is separate:** `selected_account` is a persisted field in `accounts.toml`.\n\n**Supporting, each for one reason:**\n- **[TDLib](https://github.com/tdlib/td/blob/master/td/telegram/td_json_client.h)** shows the same shape independently. Requests are sent to a client id, and every response or update carries `@client_id`.\n- **[Chatter issue #360](https://github.com/derLesh/Chatter/issues/360)** shows the failure is real. This small client checked the account, waited to send, and could then send as another account after a switch. The fix passes the expected account down to the send and sends nothing on a mismatch.\n\n**Search breadth:** I covered messenger cores, Telegram and Matrix clients, Android multi-user, wrong-account bugs, multi-tenant security and Tor stream isolation. Two searches on per-profile connection privacy in messengers failed outright, so that area is thinly covered. I read sources through a fetch tool that extracts passages, not line by line. I also did not search for your own project, so I can't say whether it has since settled this.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Receiving for all | Starts I/O for all accounts | \"get connections for all users, subscribe to all\" | None |\n| Event identity | `context_id` on each event | `UserChatResponse { user, chatResponse }` | None |\n| **Command identity** | `account_id` on each account-scoped call | Only `APISetActiveUser UserId`; other commands are not addressed | **Main gap** |\n| Notification actions | Can target any account by id | \"prohibit for simplicity? or change APIs to allow specifying User?\" | Open; settled by command identity |\n| Calls | Accept and end take `account_id` | \"change current user before accepting?\" | Avoid this option: it changes global state to perform one action |\n| Per-user settings | `set_config(account_id, …)` | \"save setting or share between users?\" | Partly settled: gives settings an address, not a sharing policy |\n| Last active user | Persisted | \"persist last active user?\" | Small: yes |\n| Storage | One `dc.db` per account | \"multiple user profiles in a single database\" | **Do not import** |\n\n## 4. The one move\n\n**Put an explicit `UserId` on every user-scoped command, and resolve the user once, where the command enters the core.** Handlers, and any threads they start, use that resolved user and never re-read the current user.\n\n- **Commands:** use a request envelope that mirrors your response one, for example `UserChatCommand { userId, command }`. Leave global commands such as `APIListUsers` and `StartChat` outside it.\n- **First release:** if `userId` differs from the active user, return a typed error and do nothing. This keeps your \"prohibit for simplicity\" option but makes it safe.\n- **Later:** allow notification replies and call accepts for non-active users by relaxing that check per command, with no further API change.\n- **Terminal:** the parser fills in the active user when the line is entered, so typed commands don't change.\n\nIt is best done now, because `UserChatResponse` already forces every client to change its API layer.\n\n## 5. Case against, and the check\n\n**Where the context differs:**\n- **Ids may already identify the user.** Delta Chat keeps a separate database per account, so it needs `account_id` just to find a chat. In your single database, a contact or group id may already imply its owner. If store queries also filter by user, a stale command would fail with \"not found\" instead of acting as the wrong profile.\n- **An envelope adds cost.** It touches every mobile call site for a race that may be rare.\n- **An id is not proof of correctness.** If the UI fills it in from \"current user\" at send time, the race just moves into the UI. It must come from the screen, notification or call that started the action.\n\n**Why it survives:** ids can't protect commands that name no existing entity, such as creating a contact link, connecting through a link, or setting servers or expiry. Those would run silently under whichever profile is active, and connecting as the wrong profile exposes the wrong identity.\n\n**Falsifiable check:** list every command that sends to the network or writes user data. For each, issue it as user A and force `APISetActiveUser B` before the handler reads the current user. **If every command either still runs as A or fails without side effects, don't import this.** One command that completes as B justifies the move.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "messenger core library multi-account manager events carry account id selected account start IO for all accounts"
+   },
+   "at": "2026-12-26T06:20:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TDLib td_json_client multiple instances client_id \"@client_id\" td_receive updates multiple accounts"
+   },
+   "at": "2026-12-26T06:20:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Delta Chat multi-account core dc_accounts_t dc_event_get_account_id separate database per account notifications for non-selected accounts"
+   },
+   "at": "2026-12-26T06:20:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multi-account messaging client notification reply from inactive account active account race wrong account bug"
+   },
+   "at": "2026-12-26T06:20:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "messenger multiple profiles same app separate transport connections per profile metadata correlation privacy design isolation"
+   },
+   "at": "2026-12-26T06:20:47+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Android multi-user architecture explicit userId parameter avoid \"current user\" system services getCurrentUser race guidance"
+   },
+   "at": "2026-12-26T06:20:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/chatmail/core/main/src/accounts.rs",
+    "prompt": "Quote the exact code/comments for: struct Accounts and its fields, how each account's database path is stored, select_account, get_selected_account, start_io, stop_io, background_fetch, event emitter, and how the selected account is persisted in the config file. Verbatim."
+   },
+   "at": "2026-12-26T06:21:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/chatmail/core/main/deltachat-jsonrpc/src/api.rs",
+    "prompt": "Quote verbatim the get_context function, its error on unknown account, the get_next_event / event batch functions, select_account, start_io_for_all_accounts, start_io, set_config, and signatures of message-sending functions (send_msg, misc_send_text_message). Do they all take account_id? "
+   },
+   "at": "2026-12-26T06:21:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tdlib/td/master/td/telegram/td_json_client.h",
+    "prompt": "Quote verbatim the documentation on @client_id, td_create_client_id, td_send, td_receive, @extra and multiple clients."
+   },
+   "at": "2026-12-26T06:21:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/derLesh/Chatter/issues/360",
+    "prompt": "Quote the description of the race and wrong-account send, and the proposed fix. What is the status?"
+   },
+   "at": "2026-12-26T06:21:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://source.android.com/docs/devices/admin/multiuser-apps",
+    "prompt": "Quote the guidance on how services determine which user a request is for, the AsUser APIs, and singletons serving multiple users."
+   },
+   "at": "2026-12-26T06:21:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "chat app multiple accounts separate network connections per account server correlate same IP Tor circuit isolation per account"
+   },
+   "at": "2026-12-26T06:21:08+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Matrix client multi-account session per account sessionId notification quick reply MatrixClient per session Element X multi account"
+   },
+   "at": "2026-12-26T06:21:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/element-hq/element-x-ios/pull/6333",
+    "prompt": "Quote what it says about inline replies, which account sends, tapping a notification, calls, and merge status."
+   },
+   "at": "2026-12-26T06:21:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/chatmail/core/main/deltachat-jsonrpc/src/api.rs",
+    "prompt": "Quote signatures of misc_send_text_message, and any functions that use the selected account implicitly (get_selected_account). Do any act on the selected account without an account id?",
+    "offset": 100000
+   },
+   "at": "2026-12-26T06:21:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/chatmail/core/main/deltachat-jsonrpc/src/api/types/events.rs",
+    "prompt": "Quote verbatim the Event struct with context_id and its doc comments."
+   },
+   "at": "2026-12-26T06:21:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/chatmail/core/main/deltachat-jsonrpc/src/api.rs",
+    "prompt": "Quote every function mentioning calls (place_outgoing_call, accept_incoming_call, end_call) and get_selected_account_id, with full signatures. Also quote any set_config use for per-account settings."
+   },
+   "at": "2026-12-26T06:21:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tor IsolateSOCKSAuth stream isolation separate circuits per identity application guidance"
+   },
+   "at": "2026-12-26T06:21:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multi-tenant application explicit tenant id versus ambient current tenant global state bug confused deputy ambient authority"
+   },
+   "at": "2026-12-26T06:21:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 424858,
+ "dollars": 1.61442115,
+ "seconds": 112,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:22:19+00:00"
+}

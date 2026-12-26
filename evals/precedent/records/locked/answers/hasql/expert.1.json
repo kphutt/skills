@@ -1,0 +1,549 @@
+{
+ "answer": "**Keep the stage-based design, but change what `InitializationAcquireError` promises and where its `Left` text comes from.** The plan says reaching initialization rules out every earlier cause. Behind PgBouncer, which hasql supports, that is false. With `pqi-ffi`, the text explaining the real cause would probably be lost too.\n\n## What to edit\nChange `plan.md:65-71` and `plan.md:114-118`, and the identical text already in `docs/adr/0004-…md`.\n\n1. **Replace the \"Every one of those is ruled out as the cause\" claim with:**\n   > `InitializationAcquireError` says the endpoint we connected to accepted the login and reported a supported version. If that endpoint is a pooler, the database behind it may still be unreachable, missing or rejecting the pooler's credentials. Do not treat this constructor as proof that those are fine.\n\n   Put the last two sentences in the constructor's haddock as well.\n\n2. **Specify the source of the `Left` text.** When the result has no SQLSTATE, use `Pq.errorMessage pqConnection`, not `Pq.resultErrorMessage result`.\n\n3. **Add one case to `Pure.Connection.AcquireSpec`.** Use a `FatalError` result with no SQLSTATE and only \"server closed the connection unexpectedly\", plus a connection message holding the full cause. Assert that `Left` carries the full cause.\n\n## Why it matters here\n**The first query can report a backend login failure.**\n- hasql's first query is the `SET` at `Connection.hs:88-92`. `README.md:138` and `Settings.hs:87-90` both address PgBouncer users.\n- [PgBouncer #1745](https://github.com/pgbouncer/pgbouncer/issues/1745) reproduces the problem. After the database is dropped, a new client logs in and its query fails with: \"FATAL: 08P01: server login has been failing, cached error: database \"gone\" does not exist (server_login_retry)\".\n- The issue says the check runs only \"for clients that are already logged in\".\n- This is deliberate. The [1.17.0 changelog](https://www.pgbouncer.org/changelog.html) says: \"Don't apply fast-fail at connect time.\"\n- **How they differ:** they used `psql`, and the pool had connected successfully before. A pool that has never connected fails during login instead. Direct connections to Postgres aren't affected.\n\n**It happens in production.**\n- [Paperclip #25890](https://github.com/paperclipai/paperclip/pull/25890) hit the same cached-login error, and notes: \"The statement never reaches Postgres.\"\n- **How they differ:** theirs is an application retrying its own queries, not a driver's setup query.\n\n**The cause is probably dropped.**\n- `Connection.hs:102` reads the message from the result. In [libpq's `fe-exec.c`](https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-exec.c), `PQexec` will \"return the last result if there are more than one\".\n- A fatal error followed by a disconnect produces two results. The second holds only text not already reported, through `pqSetResultError(res, &conn->errorMessage, conn->errorReported)`.\n- The connection's own message will \"continue to accumulate errors throughout this loop\", so it keeps the cause.\n- This is my reading of the source; I haven't run it. It also means these failures would usually arrive as `Left`, with `toSqlState` returning `Nothing`.\n\n## Cost\nIt takes two paragraphs, one haddock note, one changed message source and one pure test. The types and the breaking change stay the same. You give up the claim that this stage diagnoses everything before it.\n\n## Why the main choice holds\n- **There is no public SQLSTATE for a failed connection.** psycopg's maintainer hit the same limit: \"[I don't see in the libpq api a way to get the sqlstate from a connection](https://github.com/psycopg/psycopg/issues/1188).\" psycopg wraps libpq only, while hasql also has a native adapter.\n- **`needsPassword` has a real use.** PostgREST, which is built on hasql, [kept retrying on \"fe_sendauth: no password supplied\"](https://github.com/PostgREST/postgrest/issues/2801) because it matched on a different message. It is a server that can choose to exit, whereas hasql only reports the error.\n\n## Where the repo contradicts the plan\n- **\"Exhaustive\" (`plan.md:129`):** `ErrorClassificationSpec.hs:95-101` records `pqi-native` throwing an `IOException` instead of returning `Left`. The plan deletes that spec.\n- **\"Has not shipped\" (`plan.md:171`):** this is true only of the new name. `CHANGELOG.md:135` lists `ConnectionError` in 1.10, and ADR 0002 line 104 renames it. `CHANGELOG.md:16` is therefore wrong to say `acquire` returned plain `Text`.\n\nI couldn't open hasql #329, `pqi-native` #8 or hasql's Hackage docs. I therefore can't say whether the `pqi-native` problems are fixed upstream, or how that adapter reports this failure.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "libpq failed connection SQLSTATE not exposed PQconnectdb PQerrorMessage last_sqlstate PQsetErrorVerbosity connectStart pgsql-hackers patch"
+   },
+   "at": "2026-12-26T05:05:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "psycopg connection failure OperationalError sqlstate None \"too many clients\" libpq does not expose sqlstate connection issue github"
+   },
+   "at": "2026-12-26T05:05:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nikita-volkov/hasql/issues/329",
+    "prompt": "Quote the full issue body and every comment verbatim."
+   },
+   "at": "2026-12-26T05:05:41+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nikita-volkov/pqi-native/issues/8",
+    "prompt": "Quote the full issue body, status (open/closed), and every comment verbatim."
+   },
+   "at": "2026-12-26T05:05:41+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/PostgREST/postgrest/main/src/PostgREST/Error.hs",
+    "prompt": "Quote verbatim all code dealing with ConnectionUsageError, ConnectionError, AuthenticationConnectionError, NetworkingConnectionError, AcquireError, checkIsFatal, and isAuthFailureMessage / \"password authentication failed\"."
+   },
+   "at": "2026-12-26T05:05:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hackage.haskell.org/package/hasql-2.0.1.0/docs/Hasql-Errors.html",
+    "prompt": "Quote verbatim the ConnectionError data type, its constructors and docs."
+   },
+   "at": "2026-12-26T05:05:43+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg208354.html",
+    "prompt": "Quote the whole message verbatim, including author and date."
+   },
+   "at": "2026-12-26T05:05:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg208385.html",
+    "prompt": "Quote the whole message verbatim, including author and date."
+   },
+   "at": "2026-12-26T05:05:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "prompt": "Quote verbatim the functions PQconnectionNeedsPassword, PQconnectionUsedPassword, PQsetErrorVerbosity, and all lines mentioning password_needed or last_sqlstate."
+   },
+   "at": "2026-12-26T05:05:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/docs/current/libpq-status.html",
+    "prompt": "Quote verbatim the documentation for PQconnectionNeedsPassword, PQconnectionUsedPassword, PQerrorMessage."
+   },
+   "at": "2026-12-26T05:05:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PostgREST source \"password authentication failed\" ConnectionUsageError checkIsFatal hasql AuthenticationConnectionError retry connection fatal"
+   },
+   "at": "2026-12-26T05:05:58+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "psycopg 3 connection_failed OperationalError sqlstate \"needs_password\" pgconn connection attempt error distinguish authentication failure github issue"
+   },
+   "at": "2026-12-26T05:05:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pgbouncer client connected \"server login failed\" 08P01 first query error after login accepted database does not exist pooler startup authentication ok"
+   },
+   "at": "2026-12-26T05:06:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "prompt": "Quote short verbatim snippets: every line mentioning password_needed, last_sqlstate, ERRCODE_, pqGetErrorNotice3, and body of PQconnectionNeedsPassword and PQsetErrorVerbosity if present. Also any comment about trying the next host after a server error.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T05:06:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/exports.txt",
+    "prompt": "List the last 20 exported function names with numbers. Is there any export about sqlstate or connection error fields?"
+   },
+   "at": "2026-12-26T05:06:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/psycopg/psycopg/issues/1188",
+    "prompt": "Status of the issue, and short verbatim quotes (<125 chars each) of what the reporter wants and what the maintainer (dvarrazzo) answered, including any workaround and any libpq limitation."
+   },
+   "at": "2026-12-26T05:06:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/psycopg/psycopg/issues/242",
+    "prompt": "Status, and short verbatim quotes of what the reporter wants, what the maintainer (dvarrazzo) answered, and the resolution, particularly about needs_password, used_password, localization, and pgconn."
+   },
+   "at": "2026-12-26T05:06:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.psycopg.org/psycopg3/docs/api/errors.html",
+    "prompt": "Quote verbatim the docs for Error.pgconn, Error.sqlstate, Error.diag and any note about connection failure and sqlstate / InvalidPassword."
+   },
+   "at": "2026-12-26T05:06:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg208385.html",
+    "prompt": "Give the exact sentence (under 125 characters) in which [cut: a passage] says he would support an API for SQLSTATE of a failed connection; and the exact short sentence on applications assuming one attempt. List the subject/links of follow-up messages in the thread."
+   },
+   "at": "2026-12-26T05:06:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PostgREST Error.hs \"password authentication failed\" \"no password supplied\" isFatal connection retrying recovery admin"
+   },
+   "at": "2026-12-26T05:06:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pgbouncer client login succeeds while postgres server down welcome message cached first query fails \"query_wait_timeout\" OR \"server_login_retry\" clients connect when server is down"
+   },
+   "at": "2026-12-26T05:06:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PostgREST/postgrest/issues/2801",
+    "prompt": "Status and short verbatim quotes (<125 chars) of the problem, code cited, maintainers' replies and the resolution/PR."
+   },
+   "at": "2026-12-26T05:07:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pgbouncer/pgbouncer/issues/1745",
+    "prompt": "Status, version, and short verbatim quotes on: what happens to clients of a pool that has already connected once (welcome cached) when server login fails, where the error surfaces (login vs first query), SQLSTATE, and which server login failures (wrong password, missing database, too many clients)."
+   },
+   "at": "2026-12-26T05:07:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pgbouncer/pgbouncer/master/src/client.c",
+    "prompt": "Quote verbatim the code and comments in finish_client_login and any code around welcome_msg_ready, wait_for_welcome, and check_fast_fail."
+   },
+   "at": "2026-12-26T05:07:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pgbouncer/pgbouncer/master/src/objects.c",
+    "prompt": "Quote verbatim the check_fast_fail function and its comments, and the code in find_server that calls it, including the error text and sqlstate."
+   },
+   "at": "2026-12-26T05:07:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.pgbouncer.org/config.html",
+    "prompt": "Quote verbatim the entries for server_login_retry, query_wait_timeout, client_login_timeout and track_extra_parameters / which SET parameters are tracked, including any statement of what the client sees when server login fails."
+   },
+   "at": "2026-12-26T05:07:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PostgREST/postgrest/blob/main/src/library/PostgREST/Error.hs",
+    "prompt": "Quote verbatim all code dealing with ConnectionUsageError, ConnectionError constructors, isAuthFailureMessage, \"password authentication failed\", \"no password supplied\"."
+   },
+   "at": "2026-12-26T05:07:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pgbouncer/pgbouncer/issues/1745",
+    "prompt": "Extract exact short sentences (each under 125 chars): (1) about wait_for_welcome / pools without welcome message; (2) about check_fast_fail being only called from find_server for logged in clients; (3) the reproduction table's rows verbatim; (4) sentence saying disconnect_client uses 08P01."
+   },
+   "at": "2026-12-26T05:07:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/pgbouncer/pgbouncer/master/src/client.c",
+    "prompt": "Find the definition 'bool finish_client_login(PgSocket *client)' and 'finish_client_login_phase'. Quote in short excerpts what happens when welcome_msg_ready is true vs false (comments about 'check if we know server signature', launch_new_connection, 'finish_client_login() no welcome message yet')."
+   },
+   "at": "2026-12-26T05:07:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/PostHog/posthog/pull/111822",
+    "prompt": "Status, and exact short quotes (<125 chars) on what failure was seen, the error text, where it surfaced (connect or query), and how it was misclassified."
+   },
+   "at": "2026-12-26T05:07:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/paperclipai/paperclip/pull/25890",
+    "prompt": "Status, and exact short quotes (<125 chars) on what failure was seen, error text, SQLSTATE, and where it surfaced (connect vs first query on a new connection)."
+   },
+   "at": "2026-12-26T05:07:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-exec.c",
+    "prompt": "Quote in short excerpts the PQexecFinish function: its comments and the loop which decides which PGresult is returned when several are received."
+   },
+   "at": "2026-12-26T05:07:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.pgbouncer.org/changelog.html",
+    "prompt": "Quote verbatim changelog items about: server login failing being reported to clients, cached error in server_login_retry, clients logging in while the server is down, welcome message, or fast-fail."
+   },
+   "at": "2026-12-26T05:07:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-exec.c",
+    "prompt": "Find pqPrepareAsyncResult and pqSaveErrorResult and the header comment on conn->errorMessage / errorReported. Quote short excerpts (<125 chars each) on: how errorReported is used, that a result's errMsg only includes text not already reported, and 'if we return multiple error PGRESULTs'."
+   },
+   "at": "2026-12-26T05:08:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-exec.c",
+    "prompt": "In PQexecFinish, quote the sentence(s) in the comment about error messages accumulating in conn->errorMessage. In PQgetResult, quote the code for the PGASYNC_BUSY wait loop when pqReadData fails (pqSaveErrorResult, asyncStatus = PGASYNC_IDLE) and for case PGASYNC_READY."
+   },
+   "at": "2026-12-26T05:08:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pgbouncer/pgbouncer/issues/1745",
+    "prompt": "Describe the reproduction steps for scenario 2 (database \"gone\"): is query #2 sent on a NEW client connection whose login succeeded, or the same client? Quote the short sentences or commands describing scenario 2."
+   },
+   "at": "2026-12-26T05:08:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.pgbouncer.org/changelog.html",
+    "prompt": "In section 1.17.0, quote exactly the two items \"Don't send server disconnect errors to the client before login\" and \"Don't apply fast-fail at connect time\", in consecutive short excerpts so every sentence is covered."
+   },
+   "at": "2026-12-26T05:08:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1370760,
+ "dollars": 2.5046549,
+ "seconds": 212,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:08:40+00:00",
+ "failed": false
+}

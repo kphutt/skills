@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig collapses Swiss locales to CH. The checkout header locale.html.twig passes the region directly to flags.html.twig, risking invalid icons, though checkout failure is unconfirmed. switching_current_locale.feature and seeing_order_locale.feature miss both cases. The proposed rules and tests address real gaps.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md specifies language names but leaves their display language undefined. repo/src/Sylius/Bundle/ShopBundle/templates/shared/layout/base/header/top_bar/locale_switcher.html.twig switches the shop locale, and repo/src/Sylius/Component/Locale/Converter/LocaleConverter.php already supports localized names through Symfony Intl. Self-language labels would improve recognition at little implementation cost.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig produces identical country codes for different languages sharing a region, and repo/src/Sylius/Bundle/ShopBundle/templates/checkout/complete/content/header/locale.html.twig still renders a language flag. Native names with regional qualifiers resolve the ambiguity, and matching lang attributes improve screen-reader pronunciation.\"}}"
+}

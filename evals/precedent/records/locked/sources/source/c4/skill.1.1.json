@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the path is used to determine which Git filters should be applied... the actual blob put into the object database may differ from the given file",
+ "date": "No publication date on the page. It says it was last updated in Git 2.43.0 (2023-11-20)."
+}

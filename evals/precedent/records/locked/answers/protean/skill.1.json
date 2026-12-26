@@ -1,0 +1,385 @@
+{
+ "answer": "# Precedent pass: ADR-0038, canonical field-declaration style\n\n**Verdict:** the canonical style is well precedented, so keep it. What the ADR hasn't brought over is the rule for when the annotation and the field call disagree. Protean currently drops the user's annotation without telling them. I read the code but did not run it.\n\n## 1. The discovered ideal\n\n**When a declaration states the same fact twice, the framework must not silently pick one.** It either documents which one wins or refuses the class when it is created.\n\nIn Protean, both halves describe the same runtime Pydantic field. A mismatch therefore has no legitimate meaning and should fail when the class is defined, whether or not the user runs mypy.\n\n## 2. The exemplars\n\n**Closest: attrs.** It has the same problem: a type in the annotation and a type in the field call.\n- `x: int = attr.ib(type=int)` raises `ValueError` at class creation: \"Type annotation and type argument cannot both be present for 'x'.\"\n- Sources: [`_make.py`](https://raw.githubusercontent.com/python-attrs/attrs/main/src/attr/_make.py) and the test [`test_catches_basic_type_conflict`](https://raw.githubusercontent.com/python-attrs/attrs/main/tests/test_annotations.py).\n- It is a mature library, and the behaviour is pinned by a test.\n\n**Counter-example: SQLAlchemy 2.0**, which the ADR cites as a model.\n- It reads the annotation at runtime: `Optional` means NULL unless `nullable` or `primary_key` is set.\n- It [allows a mismatch](https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html), with a documented rule that explicit `nullable` \"will always take precedence\". That makes sense there because Python state and the database column are separate facts.\n\n**Breadth:** I also looked at Pydantic, PEP 681, django-stubs, SQLModel, Plain and bump-pydantic. No library I found raises specifically on *disagreement*. That part is my adaptation of attrs' stricter rule.\n\n## 3. The gap\n\n| Element | Precedent | ADR-0038 and the code |\n|---|---|---|\n| Is the annotation used at runtime? | SQLAlchemy reads it; attrs uses it as the type | `resolve_fieldspecs` runs `resolved_annots[name] = value.resolve_annotated()`, overwriting what the user wrote |\n| What happens on conflict? | attrs raises; SQLAlchemy documents precedence | No warning. The existing \"declared in both\" warning only covers a `FieldSpec` in both slots |\n| Who is protected? | Everyone, at import | Only mypy users |\n\nThe ADR says \"the two check each other\". That holds only when the annotation is too narrow or unrelated. mypy checks assignability, so annotations that are too wide should pass:\n\n| Declaration | mypy | Runtime field |\n|---|---|---|\n| `name: str \\| None = String(required=True)` | accepts | `str`, rejects `None` |\n| `price: float = Integer(required=True)` | accepts ([int is acceptable for float](https://typing.python.org/en/latest/spec/special-types.html)) | `int`, so a later `obj.price = 1.5` type-checks and then fails |\n| `tags: list[int] = List(String())` | accepts, because the plugin returns `list[Any]` | `list[str]` |\n\nSo the consequence \"keeps the annotation and the runtime nullability aligned\" is not yet true. The canonical style also appears nowhere in the repo outside this ADR, including the plugin fixtures.\n\n## 4. The one move\n\n**Make `resolve_fieldspecs` compare the written annotation with the `FieldSpec` before overwriting it, and raise `IncorrectUsageError` if they disagree.** Then add the rule to the Decision section, for example:\n\n> The annotation and the field call must agree. Protean checks this when the class is created. The field call remains the source of the runtime type.\n\n- **Where:** the assignment-style loop in `src/protean/fields/spec.py`, which the domain element base classes share.\n- **What to compare:** base type, container content type and nullability. Compare against `python_type` before `choices` becomes a `Literal`, so `status: str = Status(...)` stays valid.\n- **String annotations:** resolve them where possible and skip unresolvable forward references. This style otherwise works under `from __future__ import annotations`.\n- **Rollout:** warn for one release, then raise. Mismatched declarations run today, and ADR-0004 calls for a warned release before a behavioural break.\n- **Tests:** the three rows above, plus one agreeing declaration per field factory.\n\nThis leaves the field API unchanged, as the ADR requires. It also helps #1498, because annotations known to agree can later become the source of truth safely.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Case against:**\n- **attrs is stricter for a different reason.** It bans stating the type twice, while Protean is making that canonical. Copying the ban would defeat the ADR, so only the \"never silently choose\" principle carries over.\n- **The check could reject code that mypy requires.** The plugin and runtime already disagree in places:\n  - `Auto(identifier=True, increment=True)` is `str` to the plugin but `int | None` at runtime. No precise annotation satisfies both.\n  - Untyped `Dict()` is `dict[str, Any]` to the plugin but `dict | list` at runtime.\n- **It adds a second checker to maintain**, including Pydantic-style handling of unions and forward references.\n\nThe move survives because those are existing plugin/runtime mismatches that the check would expose. Fix the `Auto` mapping first, and explicitly allow `dict[...]` for untyped `Dict()`.\n\n**The falsifiable check:** write one correct typed-annotation declaration for every field factory and common flag combination. Run each through `mypy --strict` and the proposed comparison. **If any declaration beyond `Auto(increment=True)` and untyped `Dict()` has no spelling that passes both, don't import the check.** Fix the plugin first, or document SQLAlchemy-style precedence instead.\n\n**Separate correction to the ADR:** it says mypy catches \"a missing required field\". For decorator-registered elements, the plugin's `_synthesize_init` marks every argument optional (`ARG_NAMED_OPT`), so that isn't true in the current code. Either change the plugin or drop the claim.\n\n## Search notes\n\n- **Topics searched:** SQLAlchemy nullability and its plugin's deprecation, PEP 681 field specifiers, Pydantic `constr`/`Annotated`, annotation codemods, typed Django fields, class-creation mismatch checks (three searches), and Plain's typed fields.\n- **Failed searches:** four returned an error, not an empty result. Two were on mypy's function-call-in-annotation error, one on how checkers treat specifiers without a default, and one on Protean itself. I therefore did not independently verify the ADR's claim that mypy discards the call at parse time.\n- **Data sent out:** the failed Protean query included the project name. No other query did.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLAlchemy 2.0 Mapped annotation mapped_column nullability derived from Optional type annotation nullable override"
+   },
+   "at": "2026-12-26T06:31:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PEP 681 dataclass_transform field_specifiers overloads default required static type checker"
+   },
+   "at": "2026-12-26T06:31:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLAlchemy mypy plugin deprecated 2.0 replaced by Mapped native typing no plugin reason"
+   },
+   "at": "2026-12-26T06:31:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "mypy \"Cannot use a function call in a type annotation\" plugin declarative field annotation workaround"
+   },
+   "at": "2026-12-26T06:31:54+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Pydantic discouraged constr conint function call annotation Annotated pattern Field static type checkers"
+   },
+   "at": "2026-12-26T06:31:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "codemod migrate field declarations to type annotations LibCST bump-pydantic Optional default None automatic migration"
+   },
+   "at": "2026-12-26T06:31:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django model fields typed descriptors overload null=True Literal generic field django-types without mypy plugin"
+   },
+   "at": "2026-12-26T06:31:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Protean Python framework field declaration mypy plugin typed annotation String(required=True) domain-driven"
+   },
+   "at": "2026-12-26T06:31:56+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://peps.python.org/pep-0681/",
+    "prompt": "Quote verbatim the rules on field specifier parameters: init, default, default_factory, factory, kw_only, alias; what happens when default is not specified; and how overloads may be used to imply init. Is there anything about 'required'?"
+   },
+   "at": "2026-12-26T06:32:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html",
+    "prompt": "Quote verbatim the passages on how nullability is derived from the Mapped annotation, the precedence of mapped_column.nullable, primary_key, and the examples where annotation and nullable differ."
+   },
+   "at": "2026-12-26T06:32:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.sqlalchemy.org/en/20/orm/extensions/mypy.html",
+    "prompt": "Quote verbatim the deprecation notice, mypy version limits, and the reasons for the plugin's deprecation and removal."
+   },
+   "at": "2026-12-26T06:32:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dropseed/plain/pull/83",
+    "prompt": "Quote verbatim what the PR says about required=False, default=, dataclass_transform, type checkers, and any validation or preflight checks that annotation and field agree."
+   },
+   "at": "2026-12-26T06:32:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/typeddjango/django-stubs/pull/3763",
+    "prompt": "Is this merged? Quote what it says about nullability resolution at the call site, mismatched annotations, and the tests used."
+   },
+   "at": "2026-12-26T06:32:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SQLModel OR ORM check annotation nullability matches field nullable argument at class creation raise error mismatch \"Optional\" runtime validation declared type"
+   },
+   "at": "2026-12-26T06:32:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "mypy \"Function call in type annotation\" invalid type parse time plugin hook AnyType conlist pydantic issue"
+   },
+   "at": "2026-12-26T06:32:23+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "mypy dataclass_transform field specifier without default treated as required argument constructor optional field \"missing\" default=None library"
+   },
+   "at": "2026-12-26T06:32:24+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.pydantic.dev/latest/concepts/fields/",
+    "prompt": "Quote verbatim how the annotation determines the field type and whether it is nullable/required, what Field() contributes, and any class-creation errors for unannotated attributes."
+   },
+   "at": "2026-12-26T06:33:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "class definition time check that type annotation agrees with field descriptor argument raises error \"annotation\" \"allow_null\" OR \"nullable\" OR \"required\" mismatch Python library preflight"
+   },
+   "at": "2026-12-26T06:33:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Plain framework postgres typed model fields annotation \"types.TextField\" allow_null annotation mismatch preflight check"
+   },
+   "at": "2026-12-26T06:33:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "attrs OR traitlets OR strawberry field explicit type conflicts with annotation raises ValueError \"Type annotation and type argument cannot both be present\""
+   },
+   "at": "2026-12-26T06:33:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/python-attrs/attrs/main/src/attr/_make.py",
+    "prompt": "Quote verbatim the from_counting_attr method, including the ValueError about type annotation and type argument.",
+    "offset": 70000
+   },
+   "at": "2026-12-26T06:33:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/python-attrs/attrs/main/tests/test_annotations.py",
+    "prompt": "Quote verbatim the test covering both a type annotation and a type argument being present, and its expected error."
+   },
+   "at": "2026-12-26T06:33:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dropseed/plain/pull/132",
+    "prompt": "Is it merged? Quote verbatim what the typing corpus and stub-vs-runtime conformance tests check, and what bugs they found."
+   },
+   "at": "2026-12-26T06:33:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pydantic.dev/docs/validation/latest/concepts/fields/",
+    "prompt": "Quote verbatim how the annotation determines the field type and whether it is nullable/required, what Field() contributes, and any class-creation errors for unannotated attributes."
+   },
+   "at": "2026-12-26T06:33:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://typing.python.org/en/latest/spec/special-types.html",
+    "prompt": "Quote the special cases for float and complex: what does an annotation of float accept with respect to int?"
+   },
+   "at": "2026-12-26T06:33:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 888846,
+ "dollars": 2.89760325,
+ "seconds": 181,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:34:36+00:00",
+ "failed": false
+}

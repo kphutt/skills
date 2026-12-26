@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If the hard link creation fails or your setup does not support hard links then it will fall back and copy the file.",
+ "date": ""
+}

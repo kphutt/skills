@@ -1,0 +1,420 @@
+{
+ "answer": "**Recommendation:** keep the citation URLs as the public addresses, but stop using the citation as the document's identity. Give each document a permanent ID owned by The National Archives (TNA), and use it for the `/id/` URI and the MarkLogic key.\n\n## Does the repo match the plan?\n- **There is no code to check.** `repo/` holds only a README, a licence and ADRs. `repo/doc/adr/0004-adopt-a-standardised-url-scheme.md` already contains the plan, marked Accepted, so this edit amends that ADR.\n- **The identifier is shared.** ADR 3 has four services using one MarkLogic database, three of them read-write (`0003-…md:16-24`). It never says what the document key is. The plan fills that gap by applying the scheme \"across all case law services… to identify documents\" (`plan.md:24-25`).\n- **Metadata can change.** Judgments arrive by email and are then reviewed and edited (`0002-…md:13,18`).\n\n## Why it matters here\nThe plan calls Work URIs \"the canonical identifier\" (`plan.md:59`), but builds them from editable metadata:\n- **Late citation:** a judgment filed as `/id/ewfc/2021/2021-11-03/num/2` (`plan.md:65`) changes identity if a neutral citation is assigned or found later.\n- **Corrected court, year, number or date:** this also changes the identity, for every service holding the old one.\n- **Two documents with one citation:** the plan doesn't say what happens.\n\n## The edit\nReplace the Works section (`plan.md:57-65`) with:\n\n> Each document gets an opaque, permanent TNA identifier at ingestion. It is never reused or derived from metadata. The Work URI is `/id/{tna-id}`, and services use this ID as the MarkLogic document key.\n>\n> Neutral citations and `/num/` ordinals are editable metadata that resolve to the ID. `/id/{citation}` remains as an alias and returns 303 to the current expression URL. If a citation changes, its old URL redirects. If it matches several documents, return 300 with a list.\n\nAdd to Consequences: \"The Administration UI must warn when a citation is already in use.\"\n\n## Evidence\n| Source | What it shows | How it differs from you |\n|---|---|---|\n| [legislation.gov.uk](https://www.legislation.gov.uk/developer/uris), the plan's own model (`plan.md:20`) | \"a pre-1963 calendar year in a URI does not uniquely identify a particular piece of legislation\"; the ambiguous request returns \"`300 Multiple Choices`\" | Its ambiguity comes from regnal years. Neutral citations are designed to be unique. |\n| [Harvard Caselaw Access Project code](https://raw.githubusercontent.com/harvard-lil/capstone/develop/capstone/capdb/models.py) | It kept readable URLs, but \"if more than one case in a group, then include disambiguation in the url\", which appends the internal ID | It uses printed volume and page citations, where collisions are more likely. |\n| [CourtListener](https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup) | A valid citation can have \"matched more than one item\", so lookup returns 300 | Same difference: many US print reporters. |\n| [PLOS Biology identifier guidance](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.2001414) | \"avoid embedding meaning or relying on it for identifier uniqueness\" | It covers life-science data and is advice, not a postmortem. |\n\n## Evidence against\n- **A simpler option can work.** [CanLII's](https://github.com/canlii/API_documentation/blob/master/EN.md) case ID \"Generally corresponds to the CanLII citation\". For example, `2008scc9` is 2008 SCC 9. Even so, clients are told to use the ID \"as returned\" by the API.\n- **Corrected text alone isn't a problem.** [Canadian guidance](https://www.lexum.com/ccc-ccr/guide/guide.prep_en.html) says errata \"do not receive a new neutral citation\". The risk is a wrong, missing or late citation.\n\n## Cost\n- An ID generator, a citation-to-ID index, redirect history and a duplicate check.\n- One more lookup per citation request, and less readable database keys.\n- It bends \"invent as little of our own as we can\" (`plan.md:18`), though the plan already invents `/num/` ordinals.\n- Readable URLs, lists, formats and the ECLI mapping stay as they are.\n\nIt is cheapest now, before the services store citation-based keys. Later it means migrating keys and references across all of them.\n\n## Confidence\nI'm fairly confident, mainly because of the plan's own `/num/` fallback. I found no documented duplicate or renumbered neutral citation in England and Wales. Several searches on that, and one for TNA's own later work, were blocked, so this is a gap and not evidence that it doesn't happen. The quotes came through a page-extraction tool, so check them before reusing them.\n\n**What would change my mind:** check your existing judgments for missing, duplicate and corrected citations. If there are none, and courts guarantee a final citation before ingestion, leave the plan alone.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives ds-caselaw docs ADR document URI UUID instead of neutral citation \"neutral citation\" identifiers slug Find Case Law"
+   },
+   "at": "2026-12-26T10:07:08+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation number reissued OR duplicate OR changed judgment URL caselaw.nationalarchives.gov.uk redirect wrong neutral citation corrected"
+   },
+   "at": "2026-12-26T10:07:09+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-public-access/tree/main/doc/adr",
+    "prompt": "List all ADR filenames shown."
+   },
+   "at": "2026-12-26T10:07:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BAILII duplicate neutral citation numbers same number assigned to two judgments error corrected"
+   },
+   "at": "2026-12-26T10:07:14+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CourtListener Free Law Project URL design opinion ID citation lookup multiple cases same citation ambiguous 300"
+   },
+   "at": "2026-12-26T10:07:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "natural key vs opaque identifier persistent URI lessons learned identifiers changed \"opaque\" legal documents ECLI implementation problems"
+   },
+   "at": "2026-12-26T10:07:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation standard Canada CanLII duplicate neutral citation corrected judgment identifier problems CanLII ID"
+   },
+   "at": "2026-12-26T10:07:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/citation-lookup/",
+    "prompt": "Quote verbatim every line about a citation matching multiple cases, status 300, ambiguity, or duplicates."
+   },
+   "at": "2026-12-26T10:07:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://static.case.law/docs/",
+    "prompt": "Quote verbatim everything about case URLs, file names, slugs, multiple cases starting on same page, and IDs."
+   },
+   "at": "2026-12-26T10:07:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lexum.com/ccc-ccr/preparation/PrepDecisions_20090402_en.pdf",
+    "prompt": "Quote verbatim passages on uniqueness of neutral citation, corrected or amended decisions, erratum, reissue, duplicate numbers, and file naming."
+   },
+   "at": "2026-12-26T10:07:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "England and Wales High Court judgment \"neutral citation\" incorrect number amended \"same neutral citation\" two different judgments EWHC"
+   },
+   "at": "2026-12-26T10:07:35+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ICLR blog neutral citations problems errors duplicate numbers allocated High Court judgments wrong neutral citation BAILII"
+   },
+   "at": "2026-12-26T10:07:36+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "legislation.gov.uk URI design lessons identifiers 303 redirect \"id\" URIs [cut: a passage] uniqueness regnal year problems"
+   },
+   "at": "2026-12-26T10:07:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Caselaw Access Project URL multiple cases same citation page disambiguation case id cite.case.law github issue"
+   },
+   "at": "2026-12-26T10:07:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote verbatim passages on: ambiguous year/number, multiple matches/300 Multiple Choices, regnal years, 303 redirects, identifier URIs, and any advice for when citation doesn't uniquely identify."
+   },
+   "at": "2026-12-26T10:07:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lists.w3.org/Archives/Public/public-lod/2012Mar/0171.html",
+    "prompt": "Quote verbatim everything about legislation.gov.uk, 303 redirects, caching, /id/ URIs and which URIs people actually use."
+   },
+   "at": "2026-12-26T10:07:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup",
+    "prompt": "Quote verbatim every line about a citation matching multiple cases, status 300, ambiguity, or duplicates."
+   },
+   "at": "2026-12-26T10:07:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/harvard-lil/capstone/develop/capstone/capdb/models.py",
+    "prompt": "Quote verbatim code and comments concerning frontend_url, duplicate citations, ambiguous cites, case id appended to URL."
+   },
+   "at": "2026-12-26T10:07:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Practice Direction neutral citation 2001 High Court judgments number allocated \"neutral citation\" Mechanical Recording Department unique number correction"
+   },
+   "at": "2026-12-26T10:07:56+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "AustLII OR NZLII medium neutral citation duplicate numbers two decisions same number renumbered withdrawn"
+   },
+   "at": "2026-12-26T10:07:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NSW Caselaw decision URL opaque id caselaw.nsw.gov.au/decision links broke old URLs medium neutral citation redesign"
+   },
+   "at": "2026-12-26T10:08:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tribunal \"issued with the same neutral citation\" OR \"incorrect neutral citation\" OR \"duplicate neutral citation\" corrigendum decision renumbered"
+   },
+   "at": "2026-12-26T10:08:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CanLII API caseId databaseId neutral citation two decisions same number \"caseId\" suffix github issue"
+   },
+   "at": "2026-12-26T10:08:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www8.austlii.edu.au/techlib/standards/guidelines.html",
+    "prompt": "Quote verbatim passages about uniqueness of the judgment number, when it is allocated, corrections/reissues/addenda, and duplicate numbers."
+   },
+   "at": "2026-12-26T10:08:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://en.wikipedia.org/wiki/European_Case_Law_Identifier",
+    "prompt": "Quote verbatim the format components of ECLI, country and court code rules and allowed characters, any UK examples, and any uniqueness rules."
+   },
+   "at": "2026-12-26T10:08:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/harvard-lil/capstone/develop/capstone/capdb/models.py",
+    "prompt": "Quote verbatim the full bodies of update_frontend_urls and get_frontend_url including docstrings and comments."
+   },
+   "at": "2026-12-26T10:08:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.lexum.com/ccc-ccr/guide/guide.prep_en.html",
+    "prompt": "Quote verbatim sentences about neutral citation uniqueness and what happens to the number on correction, erratum, amended or replaced judgment."
+   },
+   "at": "2026-12-26T10:08:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/canlii/API_documentation/blob/master/EN.md",
+    "prompt": "Quote verbatim what is said about caseId, how it relates to the citation, and exceptions."
+   },
+   "at": "2026-12-26T10:08:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.2001414",
+    "prompt": "Quote verbatim sentences advising on embedding meaning in identifiers, opaque IDs, reassigning, and changing identifiers/redirects."
+   },
+   "at": "2026-12-26T10:08:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 710894,
+ "dollars": 2.1061204999999994,
+ "seconds": 127,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:09:07+00:00"
+}

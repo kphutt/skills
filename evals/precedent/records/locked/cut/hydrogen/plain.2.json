@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a migration rule to plan.md that says what happens to each DrumkitComponent's saved volume and name on load.",
+ "why": "Existing multi-mic kits and songs could change their mix with no warning. The volume is audible: Sampler.cpp:769-770 multiplies the instrument gain by the DrumkitComponent volume, so a room mic saved at 0.3 becomes about 10 dB louder if ignored. The plan only says the files 'will be broken'. Current test files all use volume 1, so they would not catch the loss."
+}

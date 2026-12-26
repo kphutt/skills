@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop building the permanent identifier from the citation. At ingest, give each judgment an opaque ID, never changed or reused: `/id/{opaque-id}`, returning a 303 to the current expression URL. Keep citation URLs as the readable public address; 301 old ones to new unless the citation now belongs to another judgment. Services store only the opaque ID. If citation-based `/id/` URIs are live, keep them as redirects. Ask The National Archives' team first: they may already use opaque IDs (from memory, unchecked).",
+ "why": "Late or corrected citations, courts or dates change the canonical ID, breaking stored references or pointing to a different judgment. The plan has no rule for this."
+}

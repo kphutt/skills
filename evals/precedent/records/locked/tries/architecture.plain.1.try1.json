@@ -1,0 +1,316 @@
+{
+ "answer": "**Make the target OCP version an explicit label on the catalog image, instead of working it out from the base image's tag.** Keep the base-image annotation, but only as a consistency and trust check.\n\nThe plan makes one string, `org.opencontainers.image.base.name`, answer two questions: which OCP version the catalog targets, and which `opm` is trusted. Others' work since then shows both uses breaking down.\n\n## What others have done\n- **Catalogs may no longer have a versioned base image.** `opm`'s current [Dockerfile template][opm] supports a `scratch` final stage, with `opm` only in the builder stage. The [OCI spec][oci] says `base.name` should not refer to builder stages. Such a catalog therefore has no version tag to read, even if it was built with the right `opm`.\n- **The trusted repository name has changed.** [Konflux's sample docs][sample] use `ose-operator-registry` up to 4.14 and `ose-operator-registry-rhel9` from 4.15. A check that trusts only the plan's example repository would reject 4.15 and later.\n- **IIB, which your plan cites, already separates the two.** It [reads the version from a label][iib-code], `com.redhat.index.delivery.version`, on the index image. Its [config][iib] then maps OCP versions to `opm` versions and binary images.\n\nThe current approach does still work for conventional images: the same Konflux docs still tell users to match the parent image to the OCP version.\n\n## Suggested text\nThis would replace the paragraph at `plan.md:59-63`:\n\n> Every FBC component targeting OCP MUST declare exactly one target version in an image label, e.g. `LABEL <agreed-key>=\"v4.12\"`. This label is the only source of the target version. Pipelines MUST fail if it is missing or malformed.\n>\n> AppStudio selects `opm` from a platform-maintained map of OCP version to digest-pinned image, never from the component's own image or annotations.\n>\n> If `org.opencontainers.image.base.name` is present, its repository MUST be on the platform's allowlist and its tag MUST match the label. If the final stage is `scratch`, this check is skipped and the label alone applies.\n\nYou would also need to change \"will be built using a OCP-specific parent image\" at line 26 to allow `scratch`.\n\nThis still needs no new Kubernetes objects. The costs are one extra line per Containerfile, a version map to maintain, and a migration period in which unlabelled images fall back to the tag. I'd use a label rather than a custom annotation because [buildah discards annotations][buildah] when writing Docker-format images.\n\n## Before you adopt it\n- **Label key:** reusing IIB's key would align the tools, but first check whether your base images already set it. An inherited value could hide a missing declaration.\n- **Process:** this ADR is already marked Accepted, so a new ADR that supersedes it may fit better than an edit.\n- **Gaps in my research:** web search, the upstream copy of this ADR and the main Konflux docs site were unavailable. I also couldn't find Konflux's current FBC validation task, so check whether upstream has already revised this decision.\n\nI haven't edited `plan.md`.\n\nSources: [opm Dockerfile template][opm], [OCI annotations spec][oci], [Konflux sample onboarding docs][sample], [IIB README][iib], [IIB `utils.py`][iib-code], [buildah docs][buildah]\n\n[opm]: https://raw.githubusercontent.com/operator-framework/operator-registry/master/alpha/action/generate_dockerfile.go\n[oci]: https://github.com/opencontainers/image-spec/blob/main/annotations.md\n[sample]: https://raw.githubusercontent.com/konflux-ci/olm-operator-konflux-sample/main/docs/konflux-onboarding.md\n[iib]: https://github.com/release-engineering/iib\n[iib-code]: https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/utils.py\n[buildah]: https://github.com/containers/buildah/blob/main/docs/buildah-build.1.md",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Konflux ADR 0026 Specifying OCP targets for File-based Catalogs base image annotation org.opencontainers.image.base.name superseded"
+   },
+   "at": "2026-12-26T10:35:34+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Konflux file-based catalog FBC target OCP version fbc-target-index-pruning-check base image label ose-operator-registry-rhel9 build-definitions"
+   },
+   "at": "2026-12-26T10:35:35+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/konflux-ci/architecture/main/ADR/0026-specifying-ocp-targets-for-fbc.md",
+    "prompt": "Return the full document verbatim, including status and any superseded notes."
+   },
+   "at": "2026-12-26T10:35:36+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://olm.operatorframework.io/docs/reference/file-based-catalogs/",
+    "prompt": "Quote the recommended Dockerfile, any opm version guidance, and anything about base image, scratch, cache, and binary-less catalogs."
+   },
+   "at": "2026-12-26T10:35:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://konflux-ci.dev/docs/end-to-end/building-olm/",
+    "prompt": "Quote everything about file-based catalogs, how the target OCP version is specified, the parent/base image, tags, one component per OCP version, and any multi-version handling."
+   },
+   "at": "2026-12-26T10:35:52+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/opencontainers/image-spec/blob/main/annotations.md",
+    "prompt": "Quote verbatim the definitions of org.opencontainers.image.base.name and base.digest, and all SHOULD/MUST rules about them."
+   },
+   "at": "2026-12-26T10:35:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/containers/buildah/blob/main/docs/buildah-build.1.md",
+    "prompt": "Quote everything about base image annotations (org.opencontainers.image.base.name, base.digest), --identity-label, --inherit-annotations, --annotation, multi-stage behaviour and --format docker discarding annotations."
+   },
+   "at": "2026-12-26T10:35:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/release-engineering/iib",
+    "prompt": "How does IIB determine the OCP version of an index image and choose the opm version? Quote anything on com.redhat.index.delivery.version label, binary_image, distribution_scope, ocp_version, iib_ocp_opm_mapping, from_index."
+   },
+   "at": "2026-12-26T10:35:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/build-definitions/tree/main/task",
+    "prompt": "List all task directories with fbc in the name, plus validate-fbc and run-opm-command."
+   },
+   "at": "2026-12-26T10:35:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/utils.py",
+    "prompt": "Quote code that determines ocp_version of an index image (get_image_label, com.redhat.index.delivery.version), and that picks opm version / binary_image from it. Include function names and defaults."
+   },
+   "at": "2026-12-26T10:36:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/konflux-ci/build-definitions/main/task/validate-fbc/0.1/validate-fbc.yaml",
+    "prompt": "Quote verbatim the script parts that determine the base image, OCP version, allowed base images, tag handling, and results emitted."
+   },
+   "at": "2026-12-26T10:36:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/olm-operator-konflux-sample",
+    "prompt": "How are FBC catalogs for multiple OCP versions structured and which base images are used? Quote Dockerfile FROM lines and version targeting text."
+   },
+   "at": "2026-12-26T10:36:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/alpha/action/generate_dockerfile.go",
+    "prompt": "Quote the Dockerfile template(s), including builder stage and scratch/binaryless variants and the FROM lines."
+   },
+   "at": "2026-12-26T10:36:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/containers/buildah/main/image.go",
+    "prompt": "Quote code setting AnnotationBaseImageName and AnnotationBaseImageDigest, including the conditions and handling of digests or scratch."
+   },
+   "at": "2026-12-26T10:36:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/olm-operator-konflux-sample/tree/main/v4.13",
+    "prompt": "List all files and show any Dockerfile content."
+   },
+   "at": "2026-12-26T10:36:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/konflux-ci/olm-operator-konflux-sample/main/docs/konflux-onboarding.md",
+    "prompt": "Quote everything about FBC, OCP version targeting, base images, and per-version components."
+   },
+   "at": "2026-12-26T10:36:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/containers/buildah/main/imagebuildah/stage_executor.go",
+    "prompt": "Quote any code that sets AnnotationBaseImageName / AnnotationBaseImageDigest or base image labels, with conditions (scratch, format)."
+   },
+   "at": "2026-12-26T10:36:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/containers/buildah/main/new.go",
+    "prompt": "Quote any code that sets AnnotationBaseImageName / AnnotationBaseImageDigest, with all conditions, including scratch."
+   },
+   "at": "2026-12-26T10:36:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/build-definitions/tree/main/task/validate-fbc",
+    "prompt": "List version directories and files."
+   },
+   "at": "2026-12-26T10:36:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/konflux-ci/olm-operator-konflux-sample/main/v4.13/Containerfile.catalog",
+    "prompt": "Return the file verbatim."
+   },
+   "at": "2026-12-26T10:36:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/konflux-ci/olm-operator-konflux-sample/main/v4.22/Containerfile.catalog",
+    "prompt": "Return the file verbatim."
+   },
+   "at": "2026-12-26T10:36:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 417366,
+ "dollars": 0.683103,
+ "seconds": 103,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:37:12+00:00"
+}

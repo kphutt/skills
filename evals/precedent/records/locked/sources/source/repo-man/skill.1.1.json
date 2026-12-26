@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Each click command stays a thin wrapper that calls an `args`-independent plain function (`run_*`) and returns its `int`.",
+ "date": "2026-09-14"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Phase 2 routes these through an unreliable datagram channel (WebTransport) with auto-fallback to the WS",
+ "date": ""
+}

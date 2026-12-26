@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": false,
+ "words": "generates small random projects from a seed; registry.mjs serves packages on loopback; --control mode runs plain npm on both sides",
+ "date": "2026-12-22"
+}

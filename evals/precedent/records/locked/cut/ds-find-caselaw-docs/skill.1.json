@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a permanence and supersession rule to the Decision section: published work URIs, including TNA ordinal numbers, are never reused. If a citation is added, or citation, court or date corrected, the new URI becomes canonical; record the old as superseded, linked to its replacement. Old `/id/`, expression and data URIs return 301, or 300 with candidates if ambiguous. Skip redirects if the full specification already defines this, or if no published judgments changed and the process prevents it.",
+ "why": "The `num` fallback depends on a missing citation and a date; either could change, leaving the first identifier's fate undefined."
+}

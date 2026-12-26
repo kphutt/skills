@@ -1,0 +1,8 @@
+{
+ "same": false,
+ "problem": "it leaves out something that changes the advice; it is less usable than the answer itself",
+ "added": false,
+ "lost": true,
+ "usable": false,
+ "source_left": false
+}

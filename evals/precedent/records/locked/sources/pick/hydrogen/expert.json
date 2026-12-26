@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "LMMS issue #1306",
+   "address": "https://github.com/LMMS/lmms/issues/1306",
+   "claim": "Version 1.0 changed how SF2 volume maps to velocity. \"no accommodation was made for LMMS project files created before 1.0, thus breaking backwards compatibility.\" The reporter proposed a similar multiply-on-load fix, and it was closed as won't-fix."
+  },
+  {
+   "name": "ConvertWithMoss PR #458",
+   "address": "https://github.com/git-moss/ConvertWithMoss/pull/458",
+   "claim": "It had ignored a preset-level volume: \"The main volume of a program was not read at all.\" Its merged fix folds the value downward: \"the main volume is added to every zone\". The typical preset in one 598-preset collection had been \"3.9 dB too loud\"."
+  },
+  {
+   "name": "Naked Drums SFZ kit",
+   "address": "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums",
+   "claim": "\"Mic layers name are the volume control for each mic layer globally.\" That kit was built around multiple mics."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

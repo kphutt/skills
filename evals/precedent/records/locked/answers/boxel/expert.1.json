@@ -1,0 +1,401 @@
+{
+ "answer": "**Keep the Ember app, and change §1.8.** As written, the build record can miss a change to the origin's trusted code, and it never checks the build that gets deployed. I found nothing that overturns the main choice.\n\nI only read files and web pages; I haven't built or run anything.\n\n## The edit\n\nReplace the first two sentences of §1.8 with:\n\n> The package MUST commit a record of its build output: a SHA-256 of every emitted file, and for each module its package name, version, applied pnpm patch hash, size and a SHA-256 of its rendered code. Files are hashed as built, before the realm server fills in its placeholders. The build MUST give the same output whatever directory it runs in. CI MUST rebuild the package and fail when the output differs from the record. The realm-server image build MUST make the same comparison on the files it will serve, and fail on a difference.\n\n## Why it matters here\n\n**Version and size don't identify the code.**\n- §2 calls Ember \"a widely used and pinned release\", but this repo patches it. `pnpm-workspace.yaml:331` applies `patches/ember-source.patch`, which changes runtime code in `ember.prod.js` and `@glimmer/opcode-compiler`.\n- An edit to that patch still reads as `ember-source 6.10.1`, with at most a different size. An edit of the same length shows nothing.\n- That contradicts §1.8's claim that the record shows \"exactly what changes on the origin\".\n\n**CI doesn't check the deployed build.**\n- The image is built separately, from `realm-server.Dockerfile`, through `cardstack/gh-actions/...@main` (`manual-deploy.yml:182-186`).\n- Staging deploys wait on four test suites, not on lint (`ci.yaml:1663-1668`). A manual production deploy goes straight to `manual-deploy.yml`, with no test jobs in front of it.\n- A failed record check could therefore still ship, depending on which job runs it.\n\n**The build needs path handling first.** The film app's Vite config says the template compiler \"names each template by its absolute path on disk\" (`choreo-film-app/vite.config.mjs:12-17`). Without the same fix, CI and the image's `/realm-server` directory could produce different sizes and hashes.\n\n## Evidence\n\n- **event-stream attack on Copay, 2018:**\n  - The payload ran only when the script name matched a release build: [`if (!/build\\:.*\\-release/.test(process.argv[2])) return;`](https://es-incident.github.io/payloads.html). A CI rebuild under another script name would have looked clean.\n  - It also hid in a different package: [\"It injected code into another file already present in Copay's tree\"](https://blog.crawlex.net/blog/event-stream-node-ipc-npm-attacks/).\n  - *Differs from yours:* Copay was a targeted wallet app with its own release scripts. A size check could have caught that injection if it had run on the release build.\n- **GitHub's `actions/checkout`:**\n  - It compares content, not metadata: [\"We need to make sure the checked-in `index.js` actually matches what we expect it to be.\"](https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml)\n  - *Differs from yours:* it commits and ships the bundle itself, while yours is rebuilt in the image. That is why you need the second check.\n- **MetaMask:**\n  - Path differences broke its rebuild checks. Mozilla reviewers [\"compare it byte for byte\"](https://github.com/MetaMask/metamask-extension/pull/46845), and mismatches had [\"been blocking Firefox releases\"](https://github.com/MetaMask/metamask-extension/pull/46845). After the fixes, [\"all 20 builds are byte-identical\"](https://github.com/MetaMask/metamask-extension/pull/46845).\n  - *Differs from yours:* it uses webpack and SWC on a much larger bundle. That PR was closed and its fixes split into others, some of them merged.\n\n## Cost\n\n- **Build work:** a small Rollup plugin to write the record, a `--check` mode, one Dockerfile step, and the film app's path-stripping approach.\n- **Ongoing:** any change to the package's output updates the record, so expect noisier diffs and some merge conflicts. A nondeterministic build would block deploys, so prove it's stable across two directories before enforcing the check.\n- **Limits:** a hash shows that code changed, not what changed, so reviewers still need to read the patch or dependency diff. A compromised build tool could also tamper with a check running in the same image build.\n\n## Why I'd leave the main choice alone\n\nThe best case for something simpler is Turnkey's key-handling iframes. Its `auth` and `export` pages are [\"Static files, copied as-is\"](https://github.com/tkhq/frames), while `import` and `export-and-sign` use webpack.\n\nThat shows plain files can work for narrow, single-purpose frames. Your secure window already has six modes plus a Google callback (`secure-origin/shell.js:14-30`), with key management still to come. The plan already rejects plain JavaScript for that reason.\n\nI found no write-up of a team running Ember on a credential-only origin, good or bad. That part of the decision rests on the plan's own reasoning.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "event-stream flatmap-stream Copay BitPay postmortem malicious code injected at build time minified npm package differed from GitHub source"
+   },
+   "at": "2026-12-26T08:58:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "GitHub Actions check-dist.yml workflow rebuild dist and compare \"Detected uncommitted changes after build\" why verify committed dist"
+   },
+   "at": "2026-12-26T08:59:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Meta Code Verify WhatsApp Web hash manifest JavaScript served matches how it works engineering blog"
+   },
+   "at": "2026-12-26T08:59:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ember Embroider Vite production build strict Content Security Policy unsafe-inline inline script style issue no unsafe-eval"
+   },
+   "at": "2026-12-26T08:59:01+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "isolated credential iframe trusted code minimal no framework vanilla JavaScript security review wallet password origin \"no dependencies\" design decision Turnkey OR MetaMask OR Bitwarden iframe"
+   },
+   "at": "2026-12-26T08:59:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tkhq/frames",
+    "prompt": "Quote verbatim all lines about how the iframes are built, frameworks used (React, webpack, vanilla), dist folder, committed build output, hashes, CSP, deployment, code review or security rationale."
+   },
+   "at": "2026-12-26T08:59:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/actions/checkout/blob/main/.github/workflows/check-dist.yml",
+    "prompt": "Quote the whole workflow verbatim, including comments."
+   },
+   "at": "2026-12-26T08:59:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://medium.com/intrinsic-blog/compromised-npm-package-event-stream-d47d08605502",
+    "prompt": "Quote verbatim the sentences on how the malicious code reached Copay's build, modified files on disk (ReedSolomonDecoder), and that npm tarball differed from GitHub."
+   },
+   "at": "2026-12-26T08:59:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://medium.com/@liran.tal/a-snyks-post-mortem-of-the-malicious-event-stream-npm-package-backdoor-40be813022bb",
+    "prompt": "Quote verbatim the sentences on how the payload altered another package's file during the Copay build, build stages, and which file was modified."
+   },
+   "at": "2026-12-26T08:59:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Turnkey frames iframe export import key repository dist committed reproducible build vanilla JavaScript React trusted code security"
+   },
+   "at": "2026-12-26T08:59:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ember Content Security Policy Vite Embroider app inline script style-src glimmer"
+   },
+   "at": "2026-12-26T08:59:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MetaMask LavaMoat reproducible build bundle review dependency policy limitations build-time compromise \"same version\" OR hash"
+   },
+   "at": "2026-12-26T08:59:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Vite Rollup build not deterministic different output hash different machine absolute path issue reproducible build"
+   },
+   "at": "2026-12-26T08:59:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lwn.net/Articles/772149/",
+    "prompt": "Quote verbatim, in short exact quotes, sentences about how the event-stream/flatmap-stream payload got into the Copay build: build process, which file was modified, minified code differing from GitHub."
+   },
+   "at": "2026-12-26T08:59:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.crawlex.net/blog/event-stream-node-ipc-npm-attacks/",
+    "prompt": "Give short exact quotes on how the payload modified another package's file on disk (ReedSolomonDecoder.js) during Copay's build and on npm tarball vs GitHub difference."
+   },
+   "at": "2026-12-26T08:59:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/MetaMask/metamask-extension/pull/46829",
+    "prompt": "Give short exact quotes (under 125 chars each) on why builds differed across build paths, how often, who rebuilds to verify, the fix. State whether the PR is merged."
+   },
+   "at": "2026-12-26T08:59:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vitejs/vite/issues/13672",
+    "prompt": "Short exact quotes on the non-deterministic build, cause, workaround, and issue status."
+   },
+   "at": "2026-12-26T08:59:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tkhq/frames/blob/main/README.md",
+    "prompt": "Short exact quotes on webpack, static files, dist, shared, and whether any framework is used."
+   },
+   "at": "2026-12-26T08:59:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml",
+    "prompt": "Short exact quotes of the header comments and the compare step command."
+   },
+   "at": "2026-12-26T08:59:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/facebookincubator/meta-code-verify/main/README.md",
+    "prompt": "Short exact quotes on how scripts are hashed, manifest, root hash."
+   },
+   "at": "2026-12-26T08:59:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "event-stream attack payload modified ReedSolomonDecoder.js bitcore-wallet-client node_modules during Copay build:ios-release build:android-release"
+   },
+   "at": "2026-12-26T08:59:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://es-incident.github.io/paper.html",
+    "prompt": "Short exact quotes (<125 chars): payload activates only in release build commands, not test/dev; which file is modified; whether file timestamps/metadata preserved; tarball vs GitHub differences."
+   },
+   "at": "2026-12-26T08:59:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://es-incident.github.io/payloads.html",
+    "prompt": "Short exact quotes: when payload B runs (argv regex, release builds), which file is modified, whether access/modify times are restored."
+   },
+   "at": "2026-12-26T08:59:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/MetaMask/metamask-extension/pull/46845",
+    "prompt": "Short exact quotes: why Firefox builds must be reproducible across paths, the fix, CI check that compares builds, and merged status."
+   },
+   "at": "2026-12-26T09:00:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tkhq/frames/main/Dockerfile",
+    "prompt": "Show how each iframe is built/copied, base image pins, any hash verification. Short exact quotes."
+   },
+   "at": "2026-12-26T09:00:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1055426,
+ "dollars": 2.970643,
+ "seconds": 155,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:00:31+00:00",
+ "failed": false
+}

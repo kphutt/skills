@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Targets cross-worktree code collision in a shared target dir; explicitly keeps sccache as a documented opt-in, so the unused-cache flaw remains."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only calls for per-worktree target dirs to avoid stale or wrong WASM; never addresses the cache being a per-shell opt-in that tool-made worktrees miss."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Swaps the shared target dir for sccache because of crate identity collisions, but leaves it as a documented choice and does not address activation for tool-made worktrees."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a label rule to the Decision Outcome: each language option is labelled with its own-language name (e.g. \"Deutsch\", \"Français\") regardless of the current UI language, with any region added as text (e.g. \"English (Germany)\"), generated from platform locale data rather than hand-kept.",
+ "why": "The ADR says \"language names\" but not in which language; the precedent (W3C, US Web Design System) specifies the target or native names. \"German\" and \"Deutsch\" both satisfy the ADR as written."
+}

@@ -1,0 +1,291 @@
+{
+ "answer": "**Verdict:** one move is worth importing. Put the revision in the asset URL and let the browser's HTTP cache hold previews, instead of building that cache by hand. The rest of the ADR matches or beats the precedents I found.\n\nI also read the working tree. The ADR isn't implemented yet: there is no `ETag` or `session_epoch` in the server or web code. Amending it now is cheap.\n\n## 1. The discovered ideal\n\n**Principle:** if bytes never change for a given version, make the version part of their address. \"Is my copy current?\" then needs no answer, and a standard cache can handle storage, reuse and eviction.\n\n**Calibrated to this page:**\n- `/api/state` says which evidence revision is current.\n- The browser derives a versioned URL from it.\n- The server marks a response as long-lived only when the requested version matches the current one.\n- Application code keeps only what HTTP can't do: selection, drafts, scene coherence and decoded clouds.\n\n## 2. The exemplars\n\n| Source | Named reason |\n|---|---|\n| **Immich**, self-hosted photo app ([`utils.ts`](https://raw.githubusercontent.com/immich-app/immich/main/web/src/lib/utils.ts)) | Proves the structure. `getAssetMediaUrl` adds `c`, a cache key set from the asset's `thumbhash`, to thumbnail URLs. |\n| **MDN HTTP caching guide** ([link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)) | Establishes the general rule: \"change the URL each time the content changes\". It lists `?v=` query versions as a valid form. |\n| **Immich-derived gallery bug** ([#1176](https://github.com/open-noodle/gallery/issues/1176)) | Shows the failure to avoid. A transcode arrived late, the key didn't change, and browsers kept replaying the old file. |\n\nImmich is the closest match because it is a self-hosted media-review UI with server-derived images. The bug matters because late evidence is this ADR's own hard case, and its `evidence_revisions` already supply the key that gallery lacked.\n\n**Search breadth:** the searches also covered these areas:\n- **Kubernetes [KEP-589](https://github.com/kubernetes/enhancements/blob/master/keps/sig-node/589-efficient-node-heartbeats/README.md):** this was the runner-up. It moves frequent heartbeats out of a large object. I rejected it because it was driven by etcd limits above 2,000 nodes, and the ADR's revision keys already stop redundant rendering.\n- **Syncthing's event cursor:** no advantage over the ADR's explicit `session_epoch`.\n- **TanStack Query:** its [structural sharing](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults) overlaps with the planned dirty rendering.\n- **Volatile fields defeating ETags:** the ADR already accepts this cost.\n- **LiDAR-camera calibration tools:** I found no comparable web review UI.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Asset identity | Version is in the URL | \"Preview bytes are keyed by session epoch, Capture ID, and evidence revision\", but only in browser memory | Put the same key in the URL |\n| Asset caching | Long `max-age` on versioned URLs (MDN) | `ETag` covers only `/api/state` and `/api/scene`; assets get no caching policy | Add headers to the asset routes |\n| Preview storage | Browser cache | `ReviewSession` owns \"preview bytes... bounded eviction... and object-URL lifetime\" | Remove these for previews |\n| Display | Direct image URL | Fetch, blob, object URL, revoke | Set `image.src` to the versioned URL |\n| Late evidence | Unchanged key caused stale media (#1176) | Revision changes when evidence arrives | Already correct |\n\n**The pattern fits the code.** In `evidence_store.py`, late completion only fills an empty slot: it skips a capture whose preview or cloud already exists. Present bytes are therefore stable within a session, and `session_epoch` covers IDs reused after a restart.\n\n## 4. The one move\n\n**Amend the Decision so that previews and clouds are fetched by revision-addressed URL, with the browser's HTTP cache as the only preview byte cache.**\n\n```\nGET /api/pair/7/preview.jpg?e=<session_epoch>&r=<evidence_revision>\n\ne and r both current  -> 200, Cache-Control: private, max-age=31536000\nabsent or mismatched  -> 200, Cache-Control: no-store\nno evidence           -> 404, Cache-Control: no-store\n```\n\n- **Server:** read the bytes and the revision under the same lock. Otherwise new bytes could be cached under an old key.\n- **Previews:** point the `<img>` at the URL. This removes the preview byte map, its eviction and the object-URL lifecycle, along with the \"explicit lifecycle tests\" they need.\n- **Clouds:** use the same URLs, but keep the in-memory buffers because the scene uses them continuously. The gain there is on page reload.\n- **Compatibility:** paths and JSON fields don't change. The query parameters are optional, so existing callers still work.\n\n`ReviewSession` remains, but smaller. It still needs generation checks for state, scene and clouds.\n\n## 5. Context-fit case-against and the check\n\n**Case against importing:**\n- **Scale:** Immich serves large libraries to many clients. This is one operator with a bounded set of previews, and a small blob map would also work. The case rests on removing lifecycle code, not on speed.\n- **Weaker guarantee:** the ADR promises that returning to a retained pair is \"local and immediate\". Browsers can evict entries at any time, so HTTP caching is only best effort. On loopback a miss should be cheap, but over a slow remote link it may not be.\n- **Plain HTTP:** [RFC 8246](https://www.rfc-editor.org/rfc/rfc8246.txt) says clients should ignore `immutable` outside authenticated contexts such as HTTPS. That is why the move relies on `max-age` alone.\n- **Less error detail:** an `<img>` error doesn't expose the HTTP status. `has_preview` and `missing` in `/api/state` must keep supplying the reason, and transient failures still need a retry.\n\nThe move survives if occasional refetches are acceptable. If instant return must hold while the server is unreachable, keep the ADR's in-memory cache.\n\n**Falsifiable check:** in the operator's real browser and at the real HTTP origin, fill the review list to its preview limit. Select every pair once, then revisit each one while watching the server's request log. **If any revisit triggers a preview request, don't import the move; keep the planned blob cache.**\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes KEP-589 node heartbeat Lease object separate from NodeStatus large object rewritten every 10 seconds etcd"
+   },
+   "at": "2026-12-26T06:45:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "versioned URL Cache-Control immutable max-age revision in query string image thumbnail cache busting pattern vs ETag revalidation"
+   },
+   "at": "2026-12-26T06:45:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Immich thumbnail URL cache key \"thumbhash\" query parameter \"c\" getAssetThumbnailUrl Cache-Control private max-age"
+   },
+   "at": "2026-12-26T06:45:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Syncthing REST API events since long polling id restart client detect full state resync"
+   },
+   "at": "2026-12-26T06:45:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "camera LiDAR extrinsic calibration tool web UI review captures drop pair reprojection error progressive point cloud loading"
+   },
+   "at": "2026-12-26T06:45:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "polling JSON endpoint ETag never matches because volatile field timestamp status in response split endpoint conditional request 304"
+   },
+   "at": "2026-12-26T06:45:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TanStack Query structural sharing polling refetchInterval query keys cancellation gcTime stale response race"
+   },
+   "at": "2026-12-26T06:45:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/immich-app/immich/main/web/src/lib/utils.ts",
+    "prompt": "Quote verbatim the code that builds asset thumbnail/media URLs, including any cacheKey / \"c\" parameter."
+   },
+   "at": "2026-12-26T06:45:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/immich-app/immich/main/server/src/utils/file.ts",
+    "prompt": "Quote verbatim the code that sets Cache-Control headers for files."
+   },
+   "at": "2026-12-26T06:45:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc8246.txt",
+    "prompt": "Quote the passages on versioned URLs, what immutable means, and security/secure context considerations."
+   },
+   "at": "2026-12-26T06:45:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/589-efficient-node-heartbeats/README.md",
+    "prompt": "Quote the motivation, the proposal for splitting heartbeat from NodeStatus, and rejected alternatives."
+   },
+   "at": "2026-12-26T06:45:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "prompt": "Quote the passages on cache busting, versioned URLs including query strings, immutable, and memory/browser support caveats."
+   },
+   "at": "2026-12-26T06:45:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Frameleaf/frameleaf-app/pull/932",
+    "prompt": "Quote what is said about cache headers, matching c to thumbhash, immutable, and collisions between edited and original."
+   },
+   "at": "2026-12-26T06:46:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/open-noodle/gallery/issues/1176",
+    "prompt": "Explain the bug: cache key not changing when late derived asset arrives; quote key passages and the proposed fix."
+   },
+   "at": "2026-12-26T06:46:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "immich server file.ts cacheControlHeaders CacheControl.PrivateWithCache \"private, max-age=86400, no-transform\""
+   },
+   "at": "2026-12-26T06:46:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js FileLoader fetch browser HTTP cache large ArrayBuffer point cloud versioned URL Cache-Control max-age instead of in-memory cache"
+   },
+   "at": "2026-12-26T06:46:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/immich-app/immich/pull/32717",
+    "prompt": "What does this PR change about caching, why, and what is its merge status? Quote."
+   },
+   "at": "2026-12-26T06:46:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://api.immich.app/endpoints/assets/getAssetInfo",
+    "prompt": "Quote the description of the thumbhash field and its use as the c query param for cache busting."
+   },
+   "at": "2026-12-26T06:46:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://web.dev/articles/http-cache",
+    "prompt": "Quote passages on versioned URLs, max-age, and how fetch and img requests use the HTTP cache."
+   },
+   "at": "2026-12-26T06:46:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 507755,
+ "dollars": 1.8498510499999998,
+ "seconds": 142,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:47:30+00:00",
+ "failed": false
+}

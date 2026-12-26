@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "let original = deploy_defs.sudo.unwrap_or(\"sudo\".to_string());",
+ "date": "2021"
+}

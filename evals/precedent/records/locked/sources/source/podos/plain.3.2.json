@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Static assets that do not contain anything environment-specific and are hosted at a unique and permanent location",
+ "date": ""
+}

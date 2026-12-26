@@ -1,0 +1,352 @@
+{
+ "answer": "**Verdict:** the mechanism is right, but the pass runs too early in the frame. The engines the ADR cites lay out after all game logic. `RunFrame` lays out before the world update, so UI changes made by the world are still drawn one frame late. The repo's own audit already records this as gap G12.\n\nI checked the ADR against the code in the repo, where the call is already implemented. The `MGUI` submodule source is not in this checkout, so statements about MGUI internals rest on your docs.\n\n## 1. The discovered ideal\n\n**Run layout at the last point where UI state can change, not after the last UI-owned step.** Layout works like a dirty cache with one consumer, the draw. It should therefore be validated when it is read, so correctness doesn't depend on who changed the UI.\n\nFor this engine, no game code (screen, world script, cutscene or component) should be able to run between `ValidateLayout()` and `Desktop.Draw()`. Input stays first and a clean frame stays free.\n\n## 2. The exemplars\n\n**Primary: Unity's canvas update.** It is the closest match: a game engine with retained UI, changed by arbitrary gameplay code, and the ADR's own precedent.\n- [`PlayerUpdateCanvases`](https://docs.unity.com/en-us/engine/7000.0/script-reference/unityengine/playerloop/postlateupdate/playerupdatecanvases) \"updates canvases and invokes Canvas.willRenderCanvases before rendering\".\n- The [default player loop](https://docs.unity.com/en-us/engine/6000.3/manual/scripting/managing-update-order/player-loop-customizing) puts it in `PostLateUpdate`, after script `Update` and `LateUpdate`.\n- The [event's docs](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases) say to use it to delay work on canvas elements \"until they are about to be rendered\".\n- UGUI attaches its layout rebuild there: `Canvas.willRenderCanvases += PerformUpdate` ([source, third-party mirror](https://github.com/Pinkuburu/Unity-Technologies-ui/blob/master/UnityEngine.UI/UI/Core/CanvasUpdateRegistry.cs)).\n\n**Supporting: WPF.** It shows what happens when user code runs after layout: layout runs again.\n- The [`Rendering` docs](https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.compositiontarget.rendering?view=windowsdesktop-11.0) say that if a handler modifies layout, \"layout will be computed once more before rendering\".\n- [`MediaContext.cs`](https://github.com/dotnet/wpf/blob/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/MediaContext.cs) does this so that such changes \"get triggered this frame\".\n\n**Search breadth:** I ran nine searches covering:\n- Unity `willRenderCanvases` and the player loop\n- WPF layout and render order, and WPF hit-test invalidation\n- the HTML rendering loop and `ResizeObserver`\n- Flutter `MouseTracker`\n- Godot container sorting\n- Unreal Slate prepass and synthetic cursor moves\n- Avalonia `LayoutManager`\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Position of the pass | Unity: after `Update` and `LateUpdate` | \"calls `desktop.ValidateLayout()` last, after the screens' update\" | Last in the UI step, not last in the frame |\n| What runs before the draw | WPF: layout runs again after user code | \"The frame is drawn next\" | Not accurate. `CasaEngineGame.Update` (lines 629-679) then runs `UpdateWorldUI`, `UpdateWorld`, all component updates, `EndUpdate` and `FrameComputed` |\n| Who is covered | Any code that changes the UI | \"An element **a screen** changes in `Update`\" | World scripts, cutscenes and components are not covered |\n| Precedent claim | Layout just before rendering | \"This is the order of current engines\" | Not yet true of the frame as a whole |\n\n**This gap is already measured.** G12 in `docs/audits/mgui-gaps-from-xaml-screens.md` (lines 412-432) reports, on a real GPU, a new cursor drawn on the old layout. It says all Alundra screens show their changes one frame (20 ms) late. It proposes a layout pass called after `GameManager.UpdateWorld`. Neither the ADR nor its task plan mentions G12.\n\n## 4. The one move\n\n**Move the `ValidateLayout()` call from the end of `RunFrame` to the start of `UIRoot.Draw`, immediately before `Desktop.Draw()`.**\n\n- **It covers every source of change.** Per-view UI and window-level UI both draw through `UIRoot.Draw`.\n- **It needs no interface change.** A pass after `UpdateWorld` would need a new `IUIViewRuntime` method, and later component updates could still invalidate the layout.\n- **It fits the planned contract.** The task plan describes the MGUI pass as callable between `Update` and `Draw`, without input or animation.\n- **It stays testable.** Put the validate-then-draw order in an internal static helper, as was done for `RunFrame`. Add a test that changes an element *after* `RunFrame` returns, and point the existing test at the new step.\n\nThen correct the ADR: the order becomes desktop update, screens, world and components, layout, draw. Replace \"The frame is drawn next\" and cite G12.\n\n## 5. Context-fit case-against and the check\n\n**Where importing this could hurt:**\n- **Bindings may still lag.** G12 says bindings are also applied in `Desktop.Update()`. Moving the layout pass fixes direct changes, but may fix only part of G12 for bound screens. Don't claim G12 is closed without a bound-screen test.\n- **Layout would run inside `Draw`.** The view's render target is active there, and `CasaEngineGame.Draw` catches and logs exceptions. A layout failure would therefore become a logged, partly drawn frame. Any layout callback that touches graphics state would also be risky.\n- **World code may read bounds.** Code that reads `LayoutBounds` during the world update would no longer see the screens' changes laid out. If such code exists, keep both calls. The second costs only a window walk when nothing changed.\n- **Unity's scale is not the reason to do this.** Its staged rebuild queues would be bloat here. Only the position of the pass transfers.\n\nThe move survives these objections because the lag is measured in this project, not inferred from Unity.\n\n**Falsifiable check:** keep the current call and count the windows with an invalid layout on entry to `UIRoot.Draw`. Do this during a real play session with dialogue, choices and inventory driven by world logic.\n- **If the count is always zero,** nothing changes the layout after `RunFrame`. Don't import the move; just correct the ADR's wording.\n- **If it is above zero,** each count is a window about to be drawn with a stale layout, and the move is justified.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unity Canvas.willRenderCanvases CanvasUpdateRegistry PerformUpdate layout rebuild before rendering loop guard"
+   },
+   "at": "2026-12-26T10:32:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WPF ContextLayoutManager UpdateLayout loop LayoutUpdated render CompositionTarget.Rendering layout pass before render order"
+   },
+   "at": "2026-12-26T10:32:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "HTML specification update the rendering ResizeObserver loop depth recalculate styles update layout hover state after layout"
+   },
+   "at": "2026-12-26T10:32:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Flutter synthetic mouse hover event after layout MouseTracker updateAllDevices post frame widget moves under still mouse"
+   },
+   "at": "2026-12-26T10:32:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "game UI layout one frame late flicker ForceRebuildLayoutImmediate Godot container queue_sort deferred one frame delay layout before draw"
+   },
+   "at": "2026-12-26T10:32:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unreal Slate prepass tick paint order widget geometry one frame behind SlatePrepass synthesize mouse move"
+   },
+   "at": "2026-12-26T10:32:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.compositiontarget.rendering?view=windowsdesktop-11.0",
+    "prompt": "Quote verbatim the remarks on when the event fires relative to layout, and what happens if layout is invalidated in the handler."
+   },
+   "at": "2026-12-26T10:33:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/LayoutManager.cs",
+    "prompt": "Quote verbatim the UpdateLayout method's loop guard code, comments about infinite loops, s_LayoutRecursionLimit, and any code about input / mouse resynchronization after layout (e.g. InputManager HitTestInvalidatedAsync, fireLayoutUpdateEvent)."
+   },
+   "at": "2026-12-26T10:33:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/MediaContext.cs",
+    "prompt": "Quote verbatim the code and comments in RenderMessageHandlerCore and FireInvokeOnRenderCallbacks about ticking, layout, Rendering event ordering, looping, and InputManager hit test invalidation after layout/render."
+   },
+   "at": "2026-12-26T10:33:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/flutter/flutter/master/packages/flutter/lib/src/rendering/binding.dart",
+    "prompt": "Quote verbatim the code and doc comments of _handlePersistentFrameCallback, _scheduleMouseTrackerUpdate and drawFrame describing phase order (layout, paint) and mouse tracker update after each frame."
+   },
+   "at": "2026-12-26T10:33:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Pinkuburu/Unity-Technologies-ui/master/UnityEngine.UI/UI/Core/CanvasUpdateRegistry.cs",
+    "prompt": "Quote verbatim the constructor and the full PerformUpdate method plus InternalRegister methods with their guards."
+   },
+   "at": "2026-12-26T10:33:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WPF InputManager HitTestInvalidatedAsync mouse Synchronize after layout IsMouseOver element moves under stationary mouse"
+   },
+   "at": "2026-12-26T10:33:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Avalonia LayoutManager ExecuteLayoutPass MaxPasses render loop layout before render pointer over update after layout SceneInvalidated PointerOverPreProcessor"
+   },
+   "at": "2026-12-26T10:33:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/AvaloniaUI/Avalonia/pull/23280",
+    "prompt": "State merge status, and quote short excerpts describing the current behavior, the updated behavior, how the solution was implemented, second layout pass, and any reviewer concerns."
+   },
+   "at": "2026-12-26T10:33:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Input/InputManager.cs",
+    "prompt": "Explain and quote short excerpts of InvalidateInputDevices, HitTestInvalidatedAsync, HitTestInvalidatedAsyncCallback, and _inputTimer: what they do after layout/render."
+   },
+   "at": "2026-12-26T10:33:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Input/MouseDevice.cs",
+    "prompt": "Quote short excerpts of OnHitTestInvalidatedAsync and Synchronize with comments: how the mouse is re-hit-tested after layout when it has not moved."
+   },
+   "at": "2026-12-26T10:33:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unreal FSlateApplication SynthesizeCursorMove QueueSynthesizedMouseMove \"Slate.SynthesizeCursorMove\" widgets moved under cursor hover update after draw"
+   },
+   "at": "2026-12-26T10:33:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity3d.com/ScriptReference/Canvas-willRenderCanvases.html",
+    "prompt": "Quote the description of when this event fires."
+   },
+   "at": "2026-12-26T10:33:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity3d.com/Manual/execution-order.html",
+    "prompt": "Quote what is said about Update, LateUpdate and rendering order, and where UI/canvas rebuild sits (PostLateUpdate / willRenderCanvases) if mentioned."
+   },
+   "at": "2026-12-26T10:33:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unity PlayerLoop PostLateUpdate.PlayerUpdateCanvases PlayerEmitCanvasGeometry willRenderCanvases after LateUpdate order"
+   },
+   "at": "2026-12-26T10:34:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/7000.0/script-reference/unityengine/playerloop/postlateupdate/playerupdatecanvases",
+    "prompt": "Quote the description and remarks in full."
+   },
+   "at": "2026-12-26T10:34:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases",
+    "prompt": "Quote the description and remarks of willRenderCanvases."
+   },
+   "at": "2026-12-26T10:34:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/6000.3/manual/scripting/managing-update-order/player-loop-customizing",
+    "prompt": "List in order the phases and subsystem entries including Update.ScriptRunBehaviourUpdate, PreLateUpdate.ScriptRunBehaviourLateUpdate, PostLateUpdate.PlayerUpdateCanvases, FinishFrameRendering."
+   },
+   "at": "2026-12-26T10:34:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 651763,
+ "dollars": 2.193186350000001,
+ "seconds": 160,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:35:20+00:00"
+}

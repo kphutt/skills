@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add \"esbuild\": \"^0.28.1\" to the root package.json overrides block, regenerate the lockfile with --legacy-peer-deps, and drop the lockfile-hash NPM_CACHE_KEY in favor of fixed mount IDs.",
+ "why": "The failure is two esbuild versions: tsx's nested 0.28.0 binary is dropped under --omit=dev, so esbuild resolves the top-level 0.27.3 binary. The lockfile-hash cache key is probably inert and cannot fix the dependency tree."
+}

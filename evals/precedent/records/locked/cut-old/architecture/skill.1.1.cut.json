@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace 'use the binary from the annotated base image if trusted' with a lookup in one AppStudio-owned table mapping each OCP version to a baseRepository and an opmImage pinned by digest. Run opm only from opmImage; fail on a missing version or mismatched repository.",
+ "why": "The submitted pullspec is both the version signal and the address of the binary. The trust rule is only an example, and the documented base repositories differ by version: openshift4/ose-operator-registry for 4.12, openshift4/ose-operator-registry-rhel9 for 4.15. The decision never uses the digest, so the opm that runs can change when the tag moves."
+}
