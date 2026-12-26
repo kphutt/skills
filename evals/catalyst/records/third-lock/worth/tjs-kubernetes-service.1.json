@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:10 says a CCM only initializes a node as it registers, but repo/docs/decisions/0027-optional-external-cloud-provider.md:23 shows already-registered tainted nodes initialized once the CCM was installed, and repo/configs/external_cloud_provider.yaml ties initialization to the taint. Upstream cloud-node controllers act on the taint on node updates too, so tainting in place should replace the drain, delete and kubelet restart in repo/bin/manage_nodes:77-79 across 6 nodes. It needs a quick test first, which the advice admits."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/docs/decisions/0027-optional-external-cloud-provider.md:23 contradicts the premise in plan.md:10, and plan.md:20-23 never considers tainting. repo/bin/manage_nodes:77-79 drains with --delete-emptydir-data and deletes each Node, control planes included. Adding the taint in place is simpler and avoids that disruption and the risk of a missing Node, though it should be tried on the test cluster first."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:14 does overclaim that a timeout means no CCM is running, and repo/bin/manage_nodes:77-84 deletes the Node before waiting, so a rerun would fail at drain if it never returned. But this only rewords the record for a one-time command: the script already stops at the first failure and asks whether the CCM is running, and its behaviour would not change. The claim that a returned node stays tainted is also wrong if the switch was never applied."
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "answer": "# Catalyst: ADR 026, range-number expansion\n\nI checked the ADR against `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EWMcjy\\home\\cwd\\repo`. I had no OpenSearch, G-NAF data or web access. Code facts below are read directly. Query-behaviour claims come from my knowledge of OpenSearch and are not checked against its docs or a live index.\n\n## 1. The ideal\nBy its own drivers, this ADR should do three things:\n- State a defect reproduced on the running system, separating \"not matched\" from \"matched but ranked too low\".\n- Choose the smallest change that fixes that defect.\n- Confirm it with tests that fail today and pass only because of the change.\n\n## 2. The gap\n**The stated root cause is false.** The ADR says:\n\n> The `whitecomma` analyser (`client/elasticsearch.js:58-76`) tokenises on whitespace and commas only, so `\"103-107\"` remains a single token.\n\nThe code at `client\\elasticsearch.js:70-74` says otherwise:\n\n```js\nwhitecomma: { type: 'pattern', pattern: String.raw`[\\W,]+`, lowercase: false }\n```\n\n`\\W` includes the hyphen, so `103-107` is indexed as two tokens, `103` and `107`. Several things follow:\n\n- **The reported cases probably already match.** `225 Drummond St` and `495 Maroondah Hwy` both use the first number in the range, which is indexed. The `bool_prefix` clause should match them. The phrase clause should not, because `245` or `503` sits between the number and the street. That points to a ranking problem on an 8-result page (`service\\address-service.js:35`), not \"zero match\".\n- **Some mid-range numbers probably match too.** The `bool_prefix` clause sets `fuzziness: 'AUTO'` (line 967), which allows one edit on a three-digit number. `104` is one edit from both `103` and `107`. By contrast, `234` is two edits from both `225` and `245`, so it is likely a genuine miss.\n- **The main recall test may pass without the fix.** It searches `\"104 GAZE RD CHRISTMAS ISLAND\"` and only checks that `103-107` is \"in the result list\". Every mid-range number there (104, 105, 106) is one edit from an endpoint, so this fixture cannot isolate the fix.\n- **This was already flagged as unverified.** P015 line 47 leaves unchecked the task to run explain on `\"225 drummond st\"` \"to confirm zero match (not just low score)\". The problems README lists P015 as \"Hypothesis only; needs OpenSearch explain investigation\".\n\n**The ranking argument has the same weakness.** The ADR claims correct ranking \"by construction\", but BM25 normalises length against each field's own average. A long alias field is therefore not automatically penalised relative to `sla`. A street-only query such as `GAZE RD, CHRISTMAS ISLAND` would also phrase-match every alias in a range document, which could push range documents up.\n\n**The cap evidence is missing.** The ADR says the 99th percentile span is \"well under 20\", but P015 records only averages and maximums.\n\n## 3. Verdict: structural\nThe decision rests on a mechanism the code contradicts, and its key test may not detect whether the fix works. Rewording cannot settle that. Option B may still be right, since its aliases would restore the phrase match for `225` and add real recall for numbers like `234`. The ADR has not yet shown that.\n\n## 4. The one move\n**Delete the \"Root cause\" paragraph and replace it with a measured baseline from the current, unmodified index. Keep the ADR at `proposed` until that baseline exists.**\n\nFor each query, record whether the range document matches, its rank, and which clause scored it:\n\n| Query type | Example | What it settles |\n|---|---|---|\n| Endpoint | `225 Drummond St Carlton` | Ranking or recall |\n| Mid-range, one edit away | `104 GAZE RD CHRISTMAS ISLAND` | Whether the current recall test already passes |\n| Mid-range, two or more edits from both ends | `234 Drummond St Carlton` | Whether there is a true recall gap |\n| Street only | `GAZE RD, CHRISTMAS ISLAND` | The ranking baseline the aliases must not disturb |\n\nThe Drummond St queries need VIC data loaded; the OT fixture covers only the Gaze Rd ones. The root cause, the choice of option and the acceptance tests should then follow from this table.\n\n## 5. Case against, and the falsifiable check\n**Case against:**\n- It delays a fix for a real customer complaint.\n- Option B may win anyway, making this diagnosis for its own sake.\n- Explain output can tempt people into score tuning, which the ADR rightly avoids.\n\n**Why it survives:** it adds no design or code, and it completes a task P015 already lists. Without it, the team could ship a new field and a full reindex on the strength of a test that was already green.\n\n**The check:** on the unmodified index, run `225 Drummond St Carlton` and `104 GAZE RD CHRISTMAS ISLAND`, and look through all hits rather than just page one. **If neither range document appears anywhere, drop this move.** The ADR's zero-match claim would then hold in practice, and only its tokeniser sentence would need correcting. If either appears, the root cause is wrong as written and the ADR should not be accepted in its current form.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 257917,
+ "dollars": 1.111497,
+ "seconds": 129,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:58:27+00:00",
+ "failed": false
+}

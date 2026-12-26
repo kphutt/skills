@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/scripts/lib/cgroup/ioCeiling.php publishes the max daily P95 of observed reads over 7 days, and dynamicIopsAllocation.php:26 uses it alone as host capacity in enforce mode. Caps can therefore lower their own input. The 2x-10x multiplier dampens this but does not prevent it when few accounts are busy. ADR 0063 says the cache is never an enforcement authority. A pinned value is a cheap fix."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31-35 and dynamicIopsAllocation.php:26 confirm the enforced pool comes only from the rolling observed ceiling in ioCeiling.php, so clipped reads can shrink later pools once older days expire. The multiplier makes the spiral less certain than claimed, but the risk is real and unaddressed. An operator-pinned value with the existing missing-ceiling fallback is small and safe."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:80-82 admits rollback leaves caps on accounts with no legacy cap. cgroupIopsLimitApply.php skips null caps and directApply.php rejects values <= 0, so nothing clears them. Legacy derivation is disabled on md-backed /home, so accounts there without explicit limits stay throttled after off. A working rollback is worth the modest effort for a customer-affecting feature."
+ }
+}

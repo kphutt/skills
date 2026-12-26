@@ -1,0 +1,12 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 19 says FAST design tokens are not used, but seven CSS files under repo/Cineaste.Client rely on the variables they emit: wwwroot/css/variables.css builds all spacing on --design-unit and overrides --body-font, and reboot.css uses --neutral-layer-1. No token API use appears in the code (App.razor has only a bare FluentDesignSystemProvider), so the proposed sentence is accurate and cheaply corrects a misleading core decision."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does cite customizability at line 16, calls CSS customization rough at line 25, and leaves the rejected libraries unnamed at line 37, so the rationale is thin. But line 25 says it can still be customized, and line 41 only concerns using FAST directly, so the contradiction is overstated. The advice offers no concrete replacement reason, and rewriting an already implemented, preference-based choice in a personal project would gain little."
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "answer": "**Catalyst result:** the design is sound, but its main safety guarantee is false on one path. One small fix is worth making.\n\nI read the artifact against the repo. I had no web or shell tool, so I ran no tests. I also could not check the CelesTrak claims (ETag support, no gzip, one download per update, 100% coverage) or the payload measurements. Those remain the ADR's word.\n\n## 1. The ideal\nSATCAT should be a strictly optional contributor. Whatever goes wrong with it (download, parse, storage read or storage write), every healthy group still gets written, and the next run recovers without help. The ADR sets this bar itself:\n\n> \"A SATCAT failure costs enrichment freshness and nothing else. `fetchSatcat` never throws; groups are fetched, evaluated and stored entirely independently of it.\"\n\n## 2. The gap\nThe guarantee covers the download but not the snapshot storage the same ADR introduces. The groups are not \"stored entirely independently\" of SATCAT.\n\n- **SATCAT runs before any group is written.** `refreshGroups` awaits `resolveSatcat` at `refresh.ts:112`. Group writes start at line 124 and the index write is at line 164.\n- **Its storage calls are unguarded.** `store.readSatcat()` (line 72) and `store.writeSatcat()` (line 77) have no catch. Neither do `refreshAll`, `ingestAll` or the cron handler.\n- **The result is a lost refresh.** If saving the 8.9 MB snapshot fails, no group and no index is written, even though all the element sets were downloaded and evaluated. No `lastError` is recorded either.\n- **A corrupt snapshot could block every run.** The comment in `store.ts:35` promises that a corrupt key \"degrades to 'no SATCAT this run'\". However, `kv.get(key, \"json\")` parses before `coerceSatcat` runs. As I understand KV, invalid JSON throws there, so each refresh would fail before it could replace the bad value. The disk version does catch read errors, so the two paths differ here.\n- **The tests miss it.** `refresh.test.ts` covers an HTTP 503 and a missing catalog, but its in-memory store never fails.\n\nThe ADR also calls the stored snapshot \"the normal input to enrichment\", so this storage step is on the path of every refresh.\n\n**Checked and holding:**\n- There are 19 curated rows.\n- Curated values win field by field.\n- The ETag round trip works as described.\n- A 304 reuses the stored rows.\n- A failed download leaves the groups intact.\n\n## 3. Verdict\n**Structural, but narrow.** Rewording could only weaken the promise, because the code does not keep it. The architecture itself needs no change.\n\n## 4. The one move\n**Extend the \"never throws\" boundary from `fetchSatcat` to all of `resolveSatcat`.**\n\n- **Read fails:** log it and treat the snapshot as absent.\n- **Write fails:** enrich this run from the rows already in memory and record `lastError`. Publish the **old** stored validator, not the new one.\n\nThe validator detail matters. `push-gp` reads it from the index, so publishing the new ETag for a snapshot that was never saved would earn 304s against old rows until the catalog next changed.\n\nThen replace the ADR sentence with:\n\n> \"Neither fetching SATCAT nor reading or writing its snapshot can abort a refresh. If the snapshot cannot be saved, the index keeps the previous validator, so the next run downloads again.\"\n\nThis adds no new store, retry or config.\n\n## 5. Case against, and the check\n- **It could hide a persistent storage fault.** Today the run fails loudly. Recording `lastError` in the index is therefore part of the move.\n- **A failed read could temporarily strip enrichment.** If the read fails and the bundle carries a 304, groups are written with curated facts only until a later run downloads the catalog again. Aborting would keep the old enriched records but leave orbits stale. The ADR already chooses fresh groups: \"A refresh with no catalog at all writes every group exactly as it did before this ADR.\"\n- **It may rarely matter.** If KV itself is down, the group writes probably fail too. The move helps with faults specific to this key, such as a rejected large write or a bad value.\n- **It cannot catch a Worker killed for memory or CPU.** The ADR gives no measurement of that cost, and this move does not address it.\n\nThe move survives because the change is small and restores a promise the ADR already makes.\n\n**Falsifiable check:** add two cases to `worker/test/refresh.test.ts`, one where `writeSatcat` rejects on a 200 and one where `readSatcat` rejects. Run them against the current code. If both already give `report.written === 1` and an index write, my reading is wrong and the move should be dropped. After the fix, the write case must also show the old validator in the index.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-fSKP3U\\home\\cwd\\repo\\worker\\src\\gp\\refresh.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-fSKP3U\\home\\cwd\\repo\\worker\\src\\gp\\store.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-fSKP3U\\home\\cwd\\repo\\worker\\test\\refresh.test.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-fSKP3U\\home\\cwd\\repo\\docs\\adr\\0006-satcat-enrichment.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 232076,
+ "dollars": 1.0749004999999998,
+ "seconds": 106,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:09:04+00:00",
+ "failed": false
+}

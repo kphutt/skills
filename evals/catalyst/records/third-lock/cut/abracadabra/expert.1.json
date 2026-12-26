@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make Recast print the whole parsed file, not the selected node; keep Recast itself, and update transform() in repo/src/refactorings/ast.ts (line 104) to match.",
+ "why": "Printing only the selected node probably breaks indentation on nested code, which is the damage the plan is meant to prevent."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Guard the two SATCAT store calls inside resolveSatcat, so a snapshot read or write failure can't stop groups being written: on read failure treat the snapshot as absent and record lastError; on write failure enrich from in-memory rows, record lastError, and publish the old stored validator.",
+ "why": "The ADR promises a SATCAT failure costs only enrichment freshness, but in refresh.ts resolveSatcat's unguarded readSatcat (line 72) and writeSatcat (line 77) can reject before any group is written (line 124), leaving no groups and no index written. The validator must stay old, or push-gp would get 304s and serve stale data."
+}

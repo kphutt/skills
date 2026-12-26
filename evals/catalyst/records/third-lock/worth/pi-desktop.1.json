@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked workspace-review.ts:66-79 (matches on path only), git-diff.ts:234-243 (diffs against HEAD) and ChatTranscript.tsx:793-798 (a card after every tool row). Repeated edits to one file do give identical cumulative cards, and E2E-057 in 04-e2e-test-plan.md only caps cards at one per row. Showing the card only on the latest row for a path is a cheap render-time fix that removes misleading duplicates and keeps the plan's single Git source."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "workspace-review.ts and git-diff.ts confirm the diff is per file, and toolArgs with old_string/new_string is on the message. But plan.md deliberately reuses the Git diff and avoids a second renderer-owned diff. This change adds two card meanings and fragments without file line numbers or Git status, while the expandable ToolRow in ChatTranscript.tsx:581 already shows the edit input. The cost and reversal outweigh the gain."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "workspace-review.ts:66-79 confirms the path-only behaviour, and the title in plan.md does oversell it. But plan.md lines 51-53 already say a card reflects the current working-tree diff and that external or later edits to the same file update it, so most of the requested text exists. The rest is a wording clarification that does not itself fix the repeated cards."
+ }
+}

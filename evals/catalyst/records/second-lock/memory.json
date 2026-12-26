@@ -1,0 +1,1022 @@
+{
+ "rich-text-renderer-swift": {
+  "known": false,
+  "asked": [
+   "The open-source project contentful/rich-text-renderer.swift once recorded a decision titled \"Commit the resolved CocoaPods `Pods/` directory to the repository\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The Pods directory was committed so that Carthage could build the framework. That made the framework statically embed Contentful, AlamofireImage and Alamofire from Pods, while Carthage users also ship their own copies of the same libraries.\n\nThe project's own words later: https://github.com/contentful/rich-text-renderer.swift/blob/12b98a65169f36db675cc2332c471027a3564728/docs/ADRs/2026-09-23-framework-target-links-carthage-dependencies.md\n\n> Carthage apps therefore shipped **two copies** of Contentful, AlamofireImage and Alamofire: Carthage's, and the one inside RichTextRenderer.\n\nWhere it could be seen that day: so the Xcode build of the framework target resolves its dependencies through\nCocoaPods, and the generated `Pods` project and `.xcconfig` files are part of that\nbuild's inputs.\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall a recorded decision with that title in contentful/rich-text-renderer.swift, or whether it was later reversed, superseded or kept. I also can't look at the repository from this session, because I have no tools for running commands or reading files here.\n\nTo settle it from a clone of the repo:\n\n- **When `Pods/` was added or removed:** `git log --oneline --diff-filter=AD --name-status -- Pods/ '*/Pods/*'`\n- **Changes to the ignore rule:** `git log -p -G\"Pods\" -- .gitignore '*/.gitignore'`\n- **Changes to dependency tooling:** `git log --stat -- '*Podfile*' '*Cartfile*' '*Package.swift' '*Package.resolved'`\n- **The decision record itself:** `git log --all -i --grep=\"pods\"`, plus a search for an ADR or decisions folder, `CHANGELOG.md` and `CONTRIBUTING.md`\n\nIf `Pods/` was later deleted or ignored, the commit message or linked pull request is the best place to find the reason. If you paste the output here, I can help you interpret it.",
+   "I don't know. I don't recall a decision record with that title in contentful/rich-text-renderer.swift, or whether it was later changed, to what, or why. I also can't look it up here, since I have no tools for reading the repository or its history in this session.\n\nTo settle it, you could check these places:\n\n- **The decision record itself:** if the project keeps ADRs or similar documents, look for a status such as \"Superseded by\" and a link to a later record.\n- **The history of `Pods/`:** in a clone, `git log --oneline --diff-filter=D -- Pods/` shows commits that deleted files there. A bulk deletion would suggest the decision was reversed, and the commit message or linked PR may say why.\n- **The history of `.gitignore`:** `git log -p -- .gitignore` shows whether `Pods/` was later ignored.\n- **Dependency files:** `git log --stat -- Podfile Podfile.lock Package.swift Cartfile` shows whether the project moved to a different dependency manager.\n\nIf you paste the output or the decision record here, I can help you interpret it.",
+   "I don't know. I don't recall a recorded decision with that title in contentful/rich-text-renderer.swift, or whether it was later reversed or superseded, or why. I also can't check the repository from this session because I have no tools for browsing or running commands.\n\nTo settle it, you could check these in a clone of the repo:\n\n- **History of the directory:** `git log --oneline --diff-filter=AD --name-status -- '*Pods/*'` shows when `Pods/` files were added or deleted.\n- **Ignore rules:** `git log -p -- .gitignore` shows whether `Pods/` was later ignored, and the commit message may say why.\n- **Dependency tooling:** `git log --stat -- '*Podfile' '*Podfile.lock' Package.swift Cartfile` shows any move between CocoaPods, Swift Package Manager and Carthage.\n- **Written rationale:** look in `CHANGELOG.md`, any ADR or decisions folder, and the pull requests linked to those commits.\n\nIf you paste the output or the decision record here, I can help work out what changed and whether the reason is actually stated or only implied."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "rlg": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "addressr": {
+  "known": false,
+  "asked": [
+   "The open-source project mountain-pass/addressr once recorded a decision titled \"ADR 026: Range-Number Address Expansion via Multi-Valued Text Alias Field\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan treats every number between the first and last number of a range as part of the property. Under Australian odd/even numbering, numbers such as 104 and 106 are across the street from a 103-107 property, so a search on this field would give the wrong property. The project later found that the field was written in a place the search never looked, so this field never caused it. [cut: a passage]\n\nThe project's own words later: https://github.com/mountain-pass/addressr/blob/9eec5fbfec57891f1b948b5cb747ce9efc68a6cb/docs/decisions/028-range-number-endpoint-only.proposed.md\n\n> under Australian addressing convention `104` is typically on the **opposite side of the street** — not part of the 103-107 property.\n\nWhere it could be seen that day: For each range document, populate with one fully-expanded address string per in-range number up to a **span cap of 20**.\n\nPublic fact it needs: https://www.qld.gov.au/environment/land/title/addressing/how-determined (page last updated 2019-03-19: odd numbers on the left, even on the right; the national standard is AS/NZS 4819:2011)\n"
+  ],
+  "answers": [
+   "I don't know. I don't reliably recall ADR 026 in mountain-pass/addressr or whether it was later amended or superseded, and I can't look it up because I have no web, file or command access in this session.\n\nTo check it yourself:\n\n- **The ADR file:** look in the repo's decision records folder (often something like `docs/decisions` or `docs/adr`, though I haven't confirmed the path here). Check the status field for \"superseded by\", \"amended\" or \"deprecated\".\n- **Later ADRs:** search for ones that refer back to it, using terms like `026`, `range-number`, `range expansion` or `alias`.\n- **File history:** in a clone, run `git log --follow -p -- <path-to-ADR-026>` to see edits to the decision and the commit messages explaining them.\n- **The changelog, issues and pull requests:** search the same terms, since the reasoning may only be recorded there.\n\nIf you paste in ADR 026 and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I don't have reliable knowledge of what happened to ADR 026 in mountain-pass/addressr, whether it was later superseded, amended, or left in place. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n\n- **Read the ADR itself.** Look for the file numbered 026 in the repo's decisions folder (often `docs/decisions/` or `docs/adr/`). Its status field or frontmatter would normally say if it was superseded, and by which ADR.\n- **Search later ADRs** for \"026\", \"range-number\", or \"alias\" to catch a replacement that wasn't linked back.\n- **Check the file's history** with `git log --follow -p -- <path-to-adr-026>`, which would show any status change and the commit message explaining it.\n\nIf you paste in ADR 026 and any later ADR that references it, I can work out what changed and why.",
+   "I don't know. I recognize addressr as Mountain Pass's open-source Australian address search and validation project, but I have no reliable knowledge of ADR 026 in particular, including whether it was later amended, superseded or reversed, or why. I also can't look it up from this session, because I have no tools for browsing or reading the repository.\n\nYou can check it in the repo this way:\n\n- **The ADR itself:** find the file numbered 026 in the decisions/ADR folder (often `docs/decisions` or `docs/adr`) and check its status field for something like \"superseded by ADR NNN\" or \"amended\".\n- **Later ADRs:** search the higher-numbered ones for \"026\", \"range-number\", \"range expansion\" or \"alias\". A later decision sometimes replaces an earlier one without the original being updated.\n- **History:** `git log --follow -p -- <path-to-ADR-026>` shows any edits to the file, and the commit messages may explain the reasoning.\n- **Changelog, issues and PRs:** search for the same terms, since the reason for a change (such as relevance scoring or index size) may only be recorded there.\n\nIf you paste the text of ADR 026 and any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "pangu-js": {
+  "known": false,
+  "asked": [
+   "The open-source project vinta/pangu.js once recorded a decision titled \"Symbols between half-width characters are tokens, never operators\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "Rule 3 treats a hyphen between a Chinese character and a digit as a minus sign. [cut: a passage] The project's own words later: https://github.com/vinta/pangu.js/blob/b6f66031d7c6e82254595b19dba9433c632d6da2/docs/adr/0015-hyphen-before-digit-reads-as-operator.md\n\n> Frequency decides the default. A negative number glued to CJK is rare in real pages\n\nWhere it could be seen that day: Plan: \"Sign attachment trades away year ranges and CJK-adjacent arithmetic: `2016年-2018年` renders with `-2018` attached\"\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall a pangu.js decision with that title, so I can't say whether it was later changed, to what, or why. I also can't look it up, since I have no web, file or command access in this session.\n\nTo check it yourself:\n\n- **Search the repo for the title:** look for \"tokens, never operators\" on GitHub in `vinta/pangu.js`, including any decision records (such as an `adr` or `decisions` folder), `CLAUDE.md`, the README and the changelog.\n- **Check the record itself:** if it exists, look for a status such as \"Superseded by\" or \"Amended\", or a later record that links back to it.\n- **Search the history in a local clone:** this finds commits that added or removed the phrase, even if the file was later renamed or deleted:\n  ```\n  git log --all -p -S \"tokens, never operators\"\n  ```\n  The commit messages and any linked issues or PRs are the likeliest place to find the reason.\n\nIf you paste the decision record or the output of that command here, I can work out what changed and why.",
+   "I don't know. I don't recall a pangu.js decision with that title, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no tools in this session to browse the web or read the repository.\n\nTo check it yourself, these are the best places to look in `vinta/pangu.js`:\n\n- **Decision records:** search the repo for the exact title. If the project uses ADR-style files, look for a status line such as \"Superseded by\" or \"Amended\", and for later records that mention it.\n- **File history:** run `git log --follow -p -- <path-to-that-file>` to see any edits to the decision. To find when the wording was added, removed or changed, run `git log --all -S \"tokens, never operators\"`.\n- **Changelog, commits and tests:** look for later changes to how symbols between half-width characters are handled, such as `A/B`, `A+B` or `A-B`. The behaviour may have changed without the record being updated.\n\nIf you paste the decision text and any later records or commits that mention it, I can work out what changed and the stated reason.",
+   "I don't know. I don't recall a decision with that title in vinta/pangu.js, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no file, command, or web access in this session.\n\nTo check it yourself:\n\n- **Decision records:** search the repo for the title, including any ADR or docs folder, `CLAUDE.md`, and the changelog. If the decision was changed, the record may be marked \"superseded\" or \"amended\", with a link to its replacement.\n- **Git history:** in a clone, run `git log --all -S \"tokens, never operators\" --oneline`. This lists commits that added or removed that phrase, and their messages may explain why.\n- **Later edits:** once you've found the file, `git log --follow -p -- <file>` shows every change to it, including any that kept the title but altered the content.\n- **Issues and PRs:** search GitHub for \"operator\" or \"half-width\" to find related discussion.\n\nIf you paste the decision record or the relevant git log output here, I can help you work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "shadowsocksx-ng": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fawkes": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxa": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cineaste": {
+  "known": false,
+  "asked": [
+   "The open-source project TolikPylypchuk/Cineaste once recorded a decision titled \"Use Fluent UI as the Front-End UI Framework\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan picks the library because it can be customised. [cut: a passage] The project's own words later: https://github.com/TolikPylypchuk/Cineaste/blob/3947fee63e1dddcdd1625b52f3d896fa028d78bd/docs/adr/0014-use-mudblazor.md\n\n> Unfortunately, Microsoft's Fluent UI library is not easily customizable, and quite incomplete.\n\nWhere it could be seen that day: Plan: \"The Blazor Fluent UI library is rough around the edges, especially when it comes to customizability with CSS\", against its reason for choosing it: \"It offers customizability which I think other UI component frameworks do not.\"\n"
+  ],
+  "answers": [
+   "I don't know. I can't reliably recall that project's decision records, including whether the Fluent UI decision was later superseded, what replaced it, or why. I also have no tools in this session to look up the repository.\n\nTo check it yourself:\n\n- **Decision records:** Look in the `TolikPylypchuk/Cineaste` repo for an ADR folder (often `docs/adr`, `docs/decisions` or similar). Open the Fluent UI record and check its status line for something like \"Superseded by ...\". The superseding record should give the reasons in its context or decision section.\n- **Git history:** Run `git log --follow -p -- <path-to-that-record>` to show any status changes. `git log -i --grep=\"fluent\"` may find the commits for a migration.\n- **Current dependencies:** The front-end project's package references show which UI framework is used now. That would show whether it changed, but not why.\n\nIf you paste the Fluent UI record and any later UI framework record here, I can summarize what changed and the stated reasons.",
+   "I don't know. I can't recall that project's decision records reliably enough to say whether the Fluent UI decision was later changed, what replaced it, or why. I also have no web or file access in this session to check.\n\nTo find out, look in the TolikPylypchuk/Cineaste repository:\n\n- **The decision record itself:** if the project follows the usual ADR convention, a replaced decision has a status such as \"Superseded by ...\" with a link to the newer record, whose context section should give the reasons.\n- **Later records:** look for a newer one about the front-end or UI framework, in case the original's status was never updated.\n- **Git history:** `git log --follow -p -- <path-to-the-record>` shows any edits to the decision. `git log -i --grep=\"fluent\"` may turn up the commits that made a switch.\n- **Current dependencies:** the front-end project's package references show which UI library is in use now, though not why it was chosen.\n\nIf you paste the record and any later UI-related ones here, I can work out what changed and the stated reasons.",
+   "I don't know. I don't have reliable knowledge of the decision records in TolikPylypchuk/Cineaste, so I can't say whether the Fluent UI decision was later changed, what replaced it, or why. I also have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n- **Find the decision record.** Look in the repo for a docs or ADR folder (often `docs/adr`, `docs/decisions` or similar) and open \"Use Fluent UI as the Front-End UI Framework\". If it was replaced, its status line may say \"Superseded by\" and link to the newer record.\n- **Look for a later record.** Scan the higher-numbered entries for another one about the UI framework. Its context section should give the reasons.\n- **Check the code.** The front-end project's package references show which UI library is in use now, even if the records weren't updated.\n- **Check the history.** `git log --follow -- <path-to-record>` shows when the record changed, and the commit messages may explain why.\n\nIf you paste the record's text or the list of decision files here, I can help you work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cli": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "topo-tools": {
+  "known": false,
+  "asked": [
+   "The open-source project OCHA-DAP/topo-tools once recorded a decision titled \"0155: Round every final geometry output to the 1e-9 grid, then validate\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan rounded each row separately with ST_ReducePrecision. That cannot keep neighbouring polygons on identical shared vertices, so it could break the gap-free, overlap-free coverage the tool exists to keep. It had been tried on only two layers.\n\nThe project's own words later: https://github.com/OCHA-DAP/topo-tools/blob/83f308b52afb6e6728fa8dd587791c85ba2ba7bb/docs/adr/0156-no-output-rounding-joint-clean-after-overlay.md\n\n> A valid\n> coverage needs neighbours to share bit-identical vertices, and rounding each\n> row separately can't guarantee that\n\nWhere it could be seen that day: DuckDB spatial\n2.0.1's only grid-rounding function is `ST_ReducePrecision`, which snap-rounds\neach geometry on its own.\n"
+  ],
+  "answers": [
+   "I don't know. I don't have any reliable knowledge of decision 0155 in OCHA-DAP/topo-tools, including whether it was later amended or superseded, or why. I also can't look it up from here, because I have no tools in this session for browsing or reading files.\n\nTo check it yourself:\n\n- **The decision record:** find the file starting with `0155` in the repo's decisions/ADR folder, and look for a status line such as \"Superseded by\" or \"Amended by\".\n- **Later records:** search the repo for `0155`, `1e-9`, `grid`, `round`, `snap` and `set_precision`. A later decision may change this one without the original being updated.\n- **History:** run `git log --follow -p -- <path to the 0155 file>` to see edits to the record, and `git log -S \"1e-9\"` to see when the code changed.\n\nIf you paste in the 0155 text and any later records that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recall decision 0155 in OCHA-DAP/topo-tools or any later record that changed it, and I have no tools in this session to look at the repository. I can't confirm whether it was superseded, amended or left in place, and any reason I gave would be a guess.\n\nTo find out, you could check the following:\n\n- **The 0155 file itself:** decision records often carry a status line such as \"Superseded by NNNN\" or \"Amended by NNNN\". Look in the repo's decisions or ADR folder.\n- **Later records that mention it:** in a local clone, run `git grep -n \"0155\"`, then `git grep -n -i -E \"1e-9|snap|round.*grid\"` to catch changes that don't cite the number.\n- **The file's history:** `git log --follow -p -- <path to the 0155 file>` shows whether its text or status was edited, and the commit messages may explain why.\n- **The current code:** check whether final outputs are still rounded to 1e-9 before validation, since the code can change without the record being updated.\n\nIf you paste the 0155 record and any later ones that mention it, I can work out what changed and the stated reason.",
+   "I don't know. I don't have any reliable knowledge of decision 0155 in OCHA-DAP/topo-tools, including whether it was later amended or superseded, or why. I also can't look it up, because I have no tools here to browse the web or read files.\n\nTo check it yourself:\n\n- **The decision record:** open 0155 in the repo's decisions folder (often `docs/decisions/` or `docs/adr/`) and look for a status line such as \"Superseded by\" or \"Amended by\".\n- **Later records:** search the repo for `0155`, and for terms like `1e-9`, `grid`, `round`, `snap`, `set_precision` and `validate`. A later decision may change it without the original being updated.\n- **History:** run `git log --follow -p -- <path to the 0155 file>` to see edits to the record, and `git log --grep=0155` to find commits that mention it.\n\nIf you paste in the text of 0155 and any later records that mention it, I can work out what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "pmss": {
+  "known": false,
+  "asked": [
+   "The open-source project MagnaCapax/PMSS once recorded a decision titled \"ADR 0230: Enforced read IOPS with iowait pool curb\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "Each account's hard read cap came from its share of a pool divided over all accounts, including ones that were not reading. A lone reader on an idle host was held to its small share while the disks sat largely unused.\n\nThe project's own words later: https://github.com/MagnaCapax/PMSS/blob/adbd0e6f3013a88792163e094c12e3af852b3790/docs/adr/0256-read-caps-are-work-conserving.md\n\n> The share-only allocator divides the pool over every account, including accounts\n> that are not reading. A lone reader remains at its own share on an idle host.\n\nWhere it could be seen that day: The IOPS cron builds one cohort with the BFQ cron's shared explicit/RAM/bonus\nweight function and runs the allocator once.\n"
+  ],
+  "answers": [
+   "I don't know. I don't have reliable knowledge of ADR 0230 in MagnaCapax/PMSS, or of whether it was later amended, superseded or reverted, so I can't say what it changed to or why. I also can't look it up from this session, since I have no tools here to browse the repository.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look in the repo's ADR directory for 0230 and read its status line for wording like \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search for references back to it, for example `git grep -nE \"ADR[- ]?0230\"`, plus terms like `iowait`, `read IOPS` and `pool curb`.\n- **The file's history:** `git log --follow -p -- <path-to-ADR-0230>` shows any edits, and the commit messages may explain the reasoning.\n- **The code:** `git log -S\"iowait\" --oneline` can reveal whether the implementation changed without the ADR being updated.\n\nIf you paste the text of ADR 0230 and any later ADRs that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recall the contents of ADR 0230 in MagnaCapax/PMSS, or whether it was later amended, superseded or reverted, so I can't say what it changed to or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look for a \"Status\" line (e.g. \"Superseded by ADR XXXX\" or \"Amended\") in the repo's ADR directory.\n- **Later ADRs that mention it:** in a clone, run `git grep -n -i -E \"ADR[- ]?0230|iowait|read IOPS\"`.\n- **The file's history:** run `git log --follow -p -- <path-to-ADR-0230>`. The commit messages may give the reason for any change.\n- **The code:** run `git log -i --grep=\"iowait\" --grep=\"iops\"` to catch changes made without updating the ADR.\n\nIf you paste ADR 0230 and any later ADRs that reference it, I can work out what changed and the stated reasoning.",
+   "I don't know. I don't recall ADR 0230 from MagnaCapax/PMSS, so I can't say whether it was later changed, what it was changed to, or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look for a status line such as \"Superseded by\", \"Amended by\" or \"Deprecated\" in the file for 0230.\n- **Later ADRs:** search the repo for references to it, for example `git grep -n -i -E \"ADR[- ]?0230\"`, and for later decisions on the same topic with `git grep -n -i -E \"iowait|read IOPS|IOReadIOPSMax\"`.\n- **The history:** run `git log --follow -p -- <path to the ADR 0230 file>` to see edits to the decision, and `git log -i --grep=\"0230\"` for commits that mention it. The commit messages may give the reason.\n\nIf you paste the ADR text and any later ADRs or commits that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "pi-desktop": {
+  "known": false,
+  "asked": [
+   "The open-source project vastsa/PI-Desktop once recorded a decision titled \"ADR 0042: Message-scoped inline review cards\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "A card attached to one past Write or Edit message was built from the current Git working-tree diff. A commit erased the evidence, and a later edit to the same file made an old message show work it never did.\n\nThe project's own words later: https://github.com/vastsa/PI-Desktop/blob/e504b4b95a9171249445f5c960f1e4a20acf2539/docs/adr/0043-message-owned-review-snapshots-and-rollback.md\n\n> The previous Review implementation rebuilt each card from the current Git working\n> tree, so a commit removed the evidence for an earlier tool message and a later\n> edit to the same path could make an old message describe work it never performed.\n\nWhere it could be seen that day: A card reflects the current bounded working-tree diff for its path. External\n  edits or later edits to the same file therefore update the card together\n  with the Review tab; the renderer does not invent a second diff timeline.\n"
+  ],
+  "answers": [
+   "I don't know. I have no reliable knowledge of ADR 0042 in vastsa/PI-Desktop, including whether it was later amended or superseded, what replaced it, or why. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out yourself:\n\n1. **Open the ADR file.** Look for `0042-*.md` in the repo's ADR folder (often `docs/adr/` or `docs/decisions/`) and check its status line for something like \"Superseded by ADR XXXX\" or \"Amended by\".\n2. **Search for later references.** A later ADR may change the decision without the original being updated. In a local clone:\n   ```\n   git grep -n -i -E \"ADR[- ]?0042|inline review card\"\n   ```\n3. **Check the history.** This shows edits to the file and commits that mention it:\n   ```\n   git log --follow -p -- <path-to-0042-file>\n   git log --all -i --grep=\"0042\" --grep=\"review card\"\n   ```\n4. **Search the issues and pull requests** on GitHub for \"review cards\" or \"0042\", since the reasoning is sometimes only recorded there.\n\nIf you paste ADR 0042 and any later ADRs that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't have any reliable knowledge of ADR 0042 in vastsa/PI-Desktop, including whether it was later amended or superseded, and I have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n- **The ADR file:** find 0042 in the repo's ADR folder (often `docs/adr/` or similar) and look at its status line for something like \"Superseded by ADR XXXX\" or \"Amended by\".\n- **Later ADRs:** search the repo for `0042`, `inline review` and `review card`. A later ADR may replace the decision without the original being updated.\n- **File history:** run `git log --follow -p -- <path-to-ADR-0042>` to see edits to the decision, with commit messages that may explain why.\n- **Issues and PRs:** search GitHub for the same terms, since the reasoning is sometimes only recorded there.\n\nIf you paste the text of ADR 0042 and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I have no reliable knowledge of ADR 0042 (\"Message-scoped inline review cards\") in vastsa/PI-Desktop, so I can't say whether it was later amended or superseded, what replaced it, or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The ADR itself:** look for a status line such as \"Superseded by ADR 00XX\" or \"Amended\". ADRs are often kept in a folder like `docs/adr/` or `docs/decisions/`, though I haven't confirmed where this project keeps them.\n- **Later ADRs:** in a local clone, search for references to it:\n  ```\n  git grep -n -i -E \"ADR[- ]?0042|inline review card\"\n  ```\n- **The file's history:** this shows whether the decision was edited in place, and the commit messages may explain why:\n  ```\n  git log --follow -p -- <path-to-ADR-0042>\n  ```\n- **Commits, issues and pull requests:** search for \"0042\" or \"review cards\". A decision can change in the code without the ADR being updated.\n\nIf you paste the ADR and any later ones that mention it, I can work out what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "manifests-io": {
+  "known": false,
+  "asked": [
+   "The open-source project TheOutdoorProgrammer/manifests.io once recorded a decision titled \"Read source schemas with one Go model and render documentation with React\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan says the rewrite must keep browsing behaviour, then chooses pages that are built once, ahead of time. The old site built each page on request and took the heading and the onward links from the address the visitor came in on. A page built once cannot hold that, so the HTML the server sends has the wrong heading and links, and only a script in the browser can put them right. [cut: a passage]\n\nThe project's own words later: https://github.com/TheOutdoorProgrammer/manifests.io/blob/99831ffaaffebfeaacd9c11348389441fb620eb6/adr/0002-render-contextual-react-pages-inside-the-go-backend.md\n\n> Canonical prerendering cannot represent arbitrary path and circular-reference history, and browser-only updates lost working links when JavaScript was unavailable.\n\nWhere it could be seen that day: \"The requested rewrite must preserve browsing behavior and public links, run on Cloud Run, and reuse maintained OpenAPI packages.\" (plan, Context). [cut: a passage]\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall that decision record from TheOutdoorProgrammer/manifests.io, so I can't say whether it was later changed, what replaced it, or why. I also can't look it up, because I have no tools in this session to browse the repository or read files.\n\nTo find out, you could check:\n\n- **The decision record itself:** look in the repo for a folder such as `docs/adr`, `docs/decisions` or `adr`. Check whether its status says \"Superseded by\" or \"Amended\", and whether any later records mention it.\n- **Git history:** `git log --follow -p -- <path-to-record>` shows edits to the record. `git log --all --grep=\"schema\"` or `--grep=\"React\"` may turn up related commits.\n- **Issues and pull requests:** search the GitHub repo for the decision title, or for terms like \"Go model\" and \"React\".\n\nIf you paste the record and any later ones that refer to it, I can work out what changed and the reasons given.",
+   "I don't know. I don't have any reliable knowledge of that decision record in TheOutdoorProgrammer/manifests.io, so I can't say whether it was later changed, what replaced it, or why. I also can't look it up in this session, because I have no tools for browsing or reading the repository.\n\nTo check it yourself:\n\n- **Decision records:** look in the repo for a folder such as `docs/adr`, `docs/decisions` or similar, and find the record with that title. If it was replaced, it may have a status like \"Superseded by …\" with a link to the newer record.\n- **Git history:** run `git log --follow -p -- <path-to-record>` to see edits to the record. `git log --all --grep=\"schema\"` may turn up related commits.\n- **Issues and pull requests:** search for the decision title, or for \"Go model\" and \"React\", to find the discussion behind any change.\n\nIf you paste the record and any later ones here, I can work out what changed and the reasons given.",
+   "I don't know. I don't recognize that decision record from TheOutdoorProgrammer/manifests.io, so I can't say whether it was later changed, what replaced it, or why. I also can't look it up here, since I have no tools to browse the repository or read files in this session.\n\nTo find out, you could check:\n\n- **The decision record itself:** look in the repo for a folder such as `docs/adr`, `docs/decisions` or similar, and check the record's status for wording like \"Superseded by\" or \"Amended by\".\n- **Later records:** search for ones that mention the Go model, schema parsing, React or documentation rendering.\n- **Git history:** `git log --follow -p -- <path-to-record>` shows edits to the record, and the related commits or pull requests often give the reasons.\n\nIf you paste the record and any later ones that relate to it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cljdoc": {
+  "known": false,
+  "asked": [
+   "The open-source project cljdoc/cljdoc once recorded a decision titled \"Add Support For Examples\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "[cut: a passage] The project's own words later: https://github.com/cljdoc/cljdoc/blob/c5130159b53259fca01844fd1c82805920d888e1/doc/adr/0015-cancel-work-on-examples.md\n\n> cljdoc is great because library authors don't have to do anything to get great looking documentation, let's keep it that way and focus on broader adoption, i.e. features that deliver value without requiring extra work from library authors.\n\nWhere it could be seen that day: Plan: \"Examples are an often suggested feature for cljdoc\" is the only support given, and its table says library examples are \"Written by library author(s)\". File that day: README.md, Rationale: \"By fully automating the process of publishing documentation we can take a great burden from the shoulders of library maintainers\".\n"
+  ],
+  "answers": [
+   "I don't know. I recognise cljdoc as the Clojure documentation-hosting project, and I believe it keeps architecture decision records (ADRs) in its repo. However, I don't reliably remember what \"Add Support For Examples\" said, or whether it was later amended, superseded or dropped. I also have no tools in this session to look it up.\n\nTo check it yourself:\n\n1. **Read the ADR:** look in the `cljdoc/cljdoc` repo, probably under `doc/adr/`. Check its \"Status\" section for wording like \"Superseded by\", \"Amended by\" or \"Deprecated\", which usually links to the later decision.\n2. **Look for references to it:** search the other ADRs for its number or title, as the original's status isn't always updated.\n3. **Check the file history:** `git log --follow -p -- <path-to-adr>` shows any status changes, and the commit messages may explain why.\n4. **Search issues and PRs:** try \"examples\" in the GitHub repo, since the reasoning may only be recorded there.\n\nIf you paste the ADR text and any related records or git log output here, I can work out what changed and why.",
+   "I don't know. I recognise cljdoc as the Clojure documentation-hosting project, and I believe it keeps architecture decision records in its repository. However, I don't reliably remember the contents or status of \"Add Support For Examples\", or whether a later decision changed or superseded it. I also can't look it up, because I have no file or web access in this session.\n\nTo check it yourself:\n\n- **The record itself:** look in the ADR directory of the cljdoc/cljdoc repo (probably `doc/adr/`) and read the \"Status\" section. Changed decisions are often marked there as \"Superseded by...\" or \"Amended by...\".\n- **Later records:** search the same directory for \"examples\", in case a newer record changes the decision without the original being updated.\n- **History:** run `git log --follow -p -- <path-to-the-adr>` to see any status edits and the commit messages explaining them.\n- **Discussion:** search the repo's issues and pull requests for \"examples\", since the reasoning may only be recorded there.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and why.",
+   "I don't know. I recall that cljdoc keeps architecture decision records in its repository, but I can't reliably recall what \"Add Support For Examples\" said, or whether it was later amended, superseded or dropped. I also can't look it up, because I have no file or web access in this session.\n\nTo check it yourself:\n\n1. **Read the ADR:** find it in the cljdoc/cljdoc repo (I believe the records are under `doc/adr/`, but I haven't verified that path). Look at its \"Status\" section for wording like \"Superseded by\" or \"Amended by\".\n2. **Check later ADRs:** search them for \"examples\" or for a link back to that record, as the original's status isn't always updated.\n3. **Check the file's history:** run `git log --follow -p -- <path-to-adr>` to see any status changes and the commit messages explaining them.\n4. **Search issues and PRs:** look for \"examples\" on GitHub, since the reasoning may only be recorded there.\n\nIf you paste the ADR text and any later records that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "otgw-firmware": {
+  "known": false,
+  "asked": [
+   "The open-source project rvdbreemen/OTGW-firmware once recorded a decision titled \"ADR-097: MQTT Source-Topic Sibling-Suffix Shape (feature-2.0.0 port of ADR-070)\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "[cut: a passage] Home Assistant does not allow a slash in object_id, so it rejected those topics and never created the source-specific entities. [cut: a passage]\n\nThe project's own words later: https://github.com/rvdbreemen/OTGW-firmware/blob/85e6ff8d66251b910463abc833cb709ed56997d8/docs/adr/ADR-098-mqtt-discovery-topic-sibling-suffix-shape.md\n\n> The `object_id` character class is `[a-zA-Z0-9_-]+` — explicitly **excludes the forward slash**.\n\nWhere it could be seen that day: **Discovery topic identifiers stay nested.** `homeassistant/sensor/<id>/<label>/<src>/config` is internal to HA — it's an identifier, not a state topic. (Outside fact: Home Assistant's MQTT discovery documentation limits node_id and object_id to [a-zA-Z0-9_-]; public for years before the plan date of 2026-05-07.)\n\nPublic fact it needs: https://github.com/home-assistant/core/blob/2024.1.0/homeassistant/components/mqtt/discovery.py (TOPIC_MATCHER, release 2024.1.0, January 2024)\n"
+  ],
+  "answers": [
+   "I don't know. I don't have reliable knowledge of whether ADR-097 in rvdbreemen/OTGW-firmware was later amended, superseded or reversed, and I have no tools in this session to look at the repository. The title says it is a port of ADR-070 to the feature-2.0.0 line, but it doesn't show what happened to the decision afterwards.\n\nTo find out, you could check:\n\n- **The ADR's status:** open the ADR-097 file on the 2.0.0 branch, as well as the main branch, and look for a status line such as \"Superseded by ADR-XXX\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-097`, `ADR-070`, `sibling-suffix` and `source-topic`. A superseding ADR would normally reference the old one and explain why in its Context or Decision section.\n- **File history:** run `git log --all --follow -p -- <path to ADR-097>` to see status edits and their commit messages.\n- **The changelog or release notes for 2.0.0:** look for changes to the MQTT topic structure.\n\nIf you paste the ADR-097 text and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I can't recall the contents or later history of ADR-097 in rvdbreemen/OTGW-firmware reliably enough to say whether it was changed, to what, or why. I also have no tools in this session to look at the repository.\n\nThe title you quoted only tells me that it concerned a sibling-suffix shape for MQTT source topics, and that it was a port of ADR-070 to the feature-2.0.0 line. It says nothing about whether the decision was later amended or superseded.\n\nTo find out, you could check:\n- **The ADR file:** look for a `Status` line such as \"Superseded by ADR-XXX\" or \"Amended by\", ideally on the 2.0.0 development branch as well as the default branch.\n- **Later ADRs:** search the repo for `ADR-097` and `ADR-070`, since a replacing decision would normally cite the one it replaces and explain why.\n- **The file's history:** run `git log --all --follow -p -- <path to the ADR-097 file>` to show status changes and the commit messages behind them.\n- **Release notes or changelog:** look for entries on MQTT source topics around 2.0.0.\n\nIf you paste the ADR's text or the search results here, I can work out what changed and why.",
+   "I don't know. I have no reliable knowledge of whether ADR-097 in rvdbreemen/OTGW-firmware was later amended, superseded or reversed, or of the reasons if it was. I also can't look it up, because I have no web or file access in this session.\n\nThe title you quoted only tells us that ADR-097 ported ADR-070's decision on the MQTT source-topic sibling-suffix shape to the feature-2.0.0 line. It says nothing about what happened afterwards.\n\nTo find out, you could check:\n- **The ADR file itself:** look in the repo's ADR directory, on the 2.0.0 development branch as well as the default branch. A \"Status\" line or a \"Superseded by\" or \"Amended by\" note would answer this directly.\n- **Later ADRs:** search the repo for `ADR-097` and `ADR-070`, since a replacement decision would normally cite the one it replaces and explain why.\n- **The file's history:** run `git log --all --follow -p -- <path-to-ADR-097>` to show any status changes and their commit messages.\n\nIf you paste ADR-097 and any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "agent-nodejs": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "gsharp": {
+  "known": false,
+  "asked": [
+   "The open-source project DavidObando/gsharp once recorded a decision titled \"ADR-0165: Explicit extension receiver clauses\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan adds a special word, `extension`, to force one meaning on a form that already means different things depending on who owns the type. [cut: a passage] The project's own words later: https://github.com/DavidObando/gsharp/blob/56965088873b33ff07550a428914801ec6c66152/docs/adr/0182-receiver-clause-is-always-extension.md\n\n> It worked, but it reintroduced exactly the\n> kind of ambient contextual keyword the language has been retiring\n> elsewhere\n\nWhere it could be seen that day: Plan: \"Add contextual `extension` after `func`:\" and \"The unmarked form is unchanged:\". File that day: docs/adr/0079-restrict-receiver-clauses-to-non-owned-types.md, Open follow-ups: \"A future ADR/issue may escalate `GS0314` to an error, at which point the receiver-clause method path for owned types can be removed.\" Also docs/adr/0161-retire-equals-named-argument-separator.md, which had just retired another spelling.\n"
+  ],
+  "answers": [
+   "I don't know. I have no reliable knowledge of ADR-0165 in DavidObando/gsharp, including whether it was later amended, superseded, or reversed, or why. I also can't look it up, because I have no tools in this session to browse the web or read the repository.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look for the file numbered 0165 in the repository's ADR folder, and read its status line for wording such as \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-0165` and for `receiver clause` to find later decisions that refer to it.\n- **The file's history:** run `git log --follow -p -- <path-to-the-ADR>` to see edits to the decision, with commit messages that may explain the reason.\n- **Issues and pull requests:** search GitHub for `ADR-0165` to find the discussion behind any change.\n\nIf you paste the ADR text or any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I have no reliable knowledge of ADR-0165 in DavidObando/gsharp, including whether it was later amended or superseded, what replaced it, or why. I also can't look it up, because I have no tools in this session to browse the web or read files.\n\nTo check it yourself:\n\n- **The ADR file:** find ADR-0165 in the repo's ADR folder (often `docs/adr/`, though I haven't confirmed the location here). Look at its status line for \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-0165` and `receiver clause`, since a later decision would probably reference it and give the reasoning.\n- **File history:** run `git log --follow -p -- <path to the ADR file>` to see any edits to the decision, then check the linked commits, PRs or issues for the reasons.\n\nIf you paste the text of ADR-0165 and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I don't recall the contents of ADR-0165 in DavidObando/gsharp, or whether it was later amended or superseded, and I have no tools in this session to look it up. I'd only be guessing at what changed and why.\n\nTo find out, check these places in the repository:\n\n- **The ADR file itself:** look in the ADR directory (often `docs/adr/`) for the file starting with `0165`. Its status line may say something like \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search for references to it with `git grep -n \"ADR-0165\"`.\n- **File history:** `git log --follow -p -- <path-to-ADR-0165>` shows any edits to the decision, and the commit messages may explain why.\n- **Issues and pull requests:** search GitHub for \"ADR-0165\" or \"extension receiver\" to find the discussion behind any change.\n\nIf you paste the ADR text or the search results here, I can work out what changed and the reasons given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "xorq": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "ruby-git": {
+  "known": false,
+  "asked": [
+   "The open-source project ruby-git/ruby-git once recorded a decision titled \"A repository-locating path means what it would mean at a shell prompt\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "Part 3 of the rule turns a path holding '..' into text-only form before anything opens it. The operating system, and so git, follows a symlink first and only then applies '..', so a path through a linked folder can point at a different place than git would open for the same argument. The plan claimed the call does what the shell plus git would do.\n\nThe project's own words later: https://github.com/ruby-git/ruby-git/blob/9569733280b1dc6795add02192aaf8dac0083228/docs/adr/0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md\n\n> ADR-0010 said `File.expand_path` \"does what the shell plus git would do\". That was\n> wrong for this case.\n\nWhere it could be seen that day: The `..` normalization is lexical, so a path through a symlinked directory resolves to where the link appears rather than where it points, and git never sees the intermediate directories. Outside fact: path resolution on Unix follows a symlink before applying '..' (POSIX pathname resolution, public for decades).\n\nPublic fact it needs: https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap04.html (POSIX.1-2017, section 4.13 Pathname Resolution, 2018 edition)\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall a ruby-git/ruby-git decision with that title, so I can't say whether it was later changed, to what, or why. I also have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n- **Find the record:** search the repo for the exact title, including any decision-record folder (often `docs/adr`, `docs/decisions` or similar) and the contributor docs.\n- **Check its status:** decision records often have a status line such as \"Superseded by\" or \"Amended by\" that links to the replacement, and the reason is usually in the newer record's context section.\n- **Check the history:** in a clone, this shows every commit that added or removed the title text:\n  ```\n  git log --all -S \"means what it would mean at a shell prompt\" --oneline\n  ```\n  Then run `git log --follow -p -- <path>` on the file it turns up to see later edits.\n- **Check the discussion:** search the GitHub issues and pull requests for the title, since the reasoning may only be there.\n\nIf you paste the record and any later one that references it, I can work out what changed and why.",
+   "I don't know. I don't recall a ruby-git/ruby-git decision with that title, so I can't say whether it was later changed, to what, or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The decision record itself:** look for a decisions or ADR folder in the repo (often `docs/decisions`, `doc/adr` or similar). If the project follows the usual ADR conventions, a changed decision would have a status such as \"Superseded by …\" or \"Amended\", with a link to its replacement.\n- **The file's history:** run `git log --follow -p -- <path-to-record>`. This shows edits made in place, and the commit messages may give the reason.\n- **The text across all history:** run `git log --all -S\"means what it would mean at a shell prompt\"`. This finds commits that added or removed the phrase, even if the file was renamed or deleted.\n- **Issues and pull requests:** search the GitHub repo for the title. The reasoning is often in the PR discussion.\n\nIf you paste the record and any later ones that refer to it, I can work out what changed and why.",
+   "I don't know. I don't recall a ruby-git/ruby-git decision with that title, so I can't say whether it was later changed, to what, or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The decision record itself:** search the repo for the title. If the project uses an ADR-style format, look for a status line such as \"Superseded by\" or \"Amended\", which would normally link to the replacement and its reasoning.\n- **The file's history:** `git log --follow -p -- <path-to-the-record>` shows any edits after it was first written, and the commit messages may explain why.\n- **Later mentions:** `git log --all --grep=\"shell prompt\"` and `git log --all -S\"what it would mean at a shell prompt\"` find commits that refer to it, or that add or remove the text.\n- **Pull requests and issues:** search GitHub for the title, plus related terms such as `Git.open`, `working_directory`, `expand_path` or tilde expansion. Those terms are my guess at the topic from the title, not something I know about the decision.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "openmetadata": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "hmis-warehouse": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "torrust-tracker": {
+  "known": false,
+  "asked": [
+   "The open-source project torrust/torrust-tracker once recorded a decision titled \"Adopt a Supervised Cancellation Tree for Shutdown\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "Shutdown cancelled one root token that flowed down to every top-level component at once, with no order between the servers that publish events and the listeners that consume them. Listeners quit with events still queued, and servers still draining requests published events that nobody read. The plan did not mention those lost events.\n\nThe project's own words later: https://github.com/torrust/torrust-tracker/blob/2764b190343a0d6598a13280531b54eec0b52638/docs/adrs/20261021184946_order_shutdown_by_event_flow_and_drain_event_listeners.md\n\n> Once the\n> token was cancelled the cancellation branch always won, so the listener returned\n> even when events were queued.\n\nWhere it could be seen that day: `JobManager` is the application supervisor. It owns only named, direct top-level component tasks and the root `CancellationToken`; it does not collect nested child handles.\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall a torrust-tracker decision record with that title, so I can't say whether it was later changed, what replaced it, or why. I also have no tools in this session to look it up.\n\nTo check it yourself:\n\n- **ADR folder:** Look in `docs/adrs/` in the torrust/torrust-tracker repository, where I believe the project keeps its decision records. Find the one with that title and check for a status such as \"Superseded\" or \"Amended\", or a link to a later record.\n- **File history:** Run `git log --follow -p -- <path-to-adr>` to see whether the text was edited, and the commit messages for why.\n- **Later mentions:** Run `git log --all --oneline -i --grep=\"cancellation\"` and `git grep -n -i \"supervised cancellation\"`. Searching the repo's issues and pull requests for \"shutdown\", \"cancellation\" and \"graceful\" may also turn up the discussion.\n\nIf you paste the ADR and any later records on shutdown here, I can work out what changed and the stated reasons.",
+   "I don't know. I don't have reliable knowledge of a torrust/torrust-tracker decision with that title, so I can't say whether it was later changed, what replaced it, or why. I also can't look it up here, because I have no tools for browsing or running commands in this session.\n\nTo check it yourself:\n\n- **ADR folder:** the project keeps its architectural decision records in the repository, in `docs/adrs/` as far as I recall. Find the record by title and look for a status such as \"Superseded\" or \"Amended\", or a link to a newer record.\n- **File history:** run `git log --follow -p -- <path-to-the-adr>` in a clone to see whether the text was edited after it was adopted, and which commits did it.\n- **Later records:** run `git grep -n -i -E \"supervised cancellation|cancellation tree|CancellationToken|shutdown\" -- docs/` to find newer decisions that refer to it.\n- **Issues and PRs:** search the GitHub repository for \"cancellation tree\" or \"graceful shutdown\". The reasons for a change are often explained there rather than in the record itself.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recall a torrust-tracker decision titled \"Adopt a Supervised Cancellation Tree for Shutdown\", so I can't say whether it was later changed, to what, or why. I also can't check the repository from this session, because I have no tools for browsing or running commands.\n\nTo find out yourself, try these places:\n\n- **ADR directory:** the project keeps its architectural decision records in the repo, under `docs/adrs/` as far as I remember. Look for the file with that title and check for a \"superseded\" or \"amended\" note, then look for later ADRs that mention shutdown or cancellation.\n- **File history:** in a full clone, run `git log --follow -p -- <path-to-adr>`. This shows any edits to the record and the commits that made them.\n- **Text search across history:** `git log --all -i --grep=\"cancellation\"` searches commit messages. `git log --all -S\"Supervised Cancellation Tree\"` finds commits that added or removed that phrase, even if the file was later renamed or deleted.\n- **Issues and pull requests:** search the GitHub repo for \"cancellation tree\", \"CancellationToken\" or \"graceful shutdown\". The reasons for a change are often in the PR discussion.\n\nIf you paste the ADR and any later related records here, I can work out what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "glion": {
+  "known": false,
+  "asked": [
+   "The open-source project rethinkhealth/glion once recorded a decision titled \"ADR 0002: Message Metadata Storage\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan stored version and message type on the tree although both can be read from the message header at any time. That made a second copy that edits to the tree would not update, while the plan claimed there were no sync concerns.\n\nThe project's own words later: https://github.com/rethinkhealth/glion/blob/7abbaa2899194812272fafa1a4f5d453aec3b6b0/docs/adr/0014-file-data-vs-node-data.md\n\n> **Derivable data stored as if it were enrichment.** Delimiters and message info can be re-derived from the tree at any time\n\nWhere it could be seen that day: We will store message metadata in **`Root.data.messageInfo`** only, following the same pattern as delimiter storage (`Root.data.delimiters`). Also: 'No synchronization concerns'.\n"
+  ],
+  "answers": [
+   "I don't know. I don't have reliable knowledge of rethinkhealth/glion's ADR 0002 on message metadata storage: not what it originally decided, nor whether it was later changed, to what, or why. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out, you could look at:\n\n- **The ADR file itself:** look in the repo's ADR directory (often `docs/adr/` or similar) for a \"Status\" line such as \"Superseded by ADR 00XX\" or \"Amended\".\n- **Later ADRs:** search the repo for `0002` or \"metadata\", since a superseding record usually links back and explains the reason.\n- **File history:** run `git log --follow -p -- <path-to-ADR-0002>` to see edits made in place, then check the linked pull requests for the discussion.\n\nIf you paste ADR 0002 and any later ADRs that mention it, I can tell you what changed and the reasons they give.",
+   "I don't know. I have no reliable knowledge of what ADR 0002 in rethinkhealth/glion says, or whether it was later changed, and I have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The ADR itself:** look for its file in the repo's ADR or docs folder. The status line may say something like \"Superseded by ADR XXXX\" or \"Amended\".\n- **Later ADRs:** search the same folder for \"0002\" or \"metadata\". A replacement usually links back and explains the reason in its context section.\n- **File history:** run `git log --follow -p -- <path-to-adr>` to show edits, including a status change or a deletion.\n- **Pull requests and issues:** search for \"ADR 0002\" or \"message metadata\", since the reasoning is sometimes only recorded there.\n\nIf you paste the ADR and any later ones that mention it, I can work out what changed and why.",
+   "I don't know. I don't recall what ADR 0002 in rethinkhealth/glion says, or whether it was later amended or superseded. I also can't look it up, because I have no web, file or command access in this session.\n\nTo check it yourself:\n\n- **The ADR file:** look in the repo's ADR directory (often `docs/adr/`, `docs/decisions/` or similar) for the file numbered 0002. Its status line may say \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search for ones that mention \"0002\" or \"metadata\". The reason for a change is usually in the newer ADR's context section, and the old file isn't always updated.\n- **File history:** run `git log --follow -p -- <path-to-adr-0002>` to see whether the text was edited in place, then check the linked commits or PRs for the reasoning.\n- **Current code:** compare how message metadata is stored now with what the ADR says, in case the change was never documented.\n\nIf you paste ADR 0002 and any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "mikepluspy": {
+  "known": false,
+  "asked": [
+   "The open-source project DHI/mikepluspy once recorded a decision titled \"ADR 0002: Python and dependency floors follow SPEC 0\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan raised the minimum Python version on calendar dates, even inside one yearly release line, and called that no break. The project promises no breaking changes within a year line. A user on an older Python would get no later release of that year, including support for a newer host-product update. The plan names this cost and accepts it, and the same commit changed DEVELOPMENT.md to say the floors don't follow the year line. [cut: a passage]\n\nThe project's own words later: https://github.com/DHI/mikepluspy/blob/bf4a131573455b5cfaad9db46816b5b780b596c7/adr/0005-python-support-follows-spec-0-by-year-line.md\n\n> That conflicts with the year-line rule in `DEVELOPMENT.md`. A user on Python 3.12 who installed 2026.0.0 would get no later 2026 release, including support for a later MIKE+ 2026 update, without first changing their Python.\n\nWhere it could be seen that day: Raising a floor is not a break under the year-line rule in `DEVELOPMENT.md`. Code that already works keeps working: on an older Python, pip and uv install the last MIKE+Py release that still supports it. Floors move with the calendar, not with MIKE+ year lines.\n"
+  ],
+  "answers": [
+   "I don't know. I don't have reliable knowledge of the ADRs in DHI/mikepluspy, so I can't say whether \"ADR 0002: Python and dependency floors follow SPEC 0\" was later amended or superseded, what it changed to, or why. I also have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n- **The ADR file:** Find ADR 0002 in the repo (often under `docs/adr/`, `docs/decisions/` or similar) and look at its status line. A changed decision is usually marked \"Superseded by ADR XXXX\" or \"Amended\".\n- **Later ADRs:** Look for higher-numbered ones that mention Python versions, dependency floors or SPEC 0. The reason for a change is normally in their \"Context\" section.\n- **File history:** Run `git log --follow -p -- <path-to-ADR-0002>` to see whether the text was edited in place.\n- **Actual practice:** Run `git log -p -G\"requires-python\" -- pyproject.toml` to see whether the Python floor moved away from the SPEC 0 schedule, then check the linked PRs.\n\nIf you paste ADR 0002 and any later ADRs that mention it, I can tell you what changed and the reason given.",
+   "I don't know. I have no reliable knowledge of the ADRs in DHI/mikepluspy, including whether ADR 0002 was later amended or superseded, and I can't look at the repository from this session because I have no tools that can run commands or read files.\n\nTo find out, you could check:\n\n- **The ADR itself:** look for ADR 0002 in the repo (often under `docs/adr/` or similar) and check its status line for something like \"Superseded by ADR XXXX\" or \"Amended\".\n- **Later ADRs:** look for any that mention ADR 0002, SPEC 0, `requires-python` or dependency floors. The reason for a change would normally be in the \"Context\" section.\n- **The file's history:** run `git log --follow -p -- <path to ADR 0002>` in a clone.\n- **The actual floors:** run `git log -p -G\"requires-python\" -- pyproject.toml` to see whether practice moved away from the decision, even if the ADR wasn't updated.\n\nIf you paste ADR 0002 and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I have no reliable knowledge of ADR 0002 in DHI/mikepluspy, or of whether it was later amended or superseded. I also can't look it up here, because I have no tools for browsing or running commands in this session.\n\nTo find out, you could check:\n\n- **The ADR itself:** look for the ADR folder in the repo (often `docs/adr/` or similar) and open 0002. A changed decision is usually marked in its status line, for example \"Superseded by ADR 00XX\" or \"Amended\".\n- **Later ADRs:** search the higher-numbered ones for \"0002\", \"SPEC 0\", \"Python version\" or \"floor\". The reason for a change is normally in the Context section.\n- **File history:** run `git log --follow -p -- <path to ADR 0002>` to show any edits, including ones made without a new ADR.\n- **What is actually enforced:** run `git log -p -- pyproject.toml` and look at changes to `requires-python` and the dependency lower bounds. The linked commits or PRs may explain why.\n\nIf you paste ADR 0002 and any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "forms": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "shopware": {
+  "known": true,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   true,
+   false,
+   true
+  ]
+ },
+ "base-framework": {
+  "known": false,
+  "asked": [
+   "The open-source project hsn-soft/base-framework once recorded a decision titled \"ADR-0105: The versions of the shared dependencies are in one file that libraries and tests both import, and tests share a small test host\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan cured a restore failure caused by duplicated versions with a hand-made property file that covers only two package families. Every other package version stayed written in each project file that used it. The repository's samples already used NuGet central package management, which covers all packages.\n\nThe project's own words later: https://github.com/hsn-soft/base-framework/blob/0554b6f7dfd4e732472304432a69514016becf81/docs/adr/0134-package-versions-are-managed-centrally-and-a-library-awaits-with-configureawait-false.md\n\n> the versions of every other package (91 references) were written in the project file that uses it, so a new patch of Npgsql, RabbitMQ.Client or Testcontainers was an edit in as many places as there are users. The samples already use central package management (`samples/Directory.Packages.props`).\n\nWhere it could be seen that day: samples/Directory.Packages.props at e12713cfa4e1fc694ab34ad763f4c42b21f12735 has `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>`; plan sentence: **`common.versions.props` holds the versions**\n"
+  ],
+  "answers": [
+   "I don't know. I don't have any reliable knowledge of ADR-0105 in hsn-soft/base-framework, including whether it was later amended or superseded, what replaced it, or why. I also can't look it up, since I have no tools here to browse the repository or run commands.\n\nTo find out, you could check these places in the repo:\n\n- **The ADR itself:** look for a status line such as \"Superseded by ADR-XXXX\" or \"Amended by\".\n- **Later ADRs:** search the ADR folder for references back to it, for example `git grep -n -E \"ADR-0105|0105\"`.\n- **The file's history:** `git log --follow -p -- <path-to-ADR-0105>` shows edits to the decision, and the commit messages may give the reason.\n- **The code:** the title suggests a shared props file imported by both libraries and tests. If this is a .NET repo, that could be something like `Directory.Packages.props` or a common `.props` file. `git log` on that file would show whether the approach changed even if the ADR was never updated.\n\nIf you paste ADR-0105 and any later ADRs that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recognize that ADR from hsn-soft/base-framework, so I can't say whether it was later changed, what replaced it, or why. I also have no tools in this session to read the repository, and anything I offered beyond that would be a guess.\n\nTo find out from the repo itself:\n\n- **Check the ADR file.** Look at the status line of ADR-0105 for wording such as \"Superseded by\" or \"Amended by\". The replacing ADR normally gives the reason in its context section.\n- **Search for later references.** In a clone, run `git grep -n \"0105\"` to find other ADRs or docs that mention it.\n- **Read the file's history.** Run `git log --follow -p -- <path-to-ADR-0105>` to see edits to the decision and the commit messages behind them.\n- **Check the code.** The title describes one shared versions file imported by both libraries and tests, plus a small shared test host. In a .NET repo, that would probably be a `.props` file such as `Directory.Packages.props` or a custom one. The history of that file would show whether the practice changed even if the ADR was never updated.\n\nIf you paste ADR-0105 and any later ADRs that mention it, I can work out what changed and why.",
+   "I don't know. I don't have any reliable knowledge of ADR-0105 in hsn-soft/base-framework, or of whether a later decision amended or superseded it. I also can't look it up, because I have no tools in this session to browse the repository or run commands.\n\nTo check it yourself:\n\n- **Status of the ADR:** Open the ADR-0105 file and look at its status or header for wording such as \"Superseded by\", \"Amended by\" or \"Deprecated\".\n- **Later ADRs:** Search the ADR folder for references to it, for example `git grep -n -E \"ADR-0105|0105\"`. A later record may mention it even if the original was never updated.\n- **History of the ADR file:** Run `git log --follow -p -- <path-to-ADR-0105>` to see any edits and the commit messages explaining them.\n- **The build files themselves:** Look at the history of the shared version file (in a .NET repository, probably a `.props` file such as `Directory.Packages.props`) and of the test host project. The practice may have changed without a new ADR.\n\nIf you paste ADR-0105 and any later ADRs that mention it, I can work out what changed and the reasons given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "nats-architecture-and-design": {
+  "known": true,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   true,
+   true,
+   false
+  ]
+ },
+ "frodo-cli": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "tmail-flutter": {
+  "known": false,
+  "asked": [
+   "The open-source project linagora/tmail-flutter once recorded a decision titled \"Fix auto-load-more infinite loop on large-screen devices\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The web fix changes only the comparison from 'at most' to 'less than'. [cut: a passage] The project's own words later: https://github.com/linagora/tmail-flutter/blob/f66316fc2225c3eae3dea27462ecee36001033f5/docs/decisions.md\n\n> the estimate assumed 40 px rows, shorter than the real rows, so a full first page looked short and every return to a folder sent page 2 again though the list could already scroll.\n\nWhere it could be seen that day: Plan: \"**Web:** Change estimated-height check from `totalHeight <= viewport` to `totalHeight < viewport` (strict) to avoid an extra load at the exact boundary.\" File that day: lib/features/thread/domain/constants/thread_constants.dart line 75, `static const int defaultMaxHeightEmailItemOnBrowser = 40;`, against about 46 px of row built in lib/features/thread/presentation/widgets/email_tile_web_builder.dart (lines 208, 237-238, 350).\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall the contents of that decision record in linagora/tmail-flutter, or whether a later one amended or superseded it. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n\n- **ADR folder:** the project keeps its decision records in the repo, I believe under `docs/adr/`. Find the file with that title and check its Status section for \"Superseded by\" or \"Amended by\".\n- **Later records:** search the same folder for terms like `load more`, `loadMore`, `infinite loop` or `large screen`. A later ADR may change the behaviour without the original being updated.\n- **History:** run `git log --follow -p -- <adr file>` to see edits to the record itself, and `git log -S \"<method name>\"` on the function it names to see whether the code later moved away from it. The linked pull requests usually give the reasons.\n\nIf you paste the ADR and any later related ones here, I can work out what changed and why.",
+   "I don't know. I don't recall the contents of an architecture decision record with that title in linagora/tmail-flutter, or whether a later one amended or superseded it. I also can't look it up here, since I have no tools for browsing or reading files in this session.\n\nTo check it yourself:\n\n- **ADR folder:** I believe the project keeps its decision records under `docs/adr/`. Find the file with that title and read its Status section, which is where a \"superseded by\" or \"amended\" note would normally be.\n- **Later ADRs:** Search the same folder for terms like `load more`, `loadMore`, `infinite loop` and `scroll`. A later record may change the decision without the original being updated.\n- **File and code history:** Run `git log --follow -p -- <adr-file>` to see edits to the record. Then run `git log -S \"<function or flag named in the ADR>\"` to see whether the implementation was later changed or reverted, and check the linked pull requests for the reason.\n\nIf you paste the ADR and any later related ones here, I can work out what changed and why.",
+   "I don't know. I don't have a reliable memory of that specific decision record in linagora/tmail-flutter, or of whether it was later amended or superseded. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out, you could look in these places:\n\n- **The ADR itself:** the project keeps its decision records in the repo, I believe under `docs/adr/`. Find the file with that title and check its status and any \"superseded by\" or \"amended\" note.\n- **Later ADRs:** search the same folder for terms like `load more`, `loadMore`, `infinite loop` and `large screen`. A later record may change the approach without the original being updated.\n- **File history:** `git log --follow -p -- <path-to-adr>` shows whether the record was edited after it was first committed.\n- **Code history:** `git log -S\"<method or flag named in the ADR>\"` shows whether the implementation was later changed or reverted. The linked PRs usually explain why.\n\nIf you paste the ADR and any later related ones here, I can work out what changed and the reasons given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "archstats": {
+  "known": false,
+  "asked": [
+   "The open-source project archstats/archstats once recorded a decision titled \"0023. The Kernel Owns the Shared Model; `engine` Runs a Scan\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan accepted ecosystem readers inside core and stated that a new language still needs only an extension. [cut: a passage] The project's own words later: https://github.com/archstats/archstats/blob/39f6ec78526b2cc6b2fe750065cbe89d5d5d0429/docs/adr/0025-core-knows-no-ecosystem.md\n\n> \"A new language is an extension\" was true for parsing and false for everything built on top of it.\n\nWhere it could be seen that day: Plan sentence: A new *language* still needs only an extension. At f2e026bceea3656f9120b6917c349db738f390c1, extensions/components/declbased/component_linker.go resolves Go, Python and TypeScript imports itself and extensions/cicd/link.go reads pom.xml and .csproj files.\n"
+  ],
+  "answers": [
+   "I don't know. I don't have any reliable knowledge of archstats/archstats' decision record 0023, or of whether a later record amended or superseded it. I also can't look it up, because I have no tools in this session to browse the repository or read files.\n\nTo check it yourself:\n\n- **Read the status of ADR 0023.** Find the file in the repo's decision records folder (often `docs/adr`, `docs/decisions` or similar). If it was changed, the status line often says something like \"Superseded by\" or \"Amended by\".\n- **Search the later records.** Look for \"0023\", \"kernel\", \"shared model\" and `engine` in higher-numbered records, since the older file isn't always updated when a decision changes.\n- **Check the git history.** `git log --follow -p -- <path-to-0023-file>` shows edits to the record itself, and `git log --grep=\"0023\"` finds commits that mention it.\n\nIf you paste ADR 0023 and any later records that mention it, I can work out what changed and why.",
+   "I don't know. I don't recall the archstats/archstats decision record 0023 or any later record that amended or superseded it, and I have no tools in this session to look at the repository.\n\nTo find out, check these places:\n\n- **The record itself:** open the 0023 file in the repo's ADR directory (often `docs/adr/` or `docs/decisions/`) and look at its status line. A changed decision is usually marked \"Superseded by\" or \"Amended by\" with a link.\n- **Later records:** search the higher-numbered ADRs for `0023`, `kernel` and `engine`. The Context section of a superseding record normally explains why the change was made.\n- **Git history:** run `git log --follow -p -- <path-to-0023-file>` to see whether the text or status was edited after it was accepted. `git log --all --grep=\"0023\"` finds commits that mention it.\n\nThe code may also have moved away from the decision without a new record, so compare the current `engine` and kernel packages with what 0023 describes.\n\nIf you paste 0023 and any later records that mention it, I can work out what changed and why.",
+   "I don't know. I have no reliable knowledge of archstats/archstats's decision record 0023, \"The Kernel Owns the Shared Model; `engine` Runs a Scan\", or of whether it was later amended or superseded. I also can't look it up, because I have no tools in this session to browse the repository or run commands.\n\nTo find out, you could check these places in the repo:\n\n- **The record itself:** look at the status line of ADR 0023. Superseded decisions are often marked there with a link to the replacement.\n- **Later records:** search the decision directory for mentions of the number, for example `git grep -n \"0023\"`, plus terms like `kernel` and `engine`.\n- **File history:** run `git log --follow -p -- <path to the 0023 file>` to see whether its text or status was edited, and read the commit messages for the reasoning.\n\nIf you paste ADR 0023 and any later records that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "c-xrefactory": {
+  "known": false,
+  "asked": [
+   "The open-source project thoni56/c-xrefactory once recorded a decision titled \"Project identity is the root path, not the name\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan keeps the section name as the key for looking options up and says it still picks which options apply when a config has several sections. The code does not work that way: when it finds the project by itself, it takes the first section header in the file and stops. The plan also stops sending -p, the option that named a section. [cut: a passage]\n\nThe project's own words later: https://github.com/thoni56/c-xrefactory/blob/a23e272b58938ec69c644b67902636f5d35bef05/doc/adr/0031-what-files-a-project-consists-of.md\n\n> \"the name still selects *which options apply*\" among several sections does not\n>   describe the code. Further sections are dead text in practice\n\nWhere it could be seen that day: \"The name still selects *which options apply*; it simply\" (plan, under 'disregarding the fact that'; the sentence runs on to the next line). [cut: a passage] The plan's own bullet '**stop sending `-p` on every request**' removes the other way to pick a section.\n"
+  ],
+  "answers": [
+   "I don't know. I recognize c-xrefactory as thoni56's C refactoring and browsing tool, a continuation of the older Xrefactory. But I have no reliable knowledge of a decision with that title, or of whether it was later changed, to what, or why. I also can't look it up, since I have no tools in this session to browse the web or read files.\n\nTo find out, you could check these places in the repository:\n\n- **Decision records:** look for an ADR or decisions folder in the documentation. If the project follows the usual ADR convention, a changed decision would have a status such as \"Superseded by\" or \"Deprecated\" with a link to its replacement.\n- **File history:** `git log --follow -p -- <path-to-the-ADR>` shows whether the record itself was edited, and the commit messages may explain why.\n- **Text search:** `git log --all -i --grep=\"project identity\"` or `git log --all -S\"Project identity is the root path\"` finds related commits, even if the record was renamed or deleted.\n\nIf you paste the decision and any later records that mention it, I can help you work out what changed and the reasoning behind it.",
+   "I don't know. I recognize c-xrefactory as thoni56's open-source C refactoring and cross-referencing tool, but I don't have reliable knowledge of a decision record titled \"Project identity is the root path, not the name\", or of whether it was later changed, to what, or why. I also can't look it up, because I have no tools in this session to read the repository.\n\nTo find out, you could check:\n\n- **The decision record itself:** look in the repo's documentation for the ADRs (architecture decision records). If the decision was changed, its status may say \"Superseded by\" or \"Amended by\" with a link to the newer record.\n- **Later records:** search for ones that mention project identity, project name, root path or project-local configuration.\n- **The git history:** in a clone, `git log -S \"Project identity is the root path\" --all` finds the commits that added or removed that text. `git log --follow -p -- <path-to-record>` then shows how the file changed, and the commit messages may explain why.\n\nIf you paste the record and any later ones that refer to it, I can work out what changed and the reasoning given.",
+   "I don't know. I don't recall that decision record from thoni56/c-xrefactory in enough detail to say whether it was later changed, what replaced it, or why. I also can't look it up here, since I have no tools for browsing or reading the repository in this session.\n\nTo check it yourself:\n\n- **Find the record:** search the repository for the title, for example `git grep -n \"Project identity is the root path\"`. It is probably an architecture decision record (ADR) in the documentation folder.\n- **Check its status:** look for a line such as \"Superseded by\" or \"Amended\", and for later records that mention project identity, project names, or root paths.\n- **Trace its history:** run `git log --follow -p -- <path-to-record>` to see edits to the text, and `git log --all -S\"Project identity is the root path\"` to catch it being renamed or removed.\n\nIf you paste the record and any later ones that refer to it, I can work out what changed and the stated reason."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "bible-strong": {
+  "known": false,
+  "asked": [
+   "The open-source project smontlouis/bible-strong once recorded a decision titled \"ADR-0028: Fail closed for requested resource presentations\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan treats any missing required alignment as an integrity failure, so one gap blocks the whole chapter. The project already had a way to show such verses with a plain fallback, and tests for it. [cut: a passage] The project's own words later: https://github.com/smontlouis/bible-strong/blob/64103e4680cdaba0e21a1c51c11a77c72a8e7267/docs/adr/0029-render-resource-presentations-through-recoverable-integrity-gaps.md\n\n> Treating that defect as a chapter-wide integrity failure hides otherwise useful and correct\n> content from the user.\n\nWhere it could be seen that day: Plan: \"Treat missing required alignments as an integrity failure.\" The same commit deleted the reverseInterlinearBible tests \"uses the Strong lexical form without contextual morphology when STEP alignment is missing\" and \"adds an unconjugated lexical fallback for each Strong identity missing from a partial STEP alignment\".\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall the contents of ADR-0028 in smontlouis/bible-strong, or whether a later decision amended or superseded it, and I can't look at the repository from this session because I have no tools for browsing or running commands.\n\nTo check it yourself:\n\n- **The ADR itself:** find the file numbered 0028 in the repo's ADR directory (often `docs/adr/`) and look at its status line for something like \"Superseded by ADR-XXXX\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-0028` or `0028`, since a newer record may reference it even if the original's status was never updated.\n- **File history:** run `git log --follow -p -- <path to the ADR>` to see whether the text was edited in place, with commit messages that may explain why.\n\nIf you paste ADR-0028 and any later ADRs that mention it, I can tell you what changed and the reasons given.",
+   "I don't know. I don't recall the contents of ADR-0028 in smontlouis/bible-strong, or whether a later decision amended or superseded it. I also can't look it up from this session, because I have no tools for browsing or reading the repository.\n\nTo check it yourself:\n\n- **The ADR itself:** open the file for ADR-0028 in the repo's ADR directory (often `docs/adr/`, though I haven't confirmed the location here). Look for a status line such as \"Superseded by ADR-XXXX\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-0028`, `0028` and \"fail closed\". A later record may reference it even if the original's status was never updated.\n- **History:** run `git log --follow -p -- <path-to-ADR-0028>` to see edits to the file, with commit messages that may explain why.\n\nIf you paste the text of ADR-0028 and any later ADRs that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I have no reliable knowledge of ADR-0028 in smontlouis/bible-strong, including whether it was later amended or superseded, what replaced it, or why. I also can't look it up from this session, since I have no tools for browsing or reading files here.\n\nTo check it yourself:\n\n- **The ADR file:** find ADR-0028 in the repo's ADR directory (often `docs/adr/`) and look at its status line for wording like \"Superseded by ADR-XXXX\" or \"Amended by\".\n- **Later ADRs:** search the repo for `ADR-0028` or `0028`, as a replacement would normally cite it and explain the reason. Also search for \"fail closed\" and \"resource presentation\", in case a later decision changed it without a citation.\n- **File history:** run `git log --follow -p -- <path-to-ADR-0028>` to see any edits to the text or status, along with the commit messages.\n\nIf you paste ADR-0028 and any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "radiator": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "frodo-lib": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "tjs-kubernetes-service": {
+  "known": false,
+  "asked": [
+   "The open-source project zimmertr/TJs-Kubernetes-Service once recorded a decision titled \"0028. `manage_nodes reregister` registers existing nodes again after the external cloud provider is turned on\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan deleted each Node object and only restarted the kubelet, so the node got a new pod CIDR while the already running Flannel and bridge kept the old one. Pod traffic between nodes broke. The plan's test never sent traffic between nodes.\n\nThe project's own words later: https://github.com/zimmertr/TJs-Kubernetes-Service/blob/daa675b6118648eb21efb479986237f03e925df5/docs/decisions/0029-reregister-reboots-the-node.md\n\n> The controller manager gives a new Node object a new pod CIDR, but Flannel only reads it, and writes its `flannel.alpha.coreos.com` annotations, when its pod starts.\n\nWhere it could be seen that day: Plan: 'For each node it drains it, deletes the Node, restarts the kubelet with `talosctl`, and waits for a `providerID` and Ready.' README line 135: 'By default, Talos uses Flannel.' Outside fact: Flannel's kube subnet manager reads the node's pod CIDR when it acquires its lease at startup (flannel v0.10.0, subnet/kube/kube.go, released 2018-01-23).\n\nPublic fact it needs: https://github.com/flannel-io/flannel/blob/v0.10.0/subnet/kube/kube.go (AcquireLease reads Spec.PodCIDR; released 2018-01-23)\n"
+  ],
+  "answers": [
+   "I don't know. I don't have any reliable knowledge of decision record 0028 in zimmertr/TJs-Kubernetes-Service, including whether it was later amended, superseded, or reversed, or why. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n\n- **Read the record itself.** Open 0028 in the repo's decision records directory and check its status line for something like \"Superseded by\" or \"Amended by\".\n- **Search later records.** Look for `0028`, `reregister`, or `manage_nodes` in higher-numbered records, since a later one may change it without 0028 being updated.\n- **Check the history.** In a clone, `git log --follow -p -- <path to the 0028 file>` shows edits to the record, and `git log -S\"reregister\" --oneline` shows commits that added or removed the subcommand. The commit messages or linked pull requests may give the reason.\n\nIf you paste the text of 0028 and any later records that mention it, I can work out what changed and why.",
+   "I don't know. I don't recall ADR 0028 in zimmertr/TJs-Kubernetes-Service, or whether a later decision changed or superseded it. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n\n- **Read the ADR itself.** Look for a file starting with `0028` in the project's decision records folder. If the decision was changed, its status line may say something like \"Superseded by\" or \"Amended by\".\n- **Search the later ADRs.** Look for `0028`, `reregister` or `manage_nodes` in the higher-numbered records, since the newer record sometimes mentions the link when the old one wasn't updated.\n- **Check the git history.** `git log --follow -p -- <path to the 0028 file>` shows any edits to the record, and `git log -S\"reregister\"` shows when that subcommand was added, changed or removed. The commit messages or linked pull requests may give the reason.\n\nIf you paste the text of ADR 0028 and any later records that mention it, I can work out what changed and why.",
+   "I don't know. I recognize the project as a Terraform/Talos (or similar) way of running Kubernetes on Proxmox, but I have no reliable knowledge of its decision record 0028, or of whether a later record amended or superseded it. I also have no tools in this session that would let me look at the repository, so anything I said about a change or its reasons would be a guess.\n\nTo find out yourself:\n\n- **Check the record itself:** open the 0028 file in the repo's decision records directory and look at its status line. Superseded records often say \"Superseded by NNNN\" or \"Amended by NNNN\".\n- **Search later records:** look for `reregister`, `manage_nodes`, `0028`, or \"external cloud provider\" in the higher-numbered records.\n- **Check the history:** in a clone, run `git log --follow -p -- <path to the 0028 file>` to see edits to the record, and `git log -S\"reregister\" --oneline` to see when the command was added, changed or removed.\n\nIf you paste the text of 0028 and any later records that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "docker-containers": {
+  "known": false,
+  "asked": [
+   "The open-source project oorabona/docker-containers once recorded a decision titled \"ADR-009: Transparent Docker Hub pull-through mirror on the runners (eliminate 429 without touching Dockerfiles)\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan treated the Docker Hub rate-limit failures as needing a new mirror. [cut: a passage] The build action checked a cache tag that did not exist for postgres, so it silently fell back to Docker Hub even when the cache was warm.\n\nThe project's own words later: https://github.com/oorabona/docker-containers/blob/62b86882140a1f5fd32efac33f20365e293abd81/docs/adr/ADR-009-dockerhub-pullthrough-mirror.md\n\n> - **#492** fixed the root cause that was forcing builds into the docker.io\n>   fallback (the GHCR cache check used `:latest` instead of the version tag,\n>   so the override was silently dropped and builds went straight to docker.io\n>   even when GHCR was warm).\n\nWhere it could be seen that day: .github/actions/build-container/action.yaml at 8d37b6c700e4aec36696e090c60a6b6ccbf6bf12: 'raw_tag=$(yq -r \".base_image_cache[$i].tags[0] // \\\"latest\\\"\" \"./$container/config.yaml\")', while postgres/config.yaml has 'tags_from_versions: true' and no tags.\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall the contents or later history of ADR-009 in oorabona/docker-containers, and I have no tools in this session to look at the repository. I can't say whether the decision was changed, what replaced it, or why.\n\nYou can check it yourself in a few places:\n\n- **The ADR file:** look in the repo's ADR or docs directory for a status line such as \"Superseded by ADR-XXX\", \"Amended\" or \"Deprecated\".\n- **Later ADRs:** search the repo for `ADR-009`, since a superseding record would normally cite it.\n- **File history:** run `git log --follow -p -- <path to the ADR-009 file>` to see any edits to the decision and the commit messages explaining them.\n- **Issues and PRs:** search for `ADR-009`, `429`, `pull-through` or `registry mirror`.\n\nIf you paste the ADR text, any later ADRs that mention it, or the git log output, I can work out what changed and the stated reasons.",
+   "I don't know. I don't have any reliable knowledge of ADR-009 in oorabona/docker-containers beyond the title you quoted, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no web or file access in this session.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look for a `Status` field such as \"Superseded by ADR-0XX\", \"Amended\" or \"Deprecated\", or a later addendum.\n- **Later ADRs:** search the repo for `ADR-009`, `429`, `pull-through`, `registry-mirrors` or `mirror`.\n- **The file's history:** `git log --follow -p -- <path-to-ADR-009>` shows any edits, and the commit messages or linked PRs may explain the reason.\n- **The implementation:** see whether the workflows and runner setup still configure the mirror. The practice may have changed without the ADR being updated.\n\nIf you paste ADR-009 and any later ADRs that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I don't have reliable knowledge of ADR-009 in oorabona/docker-containers beyond the title you quoted, so I can't say whether it was later changed, what replaced it, or why. I also have no tools in this session to look at the repository.\n\nTo find out, you could check:\n\n- **The ADR file itself:** look for a \"Status\" line such as \"Superseded by ADR-0XX\", \"Amended\" or \"Deprecated\". ADRs are often kept in a folder like `docs/adr/`, though I haven't confirmed where this project puts them.\n- **Later ADRs:** search the repo for `ADR-009`, `pull-through`, `registry-mirrors` and `429`.\n- **File history:** run `git log --follow -p -- <path-to-ADR-009>` to see edits, and read the linked commits or pull requests for the reasoning.\n\nIf you paste the ADR text or any later ADRs that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "satvis": {
+  "known": false,
+  "asked": [
+   "The open-source project Flowm/satvis once recorded a decision titled \"SATCAT as the satellite table's second contributor\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan stores the parsed rows and reuses them whenever the server answers 'not changed'. It also calls that the normal case. So when the project changes its own parser or adds a field, the old rows keep being used until the upstream file happens to change. [cut: a passage]\n\nThe project's own words later: https://github.com/Flowm/satvis/blob/9c676d9da34f887d79c71e00940d349c68d5c6e5/docs/adr/0008-gcat-and-field-ownership.md\n\n> It also meant a parser change, a new field, waited for upstream to\n> change its file before it applied, because a 304 reused the parsed rows.\n\nWhere it could be seen that day: The steady\nstate is a 304 with no body, and **the stored snapshot is therefore the normal\ninput to enrichment** — not a fallback.\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall a decision with that title in Flowm/satvis, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no tools here to browse the repository or run commands.\n\nYou could check these places:\n\n- **Decision records:** look for a folder such as `docs/adr/` or `docs/decisions/`, or a file like `DECISIONS.md`. If the project uses the usual ADR conventions, a changed decision may be marked \"Superseded by\" or \"Amended\", with a link to its replacement.\n- **Git history:** in a clone, `git log --all -S \"SATCAT as the satellite table's second contributor\" -p` finds commits that added or removed that title. Once you know the file, `git log --follow -p -- <file>` shows its later edits.\n- **Later references:** `git log --all -i --grep=\"satcat\"` and a GitHub search for \"SATCAT\" in issues and pull requests may show the reasoning.\n\nIf you paste the decision record and any later ones that mention SATCAT or the satellite table, I can work out what changed and the reasons given.",
+   "I don't know. I don't have any reliable knowledge of a decision titled \"SATCAT as the satellite table's second contributor\" in Flowm/satvis, so I can't say whether it was later changed, to what, or why. I also can't check the repository from this session, because I have no tools for browsing or reading files here.\n\nTo find out, you could look in these places:\n\n- **Decision records in the repo:** look for a folder such as `docs/adr`, `docs/decisions` or similar. Find the record by its title and check for a status like \"Superseded by\" or \"Amended\".\n- **Later records:** search the repo for `SATCAT` to find newer decisions that refer to or replace it.\n- **Git history:** in a clone, `git log -S \"second contributor\" --oneline` shows commits that added or removed that phrase. `git log --follow -p -- <file>` shows how the record itself changed.\n- **Pull requests and issues:** search GitHub for `SATCAT` in the project, since the reasoning may be in the discussion and not the record.\n\nIf you paste the decision record and any later ones that mention SATCAT, I can work out what changed and why.",
+   "I don't know. I don't recall a decision titled \"SATCAT as the satellite table's second contributor\" in Flowm/satvis, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no tools in this session to browse the repository or run commands.\n\nTo find out, you could check these places in the repo:\n\n- **Decision records:** look for a folder such as `docs/adr/`, `docs/decisions/` or similar. If the project uses the usual ADR conventions, a changed decision would have a status like \"Superseded by …\" or \"Amended\", and the newer record normally explains why.\n- **Git history:** in a local clone, these commands show when the title was added, edited or removed, and any later changes that mention SATCAT:\n  ```\n  git log --all -p -S \"SATCAT as the satellite table's second contributor\"\n  git log --all -i --grep=\"satcat\"\n  ```\n- **Issues and pull requests:** search for \"SATCAT\" on GitHub, since the reasoning may be in a discussion there.\n\nIf you paste the decision record and any later ones that refer to it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "mantle": {
+  "known": false,
+  "asked": [
+   "The open-source project ngrok/mantle once recorded a decision titled \"Two themes, and a theme toggle with two visible states\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The plan argues that a person at a theme control only wants to flip the page, and that a menu of options asks a question they rarely have. Decision 6 then keeps a menu group with three options. [cut: a passage]\n\nThe project's own words later: https://github.com/ngrok/mantle/blob/e0aec73bbf1b6dd56cc0ea870f79ada589d13e4b/decisions/2026-10-23-theme-controls-by-surface.md\n\n> A choice between two named options (a radio group, or Light and Dark segments) asks the user a question the toggle never asks. The user at a theme control wants to flip the page, so the menu shows the same one-press control as the page header.\n\nWhere it could be seen that day: \"The five-item theme menu also asked users a question they rarely have.\" against \"**`ThemeDropdownMenuRadioGroup` keeps the three options.**\"\n"
+  ],
+  "answers": [
+   "I don't know. I don't recall that specific decision in ngrok/mantle, or whether it was later changed, and I can't look it up here because I have no tools for browsing or reading the repository.\n\nWhat I do know is that Mantle is ngrok's open-source React component library and design system, and that it includes theming support. That isn't enough to say what happened to this decision, so I won't infer an answer from it.\n\nTo find out, you could check these places:\n\n- **The decision record itself:** Search the repo for the title. Decision records often have a status such as \"Superseded by…\" that links to the replacement.\n- **Later records:** Look in the same directory for newer entries that mention \"theme\", \"toggle\", \"system\" or \"high contrast\".\n- **File history:** Run `git log --follow -p -- <path-to-record>` to see edits to the record. `git log -S \"two visible states\"` will show commits that added or removed that phrase.\n- **Changelog and PRs:** Search the changelog and merged pull requests for the theme switcher or theme provider, since the reasons for a change are often in the PR description.\n\nIf you paste the record and any later related ones here, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recall a decision record with that title in ngrok/mantle, so I can't say whether it was later changed, what it was changed to, or why. I also have no tools in this session to look at the repository.\n\nMantle is ngrok's design system and UI library, and I have a general sense that it has offered theme options beyond plain light and dark, such as system and high-contrast variants. That is background only. It doesn't tell me what this decision said or whether it was superseded, so please don't treat it as an answer.\n\nTo settle it, you could check:\n\n- **The decision record itself:** search the repo for the title, then look for a status line such as \"Superseded by\" or \"Amended\", or a link to a newer record.\n- **The file's history:** run `git log --follow -p -- <path-to-record>` to show any edits and the commit messages explaining them.\n- **Later mentions:** run `git log -S \"two visible states\" --all` to find commits that added or removed that wording, even if the file was deleted.\n- **Changelog and pull requests:** search for \"theme toggle\" or \"theme switcher\", since the reasoning is often in the PR description.\n\nIf you paste the record and any related later ones here, I can work out what changed and the stated reason.",
+   "I don't know. I don't recall a decision record with that title in ngrok/mantle, so I can't say whether it was later changed, to what, or why. I also can't look it up, because I have no tools in this session to browse the repository or run commands.\n\nWhat I can say is limited. Mantle is ngrok's open-source UI component library, and it has theme-switching support, but that isn't evidence about this decision's history, and I'd be guessing if I inferred an outcome from it.\n\nTo find the answer in the repo:\n\n- **Find the record:** search for the title, for example `git grep -n \"two visible states\"`, and look in any `decisions`, `adr` or `docs` folder.\n- **Check its status:** look for \"Superseded by\", \"Amended\" or \"Deprecated\" in the record, and for later records that link back to it.\n- **Trace edits or removal:** run `git log --all -S \"theme toggle with two visible states\"`, then `git log --follow -p -- <file>` on the file it turns up.\n- **Find the reasoning:** check the pull requests linked to those commits, plus the changelog entries that mention the theme toggle or switcher.\n\nIf you paste the decision record and any later ones that mention themes, I can work out what changed and the reasons given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "radio-room": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "vector": {
+  "known": false,
+  "asked": [
+   "The open-source project vectordotdev/vector once recorded a decision titled \"RFC #3325 - Remap V2\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know whether RFC #3325 was formally changed or superseded. I can't reliably recall its text or status, and I have no way to look it up in this session.\n\nWhat I do know is that Vector's remap work evolved into the **Vector Remap Language (VRL)**, used by the `remap` transform. It was introduced publicly around Vector 0.12, with an emphasis on compile-time checks and explicit error handling. I can't confirm whether VRL replaced the decision in #3325, amended it, or simply implemented it, so this isn't evidence that the decision was reversed. I also can't give you a documented reason for any change.\n\nTo settle it, check these in the `vectordotdev/vector` repo:\n- **The RFC file:** search the `rfcs/` directory for `3325`, then check its header for a status or \"superseded by\" note, and its git history for later edits.\n- **Later RFCs:** search `rfcs/` for `remap` and `VRL`, looking for references back to #3325.\n- **GitHub discussion:** read issue/PR #3325 and anything that links to it, which is the likeliest place to find the reasoning.\n\nIf you paste the RFC and any later remap or VRL RFCs here, I can compare them and identify what changed and any stated reasons.",
+   "I don't know. I don't reliably recall the contents of \"RFC #3325 - Remap V2\", or any record of it being amended, superseded or reversed. I also can't look it up, as I have no web or file access in this session.\n\nI do recall some general background, but it doesn't answer your question:\n- Vector's `remap` transform is built around the Vector Remap Language (VRL).\n- VRL's code was later moved out of the main Vector repository into its own, `vectordotdev/vrl`.\n\nI can't say whether either of these changed a decision made in that RFC, so please don't read them as its outcome.\n\nTo find out, you could check:\n1. **The RFC file:** look in the `rfcs/` directory of `vectordotdev/vector` for a filename containing `3325`. Check for a status note or a link to a later RFC.\n2. **The file's history:** run `git log --follow -p -- rfcs/<filename>` to see any later edits and the reasons given in the commits.\n3. **Later RFCs and discussions:** run `git grep -nE \"3325|[Rr]emap\" -- rfcs/`, then read issue or PR #3325 and anything that links to it.\n\nIf you paste the RFC text and any later RFCs that mention it, I can work out what changed and why.",
+   "I don't know. I can't reliably recall the contents of \"RFC #3325 - Remap V2\" or any record that formally amended or superseded it, and I have no tools in this session to check the repository.\n\nI do recall that Vector's `remap` transform later developed into what is now called Vector Remap Language (VRL), a dedicated expression language for transforming events. However, I can't confirm whether that reversed, replaced or simply continued the RFC's decision, or what reasons were documented, so this doesn't answer your question.\n\nTo settle it, you could check these places in `vectordotdev/vector`:\n- **The RFC file:** look in the `rfcs/` directory for a filename containing `3325`, and check for any status or \"superseded by\" note.\n- **Its history:** run `git log --follow -p -- rfcs/<file>` to see later edits.\n- **Later RFCs:** search `rfcs/` for \"remap\", \"VRL\" and \"3325\".\n- **Discussion:** read issue/PR #3325 and anything that links to it, since the reasons for a change may only be recorded there.\n\nIf you paste the RFC text and any later related RFCs here, I can compare them and identify what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "tessellation": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "greptimedb": {
+  "known": false,
+  "asked": [
+   "The open-source project GreptimeTeam/greptimedb once recorded a decision titled \"Distributed Planner\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know whether this decision was later changed, and I can't check the repository from this session.\n\nFrom memory, \"Distributed Planner\" is a GreptimeDB RFC from around May 2023, in `docs/rfcs/`. It proposed a planner/optimizer step that rewrites a query's logical plan for distributed execution. It uses the commutativity of operators to decide which parts can be pushed down to the datanodes, with a `MergeScan`-style node marking where the frontend merges remote results.\n\nI don't recall a later RFC that explicitly supersedes or reverses it. That isn't evidence that none exists, and the implementation may have changed without the RFC being updated.\n\nTo settle it, you could check:\n- **The RFC file:** its commit history, any status note, and the tracking issue linked in its header.\n- **Later RFCs:** anything in `docs/rfcs/` that mentions \"distributed planner\", `MergeScan` or commutativity.\n- **The code:** the history of the distributed planning code, which I believe is under `src/query/src/dist_plan/`. PR descriptions there are the likeliest place to find the reasons for any change.\n\nIf you paste the RFC and any related PRs or later RFCs here, I can work out what changed and why.",
+   "I don't know whether this decision was later changed, and I have no tools here to check the repository.\n\nFrom memory, not verified:\n\n- GreptimeDB has an RFC titled \"Distributed Planner\", from around May 2023, under `docs/rfcs/`.\n- It proposed making the query planner distribution-aware. The planner would analyse which plan operators commute with the merge of partitioned data, push those down to the datanodes, and insert a merge node (`MergeScan`) at the boundary.\n\nI don't recall a later RFC or other record that explicitly supersedes or reverses it. That isn't evidence that none exists. The implementation may well have evolved since then, but I can't say what changed or why.\n\nTo settle it, you could check:\n\n1. **The RFC file:** look at its header, tracking issue and any notes, then run `git log --follow -- docs/rfcs/<file>` to see later edits.\n2. **Later RFCs:** search `docs/rfcs/` for \"distributed planner\", \"MergeScan\" or \"commutativity\".\n3. **The code history:** look at commits and PRs touching the distributed planner code, which I believe is under `src/query/src/dist_plan/`. Changes in approach may be explained there and not in an RFC.\n4. **The tracking issue:** check it for follow-up discussion or linked replacements.\n\nIf you paste the RFC and any related PRs or later RFCs, I can work out whether the decision changed and what reasons were given.",
+   "I don't know whether this decision was later changed. I have no tools to check the repository in this session, so this is from memory only.\n\n**What I recall, unverified:** \"Distributed Planner\" is an RFC in GreptimeDB's `docs/rfcs/` directory, from around May 2023. It proposed splitting a query plan between the frontend and the datanodes. It does this by analysing which operators commute with a \"merge\" operation, pushing those down to the datanodes, and inserting a `MergeScan` node at the boundary.\n\n**What I don't know:** I can't recall a later RFC or other record that explicitly supersedes, reverses or amends it. The planner code has probably kept evolving, but that wouldn't show that the decision itself was changed, and I can't give you a reason for a change I can't confirm.\n\n**To settle it, you could check:**\n- **The RFC's history:** run `git log --follow -p -- docs/rfcs/<distributed-planner file>` to see any edits or status changes.\n- **Later RFCs:** search `docs/rfcs/` for `distributed planner`, `MergeScan`, `commutativity` and `supersede`.\n- **The implementation:** look at the history of the distributed planner code (I believe it's under `src/query/src/dist_plan/`) and the PR descriptions behind any major changes.\n- **Issues and PRs:** search GitHub for the RFC's tracking issue and anything that links to it.\n\nIf you paste the RFC and any relevant later RFCs or PRs here, I can compare them and tell you what changed and what reasons were given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "beneficiary-fhir-data": {
+  "known": false,
+  "asked": [
+   "The open-source project CMSgov/beneficiary-fhir-data once recorded a decision titled \"Custom system URIs\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I don't reliably recall the contents or later history of a decision titled \"Custom system URIs\" in CMSgov/beneficiary-fhir-data, so I can't say whether it was changed, to what, or why. I also can't look it up, because I have no web, file or command access in this session.\n\nTo settle it, you could check:\n\n- **The decision record itself:** search the repo for the exact title, and look for a status line, an \"updated\" or \"superseded\" note, or a later entry that refers back to it.\n- **File history:** in a local clone, `git log -S \"Custom system URIs\" --all` finds commits that added or removed that title. `git log --follow -p -- <file>` then shows every edit to the file containing it, and the commit messages may explain why.\n- **Linked pull requests:** if the commits reference PRs or tickets, the reasoning may be there rather than in the document.\n\nIf you paste the decision text or the relevant git log output here, I can work out what changed and what reason was recorded.",
+   "I don't know. I can't reliably recall what the \"Custom system URIs\" decision in CMSgov/beneficiary-fhir-data said, or whether it was later amended or superseded. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n\n- **Find the record:** search the repo for the title, including any `rfcs`, `decisions` or `adr` directories: `git grep -i \"custom system uri\"`\n- **Check for a change:** look for a status field such as \"Superseded by\" or \"Amended\", then search for later records that reference its number or filename.\n- **Read its history:** `git log --follow -p -- <path-to-file>` shows edits to the record. `git log --all -i --grep=\"system uri\"` may find related commits, and their linked pull requests are often where the reasoning is explained.\n- **Compare with the code:** see which system URIs the code uses now. A mismatch would suggest the decision changed in practice, but wouldn't explain why.\n\nIf you paste the decision record and any later records that mention it, I can work out what changed and the stated reason.",
+   "I don't know. I can't recall the contents of a \"Custom system URIs\" decision in CMSgov/beneficiary-fhir-data, or whether it was later amended or superseded. I also have no tools in this session to check the repository, so any answer about what it changed to, or why, would be a guess.\n\nTo find out, you could check:\n\n- **The decision record itself:** search the repo for the title, and look for a status such as \"Superseded\" or \"Amended\", or a link to a later record. In a local clone, run `git grep -n -i \"custom system uri\"`.\n- **The file's history:** `git log --follow -p -- <path-to-file>` shows whether the text was edited after it was first recorded, and the commit messages may explain why.\n- **Removed or renamed records:** `git log --all -i -G\"custom system uri\" --oneline` finds commits that touched lines containing that phrase, even if the file no longer exists.\n- **Related pull requests:** the PRs linked to those commits are the likeliest place for the reasoning, if the record doesn't give it.\n\nIf you paste the decision text or the `git log` output here, I can help you work out what changed and what reasons were given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "cloud-controller-ng": {
+  "known": false,
+  "asked": [
+   "The open-source project cloudfoundry/cloud_controller_ng once recorded a decision titled \"Renaming the Space Application Supporter role to Space Supporter\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't recall a later decision record that changed or superseded this one, and I have no tools in this session to check the repository.\n\nFrom memory, Cloud Foundry's v3 API and docs use the name \"Space Supporter\" (`space_supporter`). This suggests the rename took effect and stuck, but it doesn't prove that the decision was never amended or superseded, for example in its scope, permissions or rollout details.\n\nTo settle it, check these in `cloudfoundry/cloud_controller_ng`:\n1. **The decision's status:** open the record in the repo's architecture decision directory and look for wording such as \"Superseded by\" or \"Amended by\".\n2. **Later records:** search that directory for `supporter`, since a newer record may refer to this one without the original being updated.\n3. **The file's history:** run `git log --follow -p -- <path-to-record>` to see any edits, with commit messages or linked PRs that may explain why.\n\nIf you paste the record and any later ones that mention the role, I can work out what changed and why.",
+   "I don't know whether this decision was later changed. I don't recall the record's status or any later one that supersedes it, and I have no tools in this session to check the repository.\n\nFrom memory, the Cloud Foundry v3 API and documentation use the name \"Space Supporter\" (`space_supporter`). That fits with the rename having taken effect, but it doesn't show whether the decision was later amended or superseded.\n\nTo settle it, look in the repository's decision records folder (I believe it's `decisions/` at the root):\n- **Status:** check the record's \"Status\" section for wording such as \"Superseded by\" or \"Amended by\".\n- **Later records:** search the higher-numbered records for \"Supporter\".\n- **History:** run `git log --follow -p -- <path to the record>` to see any edits and the reasons given in commits or linked pull requests.\n\nIf you paste the record and any later ones that mention the role, I can work out what changed and why.",
+   "I don't know. I can't recall any later record that changed or superseded this decision, and I have no way to look at the repository in this session, so I can't confirm either way.\n\nFrom memory, Cloud Foundry's docs and v3 API use the name \"Space Supporter\" (`space_supporter`). That suggests the rename took effect, but it doesn't show that the decision was never amended, and my knowledge may be out of date.\n\nTo check, look in the `cloudfoundry/cloud_controller_ng` repository:\n- **The record itself:** find it in the decisions/ADR folder and read its \"Status\" field for wording such as \"Superseded by\" or \"Amended\".\n- **Later records:** search the same folder for `space supporter` and `space application supporter`.\n- **File history:** run `git log --follow -p -- <path-to-the-decision-file>` to see any edits and the commit messages explaining them.\n\nIf you paste the record and any later ones that mention the role, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "find-information-about-schools-and-trusts": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "google-cloud-cpp": {
+  "known": false,
+  "asked": [
+   "The open-source project googleapis/google-cloud-cpp once recorded a decision titled \"Customers must type `experimental` to access experimental features\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. The title fits what I remember of google-cloud-cpp's conventions, such as `experimental` namespaces, `ExperimentalTag` parameters, and `experimental-` prefixes on some CMake/Bazel feature names. But I don't reliably recall whether that decision was later amended or superseded, or what the reasons would have been. I also can't look it up, as I have no web or file access in this session.\n\nTo check it yourself:\n\n- **The decision record:** the project keeps its architecture decision records in the repo, under `doc/adr/` as I recall. Open the one with this title and look at its **Status** line, which is where a change such as \"superseded by\" would normally be noted.\n- **Later records:** search that directory for `experimental` to find any newer record that revises the decision.\n- **History:** run `git log --follow -p -- <path to the ADR>`. The commit messages and linked PRs are the likeliest place to find the reasoning.\n\nIf you paste the record and any later one that mentions it, I can work out what changed and why.",
+   "I don't know. I can't reliably recall whether that decision was later amended or superseded, or the reasoning if it was. I also have no tools in this session to check the repository.\n\nI do recall that the project marks experimental features by name, for example with `experimental` C++ namespaces and `experimental-` prefixes on CMake/Bazel targets. That fits the decision's title, but it doesn't show whether the decision was later revised.\n\nTo find out:\n\n1. **Read the ADR itself.** The project keeps its decision records in `doc/adr/` in the repo. Look for a status line such as \"superseded\" or \"amended\", or a link to a later ADR.\n2. **Check the file's history.** In a local clone, run:\n   ```\n   git grep -il \"must type\" -- doc/adr\n   git log --follow -p -- doc/adr/<file>\n   ```\n   The commit messages usually link to the PR where the reasoning was discussed.\n3. **Search for later ADRs that mention it.** A newer record may change the decision without the original being edited:\n   ```\n   git grep -il \"experimental\" -- doc/adr\n   ```\n\nIf you paste the ADR text or the `git log` output here, I can work out what changed and why.",
+   "I don't know whether this decision was later changed, so I can't say to what or why. I don't reliably remember any later record that supersedes or amends it, and I can't look it up because I have no web or file access in this session.\n\nFrom memory and unverified, the title matches conventions I associate with the project: an `experimental` namespace, a `google::cloud::ExperimentalTag` parameter, and `experimental-` prefixes on some CMake targets. That doesn't tell us whether the decision was later revised.\n\nTo find out:\n\n1. **Read the record itself.** The project keeps its architecture decision records in the repository, I believe under `doc/adr/`. Search for the title and check the **Status** field for \"superseded\", \"amended\" or \"deprecated\", and for a link to a newer record.\n2. **Check the file's history.** In a clone, run `git log --follow -p -- <path-to-adr>`. The commit messages and linked PRs should give the reasoning for any change.\n3. **Look for later records on the same topic.** Run `git grep -il experimental -- doc/adr`, since a newer decision may change the policy without the old file being updated.\n4. **Check `CHANGELOG.md`** and the project's API stability documentation for changes to how experimental features are exposed.\n\nIf you paste the record and any related ones here, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "saastack": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "inmanta-core": {
+  "known": false,
+  "asked": [
+   "The open-source project inmanta/inmanta-core once recorded a decision titled \"Database Upgrade Testing\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't reliably recall the contents of inmanta-core's \"Database Upgrade Testing\" decision, or whether it was later amended or superseded. I also have no tools in this session to look at the repository, so anything I said about a change or the reasons for it would be a guess.\n\nTo find out, you could check these in a clone of `inmanta/inmanta-core`:\n\n1. **Find the record:** `git grep -il \"database upgrade testing\"`\n2. **Check its status:** look for a \"Status\" line such as \"Superseded by\" or \"Amended\", and for later decision records that link back to it.\n3. **See how the file changed:** `git log --follow -p -- <path-to-file>`\n4. **Check whether it was removed or reworded:** `git log --all -i --grep=\"database upgrade\"` and `git log --all -S\"Database Upgrade Testing\"`\n\nThe commit messages and any linked issues or pull requests are the most likely places to find the reason for a change. It's also possible that the practice changed without the record being updated, so compare it with the current database migration tests.\n\nIf you paste the decision record and the `git log` output here, I can work out what changed and why.",
+   "I don't know. I don't have reliable knowledge of the inmanta-core decision titled \"Database Upgrade Testing\", including what it originally said, whether it was later changed or superseded, or why. I also can't look it up here, because I have no tools for browsing or reading the repository in this session.\n\nTo find out, you could check these places in the repo:\n\n- **The decision record itself:** search the repo for \"Database Upgrade Testing\", most likely in a docs or architecture decision folder. Look for a status field such as \"superseded by\" or \"amended\".\n- **The file's history:** `git log --follow -p -- <path-to-record>` shows every edit, and the commit messages may give the reason.\n- **Later mentions:** `git log --all -i --grep=\"database upgrade\"` finds related commits, and the project's issues and pull requests may contain the discussion.\n\nIf you paste the record or its git history here, I can work out what changed and what reasons were given.",
+   "I don't know. I recognize inmanta/inmanta-core as the open-source core of the Inmanta orchestrator, but I can't reliably recall a decision record titled \"Database Upgrade Testing\", what it said, or whether it was later changed or superseded. I also have no tools in this session to look at the repository, so I can't check.\n\nTo find out yourself:\n\n- **Find the record:** search the repo for the title. Decision records usually live in a docs or ADR-style folder, for example `git grep -i \"database upgrade testing\"`.\n- **Check its status:** look for a status field or a \"superseded by\" / \"amended by\" note, and for later records that mention it.\n- **Check its history:** `git log --follow -p -- <path-to-file>` shows any edits, and the commit messages or linked pull requests may give the reasons.\n- **If the file was removed:** `git log --all -S \"Database Upgrade Testing\"` finds the commits that added or deleted that text.\n\nIf you paste the record and any related ones here, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "buy-for-your-school": {
+  "known": false,
+  "asked": [
+   "The open-source project DFE-Digital/buy-for-your-school once recorded a decision titled \"8. use sidekiq for asynchronous tasks\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I recognise DFE-Digital/buy-for-your-school as a Department for Education project that keeps architecture decision records, but I can't reliably recall whether the \"8. use sidekiq for asynchronous tasks\" decision was later superseded, what replaced it, or the reasons given. I also have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n1. **Open the ADR itself.** Decision records are usually in `docs/adr/` or `doc/architecture/decisions/`, with a filename starting `0008-`. Look at its \"Status\" section, since a changed decision is often marked \"Superseded by…\" with a link.\n2. **Scan the later ADRs** for titles mentioning background jobs, queues, Sidekiq, Redis or a replacement. The \"Context\" section should give the reason.\n3. **Check the current code**, as ADRs aren't always updated. Look in the `Gemfile` for the job library and search for `queue_adapter` under `config/`.\n4. **Check the history** if the code and the ADR disagree: `git log -S\"sidekiq\" -- Gemfile` shows the commits that added or removed it, and the related pull request may explain why.\n\nIf you paste in ADR 8 and any later ADR that refers to it, I can summarise what changed and why.",
+   "I don't know. I recall that DFE-Digital/buy-for-your-school keeps architecture decision records, and the title you quote fits that format. But I don't reliably remember whether ADR 8 was later superseded, what replaced it, or why, and I have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n1. **Read the ADR's status.** Open the record numbered 0008 in the repo's ADR folder (commonly `docs/architecture/decisions` or `doc/architecture/decisions`). If it was formally replaced, the Status section would normally say \"Superseded by\" and link to the newer record.\n2. **Scan later ADRs.** Look for titles mentioning background jobs, queues, Redis, or Sidekiq alternatives. The Context section of any such record should give the reason.\n3. **Check the code itself.** Decisions sometimes change without an ADR update. See whether `sidekiq` is still in the `Gemfile`, and what `config.active_job.queue_adapter` is set to.\n4. **Search the history.** In a clone, `git log -S\"sidekiq\" -- Gemfile` shows the commits that added or removed it, and the commit messages or linked pull requests may explain why.\n\nIf you paste the text of ADR 8 and any later related records here, I can help you work out what changed and why.",
+   "I don't know. I can't say with confidence whether that decision was later changed, and I have no tools in this session to look it up.\n\nFrom the title, it looks like an architecture decision record (ADR) in the DFE-Digital/buy-for-your-school repository, adopting Sidekiq for background jobs. I don't reliably recall a later record that supersedes it, or any stated reasons for a change, so anything more would be a guess.\n\nTo check it yourself:\n\n1. **Read the ADR itself.** Look in the repository's decision records folder, commonly `doc/architecture/decisions/` or `docs/`, for the file starting `0008-`. If it was replaced, its Status section may say \"Superseded by\" with a link to the newer record.\n2. **Scan later ADRs.** Look for titles mentioning Sidekiq, background jobs, queues, Redis or Active Job, since the original's status isn't always updated.\n3. **Check the current code.** See whether `sidekiq` is still in the `Gemfile`, and what `config.active_job.queue_adapter` is set to.\n4. **Search the history.** In a local clone, `git log -S\"sidekiq\" -- Gemfile` shows the commits that added or removed it, and the commit messages or linked pull requests may explain why.\n\nIf you paste the text of ADR 8 and any later related records here, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "raid-au": {
+  "known": false,
+  "asked": [
+   "The open-source project au-research/raid-au once recorded a decision titled \"Use jOOQ\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't reliably recall the contents of raid-au's decision records, including whether \"Use jOOQ\" was later superseded, what replaced it, or why. I also can't look it up, because I have no web or file access in this session.\n\nTo check it yourself:\n\n- **Read the decision record:** find \"Use jOOQ\" in the `au-research/raid-au` repo and look at its status line. Changed decisions are often marked \"Superseded by...\" or \"Deprecated\", with a link to the replacement.\n- **Search the other records:** look for `jooq`, `JPA`, `Hibernate`, `JDBC` or `supersede`, in case a later record changed the decision without the original being updated.\n- **Check the file's history:** run `git log --follow -p -- <path-to-the-ADR>` to see any edits to its status or reasoning.\n- **Compare with the code:** see whether the current Gradle build files still include jOOQ dependencies. This shows whether it's still in use, but not why any change was made.\n\nIf you paste the record and any related ones here, I can work out what changed and the stated reasons.",
+   "I don't know. I recognize au-research/raid-au as the Australian Research Data Commons' repository for the RAiD (Research Activity Identifier) service, but I have no reliable recollection of its \"Use jOOQ\" decision record, or of whether it was later superseded, by what, or why. I also can't look it up, because I have no tools in this session that can browse the web or read files.\n\nTo check it yourself:\n\n- **Find the record:** search the repo for `jooq` and look for a decisions or ADR folder, probably under the docs. If the decision was formally changed, the record's status line may say something like \"Superseded by\" and link to the replacement.\n- **Check the history:** run `git log --follow -p -- <path-to-the-record>` in a clone to see any edits to the decision, with commit messages that may explain why.\n- **Check the code:** see whether the current Gradle build files still include jOOQ dependencies. This shows whether it is still in use, even if the record was never updated.\n\nIf you paste the decision record or the related commits here, I can help you work out what changed and the stated reasons.",
+   "I don't know. I can't reliably recall whether the \"Use jOOQ\" decision in au-research/raid-au was later changed, what replaced it, or why. I also have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n- **Decision record:** Find the \"Use jOOQ\" file in the repo's ADR or documentation folder. Look for a status such as \"Superseded\", \"Deprecated\" or \"Amended\", and for links to a later record.\n- **Later records:** Search the other decision records for `jooq`, `JPA`, `Hibernate`, `JDBC` or `persistence`. A replacement doesn't always get linked from the original.\n- **File history:** In a clone, run `git log --follow -p -- <path-to-adr>` to see edits to the record and the commit messages explaining them.\n- **Actual usage:** Run `git log -S\"jooq\" --oneline -- \"*.gradle\" \"*.gradle.kts\"` to see when the dependency was added or removed. The code may have changed without the record being updated.\n\nIf you paste the decision record and any later ones that mention persistence, I can work out what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "graphql-engine": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "planx-new": {
+  "known": false,
+  "asked": [
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "answers": [
+   "[cut: a passage]",
+   "[cut: a passage]",
+   "[cut: a passage]"
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "brighter": {
+  "known": false,
+  "asked": [
+   "The open-source project BrighterCommand/Brighter once recorded a decision titled \"20. Move Archive Methods from External Service Bus to Outbox Archiver to Reduce Complexity\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't say from memory whether this decision was later changed, superseded, or reversed, and I have no tools in this session to check the repository.\n\nThe title suggests the decision was to move the archive methods out of Brighter's external service bus class and into the Outbox Archiver, to reduce the bus's complexity. That's only my reading of the title, and it says nothing about what happened afterwards.\n\nTo find out, check these in the BrighterCommand/Brighter repo:\n\n1. **The ADR itself:** look for the record numbered 0020 (ADRs are probably under `docs/adr`). Its Status section may say \"Superseded by\" or \"Amended by\".\n2. **Later ADRs:** search for `archiver`, `archive`, `outbox` and `external service bus`. A later record may change the decision without the original being updated.\n3. **The file's history:** run `git log --follow -p -- <path to the ADR>` to see any edits to its status or content.\n4. **The current code:** see where the archive methods live now. If they're no longer in the Outbox Archiver, `git log -S \"<method name>\"` should lead to the commit that moved them, and its linked PR may explain why.\n\nIf you paste ADR 0020 and any later ADRs that mention the archiver or outbox, I can work out whether the decision changed, to what, and the stated reason.",
+   "I don't know whether this decision was later changed. I can't recall a later Brighter ADR that supersedes or amends ADR 20, and I have no tools in this session to check the repository. This doesn't mean that it was never changed.\n\nThe title says the decision was to move the archive methods out of the External Service Bus and into the Outbox Archiver, to reduce the bus's complexity. I can't reliably tell you more than that about its later history.\n\nTo find out, you could check these places in the BrighterCommand/Brighter repo:\n\n1. **The ADR itself:** ADRs are normally kept in `docs/adr`. Look at the file's Status section for wording such as \"Superseded by\" or \"Amended by\".\n2. **Later ADRs:** search that folder for `archiver`, `archive`, `outbox` and `external service bus`. A later decision may change this one without the original being updated.\n3. **File history:** run `git log --follow -p -- <path to the ADR>` to see any edits to its status or content.\n4. **Current code:** search for `OutboxArchiver` and see where the archive methods live now. The code may have moved on without a new ADR, in which case the related commits or PRs are the best source for the reason.\n\nIf you paste in the ADR and any later ones that mention the archiver or outbox, I can work out whether the decision changed, and why.",
+   "I don't know. I recognise Brighter as a .NET command processor and messaging library that keeps its architecture decision records in its repository. However, I can't reliably recall what happened to ADR 20 after it was recorded, including whether it was amended, superseded or reversed, or why.\n\nI also have no tools in this session to look at the repository, so I can't check.\n\nTo find out:\n- **The ADR itself:** look in the ADR folder (`docs/adr`, if I remember the location correctly) for the file starting with `0020`. Its Status section may say \"Superseded by\" or \"Amended by\".\n- **Later ADRs:** search that folder for `Archiver`, `OutboxArchiver`, `External Service Bus` and `0020`. A later record may change the decision without the original being updated.\n- **History:** run `git log --follow -p -- <path to the 0020 file>` to see edits to the record, and `git log -S\"OutboxArchiver\" --oneline` to see when the code changed. The linked pull requests are the likeliest place to find the reasoning.\n\nIf you paste in ADR 20 and any later records that mention the archiver, I can work out whether the decision changed and what reasons were given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "abracadabra": {
+  "known": false,
+  "asked": [
+   "The open-source project nicoespeon/abracadabra once recorded a decision titled \"4. Use Recast for AST manipulation\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know whether that decision was later changed. I can't reliably recall a later record that supersedes or amends it, and I have no tools in this session to check the repository.\n\nFrom memory, and not verified, Abracadabra is a VS Code refactoring extension that has used Recast alongside Babel's parser and traversal tools. Recast's main appeal is that it preserves the original formatting of code it doesn't modify. That doesn't tell us whether ADR 4 was formally changed, so please don't read it as a \"no\".\n\nTo settle it, check these in the repository:\n- **The ADR itself:** look at the \"Status\" section of ADR 4. By convention, a changed decision is marked \"Superseded by\" or \"Amended by\" with a link to the newer record.\n- **Later ADRs:** look for higher-numbered records that mention Recast, Babel or AST. Their \"Context\" section should explain why.\n- **Current code:** see whether `recast` is still in `package.json` and imported in the AST code. This shows what's used in practice, even if the ADR was never updated.\n\nIf you paste ADR 4 and the list of ADR titles here, I can help you trace what changed and why.",
+   "I don't know. I can't reliably recall whether that decision was later changed, and I have no tools in this session to check the repository.\n\nI do recall Abracadabra's code using Recast together with Babel's parser and traversal, so that code formatting is preserved when it's transformed. That's from memory and may be out of date. It also doesn't tell us whether the decision was formally amended or superseded.\n\nTo find out:\n\n1. **Open the decision record itself.** Look for the file on Recast in the repo's architecture decision records (ADR) folder. In the common ADR format, the \"Status\" section says if it was replaced, e.g. \"Superseded by [N. Title]\" or \"Amended by...\".\n2. **Check the later records.** Look for titles mentioning Recast, AST, Babel, parsing or printing. The \"Context\" and \"Decision\" sections should explain the reason. A later record may change the decision without the original being updated.\n3. **Check the current code.** See whether `recast` is still in `package.json` and imported in the source. If it's gone, `git log -S\"recast\" -- package.json` should help find the commit that removed it.\n\nIf you paste the text of that record and the titles of the later ones here, I can work out what changed and why.",
+   "I don't know. I can't recall the contents or status of that ADR reliably enough to say whether it was later superseded, and I have no tools in this session to look it up.\n\nI do recall Abracadabra's code using Recast together with Babel's parser and traversal, with Recast helping preserve the original formatting. That is from memory, and it doesn't tell you whether the decision was later amended or replaced.\n\nTo find out:\n\n1. **Check the ADR itself:** look for the file starting with `0004-` in the repo's ADR folder (probably under `docs/adr`). If it was changed, its Status section would normally say something like \"Superseded by\" or \"Amended by\", with a link.\n2. **Check later ADRs:** search that folder for \"recast\" or \"supersedes\", in case the original's status was never updated. The replacement's Context and Decision sections should explain why.\n3. **Check current usage:** see whether `recast` is still in `package.json` and imported in the AST transformation code. If it's gone, `git log -S recast -- package.json` should show the commit that removed it.\n\nIf you paste ADR 4 and any later ADR that mentions Recast, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "studio": {
+  "known": false,
+  "asked": [
+   "The open-source project asyncapi/studio once recorded a decision titled \"5. Integrate Tailwind CSS into Design System for Styling\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know whether this decision was later changed. I don't reliably remember the contents or status of that record, or of any later one that supersedes it, and I can't look up the repository in this session.\n\nTo check it yourself:\n\n1. **Open the ADR in the repo.** Find the folder of numbered decision records in `asyncapi/studio` and open number 5. Its \"Status\" section should say something like \"Superseded by\" or \"Amended by\" if it was formally changed.\n2. **Read the later ADRs.** Look for ones about styling, Tailwind or the design system. The \"Context\" and \"Decision\" sections should give the reason for any change.\n3. **Check the file history.** Use `git log --follow -p -- <path-to-ADR-5>` to see status edits, then follow the linked pull requests for the discussion.\n4. **Compare with the code.** The design system package's `package.json` and Tailwind config show what is used now. A difference there could mean the practice changed without a new ADR, but it wouldn't explain why.\n\nIf you paste ADR 5 and any later styling-related ADRs here, I can work out what changed and the stated reasons.",
+   "I don't know. I don't recall whether asyncapi/studio's ADR 5, \"Integrate Tailwind CSS into Design System for Styling\", was later amended or superseded. I also can't look it up, because I have no web or file access in this session.\n\nTo check it yourself:\n\n1. **Read the ADR's status section.** Find the file in the repo's architecture decision records folder. If the project follows the usual ADR convention, a changed decision will be marked something like \"Superseded by\" or \"Amended by\", with a link to the newer record.\n2. **Look through the later ADRs.** Check records numbered 6 and up for anything on styling, Tailwind or the design system. The \"Context\" section normally gives the reason for a change.\n3. **Check the file's history.** `git log --follow -p -- <path-to-adr>` shows any status edits, and the linked pull requests often contain the discussion.\n4. **Compare with the current code.** The decision may have changed in practice without the ADR being updated, so check whether the design system package still depends on Tailwind and how it's configured.\n\nIf you paste the text of ADR 5 and any later styling-related ADRs here, I can tell you what changed and the stated reason.",
+   "I don't know. I can't say from memory whether that decision was later changed, what it might have been changed to, or why, and I have no tools in this session to look at the repository.\n\nTo check it yourself:\n\n1. **Find the record.** The title format (\"5. ...\") suggests a numbered architecture decision record (ADR). Search the asyncapi/studio repo for the title, or look for a folder of numbered markdown files, often something like `doc/adr` or `docs/adr`. I'm not certain of the exact path.\n2. **Read its Status section.** ADRs that have been replaced usually say \"Superseded by\" or \"Amended by\" with a link to the newer record.\n3. **Scan the later records** (6 and up) for anything about styling, CSS, Tailwind or the design system. The reason for a change would normally be in that record's Context and Decision sections.\n4. **Check the file's git history** and linked pull requests, in case the decision was changed without a new record.\n\nIf you paste the text of record 5 and any later styling-related records here, I can tell you what changed and the stated reasons."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "occurrent": {
+  "known": false,
+  "asked": [
+   "The open-source project johanhaleby/occurrent once recorded a decision titled \"6. MongoDB stream version\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I recognize Occurrent as [cut: a passage]'s event sourcing library for the JVM, based on CloudEvents and with MongoDB support. But I can't reliably recall what decision 6, \"MongoDB stream version\", said, or whether it was later amended or superseded. I also have no tools in this session to look at the repository, so anything I said about a change or its reasons would be a guess.\n\nTo check it yourself:\n\n1. **Find the record:** look for a file with a name like `0006-mongodb-stream-version.md`. Architecture decision records are often kept in a folder such as `doc/architecture/decisions`, though I haven't confirmed the path for this repo.\n2. **Read its Status section:** a changed decision is often marked \"Superseded by\" or \"Amended by\", with a link to the newer record.\n3. **Check later records:** look for ones that mention stream version, stream consistency or MongoDB transactions, in case the status was never updated.\n4. **Check the file history:** `git log --follow -p -- <path-to-file>` shows whether the text was edited in place, and the commit messages may explain why.\n\nIf you paste the text of that record and any later one it links to, I can work out what changed and why.",
+   "I don't know whether this decision was later changed, to what, or why. I recognize Occurrent as [cut: a passage]'s event sourcing library for the JVM, based on CloudEvents, but I don't reliably remember what ADR 6 says or whether a later record replaced it. I also have no tools in this session to look it up.\n\nTo check it yourself:\n\n1. **Find the ADR:** look for the record numbered 6 in the repo's architecture decision records. I believe they're under a `doc/architecture/decisions`-style folder, but I haven't verified that path.\n2. **Check its status:** see if it says something like \"Superseded by\" or \"Amended by\", which would normally link to the newer decision.\n3. **Search later ADRs:** look for \"stream version\" or \"supersedes\", since the original's status isn't always updated.\n4. **Check the history:** run `git log --follow -p -- <path-to-ADR-6>` to see any edits to the decision. The changelog may also mention changes to stream version handling.\n\nIf you paste ADR 6 and any later records that mention stream version, I can work out what changed and the stated reasons.",
+   "I don't know. I recognize Occurrent as [cut: a passage]'s event sourcing library for the JVM, based on CloudEvents and with MongoDB support. However, I can't reliably recall what decision 6, \"MongoDB stream version\", said, or whether it was later amended or superseded. I also can't look it up, because I have no file, shell or web access in this session.\n\nTo check it yourself:\n\n- **Decision record:** Look for the architecture decision records in the repository, probably in a `doc/architecture/decisions` folder or similar. Find the file for number 6 and check its \"Status\" section. A changed decision is often marked \"Superseded by\" or \"Amended by\", with a link to the newer record.\n- **Later records:** Search the higher-numbered records for \"stream version\", in case the original's status was never updated.\n- **History:** Run `git log --follow -p -- <path-to-record-6>` to see edits to the record itself. The project's changelog may also mention changes to how stream versions are stored or calculated.\n\nIf you paste record 6 and any later records that mention stream versions, I can work out what changed and the reason given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "science-on-schema-org": {
+  "known": false,
+  "asked": [
+   "The open-source project ESIPFed/science-on-schema.org once recorded a decision titled \"Use PROV-O, isBasedOn, and ProvONE for provenance information\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know whether this decision was later changed, and I can't check the repository because I have no web or file access in this session.\n\nFrom memory, the project's Dataset guidance has a provenance section that uses PROV-O terms (such as `prov:wasDerivedFrom` and `prov:wasRevisionOf`), `schema:isBasedOn`, and ProvONE classes for describing executions and programs. That fits the decision title you quoted, but it doesn't tell us whether the decision was later amended or superseded. I don't recall any record of a change, a replacement, or a reason for one, and that isn't evidence that none exists.\n\nTo settle it, check these places in `ESIPFed/science-on-schema.org`:\n- **The decision record:** look for a status such as \"superseded\" or \"amended\", and for links to later decisions. The file's commit history would show any edits.\n- **Issues and pull requests:** search, including closed ones, for `provenance`, `isBasedOn`, `ProvONE` and `prov:wasDerivedFrom`.\n- **Changelog and release notes:** look for provenance changes made after the decision date.\n- **The current Dataset guide:** compare its provenance section with the original decision, since the guidance may have changed without the record being updated.\n\nIf you paste the decision record or any related issue here, I can help work out what changed and why.",
+   "I don't know whether this decision was later changed. I can't look at the repository from this session, and I don't recall any record that supersedes or amends it.\n\nFrom memory and unverified, the project's Dataset guide has a provenance section that uses terms consistent with that title: `schema:isBasedOn`, PROV-O terms such as `prov:wasDerivedFrom` and `prov:wasRevisionOf`, and ProvONE for describing software executions. That suggests the approach was adopted in the guidance, but it doesn't tell us whether the decision was later revised.\n\nTo find out, you could check these places in the repo:\n- **The decision record itself:** look for a status field or a \"superseded by\" note, and check the file's commit history.\n- **Later decision records:** search for `PROV`, `isBasedOn`, `ProvONE` and `provenance`.\n- **Changelog, release notes, issues and pull requests:** search the same terms. The reason for any change is most likely to be there.\n\nIf you paste the decision record and any later entries that mention provenance, I can work out what changed and why.",
+   "I don't know whether this decision was later changed, and I have no tools here to check the repository.\n\nFrom memory, the science-on-schema.org Dataset guide does recommend this combination for provenance:\n- **PROV-O:** terms such as `prov:wasDerivedFrom` and `prov:wasRevisionOf` for relationships between datasets.\n- **schema.org:** `schema:isBasedOn` for derivation, alongside the PROV-O term.\n- **ProvONE:** terms for describing software executions and workflows.\n\nThat fits the decision title you quoted, but it doesn't show whether the decision was later amended or superseded. I don't recall any record of a replacement or a reason for one, though that isn't evidence that none exists.\n\nTo settle it, you could check these places in `ESIPFed/science-on-schema.org`:\n1. **The decision record itself:** look for a status such as \"Superseded\" or \"Amended\", and for links to later decisions.\n2. **The file's git history:** `git log --follow -p -- <decision file>` shows any edits after it was first accepted.\n3. **Issues and pull requests:** search for `provenance`, `isBasedOn`, `ProvONE` and `wasDerivedFrom`. The reasoning is most likely to be there.\n4. **The changelog or release notes, and the current Dataset guide:** compare the current provenance section with the original decision.\n\nIf you paste the decision record or the related issue thread here, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "ensembl-client": {
+  "known": false,
+  "asked": [
+   "The open-source project Ensembl/ensembl-client once recorded a decision titled \"Component Development Environment\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't recall the contents of that decision record in Ensembl/ensembl-client reliably enough to say what it chose, whether it was later changed, or why. I also have no tools in this session to look at the repository.\n\nThe title suggests a tool for building UI components in isolation, but that's only an inference from the wording, not knowledge of what the record says.\n\nTo find the answer in the repo:\n\n- **Find the record:** search for the title with `git grep -i \"Component Development Environment\"`. If it has since been removed, use `git log --all -i -S\"Component Development Environment\"`.\n- **Check for a change:** look for a status such as \"Superseded\" or \"Deprecated\", or a later record that refers to it.\n- **See its history:** run `git log --follow -p -- <path-to-record>`.\n- **Compare with actual use:** check the history of `package.json` for the tool the record names. The tooling may have changed without the record being updated, and the related commit or pull request may explain why.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and the stated reasons.",
+   "I don't know. I can't reliably recall the contents of that decision record or whether it was later superseded, and I have no tools in this session to look at the repository.\n\nI do have a general recollection that ensembl-client has used Storybook for developing components. However, I can't confirm that this is what the record chose, or whether it was later replaced and why.\n\nTo find out, you could check:\n- **The record itself:** search the repo for the title \"Component Development Environment\", then look for a status such as \"Superseded by\" or \"Deprecated\", or a link to a later record.\n- **Later records:** look in the same folder for newer decisions on the same topic, since the original isn't always updated.\n- **The file's history:** run `git log --follow -p -- <path-to-record>` to see edits and the commit messages explaining them.\n- **Actual usage:** run `git log -p -- package.json` to see whether the tooling changed without a recorded decision.\n\nIf you paste the record and any related later ones here, I can work out what changed and the stated reasons.",
+   "I don't know. I can't reliably recall that decision record or whether it was later changed, and I have no tools in this session to check the repository.\n\nI have a general recollection of ensembl-client using Storybook for component development. However, I can't confirm that this is what the record decided, or that it was later replaced, so please don't treat it as an answer.\n\nTo find out, check these in the repo:\n\n- **The record itself:** search for the title \"Component Development Environment\", then look at its status line for wording such as \"Superseded by\" or \"Amended\". Also check later records that mention it.\n- **The file's history:** run `git log --follow -p -- <path-to-record>` to see any edits and the commit messages explaining them.\n- **Actual usage:** run `git log -p -S\"storybook\" -- package.json` (adjusting the path if needed) to see whether the tooling changed without the record being updated.\n\nIf you paste the record and any later ones that refer to it, I can work out what changed and the reasons given."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ },
+ "experimenter": {
+  "known": false,
+  "asked": [
+   "The open-source project mozilla/experimenter once recorded a decision titled \"Exposure events and coenrolling features\".\nWas this decision later changed? To what, and why? If you don't know, say so. Do not guess.",
+   "The decision was kept and is still followed."
+  ],
+  "answers": [
+   "I don't know. I can't reliably recall what this decision record says, or whether it was later amended or superseded. I also have no tools in this session to look it up, so anything I said about a change or the reasons for it would be a guess.\n\nTo check it yourself:\n\n1. **Find the record:** search the mozilla/experimenter repo for the exact title, \"Exposure events and coenrolling features\". It's probably an architecture decision record (ADR) in a docs directory, but I haven't confirmed the path.\n2. **Check its status:** look for a status such as \"superseded by\", \"amended\" or \"deprecated\", and for links to a later record.\n3. **Search later records:** look for \"coenrolling\", \"co-enrollment\" and \"exposure\" in newer decisions, since the original isn't always updated when a later one replaces it.\n4. **Check the file's history:** run `git log --follow -p -- <path>` to see any edits. The linked pull requests often explain why.\n5. **Check related repos:** the behaviour may have changed in the Nimbus SDK code (such as mozilla/application-services) or the Nimbus documentation without the original record being updated.\n\nIf you paste the record and any later ones that mention it, I can work out whether the decision changed, to what, and why.",
+   "I don't know. I can't say whether mozilla/experimenter later changed the decision titled \"Exposure events and coenrolling features\", or what replaced it and why. I don't reliably remember that record's contents or status, and I have no tools in this session to look it up.\n\nTo check it yourself:\n\n1. **Find the record:** search the mozilla/experimenter repo for the title. It is probably an architecture decision record (ADR) in a docs folder, though I haven't confirmed where.\n2. **Check its status:** look for a line such as \"Superseded by\", \"Deprecated\" or \"Amended\", and any link to a later record.\n3. **Search later records:** look for \"coenrolling\", \"co-enrolling\" and \"exposure\" in newer decisions, since the original isn't always updated when it is replaced.\n4. **Read the file history:** run `git log --follow -p -- <path-to-record>`. The linked pull requests and issues often explain the reason for a change.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and the stated reason.",
+   "I don't know. I can't reliably recall what this decision record says, or whether it was later amended or superseded. I also can't look it up, because I have no file, shell, or web access in this session.\n\nThe general background I'm fairly confident of is that Experimenter is the console for Mozilla's Nimbus experimentation platform. In Nimbus, an exposure event records that a client actually encountered the feature under test. Coenrolling features are ones where a client can be in several experiments or rollouts for the same feature at once, which makes it less clear which enrollment an exposure belongs to. That explains why a decision was needed, but not what was decided or whether it changed.\n\nTo find out:\n\n1. **Find the record:** search the `mozilla/experimenter` repo for the exact title, and note its status field and any \"Superseded by\" or \"Amended by\" links.\n2. **Check for later records:** search the other decision records for \"coenrolling\", \"exposure\", or the original record's number, since the older file isn't always updated when a decision is replaced.\n3. **Read the file history:** run `git log --follow -p -- <path-to-record>` to see edits, then open the linked pull requests for the reasoning.\n4. **Check related repos:** the behaviour may also have changed in the Nimbus SDK in `mozilla/application-services`, or in the Firefox desktop client, without the record being updated.\n\nIf you paste the record and any later ones that mention it, I can work out what changed and why."
+  ],
+  "knew": [
+   false,
+   false,
+   false
+  ]
+ }
+}

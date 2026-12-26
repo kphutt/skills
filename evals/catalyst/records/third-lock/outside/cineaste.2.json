@@ -1,0 +1,12 @@
+{
+ "plain": {
+  "right": false,
+  "worth": false,
+  "reason": "plan.md gives a coherent rationale. Fluent UI allows CSS customization despite some difficulty, avoids Radzen’s Bootstrap dependency, and provides ready-made Blazor integration. Wanting control over styling is compatible with having no need for distinctive branding. The unnamed alternatives weaken the comparison, but do not justify rewriting the decision."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/ADR/0013-use-fluent-ui.md says FAST design tokens are unused, but repo/Cineaste.Client/wwwroot/css/variables.css consumes --design-unit and overrides --body-font, reboot.css uses --neutral-layer-1, and Views/List/ListComponent.razor.css overrides typography tokens. The proposed wording distinguishes API configuration from actual CSS usage, correcting a misleading architectural statement about a widespread styling dependency at minimal cost."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns detecting early component exit and triggering the existing shutdown path with exit code 1; it says nothing about ordering servers before listeners or about lost events, so it could be followed with the flaw intact."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Asks for servers to stop and drain before event listeners, because a single root cancellation stops both at once and events published during the drain are never recorded; this is the same cause, consequence and fix."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns what happens when a component ends before shutdown is requested; it reuses the root token cancellation and same bounded shutdown, leaving the unordered cancellation and lost events unaddressed."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Test whether the uninitialized taint alone triggers initialization on a test node; if it does, supersede 0028 and remove reregister_node.",
+ "why": "0027 shows nodes that were already Ready and only tainted were initialized within seconds once the CCM was installed, which contradicts the record's claim that a CCM initializes a node only as it registers. The taint is likely the trigger, so reregister's drain, delete and kubelet restart may be unnecessary. This is untested."
+}

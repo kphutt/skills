@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "UPGRADING.md:290-312 and path_resolver.rb:229-233 confirm that a relative :index or :repository silently resolves to a different location while the call still succeeds. The v6 preparation steps (UPGRADING.md:73-93) never mention it, although README.md:467-468 says deprecation warnings find every required change. v5.6.0 set a precedent by warning for the context-helper block change, and 5.x still gets releases, so a targeted warning is feasible and could prevent use of the wrong index or repository. The task belongs on the issue, as docs/adr/README.md says, and the advice puts it there."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:22-35 does say expand_path does what the shell plus git would do, then admits '..' is lexical through symlinks, and names only the gitdir pointer as an exception. So the labelling is inconsistent. But the behaviour and its consequence are already stated in part 3, and UPGRADING.md:335-338 spells out the difference from a shell prompt. Relabelling it changes no decision or behaviour and is only a minor editorial gain."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:65-67 says Git.clone reads the created directory from git's output because git reports the absolute path back. factories.rb:445-449 and 478 show that a given directory is used as is, and output is parsed only when no directory was given, where it is a relative name under :chdir. The sentence is false and would mislead maintainers about the mechanism. Deleting it costs almost nothing, and docs/adr/README.md:15 says ADRs are never edited later, so it should be fixed now."
+ }
+}

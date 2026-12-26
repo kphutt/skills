@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Withdraw the rule that new CCW fields use `https://bluebutton.cms.gov/resources/ccw/`. Keep all CCW fields, existing and new, at `https://bluebutton.cms.gov/resources/variables/<variable_id>`.",
+ "why": "The RFC itself argues against separate base URIs for new fields, and existing CCW fields already sit under `variables/` (`TransformerConstants.java` line 94; `CCWUtils.calculateVariableReferenceUrl()`; 4,037 lines of fixtures use `/resources/variables/`)."
+}

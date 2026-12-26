@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make JobManager observe its top-level tasks from startup. If a long-running component returns, fails, or panics before shutdown is requested, log the outcome and start shutdown via the same path as an OS signal, draining remaining components under the 25-second deadline and exiting with code 1. Restart is left to the external supervisor. Tasks that may finish early must be registered as such.",
+ "why": "Today a dead component goes unnoticed until shutdown: repo/src/main.rs:14-24 waits only on ctrl_c(), and JobManager checks handles only in wait_for_all. Exit code 1 already triggers systemd's Restart=on-failure."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Don't build the expansion yet. Replace the Root Cause paragraph (plan.md:18) with a gate: run _analyze on 225-245 DRUMMOND ST and _explain on the three failing queries, then let results decide what to build: one uncapped first-number alias per range if documents match but rank low, full expansion separately; stop if they don't match. Replace the tests with ones failing today.",
+ "why": "The root cause is wrong: the tokeniser already splits on hyphens, so the bug is probably ranking, not recall. The plan accepts 15–25% index growth to fix a tokenising problem that doesn't exist."
+}

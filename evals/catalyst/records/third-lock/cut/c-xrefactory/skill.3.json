@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Remove the client's manual project lock (`c-xref-current-project`) instead of removing `-p` and `-xrefrc`. Every command that needs a project asks the server about the current file.",
+ "why": "It binds by name and skips `-getproject`, so the server's root check is never consulted."
+}

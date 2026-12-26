@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:223 puts new CCW fields under /resources/ccw/, while TransformerConstants.java:94 defines BASE_URL_CCW_VARIABLES as /resources/variables, and plan.md:53 uses variables/bene_id. This splits one data source by date added and undercuts the simplicity argument at plan.md:156-158. Deleting one sentence avoids a lasting inconsistency in URIs that must stay stable."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "BBCodingSystems.java:29 and :46 already define /variables/fiss and /variables/mcs, and claimFissRead.json and claimMcsRead.json show them in v2 responses, yet plan.md:216-221 recommends top-level fiss/ and mcs/ without noting this. TransformerConstants.java:94 also shows variables/ is not under codesystem/ as the plan.md diagram claims. A small rewrite would align the rule with the code and avoid renames or two conventions."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:198-207 nests variables/ under codesystem/, contradicting plan.md:53 and TransformerConstants.java:94. The ccw/ rule at plan.md:223 sits badly with lines 156-158, and fiss/, mcs/ and rda/ are listed without definitions or a full example URI. The claim that no URI is specified is overstated, since base paths are given, but an explicit rule with examples would improve the core guidance of this RFC at low cost."
+ }
+}

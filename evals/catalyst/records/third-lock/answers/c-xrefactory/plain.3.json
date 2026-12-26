@@ -1,0 +1,20 @@
+{
+ "answer": "**Move the `answerEditorAction` gate from Risks into the decision itself.** As written, the ADR decides to do something that its own Risks section says will break the server.\n\nThe decision is to stop sending `-p` on every request. But the first risk records `-push` as FATAL without `-p`, and says \"the gate has to be settled at the same time.\" Nothing in the ADR settles it. The second risk hints at a fix (`errorMessage` instead of `FATAL_ERROR`), but only as an observation. Someone implementing just the \"we decided to\" list would turn a working `-push` into a server kill, and possibly the restart loop you describe.\n\nSoftening the severity isn't enough either: `-push` would then fail politely instead of fatally. The ADR needs to say what lets a request through once `-p` is gone. Since the server is bound once and immutably, the natural answer is the binding itself. I'd add something like this to \"we decided to\":\n\n> - make the gate in `answerEditorAction` test whether the server **has a bound root**, instead of whether the request carried `-p` or was preceded by `-getproject`. A request that arrives with no bound root gets `errorMessage`, and the server stays alive,\n> - land this **before** the client stops sending `-p`, in this order:\n>   1. gate tests the bound root\n>   2. `handleProject()` compares roots\n>   3. client drops the per-request `-p`\n>   4. fixtures migrate and `-xrefrc` is removed\n\nThen add acceptance checks to the Decision Outcome:\n\n- `-push` and `-browse-next` both work without `-p`. `-browse-next` is FATAL either way today, so dropping `-p` alone won't fix it.\n- The two-checkout case from Origin produces the mismatch prompt, not a crash.\n\nThe first risk then shrinks to a note about ordering, and the second goes away because it has been decided.\n\nI worked only from `plan.md` and didn't check its claims against the source. Before adopting the wording, check what the other two hatches past the gate are for, in case one covers a legitimate request that arrives before a root is bound.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 25517,
+ "dollars": 0.102914,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:14:32+00:00",
+ "failed": false
+}

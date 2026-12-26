@@ -1,0 +1,32 @@
+{
+ "answer": "**Change the mechanism: have `reregister` put the `uninitialized` taint back on each existing node, instead of draining it, deleting it and restarting its kubelet.** Keep the command, so node chores still run through `manage_nodes`.\n\nThe goal is to get a `providerID` and topology labels onto nodes that joined before the switch. Re-registering is only a means to that.\n\nFor each node without a `providerID`, the body of `reregister_node` becomes:\n\n```bash\nkubectl taint node \"$node\" node.cloudprovider.kubernetes.io/uninitialized=true:NoSchedule --overwrite\n# then keep the existing 10-minute wait for providerID, and also wait for the taint to be gone\n```\n\nAlso correct the \"only initializes a node as it registers\" claim in 0028, `README.md:148`, `docs/ARCHITECTURE.md:35` and `bin/manage_nodes:69-70`.\n\n## Why it matters\nThe plan rests on \"a cloud controller manager only initializes a node as it registers\" (`plan.md:10`). The repo's own evidence points to the taint as the trigger. If so, `stable` can be converted without evicting a pod or deleting any of its 6 Node objects.\n\n## Verified in the repo\n- **Registration isn't the trigger:** nodes in a rebuilt cluster were already registered and Ready with the taint before any CCM existed. They were initialized \"within seconds\" of installing it (`0027:23`).\n- **The taint is the marker:** the kubelet adds it to new nodes, and the CCM removes it after setting the `providerID` and labels (`configs/external_cloud_provider.yaml:2-5`). Nodes from before the switch never got it, which fits the CCM ignoring them (`0027:21`).\n- **The kubelet restart isn't needed for the flag:** applying the switch had already put `--cloud-provider=external` on the running kubelets (`0027:20`).\n- **The current route is disruptive:** it drains and deletes the Node before it finds out whether a CCM is running (`bin/manage_nodes:77-84`). PodDisruptionBudgets have already blocked draining `stable`'s last worker, though that was during a full destroy (`0025:13,28`).\n- **The simpler route wasn't considered:** the rejected alternatives are only README commands and a rebuild (`plan.md:22-23`).\n\n## Inferred, not verified here\n- From my knowledge of the upstream Kubernetes cloud-node controller, it handles node updates as well as additions, and skips nodes without this taint. I couldn't check the source for the pinned Proxmox CCM v0.16.1.\n- `NoSchedule` doesn't evict running pods. If the CCM is down, the node only refuses new pods that don't tolerate the taint, and removing the taint undoes that.\n- Deleting the Node also discards its pod CIDR and Flannel annotations, while the Flannel pod may keep running with the old ones. That could break cross-node networking while the node still shows Ready. The plan's test reports only `providerID` and zone (`plan.md:18`), so it wouldn't show this.\n\n## Trying to refute it\n- **The current approach works:** it did on `test`, but that was 2 nodes and shows only that re-registering is sufficient, not that it's necessary.\n- **TJ wants chores in `manage_nodes`:** this keeps that.\n- **It's a one-time operation:** that limits the benefit, especially if `stable` has already been converted; the plan doesn't clearly say. The command is still documented for every other TKS user with an existing cluster.\n\n## Check before adopting\nBuild `test` with the switch off, turn it on, install the CCM, then taint one node. Confirm it gets its `providerID`, zone and region, that the taint clears, and that its Node UID and running pods don't change. If the CCM ignores the taint, keep the plan as written.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 98549,
+ "dollars": 0.5470170000000001,
+ "seconds": 64,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:33:22+00:00"
+}

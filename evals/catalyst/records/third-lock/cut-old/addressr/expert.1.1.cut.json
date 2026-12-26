@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the Root Cause paragraph (plan.md:18) before building the expansion.",
+ "why": "The reported bug is probably ranking, not recall. All three reported queries (495 Maroondah, 225 Drummond, 138 Whitehorse) use the range's first number, which the index already holds as its own token. Full mid-range expansion is a separate addition, and the plan's 15–25% index growth is justified by the root cause it currently gives."
+}

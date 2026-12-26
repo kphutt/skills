@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/tests/db/migration_tests/dump_tool.py:67-70, repo/tests/db/test_migration_check.py:40 and repo/docs/platform_developers/database.rst:104-105: running the tool only on master yields only the old-version dump, so a branch with a new migration fails the check. A one-line, correctly conditional step fixes it."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked plan.md:41-44 and repo/tests/db/test_migration_check.py:40: the steps commit only the dump from old code, while the test requires the latest migration and latest dump to share a version. Adding a second dump from the branch is cheap and completes the procedure."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "Checked plan.md:54, repo/tests/db/migration_tests/dump_tool.py:67-70 and repo/docs/platform_developers/database.rst:63-68: the plan admits it is easy to do wrong and gives no mitigation, but a dump run on the branch is named v<new>.sql and pre-migration assertions would expose it, so silent failure is less likely than claimed. The advice names no mechanism, and enforcement would cost more than it gains."
+ }
+}

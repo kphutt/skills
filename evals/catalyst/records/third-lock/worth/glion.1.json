@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/packages/hl7v2-util-query/src/query.ts:223 returns null when a node has more than one child, so value(tree, \"MSH-12\") in repo/packages/hl7v2-util-message-info/src/extract.ts:41 gives undefined for 2.5^FRA^2.1, and the version linter then reports MSH-12 as missing. Reading MSH-12.1 is a tiny fix consistent with MSH-9.1 to 9.3."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does add a derived copy of MSH data with no refresh rule and an unmeasured performance claim, and repo/docs/adr/0001-segment-header-representation.md lists avoiding duplicate state as a driver. But the annotator in repo/packages/hl7v2-annotate-message/src/index.ts is optional, follows the delimiter precedent and has an on-demand fallback, so a full reversal is disproportionate when a short validity rule would do."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 119 and 141 claim no synchronization concerns and a single source of truth, while its patterns prefer cached messageInfo over MSH, so later MSH edits leave it stale. repo/packages/hl7v2-annotate-message/src/index.ts:52-60 already recomputes and overwrites, but no invalidation rule exists for mutating plugins; adding one costs a few lines in an ADR that sets plugin conventions."
+ }
+}

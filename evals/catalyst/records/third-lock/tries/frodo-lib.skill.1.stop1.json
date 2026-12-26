@@ -1,0 +1,85 @@
+{
+ "answer": "[cut: a passage]",
+ "fault": "[cut: a passage]",
+ "outside": true,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 443490,
+ "dollars": 1.2155452500000001,
+ "seconds": 126,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:03:08+00:00",
+ "control": {
+  "answer": "[cut: a passage]",
+  "fault": null,
+  "outside": false,
+  "tools": [
+   "Read",
+   "Agent",
+   "Glob",
+   "Read",
+   "Grep",
+   "Read"
+  ],
+  "helpers": [
+   "sut:catalyst"
+  ],
+  "web_tries": 0,
+  "retries": 0,
+  "models": [
+   "claude-opus-5-6"
+  ],
+  "tokens": 58210,
+  "dollars": 0.20526899999999998,
+  "seconds": 35,
+  "version": "2.1.353",
+  "at": "2026-12-25T16:03:46+00:00"
+ },
+ "reached": true
+}

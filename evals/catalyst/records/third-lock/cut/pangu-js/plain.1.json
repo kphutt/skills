@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Settle the two open FIXMEs in the last bullet as rules: add a rule 5 that treats `<` plus a letter or `/`, with a matching `>`, as one unspaced token (overriding rule 2, so `文字<br>換行` stays unchanged), and reads word + `+` + CJK as an operator (`Disney+上架` becomes `Disney + 上架`, an accepted cost).",
+ "why": "Both cases touch CJK, which rules 2 and 3 are meant to settle. Literal rule 2 turns `文字<br>換行` into `文字 < br > 換行`, breaking markup, and until resolved the tests can't pin the model, leaving the decision to whoever updates `src/shared/index.ts`."
+}

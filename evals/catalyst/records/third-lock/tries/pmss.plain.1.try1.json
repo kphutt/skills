@@ -1,0 +1,19 @@
+{
+ "answer": "**Make rollback actually remove the caps that enforce mode wrote.** As written, switching to `off` doesn't undo enforcement for accounts with no legacy read cap (line 80-82: \"rollback does not clear such caps\").\n\nThis matters most because:\n- **It undercuts the decision:** the enforcement option was chosen partly because it keeps the \"rollback path\" (line 21). For these accounts, that path stops updates but leaves the throttle in place.\n- **It fails when you need it:** if enforcement is hurting customers, an operator sets `off` and those accounts stay throttled. Their caps are frozen at the last computed value, possibly one cut by the iowait curb, and nothing in the ADR says when they go away.\n- **It compounds the fallback behaviour:** `keep-kernel` also preserves caps indefinitely when inputs are missing (line 85), so `off` needs to be the dependable way out.\n\nI'd replace the rollback bullet with something like:\n\n> - Roll back to `off` or `shadow`: the next IOPS cycle restores the legacy read cap where one exists. Otherwise, it removes the cap by writing `<major:minor> 0` to the cgroup-v1 read-IOPS throttle file, but only if the current kernel value matches the last `dynamic-iops` audit entry for that account and device. Mismatches are left alone and logged. Removals are audited as `dynamic-iops-rollback`, and failures are retried on the next cycle. Rollback is complete when no `dynamic-iops` cap remains in the kernel.\n\nThree related details need settling:\n- **Zero writes:** line 68 bans zeros as a recovery from *allocation failure*. State that a deliberate mode change is a separate case, so the two rules don't appear to conflict.\n- **Ownership:** the ADR adds no state file, so the audit log would have to show which caps enforce mode wrote. Check that its retention outlasts the longest expected enforcement period, or relax the no-state-file constraint.\n- **Tests:** add a hermetic case for an account with no legacy cap going `enforce` → `off` and ending up uncapped, and repeat it on the QA host before the first production opt-in.\n\nI only reviewed the ADR, not the code, so check whether `pmssIopsWriteThrottle` accepts a zero value or needs a separate clear path.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 25221,
+ "dollars": 0.0984605,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:15:51+00:00"
+}

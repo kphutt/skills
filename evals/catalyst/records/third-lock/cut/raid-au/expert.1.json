@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In plan.md:27, replace \"No real need for unit tests focusing soley on the DB mapping\" with: mapping-only unit tests are unnecessary provided the generated jOOQ classes are verified against the migrations, with generated sources committed and regenerated on any migration change. Add this condition under Consequences.",
+ "why": "jOOQ's compiler checks code against generated classes, not the database, so a migration that renames a column without regeneration compiles but fails at query time. Generation is off during compilation (build.gradle:139), reads a developer's database at localhost:7432 (build.gradle:10, 142-147), and nothing migrates first (build.gradle:172)."
+}

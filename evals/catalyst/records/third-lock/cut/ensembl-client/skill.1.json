@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add one sentence to the Proposal: Stories load the app's global stylesheet (`src/styles/main.scss`) and are built with the same style rules as the app, so that Storybook shows the building blocks as they appear in the product.",
+ "why": "The ADR promises fidelity to the app, but nothing secures it. Storybook never loads `./styles/main` (imported in `src/index.tsx`), so fonts and link colours differ from the app. The one existing story hides this."
+}

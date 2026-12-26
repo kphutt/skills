@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md accepts both sources, but community examples are only sketched: 'No perfect mapping to releases', evolving dataset, version ranges, and no checklist item for syncing or range resolution. Splitting the ADR is cheap and leaves a buildable decision."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's checklist covers only git-repo reading and a per-version table. repo/src/cljdoc/storage/sqlite_impl.clj import-doc updates a single version-id, and repo/src/cljdoc/analysis/git.clj serves per-release ingestion. Library examples fit this flow and community ones do not, so deferring them is a cheap, useful scope cut."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does pair a table linking examples to a specific version with evolving community examples and open ranges, and repo/src/cljdoc/storage/sqlite_impl.clj writes per version, so the mismatch is real. But no community ingestion is planned yet, and building separate storage and sync now adds a large subsystem before library examples ship; deferral is the better answer."
+ }
+}

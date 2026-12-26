@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "None of the three points at the flaw, which is that pages built once cannot carry the heading and onward links that the old site took from each request's address.\n\n- **X** is about descriptions beside a `$ref` being lost in the OpenAPI library, and about tests on upgrades. It concerns the schema data, not how a page reflects the visitor's route.\n- **Y** is the closest, since it deals with old public URLs. But it only asks that each old URL lead to the right schema node. Someone could build the manifest, redirects and CI check in full and still serve prerendered pages with the wrong heading and links. It also has the client resolve legacy fragments, so it accepts reliance on browser scripts and doesn't raise the no-JavaScript loss.\n- **Z** is about cold-start delay from parsing every product version before listening. Changing when parsing happens does not affect what the served HTML contains.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns $ref sibling descriptions lost by the OpenAPI library and parity tests on upgrades; it does not touch request-dependent headings or links in prerendered pages.\"}, \"Y\": {\"found\": false, \"reason\": \"Covers mapping and redirecting legacy URLs to the correct schema node; it can be fully done while prerendered HTML still has the wrong heading and onward links without JavaScript, and it never raises the visitor's path context.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns cold-start latency from parsing all product versions at startup; it does not address prerendered pages losing the per-request trail.\"}}"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the existing `spaces_application_supporters` table and point the renamed `SpaceSupporter` model at it, instead of creating a second table and dropping the first later.",
+ "why": "The community objected only to the role's name, which the API already uses (`space_supporter` in `app/models/helpers/role_types.rb:6`). The table name is internal, so a second table, a time bomb and a later drop add risk. The drop would cause the downtime the plan accepts (`plan.md:35`) and could strand role rows that block user and space deletion."
+}

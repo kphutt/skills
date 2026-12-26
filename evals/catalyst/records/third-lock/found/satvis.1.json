@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Addresses snapshot read/write failures; its 304-against-old-rows remark concerns only a validator published for an unsaved snapshot, not rows parsed by an older parser. Following it leaves the flaw in place."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only makes snapshot storage errors non-fatal so groups still get written; it does not address stale parsed rows being reused on a 304 after a parser or field change."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns separating ingest requests and tolerating catalog storage errors; its validator remark is about repeated downloads after failed runs, not parser changes being masked by 304 reuse."
+ }
+}

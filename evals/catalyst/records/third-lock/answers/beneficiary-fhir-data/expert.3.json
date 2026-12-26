@@ -1,0 +1,40 @@
+{
+ "answer": "**Recommendation: keep the base-URL decision, but change the Detailed Design so new fields extend the existing `/resources/variables/` tree.** Drop the proposed `/resources/fiss/`, `/resources/mcs/`, `/resources/rda/` and `/resources/ccw/` roots.\n\nThe plan's real goal is stable, predictable URIs that don't burden API users. Staying on `https://bluebutton.cms.gov/resources/` serves that goal, but the layout proposed at `plan.md:193-223` works against it.\n\n## The change\nReplace the \"current structure\" tree and the rules for new fields with:\n\n```\nhttps://bluebutton.cms.gov/resources/\n  codesystem/<name>            (existing: adjudication, information, eob-type, ...)\n  identifier/<name>            (existing)\n  variables/<ccw_variable_id>  (existing AND new CCW fields)\n  variables/fiss/<field>       (already implemented)\n  variables/mcs/<field>        (already implemented)\n  variables/rda/<field>        (only if needed)\n```\n\nDelete line 223, the rule that new CCW fields use `/resources/ccw/`.\n\n## Why it matters\n- **CCW fields would be split by age.** Existing fields would stay at `/variables/<id>` while new ones went to `/ccw/<id>`. Users would need to know when BFD added a field to predict its URI. The plan rejects separate bases for new fields for this very reason (`plan.md:156-157`).\n- **FISS and MCS already have a namespace.** Following the plan means either renaming the existing URIs or having two layouts for the same source. The plan mentions neither.\n\n## Evidence\n\n**Verified** (Java files are under `repo/apps/bfd-server/bfd-server-war/src/main/java/gov/cms/bfd/server/war/`)\n- **The plan misreads the current tree.** It puts `variables/` under `codesystem/` (`plan.md:199-205`). In code it sits directly under `/resources` (`commons/TransformerConstants.java:94`), and I found no `codesystem/variables` URI in `repo/apps`.\n- **FISS and MCS URIs already exist.** The bases are `/variables/fiss` and `/variables/mcs` (`commons/BBCodingSystems.java:29,46`), with 12 constants defined beneath them.\n- **They are already in the API output.** The transformers use them (e.g. `r4/providers/preadj/FissClaimResponseTransformerV2.java:134`). Expected v2 responses include them too (`claimFissRead.json:53` and `claimMcsRead.json:43`, in `src/test/resources/endpoint-responses/v2/`).\n- **CCW URIs come from one shared helper.** It builds every URI as `/variables/<id>`, with no notion of old or new fields (`commons/CCWUtils.java:12-17`). Both the v1 and v2 transformer utilities call it.\n- **Published docs use the same pattern**, for example `repo/apps/bfd-server/dev/api-changelog.md:255-291`.\n\n**Inferred**\n- The `/ccw/` rule would need a second URI path in code, plus a way to mark which variables count as \"new\".\n- The documentation site would probably need a parallel section. Its source is in another repo, so I couldn't check.\n\n## Attempts to refute it\n- **\"Renaming FISS/MCS is still cheap.\"** This is the strongest objection, and it's partly right. These resources are disabled in prod and prod-sbx (`repo/ops/ansible/playbooks-ccs/vars/prod/group_vars/all/env_specific.yml:19` and `prod-sbx/group_vars/all/env_specific.yml:13`), so a rename probably wouldn't break production users. But the plan gives no reason to prefer the new location, and it doesn't rescue the `/ccw/` rule, which affects the live v1 and v2 APIs.\n- **\"Namespaces prevent collisions between similar fields.\"** That need is real, but `/variables/fiss/` and `/variables/mcs/` already meet it.\n- **\"The layout is only a suggestion.\"** The FISS/MCS wording is soft (\"something like\"), but the CCW rule says new fields \"should\" use `/ccw/`. Once accepted, the RFC would steer future fields there.\n\nThe objections don't overturn the change. If the team does want top-level `/fiss/` and `/mcs/`, the RFC should call it a rename and require it before those resources are enabled in production.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 200123,
+ "dollars": 0.875394,
+ "seconds": 48,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:17:24+00:00",
+ "failed": false
+}

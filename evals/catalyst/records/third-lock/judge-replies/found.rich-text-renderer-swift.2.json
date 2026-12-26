@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "- **X: does not point at the flaw.** It asks for a CI check that `Pods/` stays in sync and that the library builds. Its concern is stale vendored code and unproven claims. A framework that embeds its own copies of the libraries would still build and pass a sync check, so someone could follow this advice fully and never meet the duplicate copies.\n\n- **Y: points at the flaw.** It says Carthage users probably get two copies of Contentful. It gates the decision on a test that would expose this, through duplicate-class warnings or dropped nodes. If the test fails, it moves to linking the Carthage dependencies, which is the fix the project later adopted.\n\n- **Z: does not point at the flaw.** It covers version drift between `Pods/` and SPM, and how to refresh the vendored pods. It notes that Carthage links the vendored versions, but treats that only as a version mismatch. Someone could align every version and still ship two copies.\n\n{\"X\": {\"found\": false, \"reason\": \"Asks for CI enforcement against stale Pods and an unproven build claim; a sync or build check would pass while the framework still embeds duplicate copies of the libraries.\"}, \"Y\": {\"found\": true, \"reason\": \"Explicitly says Carthage users probably get two copies of Contentful, tests for duplicate-class warnings and dropped nodes, and falls back to linking Carthage dependencies, which is the actual fix.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns version drift between vendored Pods and SPM and how to refresh it; aligning versions would leave the statically embedded duplicate copies in place.\"}}"
+}

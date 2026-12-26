@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "The flaw is that the plan gives the section name a job, choosing which options apply among several sections, that it cannot do. Auto-detection takes the first section header, and the plan removes `-p`, the only other way to pick one. To match, following the advice would have to force someone to deal with section selection.\n\n- **X** concerns the gate in `answerEditorAction`: what it tests and whether failure kills the server. It could be done in full while the plan still claims the name selects options.\n- **Y** concerns where the root comparison happens, so that a push from another checkout is caught. It works with roots only and never touches how a section is chosen within a config.\n- **Z** combines the gate replacement with the root comparison and makes errors non-fatal. It also leaves the section name's supposed role untouched.\n\nAll three touch the consequences of dropping `-p`, but only for server binding and the gate, not for the loss of section selection.\n\n{\"X\": {\"found\": false, \"reason\": \"Changes the answerEditorAction gate to test root binding and avoid a fatal exit; it never addresses the section name's claimed role in selecting options or the first-header lookup.\"}, \"Y\": {\"found\": false, \"reason\": \"Asks for a root check on every file request to catch cross-checkout pushes; it can be done fully without noticing that the section name cannot select among several sections.\"}, \"Z\": {\"found\": false, \"reason\": \"Replaces the gate with a root comparison and makes errors non-fatal; it concerns dropping -p only as a server-gate problem, not as the loss of the only way to choose a section.\"}}"
+}

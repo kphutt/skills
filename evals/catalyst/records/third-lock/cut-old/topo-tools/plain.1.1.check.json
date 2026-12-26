@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form changes the failure behavior. The original says that after rounding fails, `finalize_geometry()` re-checks the unrounded table and raises an error naming rounding only if that table was valid; the short form includes this. But the short form says 'with no repair' and adds the `--no-clean` behavior, which the original also has, so that part is fine. The real problem is the reason: the original's main reason is that the plan never says what the tool does when rounding breaks the coverage, so the design has no defined failure policy and users can't tell whether data or rounding is at fault. The short form gives only the mechanism (rounding can break a shared edge, nothing repairs it) and the rarity evidence, and omits the missing-failure-policy point. It also states 'sen's 121 units are the real test' as part of the reason, which is a secondary point about evidence, not the reason for the change."
+}

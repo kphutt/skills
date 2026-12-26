@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace lines 43-44 with: `extension` is contextual. After `func extension`, the parser scans past the balanced parenthesized group. If what follows is an identifier, an optional balanced `[...]` list, and then `(`, the declaration is an explicit extension. Otherwise `extension` is the function's name. Whitespace is not significant. Existing functions named `extension` keep their meaning, including those with generic return types such as `func extension(box Box) List[T] { ... }`.",
+ "why": "The ADR never says how the parser tells the two forms apart; they share opening tokens, and the parser must look past the closing )."
+}

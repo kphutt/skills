@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Decision, replace 'participates in normal extension overload resolution and generic inference' with: The receiver remains parameter zero. For x.M(...) on an owned class or struct, source-declared instance methods named M, including inherited ones, take the call even when none applies. Explicit extensions are considered only when no such method exists, then resolved among themselves by normal overload resolution and generic inference.",
+ "why": "A same-named member takes the call even when it does not fit (ExpressionBinder.Calls.Invocation.cs:2854-2866), so Host{}.M(5) would fail with a wrong argument count, not bind to the extension."
+}

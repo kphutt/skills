@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Parse each product version on first request, not the whole corpus before the server starts listening (`schema.Load`, `cmd/manifests/main.go:57`).",
+ "why": "The service scales to zero, so a visitor who hits a cold instance waits for all 28 product versions to parse, even to read one page. Scaling out repeats that work."
+}

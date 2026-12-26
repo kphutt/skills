@@ -1,0 +1,50 @@
+{
+ "answer": "**Bottom line:** the viewport fix is sound. The pagination rule bundled with it can hide older mail, because it counts the page after the app has already removed an email from it. I read the ADR against the code in `repo\\` but did not run any tests.\n\n## 1. The ideal\n- Auto-load stops in every case, because each automatic request must make progress.\n- \"No more pages\" is declared only on evidence that proves it, so no email becomes unreachable.\n- Each decision rests on an assumption the code upholds.\n\n## 2. The gap\nThe ADR says: \"A partial-page response means no more pages exist.\" The code does not support this for load-more.\n\n- **The request asks for 20.** `_loadMoreEmails` sends `limit: ThreadConstants.defaultLimit`, which is 20, and passes `lastEmailId: oldestEmail?.id`.\n- **The repository then shortens the page.** `_getAllEmailsWithoutLastEmailId` runs `listEmails?.removeWhere((email) => email.id == emailRequest.lastEmailId)`.\n- **The controller tests the shortened list.** It sets `canLoadMore = emailList.length >= ThreadConstants.maxCountEmails` (`thread_controller.dart:1017`).\n\nIf the server returns the last-seen email again, a full page of 20 arrives as 19 and `canLoadMore` becomes false. The list then stops at 39 emails. The button disappears, and scrolling does nothing because `_loadMoreEmails` returns early. Emails reported as `notFound` can shorten a page in the same way.\n\n**The tests miss this.** The controller tests inject `LoadMoreEmailsSuccess` directly with exactly 20 emails. The repository's successful load-more test never sets `lastEmailId`.\n\n**What I could not confirm:** whether your server actually returns that email. It depends on how the server treats `before` when timestamps are equal. I had no web access to check the JMAP spec. The code does strip this email in several places, which suggests it happens.\n\n**A related weakness is the root cause.** If 20 emails fill about 1.96 viewports, 40 fill about 3.9, so the old condition should turn false after a page or two. It does not explain loading \"after every page until the server ran out\". The new threshold does stop the logged case (785 > 0), but the single log line doesn't prove the loop's cause.\n\n## 3. Verdict: structural\nThe pagination decision rests on a false inference, and rewording the ADR would not fix it. The other two decisions can stand.\n\n## 4. The one move\n**Remove the page-size rule from load-more, and continue only if the list grew.** Keep the rule for the initial fetch, where no last-seen email is removed.\n\nIn `_loadMoreEmailsSuccess`:\n\n```dart\ncanLoadMore = appendableList.isNotEmpty;\n```\n\nReplace the ADR's Pagination paragraph with:\n\n> **Pagination:** On the initial fetch, `canLoadMore = emailList.length >= maxCountEmails`. On load-more, `canLoadMore = appendableList.isNotEmpty`, because the repository removes the last-seen email, so a short page does not prove the end. Each automatic request must therefore add at least one email or stop.\n\nThis keeps the stated benefit of hiding the button when a \"mailbox has fewer emails than one page\". It also stops a loop where the server keeps returning emails that are already listed.\n\nThe controller test that expects `canLoadMore` to be false after a 5-email load-more must change to true. Add a test where a 20-email page includes the last-seen email.\n\n## 5. Case against, and the check\n- **It costs a request.** Reaching the end of a mailbox may take one extra empty request, which the ADR wanted to avoid. The button may also linger until then. That is a smaller harm than unreachable mail.\n- **It can still stop early.** If a whole page contains only emails already listed, loading stops. The cursor would not have moved in that case, so repeating the request would not help.\n- **It may solve a problem you don't have.** If the server never returns the last-seen email, the current rule mostly works.\n\n**Falsifiable check:** open a mailbox with more than 60 emails on your production server, load page two, and read `ServerEmailCount` in the `_loadMoreEmailsSuccess` log. Despite its name, that value is counted after the removal.\n- **19:** the bug is confirmed.\n- **20:** repeat on a mailbox where neighbouring emails share a timestamp, and on one with recently deleted mail. If every non-final page still shows 20, drop this move.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-2MOqfF\\home\\cwd\\repo\\lib\\features\\thread\\presentation\\thread_controller.dart` (lines 649, 1003-1023)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-2MOqfF\\home\\cwd\\repo\\lib\\features\\thread\\data\\repository\\thread_repository_impl.dart` (lines 455-479)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-2MOqfF\\home\\cwd\\repo\\test\\features\\thread\\presentation\\controller\\thread_controller_test.dart` (lines 803-866)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-2MOqfF\\home\\cwd\\repo\\test\\features\\thread\\data\\repository\\thread_repository_impl_test.dart` (lines 961-1017)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-2MOqfF\\home\\cwd\\repo\\docs\\adr\\0091-fix-auto-load-more-infinite-loop-large-screen.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 380700,
+ "dollars": 0.9892965000000001,
+ "seconds": 96,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:29:16+00:00"
+}

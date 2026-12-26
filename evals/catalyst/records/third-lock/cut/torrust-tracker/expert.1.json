@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the ADR specify shutdown order, so servers stop and drain before the event listeners that record their work.",
+ "why": "As written, one root cancellation stops both at once. With persistent_torrent_completed_stat enabled, a completed announce handled during the drain gets a normal response but its download is never written to the database, and the tracker exits with code 0. The plan would allow up to 20 seconds of HTTP drain and 5 seconds of UDP drain with no listeners running."
+}

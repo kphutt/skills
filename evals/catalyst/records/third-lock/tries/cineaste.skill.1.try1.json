@@ -1,0 +1,33 @@
+{
+ "answer": "**Result:** one move is worth making, a one-sentence fix. The ADR is otherwise sound. I checked it against the code in the repo. I had no web access, so its two external links (fast.design and fluentui-blazor.net) are unverified.\n\n## 1. The ideal\n\nThe project sets its own bar in `ADR/0000-use-adr.md`: ADRs exist \"so that people reading code understand _why_\" decisions were made, and docs that go wrong are \"worse, harms understanding of the decisions.\"\n\nBy that standard, someone with the ADR and the client code side by side should be able to do two things:\n- See why Radzen was dropped for Blazor Fluent UI.\n- Apply every rule in the Decision section to the next stylesheet without contradicting the code.\n\n## 2. The gap\n\n**What holds up**\n- **\"Status: Implemented\" is accurate.** `Cineaste.Client.csproj` references `Microsoft.Fast.Components.FluentUI` 2.3.3, and I found no Radzen or Bootstrap references left in `Cineaste.Client`.\n- **The ADR trail is intact.** ADR-0006 is marked superseded by this one.\n- **The required sections are all there,** and the Consequences admit the library is \"rough around the edges.\"\n\n**What doesn't**\n\nThe Decision's only ongoing styling rule doesn't match the code:\n\n> \"I've decided not to use FAST design tokens, at least for now, opting instead to customize the UI using pure CSS.\"\n\nThe CSS relies on the design system's variables in seven files:\n- **Spacing:** the scale in `variables.css` derives from one: `--s1: calc(var(--design-unit) * 1px);`\n- **Colors:** `reboot.css` uses `var(--neutral-layer-1)`, `loader.css` uses `var(--accent-fill-rest)`, and `styles.css` uses `var(--neutral-foreground-rest)`.\n- **Overrides:** `variables.css` replaces `--body-font`, with a comment saying it \"overrides --body-font from Fluent UI\". `ListComponent.razor.css` resets `--type-ramp-base-font-size`.\n\nAs I understand FAST, these variables are how its design tokens appear in CSS. That is from memory, not a fetched source.\n\nThe likely intent is narrower: don't set tokens through the library's API. The code fits that reading. I found no `DesignToken` usage in the client, and `App.razor` uses `<FluentDesignSystemProvider>` with no parameters.\n\nAs written, a reader could \"correct\" `var(--neutral-layer-1)` to a hard-coded color, or conclude the ADR is out of date.\n\n## 3. Verdict: framing\n\nThe decision is sound and implemented. One sentence draws its boundary in the wrong place.\n\n## 4. The one move\n\nReplace that sentence, adding no new section:\n\n> I've decided not to configure FAST design tokens through the library's API, at least for now. Instead, I customize the UI in plain CSS, which uses, and in a few places overrides, the CSS variables that Fluent UI provides.\n\nThe author should confirm this matches the intent. Apply it to `ADR/0013-use-fluent-ui.md`, since `plan.md` appears to be a copy.\n\nI left out the typos (\"intead\", \"desided\") and the thin reasoning about other libraries (\"I don't think I like any of them all that much\"). The typos mislead nobody, and expanding that reasoning now would mean inventing a comparison after the fact.\n\n## 5. Case against, and the check\n\n**How it could make things worse**\n- **It could rewrite history.** ADR-0000 says ADRs should \"only be updated to amend information, not change it.\" If the author really meant to avoid the variables and the code drifted later, my edit would hide that. The right fix would then be a dated note or a new ADR.\n- **It may be pedantic.** This is a single-person project, and the author knows what they meant.\n- **It adds some implementation detail** to a short document.\n\n**Why it survives:** it is a one-for-one swap that keeps the choice and its \"for now\" qualifier. It also fixes the one line that tells a reader how to write future CSS.\n\n**Falsifiable check:** look at the client CSS in the commit that introduced ADR-0013. I couldn't see the git history from here.\n- **If variables such as `--design-unit` or `--neutral-layer-*` were already used,** the sentence was imprecise from the start, so make the edit.\n- **If they only appeared later,** drop this move and record the change as a dated amendment.\n\n**Relevant files** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo`)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo\\ADR\\0013-use-fluent-ui.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo\\ADR\\0000-use-adr.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo\\Cineaste.Client\\wwwroot\\css\\variables.css`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo\\Cineaste.Client\\Views\\List\\ListComponent.razor.css`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ViLpzn\\home\\cwd\\repo\\Cineaste.Client\\App.razor`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 97593,
+ "dollars": 0.44590349999999995,
+ "seconds": 57,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:57:55+00:00"
+}

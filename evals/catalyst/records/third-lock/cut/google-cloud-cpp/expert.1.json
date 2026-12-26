@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In google/cloud/experimental_tag.h, replace `struct ExperimentalTag {};` with a struct whose default constructor is explicit, so `f({})` does not compile while `ExperimentalTag{}` still works.",
+ "why": "The plan's goal is to let GA libraries ship unstable APIs without implying they are stable, which requires callers to opt in visibly. The plan says the tag cannot be created with a brace initializer (plan.md:40-43), but the repo's type can: `client.AsyncAppendRows({})` compiles with nothing at the call site saying 'experimental'."
+}

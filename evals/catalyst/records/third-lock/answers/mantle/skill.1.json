@@ -1,0 +1,51 @@
+{
+ "answer": "## 1. The ideal\n\nThis is an accepted decision record, so the bar is the one the repo sets for itself. `COMPONENT_SPEC.md` §1.8 asks for \"the alternatives considered and **the honest negative consequences**\", and principle 13 says the same.\n\nThe ideal version lets a reader a year from now see what was decided, why, and who pays for it, without having to work out the cost themselves.\n\n## 2. The gap\n\n**The decisions match the code.** I checked `themes.ts`, `theme-provider.tsx`, `mantle-style-sheets.tsx` and `theme-switcher.tsx`. The two-theme types, shared cookie map, cookie rewrite on mount, payload-ignoring cross-tab sync, cookie-free flash script, single ungated `<link>` and toggle logic are all there.\n\n**The record never states its main cost.** It has no Consequences section, although nearly every record since June 2026 does. The biggest cost appears in Context as a complaint about the old design:\n\n> \"An OS `prefers-contrast: more` setting also switched every \"system\" user into a high-contrast theme.\"\n\nThat was the accessibility feature working. The record removes it with \"`\"system\"` follows `prefers-color-scheme` alone\" and never says anyone loses something.\n\n- **Nothing replaces it.** No `prefers-contrast` handling remains in `packages/mantle/src`.\n- **The loss is already measured.** The canvas chart record and the changelog give the contrast of muted text over a decorative chart:\n\n| Mode | High-contrast theme | Base theme |\n|---|---|---|\n| Light | 9.08:1 | 4.56:1 |\n| Dark | 8.14:1 | 4.93:1 |\n\n- **The fallback is partial.** `accessibility.mdx` sends these users to their OS contrast setting, \"such as a Windows contrast theme, which forces its own colors\". That works through `forced-colors`. As far as I know, macOS \"Increase contrast\" reports `prefers-contrast: more` without forcing colors, so those users now get nothing. I have not verified that here.\n\n**Not verified:** I have no web access, so I could not check what the record attributes to [cut: a passage]'s post. I also found no date for the claim that the `localStorage` migration is \"a year old\".\n\n## 3. Verdict: framing\n\nThe two-theme decision is coherent and implemented as written. The record presents its largest trade-off as a pure win.\n\n## 4. The one move\n\n**Move the `prefers-contrast` sentence out of Context and into a one-bullet Consequences section that states it as a cost.** Delete the sentence quoted above, then add this at the end:\n\n```md\n## Consequences\n\n- **A user who asks the OS for more contrast no longer gets it from mantle.** `prefers-contrast: more` used to give a \"system\" user a high-contrast theme, and now it changes nothing. A Windows contrast theme still applies through `forced-colors`. A setting that reports `prefers-contrast: more` alone, such as macOS Increase contrast, gets the base theme. Muted text over a decorative chart drops from 9.08:1 to 4.56:1 in light, and from 8.14:1 to 4.93:1 in dark. We accept this because each high-contrast theme cost a full stylesheet of ramps, chart slots, and gates.\n```\n\nThe last sentence uses only the reason the record already gives. If the team had another reason, or rejected a lighter option such as a few token overrides under `prefers-contrast: more`, the author should add it. I did not invent one.\n\n## 5. Case against, and the check\n\n- **It could reopen a settled decision.** Naming the cost invites debate. But a later reader will find the loss anyway, and an unstated cost looks like an oversight rather than a choice.\n- **It duplicates other docs.** The changeset, migration guide and theme docs all say the setting \"no longer changes the theme\". They describe the behavior, though, and none says who is worse off.\n- **It could become boilerplate.** One bullet, partly offset by the deleted sentence, keeps it small. It should not grow into a list of benefits.\n\n**Falsifiable check:** on macOS with Increase contrast on and the theme set to \"system\", load the last release before this change and the new build. Confirm that `matchMedia(\"(prefers-contrast: more)\")` matches and `(forced-colors: active)` does not, then compare muted-text contrast. If the two builds show the same contrast, the loss isn't real for these users, so drop the move.\n\nThe move survives its case against.\n\n**Smaller issues, not part of the move:**\n- Decision 4 calls changing the CSS performance decision \"out of scope\", but it already removes the `media` gates, props and `MutationObserver` set out in §6 of `2026-03-08-css-performance-optimizations.md`. The header doesn't say so.\n- In decision 5, \"a second click always returns to the OS default\" holds only when starting from `\"system\"`. From a pin opposite to the OS setting, the first click returns to the default and the second leaves it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 321572,
+ "dollars": 0.9636615,
+ "seconds": 95,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:28:28+00:00",
+ "failed": false
+}

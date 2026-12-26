@@ -1,0 +1,41 @@
+{
+ "skill": "catalyst",
+ "project": "kphutt/skills",
+ "commit": "5b8a58fa77e020bf56308d7242845c37e720d7e6",
+ "files": {
+  "skills/catalyst/SKILL.md": "skills/catalyst/SKILL.md",
+  "skills/catalyst/agents/catalyst.md": "agents/catalyst.md"
+ },
+ "ask": "/sut:catalyst plan.md",
+ "helper": "sut:catalyst",
+ "version": "2.1.353",
+ "skills": [
+  "deep-research",
+  "dataviz",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "claude-api",
+  "workflow-authoring",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "agents": [
+  "claude",
+  "Explore",
+  "general-purpose",
+  "Plan",
+  "statusline-setup"
+ ],
+ "adds": [
+  "sut:catalyst"
+ ]
+}

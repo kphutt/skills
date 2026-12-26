@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "The flaw is that rounding each row on its own can leave neighbouring polygons without identical shared vertices, which breaks the coverage.\n\n- **X: no.** It concerns a single part becoming narrower than the micro limit after rounding, and fixes that by reordering the merge. Someone could do this in full and still round each row separately, with mismatched shared edges never considered.\n- **Y: no.** It adjusts the repair threshold so parts that would round to micro width are merged earlier. This is again about the width of individual parts, not whether neighbours still share vertices.\n- **Z: yes.** It says the decision rests on per-polygon rounding keeping shared edges matched, and that the plan doesn't say what happens when it fails. Its remedy is to detect and report the failure rather than prevent it, but acting on it means facing the fact that rounding can break the coverage.\n\n{\"X\": {\"found\": false, \"reason\": \"Targets micro-polygons created when rounding narrows a part, fixed by an extra merge pass; it never addresses neighbours losing identical shared vertices under per-row rounding.\"}, \"Y\": {\"found\": false, \"reason\": \"Only widens the micro-polygon repair threshold to allow for rounding shrinkage; it concerns part width, not shared edges or coverage validity between neighbours.\"}, \"Z\": {\"found\": true, \"reason\": \"Directly says per-polygon rounding may fail to keep shared edges matched and that the decision rests on this; acting on it requires handling rounding that breaks the coverage.\"}}"
+}

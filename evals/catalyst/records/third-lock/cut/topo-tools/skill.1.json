@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Repair micro-polygons using SNAP_TOLERANCE + 2 * GRID_RESOLUTION (1.2e-8°), including the has_micro_polygons checks that trigger cleaning, while the final check_micro_polygons gate stays at SNAP_TOLERANCE (1e-8°).",
+ "why": "Rounding can narrow a part by up to about 1.4e-9°, so a part just above the repair threshold can pass the merge, round to micro width, and raise MICRO_POLYGONS in topo-clean, failing the run before output is written. A part that would round to micro width is merged and reported before rounding instead."
+}

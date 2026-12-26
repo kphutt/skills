@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the last Context paragraph with the true supersession rationale, and delete the claims that depend on the false one.",
+ "why": "The recorded reason for superseding ADR-095 is wrong. ADR-095 addressed duplicate HA entities, not topic paths, and TASK-532 had already yielded three entities with bSeparateSources=true, so the cited cause does not hold."
+}

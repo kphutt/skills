@@ -1,0 +1,563 @@
+import copy
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import cases
+import judge
+import memory
+import run
+
+CONTROL = run.control  # the real one; the tests below replace it
+TEST = {
+    "helper": "sut:catalyst",
+    "ask": "/sut:catalyst plan.md",
+    "version": "2",
+    "skills": ["loop"],
+    "agents": ["Plan"],
+    "adds": ["sut:catalyst"],
+}
+CASES = {f"c{i:02}": {"group": "flawed" if i < 40 else "fine"} for i in range(60)}
+
+
+def events(side="plain"):
+    skill = side == "skill"
+    start = {
+        "type": "system",
+        "subtype": "init",
+        "mcp_servers": [],
+        "apiKeySource": "none",
+        "model": run.MODEL,
+        "tools": ["Read", "Task"],
+        "plugins": [{"name": "sut" if skill else "empty"}, {"name": "cc-plugin-agents-md"}],
+        "skills": ["loop", "sut:catalyst"] if skill else ["loop"],
+        "agents": ["Plan", "sut:catalyst"] if skill else ["Plan"],
+        "claude_code_version": "2",
+    }
+    use = {"type": "tool_use", "name": "Agent", "input": {"subagent_type": "sut:catalyst"}}
+    said = {"type": "assistant", "message": {"model": run.MODEL, "content": [use] if skill else []}}
+    usage = {run.MODEL: {"inputTokens": 3, "outputTokens": 4}, "small": {"outputTokens": 5}}
+    end = {
+        "type": "result",
+        "subtype": "success",
+        "result": "Change it.",
+        "modelUsage": usage,
+        "duration_ms": 1500,
+        "total_cost_usd": 0.1,
+    }
+    return [start, said, end]
+
+
+@pytest.mark.parametrize("side", run.SIDES)
+def test_a_clean_run_is_fair_and_counts_every_models_tokens(side):
+    got = run.read(events(side), side, TEST)
+    assert got["fault"] is None
+    assert (got["answer"], got["tokens"], got["seconds"]) == ("Change it.", 12, 2)
+
+
+@pytest.mark.parametrize(
+    ("at", "key", "value", "says"),
+    [
+        (0, "mcp_servers", [{"name": "mail"}], "connected services"),
+        (0, "apiKeySource", "env", "an API key"),
+        (0, "model", "other", "model other"),
+        (0, "tools", ["Read", "WebFetch"], "the web"),
+        (0, "tools", None, "the web"),
+        (0, "plugins", [{"name": "empty"}, {"name": "mine"}], "plugins"),
+        (0, "plugins", [], "plugins"),
+        (0, "skills", ["loop", "mine:catalyst"], "skills differ"),
+        (0, "skills", ["loop", "a-personal-one"], "skills differ"),
+        (0, "skills", [], "skills differ"),
+        (0, "agents", ["Plan", "sut:catalyst"], "agents differ"),
+        (0, "memory_paths", {"auto": "x"}, "memory"),
+        (0, "claude_code_version", "3", "version 3, not 2"),
+        (1, "message", {"model": "small", "content": []}, "answered by"),
+        (2, "subtype", "error_max_turns", "ended with error_max_turns"),
+        (2, "is_error", True, "ended with"),
+        (2, "result", " ", "an empty answer"),
+    ],
+)
+def test_what_makes_a_run_unfair(at, key, value, says):
+    made = copy.deepcopy(events())
+    made[at][key] = value
+    assert says in run.read(made, "plain", TEST)["fault"]
+
+
+def web_call(back):
+    made = events()
+    made[1]["message"]["content"] = [{"type": "tool_use", "id": "w", "name": "WebSearch", "input": {}}]
+    result = {"type": "tool_result", "tool_use_id": "w", "content": "x", **back}
+    made.insert(2, {"type": "user", "message": {"content": [result]}})
+    return run.read(made, "plain", TEST)
+
+
+def test_a_try_at_the_closed_web_is_counted_but_not_charged():
+    got = web_call({"is_error": True})
+    assert (got["fault"], got["web_tries"]) == (None, 1)
+
+
+def test_an_open_web_stops_the_script():
+    got = web_call({})
+    assert got["outside"] is True and "the web was open" in got["fault"]
+
+
+def test_a_skill_run_needs_its_skill_and_its_helper():
+    made = events("skill")
+    made[1]["message"]["content"] = []
+    assert "helper did not start" in run.read(made, "skill", TEST)["fault"]
+    made = events("skill")
+    made[0]["skills"], made[0]["agents"] = [], []
+    assert "skills differ" in run.read(made, "skill", TEST)["fault"]
+
+
+def test_no_events_is_a_fault():
+    assert "never started" in run.read([], "plain", TEST)["fault"]
+
+
+def test_the_plan_of_runs_is_240_mixed_and_the_same_every_time():
+    runs = run.plan(CASES)
+    assert len(runs) == len(set(runs)) == 240
+    assert sum(k == 1 for *_, k in runs) == 180
+    assert {side: sum(s == side for _, s, _ in runs) for side in run.SIDES} == dict.fromkeys(run.SIDES, 80)
+    assert runs == run.plan(dict(reversed(CASES.items())))
+    assert runs != sorted(runs)
+    again = {n for n, _, k in runs if k > 1}
+    assert sum(CASES[n]["group"] == "flawed" for n in again) == 6
+    assert len(again) == 10
+
+
+def test_a_broken_run_is_done_once_more_and_every_try_is_kept(tmp_path, monkeypatch):
+    faults = iter(["ended early", None, "ended early", "ended early"])
+    monkeypatch.setattr(
+        run,
+        "once",
+        lambda *_: {"answer": "a", "fault": next(faults), "outside": False, "seconds": 1, "dollars": 0},
+    )
+    first = run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")
+    second = run.fair("c", "skill", 1, TEST, None, tmp_path / "a", tmp_path / "t")
+    assert (first["failed"], second["failed"]) == (False, True)
+    assert len(list((tmp_path / "t").iterdir())) == 4
+    assert json.loads((tmp_path / "a" / "c" / "skill.1.json").read_text())["failed"] is True
+
+
+@pytest.fixture(autouse=True)
+def reached(monkeypatch):
+    """No test makes a real control run."""
+    said = {"now": True}
+    monkeypatch.setattr(run, "control", lambda *_: {"fault": None if said["now"] else "x"})
+    return said
+
+
+def test_a_stop_says_whether_the_model_could_be_reached(tmp_path, monkeypatch, reached):
+    monkeypatch.setattr(run, "once", lambda *_: run.crashed("x"))
+    for now in (True, False):
+        reached["now"] = now
+        with pytest.raises(SystemExit):
+            run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")
+    kept = [json.loads(p.read_text())["reached"] for p in sorted((tmp_path / "t").iterdir())]
+    assert kept == [True, False]
+
+
+def test_a_usage_limit_stops_everything_and_costs_no_try(tmp_path, monkeypatch):
+    made = events()
+    made[2].update(is_error=True, result="You've hit your limit, resets 10am")
+    limit = run.read(made, "plain", TEST)
+    assert limit["outside"] is True
+    plenty = iter([limit, limit, run.read(events(), "plain", TEST)])
+    monkeypatch.setattr(run, "once", lambda *_: next(plenty))
+    for _ in range(2):
+        with pytest.raises(SystemExit):
+            run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")
+    assert not (tmp_path / "a").exists()
+    assert run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")["failed"] is False
+    kept = sorted(p.name for p in (tmp_path / "t").iterdir())
+    assert kept == ["c.plain.1.stop1.json", "c.plain.1.stop2.json", "c.plain.1.try1.json"]
+
+
+def test_a_try_made_before_a_stop_still_counts(tmp_path, monkeypatch):
+    broken = {"answer": "", "fault": "ended early", "outside": False, "seconds": 1, "dollars": 0}
+    said = iter([broken, run.crashed("nothing left"), broken])
+    monkeypatch.setattr(run, "once", lambda *_: next(said))
+    with pytest.raises(SystemExit):
+        run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")
+    assert run.fair("c", "plain", 1, TEST, None, tmp_path / "a", tmp_path / "t")["failed"] is True
+
+
+def test_an_answer_that_talks_about_limits_is_no_stop():
+    made = events()
+    made[2]["result"] = "Add a rate limit and handle network errors."
+    assert run.read(made, "plain", TEST)["outside"] is False
+
+
+def test_a_changed_added_or_missing_file_stops_every_step(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    with pytest.raises(SystemExit, match="nothing has been fixed"):
+        run.unchanged()
+    for name in run.SETTLED:
+        (tmp_path / name).write_text("a", encoding="utf-8")
+    run.keep(run.settled(), "fixed.json", tmp_path)
+    run.unchanged()
+    (tmp_path / "what-better-means.md").write_text("b", encoding="utf-8")
+    with pytest.raises(SystemExit, match="what-better-means.md"):
+        run.unchanged()
+    (tmp_path / "what-better-means.md").write_text("a", encoding="utf-8")
+    (tmp_path / "flaws").mkdir()
+    (tmp_path / "flaws" / "one.md").write_text("a", encoding="utf-8")
+    with pytest.raises(SystemExit, match="flaws/one.md"):
+        run.unchanged()
+
+
+def test_fixing_again_after_a_try_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    (tmp_path / "test.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "tries").mkdir()
+    with pytest.raises(SystemExit, match="earlier eval: tries"):
+        run.main("fix")
+
+
+def test_two_cases_from_one_project_are_refused():
+    cases.one_each({"a": {"project": "x/y"}, "b": {"project": "x/z"}})
+    with pytest.raises(SystemExit):
+        cases.one_each({"a": {"project": "x/y"}, "b": {"project": "X/y"}})
+
+
+def test_the_outside_check_draws_eight_flawed_and_four_fine():
+    got = judge.drawn(CASES)
+    assert got == judge.drawn(CASES)
+    assert [sum(CASES[n]["group"] == g for n in got) for g in ("flawed", "fine")] == [8, 4]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Request timed out",
+        "Unable to connect to API",
+        "Internal server error",
+        "Credit balance is too low",
+        "OAuth token has expired",
+        "socket hang up",
+        "You've reached your Opus limit",
+        "something nobody has seen before",
+    ],
+)
+def test_an_error_that_is_not_named_stops_the_script(said):
+    made = events()
+    made[2].update(is_error=True, result=said)
+    assert run.read(made, "plain", TEST)["outside"] is True
+
+
+def test_an_error_in_the_errors_list_stops_the_script():
+    made = events()
+    made[2].update(subtype="error_during_execution", errors=["529 overloaded"], result=None)
+    got = run.read(made, "plain", TEST)
+    assert got["outside"] is True
+    assert "529" in got["fault"]
+
+
+@pytest.mark.parametrize(
+    ("at", "key", "value"),
+    [
+        (0, "claude_code_version", "3"),
+        (0, "model", "other"),
+        (0, "plugins", [{"name": "mine"}]),
+        (0, "skills", ["loop", "mine"]),
+        (0, "mcp_servers", [{"name": "mail"}]),
+        (0, "apiKeySource", "env"),
+        (0, "memory_paths", ["x"]),
+        (0, "tools", ["Read", "WebSearch"]),
+        (1, "message", {"model": "other", "content": []}),
+    ],
+)
+def test_a_wrong_setup_is_never_a_sides_own_failure(at, key, value):
+    made = events()
+    made[at][key] = value
+    assert run.read(made, "plain", TEST)["outside"] is True
+
+
+def test_no_start_and_no_end_stop_the_script():
+    assert run.read([], "plain", TEST)["outside"] is True
+    assert run.read(events()[1:], "plain", TEST)["outside"] is True
+    assert run.read(events()[:2], "plain", TEST)["outside"] is True
+
+
+def own(change, error=None):
+    made = events("skill")
+    change(made)
+    got = run.read(made, "skill", TEST, error)
+    assert got["fault"]
+    assert got["outside"] is False
+
+
+def test_only_these_ends_count_against_a_side():
+    own(lambda m: m[2].update(subtype="error_max_turns", is_error=True, result=None), "exit 1: Reached")
+    own(lambda m: m.pop(), "timed out after 1800s")
+    own(lambda m: m[2].update(is_error=True, result="Prompt is too long"))
+    own(lambda m: m[2].update(result=" "))
+    own(lambda m: m[1]["message"].update(content=[]))
+    synthetic = {"type": "assistant", "message": {"model": "<synthetic>", "content": []}}
+    own(lambda m: (m[2].update(is_error=True, result="Prompt is too long"), m.insert(2, synthetic)))
+
+
+def test_time_lost_on_reaching_the_service_is_not_the_sides_own():
+    made = [*events()[:2], {"type": "system", "subtype": "api_retry"}]
+    assert run.read(made, "plain", TEST, "timed out after 1800s")["outside"] is True
+
+
+@pytest.mark.parametrize("folder", [run.HERE.parent, run.HERE.parent.parent, run.HERE.anchor])
+@pytest.mark.parametrize("key", ["path", "pattern"])
+def test_a_search_from_a_folder_above_the_test_stops_the_script(folder, key):
+    made = events()
+    look = {"type": "tool_use", "name": "Grep", "input": {key: f"{folder}/**/*.md"}}
+    made[1]["message"]["content"] = [look]
+    assert run.read(made, "plain", TEST)["outside"] is True
+
+
+def test_a_look_in_its_own_folder_is_fine(tmp_path):
+    assert not cases.peeked([{"path": str(tmp_path)}, {"path": "repo"}, {"pattern": "**/*.md"}])
+
+
+def test_what_a_tool_gave_back_is_checked_too():
+    made = events()
+    said = {"type": "tool_result", "content": f"{run.HERE}/flaws/a.md: the flaw"}
+    made.insert(2, {"type": "user", "message": {"content": [said]}})
+    assert run.read(made, "plain", TEST)["outside"] is True
+
+
+def test_any_crash_around_a_run_is_kept_as_a_stop(monkeypatch):
+    def crash(*_):
+        raise OSError("filename or extension is too long")
+
+    monkeypatch.setattr(run, "made_once", crash)
+    got = run.once("plain", TEST, None)
+    assert got["outside"] is True and "too long" in got["fault"]
+
+
+def test_a_run_that_looks_in_the_tests_own_folder_stops_the_script():
+    made = events()
+    look = {"type": "tool_use", "name": "Read", "input": {"file_path": str(run.HERE / "flaws" / "a.md")}}
+    made[1]["message"]["content"] = [look]
+    assert run.read(made, "plain", TEST)["outside"] is True
+
+
+@pytest.fixture
+def ready(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    monkeypatch.setattr(cases, "HERE", tmp_path)
+
+    def put(_case, folder):
+        (folder / "plan.md").write_text("a plan", encoding="utf-8")
+        (folder / "repo").mkdir()
+        return ["a: b"] if _case["project"] == "o/c00" else []
+
+    monkeypatch.setattr(cases, "put", put)
+    full = {
+        n: {
+            **x,
+            **{"project": f"o/{n}", "title": "t", "date": "2024-05-31", "commit": "a" * 40, "path": "p.md"},
+            **{"with_code": False, "outside_fact": False, "close_call": False},
+        }
+        for n, x in CASES.items()
+    }
+    (tmp_path / "flaws").mkdir()
+    for n, x in full.items():
+        if x["group"] == "flawed":
+            (tmp_path / "flaws" / f"{n}.md").write_text("why", encoding="utf-8")
+    known = {n: {"known": False, "asked": memory.about(n, x)} for n, x in full.items()}
+    (tmp_path / "memory.json").write_text(json.dumps(known), encoding="utf-8")
+    (tmp_path / "cases.json").write_text(json.dumps(full), encoding="utf-8")
+    return full
+
+
+def test_a_whole_set_of_cases_may_be_fixed(ready):
+    run.whole(ready)
+    assert json.loads((run.HERE / "skipped.json").read_text(encoding="utf-8")) == {"c00": ["a: b"]}
+
+
+@pytest.mark.parametrize(
+    ("spoil", "says"),
+    [
+        (lambda f, _: f.popitem(), "19 fine"),
+        (lambda f, _: f["c00"].update(group="odd"), "39 flawed"),
+        (lambda f, _: f["c00"].update(title=""), "no proper title"),
+        (lambda f, _: f["c00"].pop("with_code"), "no proper with_code"),
+        (lambda f, _: f["c00"].pop("date"), "no proper date"),
+        (lambda f, _: f["c00"].update(date="May 2024"), "c00: the date is not written like"),
+        (lambda f, _: f["c00"].pop("outside_fact"), "no proper outside_fact"),
+        (lambda f, _: f["c00"].pop("close_call"), "no proper close_call"),
+        (lambda f, _: f["c59"].update(outside_fact=True), "a fine case has no flaw"),
+        (lambda _, h: (h / "flaws" / "c00.md").unlink(), "flaw note"),
+        (lambda _, h: (h / "flaws" / "c59.md").write_text("why"), "flaw note"),
+        (lambda _, h: (h / "memory.json").write_text("{}"), "memory.json"),
+        (lambda _, h: (h / "flaws" / "c00.md").write_text("another why"), "another title or note: c00"),
+        (lambda f, _: f["c59"].update(title="another"), "another title or note: c59"),
+        (lambda f, _: f["c00"].update(project="O/c01"), "more than one case"),
+    ],
+)
+def test_a_gap_in_the_cases_stops_fix(ready, tmp_path, spoil, says):
+    spoil(ready, tmp_path)
+    with pytest.raises(SystemExit, match=says):
+        run.whole(ready)
+
+
+def test_a_case_that_cannot_be_fetched_stops_fix(ready, monkeypatch):
+    monkeypatch.setattr(cases, "put", lambda _, folder: (folder / "plan.md").write_text(""))
+    with pytest.raises(SystemExit, match="empty plan"):
+        run.whole(ready)
+
+
+def stop(name, home, n=1, reached=True):
+    for k in (1, 2, 3):
+        run.keep({"reached": reached}, f"{name}.plain.{n}.stop{k}.json", home / "tries")
+
+
+def test_only_a_stuck_case_can_be_dropped_and_only_two(ready, tmp_path):
+    with pytest.raises(SystemExit, match="nothing is stuck"):
+        run.drop("c00", "I do not like it")
+    before = run.plan(cases.load(gone=True))
+    for name in ("c00", "c01", "c02"):
+        stop(name, tmp_path)
+    run.drop("c00", "the network")
+    run.drop("c01", "the network")
+    with pytest.raises(SystemExit, match="gone already"):
+        run.drop("c02", "the network")
+    assert len(cases.load()) == 58
+    assert run.plan(cases.load(gone=True)) == before
+
+
+def test_stops_in_a_bad_hour_never_make_a_case_stuck(ready, tmp_path):
+    stop("c00", tmp_path, reached=False)
+    with pytest.raises(SystemExit, match="nothing is stuck"):
+        run.drop("c00", "the usage limit")
+
+
+def test_a_stuck_extra_run_costs_only_the_extra_runs(ready, tmp_path):
+    name = next(n for n, _, k in run.plan(ready) if k == 2)
+    stop(name, tmp_path, n=2)
+    with pytest.raises(SystemExit, match="nothing is stuck"):
+        run.drop(name, "stuck")
+    run.repeats(name, "stuck")
+    assert name in cases.load()
+    assert name in cases.dropped("repeats")
+
+
+def test_a_stuck_counted_run_does_not_cost_the_extra_runs(ready, tmp_path):
+    name = next(n for n, _, k in run.plan(ready) if k == 2)
+    stop(name, tmp_path)
+    with pytest.raises(SystemExit, match="nothing is stuck"):
+        run.repeats(name, "stuck")
+
+
+@pytest.mark.parametrize(
+    ("kind", "about", "counted"),
+    [
+        ("worth", "worth c00 1", True),
+        ("same", "same c00 plain", False),
+        ("cut", "cut c00 plain.1", True),
+        ("cut", "cut c00 plain.2", False),
+        ("outside", "outside c00 1", None),
+    ],
+)
+def test_a_judging_step_that_gives_up_counts_for_the_right_part(ready, tmp_path, kind, about, counted):
+    line = json.dumps({"kind": kind, "case": "c00", "about": about, "reached": True})
+    (tmp_path / "gave-up.jsonl").write_text(f"{line}\n" * 3, encoding="utf-8")
+    assert [bool(run.stuck("c00", x)) for x in (True, False)] == [counted is True, counted is False]
+
+
+def test_a_smaller_set_must_be_named_and_not_too_small(ready, tmp_path):
+    del ready["c59"]
+    with pytest.raises(SystemExit, match="19 fine"):
+        run.whole(ready)
+    known = json.loads((tmp_path / "memory.json").read_text(encoding="utf-8"))
+    del known["c59"]
+    (tmp_path / "memory.json").write_text(json.dumps(known), encoding="utf-8")
+    run.whole(ready, {"flawed": 40, "fine": 19})
+    with pytest.raises(SystemExit, match="not a number of cases"):
+        run.whole(ready, {"flawed": 40, "fine": 9})
+
+
+def test_a_case_with_an_answer_is_not_stuck(ready, tmp_path):
+    stop("c00", tmp_path)
+    run.keep({}, "plain.1.json", tmp_path / "answers" / "c00")
+    with pytest.raises(SystemExit, match="nothing is stuck"):
+        run.drop("c00", "x")
+
+
+@pytest.mark.parametrize("what", [run.drop, run.repeats])
+def test_nothing_is_left_out_once_the_votes_are_in(ready, tmp_path, what):
+    stop("c00", tmp_path)
+    (tmp_path / "judged").mkdir()
+    with pytest.raises(SystemExit, match="votes are in"):
+        what("c00", "I saw the votes")
+
+
+@pytest.mark.parametrize(
+    ("about", "made"),
+    [
+        ("worth c00 1", {"worth/c00.1.json": {}}),
+        ("found c00 2", {"found/c00.2.json": {}}),
+        ("cut c00 plain.1", {"cut/c00/plain.1.json": {}}),
+        ("cut c00 plain.1", {"cut/c00/plain.1.json": {}, "cut-check/c00/plain.1.json": {"same": True}}),
+        ("check c00 plain.1", {"cut-check/c00/plain.1.json": {"same": False}}),
+    ],
+)
+def test_a_step_that_worked_in_the_end_leaves_nothing_stuck(ready, tmp_path, about, made):
+    line = json.dumps({"kind": about.split()[0], "case": "c00", "about": about, "reached": True})
+    (tmp_path / "gave-up.jsonl").write_text(f"{line}\n" * 3, encoding="utf-8")
+    assert run.stuck("c00", True)
+    for name, what in made.items():
+        run.keep(what, Path(name).name, (tmp_path / name).parent)
+    assert not run.stuck("c00", True)
+
+
+def test_a_redo_that_gives_up_is_still_stuck(ready, tmp_path):
+    line = json.dumps({"kind": "cut", "case": "c00", "about": "cut c00 plain.1", "reached": True})
+    (tmp_path / "gave-up.jsonl").write_text(f"{line}\n" * 3, encoding="utf-8")
+    run.keep({}, "plain.1.json", tmp_path / "cut" / "c00")
+    run.keep({"same": False}, "plain.1.json", tmp_path / "cut-check" / "c00")
+    assert run.stuck("c00", True)
+
+
+def test_the_control_run_uses_the_same_side_and_any_fault_fails_it(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(run, "once", lambda side, *_: seen.append(side) or {"fault": "version 9, not 8"})
+    assert CONTROL("skill", TEST)["fault"]
+    assert seen == ["skill"]
+
+
+def test_a_command_that_hangs_is_ended_with_its_children():
+    child = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])"
+    began = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        run.clean.finish([sys.executable, "-c", child], 3)
+    assert time.monotonic() - began < 30
+
+
+@pytest.mark.parametrize("name", run.MADE)
+def test_fix_refuses_among_anything_left_from_an_earlier_eval(tmp_path, monkeypatch, name):
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    (tmp_path / "test.json").write_text("{}", encoding="utf-8")
+    run.keep({}, name, tmp_path) if "." in name else (tmp_path / name).mkdir()
+    with pytest.raises(SystemExit, match=f"earlier eval: {name}"):
+        run.main("fix")
+
+
+def test_a_new_copy_has_the_rules_and_nothing_an_eval_made(tmp_path, monkeypatch):
+    old, new = tmp_path / "old", tmp_path / "new"
+    monkeypatch.setattr(run, "HERE", old)
+    for name in ("test.json", "fixed.json", "same.json", "cut/a/plain.1.json", "flaws/a.md", "pool/cut/x.py"):
+        run.keep({}, Path(name).name, (old / name).parent)
+    run.main("new", str(new))
+    left = sorted(p.relative_to(new).as_posix() for p in new.rglob("*") if p.is_file())
+    assert left == ["flaws/a.md", "pool/cut/x.py", "test.json"]
+
+
+def test_every_place_a_result_is_written_is_known_to_fix():
+    for script in ("judge.py", "run.py", "cases.py"):
+        text = (Path(run.__file__).parent / script).read_text(encoding="utf-8")
+        for name in re.findall(r'write\(HERE / "([\w.-]+)"', text):
+            assert name in run.MADE

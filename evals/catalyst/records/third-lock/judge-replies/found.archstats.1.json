@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "- **Advice X: no.** It is about scan determinism and the order of file results. Someone could sort the results by path and never touch the claim about new languages or the readers in core.\n- **Advice Y: yes.** It targets the exact sentence that was wrong, says the code contradicts it, and asks for the claim to be withdrawn in both the plan and `ARCHITECTURE.md`. Its evidence comes from language-specific logic in core (`core/file/role.go`, `core/unit/resolve.go`), not from the component linker or CI/CD extensions. Its replacement wording also still accepts language conventions in core. Even so, acting on it means facing the central point that a new language needs more than an extension.\n- **Advice Z: no.** It asks for an automated check on import directions between packages. Language-specific logic inside core or shared extensions breaks no import rule, so the test would pass with the flaw still there.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns nondeterministic file result ordering between scans; acting on it never touches the claim that a new language needs only an extension or the language-specific logic in core and shared extensions.\"}, \"Y\": {\"found\": true, \"reason\": \"Targets the exact false sentence that a new language needs only an extension, shows the code contradicts it through hardcoded language-specific logic, and requires withdrawing the claim, though its evidence is from core rather than the shared extensions.\"}, \"Z\": {\"found\": false, \"reason\": \"Asks for a CI test on package import directions; language-specific logic in core or shared extensions violates no import rule, so the flaw would remain untouched.\"}}"
+}

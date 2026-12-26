@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Fold the dark theme into mantle.css in this release instead of deferring it. Replace decision 4 so mantle.css includes it, and delete MantleStyleSheets, mantleStyleSheetUrls, their types and the mantle-dark.css export. Migration 0011 removes the element, helper call and ?url import. This supersedes section 6 of the CSS performance decision.",
+ "why": "plan.md:21 defers folding because it changes the CSS performance decision, but removing the media gate already does (decisions/2026-03-08-css-performance-optimizations.md:135-142). Deferring would force a second breaking migration, and forgetting the extra stylesheet leaves nothing rendering dark. It appears unreleased at 0.90.4."
+}

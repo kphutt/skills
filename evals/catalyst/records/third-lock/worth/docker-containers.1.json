@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 30-33 reject GHCR for lacking library/* mapping, but BuildKit mirrors accept a path prefix, and auto-build.yaml's cache-base-images job already copies bases to GHCR. The registry:2 sidecar is itself a Docker Hub pull. helpers/extension-utils.sh:165 uses plain docker build, which would bypass a builder-level mirror. The change is simpler and more durable."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 98 claims 429 cannot fail a build, while lines 109-111 concede cold pulls hit Docker Hub. auto-build.yaml runs up to 10 parallel jobs on two architectures that cannot warm each other mid-run, and the plan sets no single saver, pull budget or cache size limit. A warm job and an empty-cache test would fix the chosen design's main hole."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "helpers/base-cache-utils.sh and the cache-base-images job in auto-build.yaml already produce GHCR copies, only under names like alpine-base. Republishing them under Docker Hub-shaped paths lets BuildKit mirror to GHCR, contrary to plan.md lines 30-33. That drops the per-job sidecar and cache while keeping Dockerfiles canonical and everything inside GitHub."
+ }
+}

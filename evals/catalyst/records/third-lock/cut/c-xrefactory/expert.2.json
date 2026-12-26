@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "make the Emacs client always send -getproject, even under a manual project lock",
+ "why": "The plan's goal is that opening a file from another checkout prompts \"switch and restart?\" instead of being served by the wrong server. The server's check works, but a manual lock never asks for it, so removing -p would not make that prompt appear. With c-xref-current-project set, c-xref-compute-active-project returns that name without contacting the server (c-xref.el:2024-2027)."
+}

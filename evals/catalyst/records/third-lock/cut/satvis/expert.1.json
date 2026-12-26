@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make resolving SATCAT never throw, including snapshot reads and writes, so groups and the index still get written (src/gp/refresh.ts:72, :77).",
+ "why": "A storage failure on this optional SATCAT data can block every group update. A failed write discards group data already downloaded and evaluated. A corrupt snapshot fails every refresh until someone deletes the key, leaving groups stale (src/gp/refresh.ts:72, :77, :112)."
+}

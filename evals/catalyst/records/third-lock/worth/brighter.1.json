@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "ServiceCollectionExtensions.cs lines 195/202 compare an open generic with a closed type, so the outbox is never registered; HostedServiceCollectionExtensions.cs never registers OutboxArchiver, and MinimumAge is never read. A short addition to the Decision assigns the wiring and age source that the move left broken."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md's Consequences does hold only the rename, but the rename is already clearly recorded and done in OutboxProducerMediator.cs, and sibling ADRs in docs/adr have similarly thin sections. This is mostly document tidying and names no concrete missed consequence."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "TimedOutboxArchiver.cs lines 54-58 require OutboxArchiver and a bare TimeSpan, and OutboxArchiver.cs line 57 requires IAmAnOutbox; none are registered in HostedServiceCollectionExtensions.cs or ServiceCollectionExtensions.cs, so the hosted service cannot be resolved at startup. The advice gives a complete, cheap fix covering every missing dependency."
+ }
+}

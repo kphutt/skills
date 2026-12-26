@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Refines how the parser disambiguates the contextual `extension` marker; it accepts the marker and never questions the retained owner-dependent meaning or raises dropping the old method form."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns call-site lookup falling back to extensions when no instance method applies; the marker and the old receiver-clause meanings stay untouched and the simpler alternative is not raised."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Clarifies precedence between same-named instance methods and explicit extensions at call sites; it keeps the marked form as a separate category and does not point to retiring the old method meaning."
+ }
+}

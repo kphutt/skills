@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the per-consumer fixes in Decision 5 with: core puts the model in a fixed order before anything reads it. Sort file results by path in getAllFileResults before returning at repo/core/results.go:403.",
+ "why": "The same commit does not reliably scan the same. File results come back in worker-timing order, so module ownership, dependency edges and rule verdicts can change between scans. The cited test cannot detect these gaps."
+}

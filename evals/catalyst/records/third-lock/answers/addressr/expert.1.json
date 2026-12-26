@@ -1,0 +1,38 @@
+{
+ "answer": "**Don't build the expansion yet: the plan's root cause is wrong.** First run the reported queries against the current index, then let the results decide how much to build.\n\nThe plan's real goal is that someone who knows one number of a range, such as `225` for `225-245 DRUMMOND ST`, gets that address.\n\n## The change\nReplace the Root Cause paragraph (`plan.md:18`) with a gating step:\n\n1. **Measure.** Run `_analyze` on `225-245 DRUMMOND ST`, and `_explain` on the three queries P015 reports as failing (495 Maroondah, 225 Drummond, 138 Whitehorse).\n2. **If the documents match but rank low (what I expect),** the core fix is one alias per range document using the first number, with no span cap. Treat full mid-range expansion as a separate addition, justified by numbers shown to miss today.\n3. **If the documents don't match at all,** stop. The cause is then something this plan hasn't identified, such as missing data or a live index that differs from the repo.\n4. **Replace the tests with ones that fail today:**\n   - **Recall:** use a mid-range number that fuzzy matching can't reach, either one or two digits, or at least two edits from both endpoints.\n   - **Ranking:** also test a range's first number, because those documents already score in `bool_prefix`.\n\n## Why it matters\n- **The reported bug is probably ranking, not recall.** All three reported queries use the range's first number, which the index already holds as its own token.\n- **The plan gives up on addresses it could fix.** Ranges over 20 get no aliases and are described as findable \"only via the hyphenated form\" (`plan.md:144`). A single first-number alias would help them too.\n- **The main test may prove nothing.** The `104 GAZE RD` scenario (`plan.md:154`) could pass before any code is written.\n- **The cost rests on the wrong diagnosis.** The plan accepts 15–25% index growth (`plan.md:136`) to fix a tokenising problem that doesn't exist.\n\n## Evidence\n\n**Verified in the repo**\n- The plan says the tokeniser splits on \"whitespace and commas only\", so `103-107` stays one token. The actual pattern is `[\\W,]+` (`repo/client/elasticsearch.js:70-74`). `\\W` includes hyphens, so the tokens are `103` and `107`.\n- Both `sla` and `ssla` use that analyser (`repo/client/elasticsearch.js:86-98`).\n- The `bool_prefix` clause requires all terms but not adjacency, and has `fuzziness: 'AUTO'` (`repo/service/address-service.js:964-972`). The plan never mentions fuzziness.\n- P015's check for \"zero match (not just low score)\" is still unticked (`repo/docs/problems/015-…open.md:47`). The problem index says \"Hypothesis only; needs OpenSearch explain investigation\" (`repo/docs/problems/README.md:22`).\n- P015 also says the 138 Whitehorse address appears for some queries, and suggests a possible \"ranking issue\" (line 17). That doesn't fit a blanket zero-match explanation.\n- The project briefing already warns about writing up hypotheses before probing live (`repo/docs/BRIEFING.md:50`).\n\n**Inferred, because I had no running index**\n- `225 DRUMMOND ST` should match `bool_prefix` today but miss the `phrase_prefix` boost, because `245` sits between `225` and `DRUMMOND`. That would explain why first-number queries rank poorly.\n- `104` is one edit from both `103` and `107`, and AUTO allows one edit at that length. `104 GAZE RD` can therefore probably already match `103-107`, though it may not reach the first page.\n- The production index uses the same analyser as the repo.\n\n## Trying to refute it\n- **Does the expansion still help?** Yes. It would restore the phrase match for first numbers and add mid-range numbers that fuzzy matching misses. P015 also records an explicit direction to make every number findable (line 39). So I'm not rejecting Option B, only its diagnosis, scope and tests.\n- **Could the plan be describing an older tokeniser?** It cites these exact lines (`client/elasticsearch.js:58-76`), and they contradict it.\n\nThe recommendation survives because the measurement is cheap and could change what gets built: one uncapped alias, full expansion, or a different fix.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 219756,
+ "dollars": 1.110778,
+ "seconds": 96,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:52:28+00:00",
+ "failed": false
+}

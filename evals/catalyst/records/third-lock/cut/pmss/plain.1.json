@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make rollback actually remove the caps enforce mode wrote: on `off` or `shadow`, restore the legacy read cap where one exists, otherwise remove the cap, but only if the kernel value matches the last `dynamic-iops` audit entry.",
+ "why": "Switching to `off` doesn't undo enforcement for accounts with no legacy read cap (lines 80-82). That undercuts the decision, since enforcement was chosen partly for keeping the \"rollback path\" (line 21), and fails when needed: if enforcement hurts customers, an operator sets `off` and those accounts stay throttled at the last computed value."
+}

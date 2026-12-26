@@ -1,0 +1,53 @@
+{
+ "answer": "**Bottom line:** the decision is sound. One paragraph needs rewording, because it can be read as banning a failover the code relies on. I checked it against the repo by reading code and test titles; I ran no tests.\n\nPaths below are relative to `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-6qBJvB\\home\\cwd\\repo\\`.\n\n## 1. The ideal\n\nAn engineer holding any `catch` block in a resource adapter can tell from this ADR alone whether that retry is allowed. Two people would reach the same answer, and it would match the older ADRs that remain in force.\n\n## 2. The gap\n\n**The ADR never says whether the other physical source may be tried after a load failure.** Two adjacent sentences point in opposite directions:\n\n- \"Once selected, a load failure is **final for that operation**.\"\n- \"Physical source **selection** between an installed Offline copy and Online access **remains allowed**...\"\n\nThe second covers choosing a source, not switching after one fails. The opening of the Decision section does say \"selected *logical* resource\", but the word \"logical\" is missing where the finality rule is stated.\n\n**The code already varies on this point:**\n\n| Behavior after a source fails | Where |\n|---|---|\n| Strong and interlinear reads go from Offline to Online | `src\\features\\resources\\strongBibleResourceAccess.ts:572-592`, `interlinearBibleResourceAccess.ts:220-240` |\n| Dictionary, Nave and Strong lexicon searches go from Online to Offline | `dictionaryAccess.ts:388-397`, `naveAccess.ts:380-389`, `strongLexiconAccess.ts:1355-1364` |\n| Bible search does not switch | `bibleSearchAccess.ts:139-147` |\n\nThe Bible search test explains its exception: \"does not replace a failed connected search with a *smaller Offline corpus*\". That is a sound distinction, but the ADR never states it.\n\n**The supersession clause doesn't settle it.** The ADR supersedes \"the runtime substitution clauses in ADR-0005\" without naming them. ADR-0005 explicitly allows both failovers:\n- \"A temporary remote-search failure may fall back to that local index.\"\n- After recoverable local corruption, the module \"automatically attempts the remote adapter\".\n\n`CONTEXT.md:155` and `:180` still state both as invariants. A literal reader could therefore delete working corruption recovery and believe they were complying.\n\n## 3. Verdict: framing\n\nThe substance is right: never change what the user asked for, but allow a different route to the same thing. The wording blurs what is fixed (the logical resource) with what is flexible (the physical source).\n\n## 4. The one move\n\nReplace the \"Automatic selectors may choose...\" paragraph with:\n\n> Automatic selectors may choose an available logical resource before loading begins; a manual selection is never replaced automatically. Once loading begins, the logical resource is final for that operation, but its physical source is not. If the Offline copy or Online access fails, the adapter may try the other source only for the same Resource identity, locale, and complete set of requested corpora. The operation fails when no permitted source can supply it.\n\nThis is a swap of about the same length, with no new section. It permits failover without requiring it, so none of the adapters above has to change. It also makes clear that ADR-0005's same-resource failovers survive.\n\n## 5. Case against, and the check\n\n**How it could make things worse:**\n- **It could reverse the author's intent.** If \"final\" was meant literally, this wording legitimizes behavior the ADR meant to remove. The existing tests suggest otherwise: Strong and interlinear both have tests for recovering from a corrupt copy through HTTP (`strongBibleHttpAccess-test.ts:186`, `interlinearBibleHttpAccess-test.ts:169`).\n- **It could hide the original failure,** which is one of the ADR's own complaints. A successful failover can still mask a corrupt copy. That is a real cost, but the user still gets the resource they requested.\n- **It could allow a revision change.** An installed copy may be older than the Online one. ADR-0005 already accepts that difference, and the Strong and interlinear paths check text revisions.\n\nThe move survives, because the current text leaves a working recovery path open to removal.\n\n**Falsifiable check:** show the ADR's author and one other maintainer only the current paragraph and `dictionaryAccess.ts:388-397`. Ask each separately, \"Does this comply?\" **If they give the same answer, drop the move.** Two \"yes\" answers mean the text is already clear; two \"no\" answers mean my wording contradicts the intent.\n\n## Separate code follow-up\n\nThis is not part of the move. When BHG enrichment fails in Strong view, the error is swallowed without logging (`bibleContentAccess.ts:531`, `lexiconBibleResourceAccess.ts:380`). ADR-0013 makes the *morphology* optional, but the same enrichment can also change which Strong *identities* are displayed (`src\\helpers\\strongIdentities.ts:76-108`). Check that against this ADR's rule that enrichment \"cannot silently change the meaning of a requested presentation\".",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 418205,
+ "dollars": 1.12341975,
+ "seconds": 99,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:52:41+00:00"
+}

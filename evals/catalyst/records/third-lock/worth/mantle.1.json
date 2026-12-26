@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md has no Consequences section and never names the loss for prefers-contrast users, though most records in repo/decisions have one; decision 2 does overwrite the shared .ngrok.com cookie. A short section would record an irreversible accessibility cost that the changeset and accessibility.mdx do not justify."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md decision 4 already overturns section 6 of repo/decisions/2026-03-08-css-performance-optimizations.md, and mantle-style-sheets.tsx is left as one fixed link plus an identity helper. Migration 0011 already edits the same call sites, so folding now avoids a second breaking change and removes a setup step."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md Context mentions prefers-contrast only as a fault of the old design and states no cost. The ratios match repo/decisions/2026-07-18-canvas-chart-family.md:227-228, and one measured bullet is a very cheap way to make the record honest about its main trade-off."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns the selection/loading boundary and failed availability requests; acting on it leaves a missing alignment still blocking the whole chapter."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Targets the exact rule at fault, noting that one Strong identity without a matching token fails the whole chapter and that removing the old reconstruction turns such gaps into hard errors; narrowing it means dealing with the flaw."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns failover between offline and online sources of the same resource; it does not address chapter-wide failure from alignment gaps or the lost plain fallback."
+ }
+}

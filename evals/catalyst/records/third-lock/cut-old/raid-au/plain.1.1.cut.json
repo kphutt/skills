@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Consequences section, add a bullet on the cost of mixing jOOQ with JPA: jOOQ writes bypass the persistence context, so JPA entities can be stale and unflushed JPA changes are invisible to jOOQ. Replace the `<criteria>` placeholder with a real rule for when JPA may be used, such as \"with [cut: a passage]'s sign-off\".",
+ "why": "The Decision section says Hibernate/JPA \"can still be used if needed\" but never says what counts as needed, so the choice stays open to being reargued on every feature."
+}

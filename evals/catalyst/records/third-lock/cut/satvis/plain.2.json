@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make resolveSatcat the isolation boundary: no SATCAT read, fetch, parse or write error may escape it. If the read fails, treat it as no snapshot and fetch without a validator. If the write fails, enrich from the in-memory rows, record lastError, and keep publishing the old validator. Add tests for a throwing readSatcat and writeSatcat; both must still write every group.",
+ "why": "The plan says a SATCAT failure costs only enrichment freshness, but unguarded calls at refresh.ts:72 and refresh.ts:77 can abort the refresh and discard every group. Keeping the old validator avoids stale 304s from push-gp."
+}

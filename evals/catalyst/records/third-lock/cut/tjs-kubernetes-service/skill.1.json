@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the drain, delete and kubelet restart in reregister_node with adding the node.cloudprovider.kubernetes.io/uninitialized taint to the existing node, and correct the Context to say the CCM initializes nodes that carry that taint.",
+ "why": "The record assumes the CCM initializes a node only as it registers. ADR 0027 (line 23) shows nodes that had already registered being initialized and untainted once the CCM was installed, and configs/external_cloud_provider.yaml (lines 2-5) says the CCM removes the taint after setting providerID and topology labels. The taint appears to be the trigger, though this is unverified for a manually added taint."
+}

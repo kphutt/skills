@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a comparison of alternatives to the ADR: the case for choosing SPEC 0 over a slower policy of dropping a Python version when it reaches upstream end-of-life (floor about 3.11 today, not 3.13).",
+ "why": "The context asks 'how far to go', but the ADR never compares alternatives, even though line 35 admits a serious cost: someone on Python 3.12 can't get support for a MIKE+ update such as U2 without upgrading Python, although 3.12 gets upstream security fixes until October 2028."
+}

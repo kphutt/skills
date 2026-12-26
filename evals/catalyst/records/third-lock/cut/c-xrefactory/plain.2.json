@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move the answerEditorAction gate from Risks into the Decision: lock the server on the first request that names a file, and compare every later file-naming request with that root before any parsing, returning PPC_PROJECT_MISMATCH if it is outside. Run this check early in callServer (repo/src/server.c).",
+ "why": "handleProject() runs only for OP_GET_PROJECT (repo/src/cxref.c:1897), so once locked, a -push from another checkout would run with no root comparison. Dropping both -xrefrc and -p also leaves only lockedProject, so any operation sent before -getproject would kill the server."
+}

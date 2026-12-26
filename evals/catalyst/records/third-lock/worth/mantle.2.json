@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:10 mentions prefers-contrast only as a fault of the old design, and no section states a cost. repo/decisions/2026-07-18-canvas-chart-family.md:226-228 confirms 4.56/4.93 against 9.08/8.14. Most decision records in repo/decisions have a Consequences section, so one bullet is a cheap, honest fix, though the figures cover only a narrow chart case."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:21 defers folding as a change to the CSS performance decision, but ungating the link already reverses section 6 of repo/decisions/2026-03-08-css-performance-optimizations.md:133-142. repo/packages/mantle/src/components/theme/mantle-style-sheets.tsx:71-73 is now a bare link, and repo/apps/www/app/docs/index.mdx:144 warns that nothing renders dark without the file. The changeset is still pending at 0.90.4, so folding now simplifies setup and avoids a second breaking migration."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:18-19 removes the high-contrast themes without saying what users lose or why that is acceptable. repo/packages/mantle/src/components/theme/theme-provider.tsx:136-144 confirms the stored value is overwritten on mount, so older apps on the shared domain lose the choice and a rollback cannot restore it. A short Consequences section would record an irreversible accessibility trade-off at little cost."
+ }
+}

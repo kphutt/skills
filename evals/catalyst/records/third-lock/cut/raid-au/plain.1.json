@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Consequences section to state what choosing jOOQ costs: the build depends on code generation, no ORM conveniences, tied to Postgres, and mixing with JPA has a cost, so give a real rule for when JPA is needed (the bullet that matters most).",
+ "why": "Its only entry now is \"people have to learn SQL\", which the ADR immediately dismisses as not a real cost. The rest is all advocacy, so a future reader can't tell whether the downsides were weighed or missed, or when the decision should be revisited."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the second Decision bullet, change `prov:generatedBy` to `prov:wasGeneratedBy`, and make the same change in `repo\\decisions\\72-provenance.md` (line 15) if that is the live copy.",
+ "why": "The repo's guide, `repo\\guides\\Dataset.md`, uses `prov:wasGeneratedBy` (lines 1077 and 1079). From memory, PROV-O has no `prov:generatedBy`, so the Decision names a property that a consumer querying `prov:wasGeneratedBy` would never find, losing the link from a dataset to the software that created it."
+}

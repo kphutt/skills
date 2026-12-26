@@ -1,0 +1,11 @@
+{
+ "answer": "Check `plan.md` against `repo/`, the project as of the plan's writing. Work out the plan's real goal, and test the claims and assumptions its decision rests on against actual code, config and docs. Look too for what it misses: a simpler route, something the repo already does, a constraint it would break.\n\nThen give the single plan change that would most improve the outcome: what to change, why it matters, and evidence (file and line), separating verified from inferred. First try to refute it: the author may have had good reasons. If nothing survives that would change what gets built or decided, say to leave the plan alone. No runner-up list.",
+ "fault": null,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 3884,
+ "dollars": 0.0293798,
+ "seconds": 9,
+ "version": "2.1.353"
+}

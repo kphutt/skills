@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Decision section, add that rounding can break a shared edge. If coverage validation fails after rounding, re-check the unrounded table; if that passes, raise an error naming rounding and the affected units, with no repair. Under --no-clean, report invalid-edge rows.",
+ "why": "Per-polygon rounding (ST_ReducePrecision) can break a shared edge, and nothing downstream repairs it. Under 1% of tha's 15.6M vertices were off-grid, so the two layers show it's rare, not impossible; sen's 121 units are the real test."
+}

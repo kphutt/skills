@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Decision section so it gives a real, consistent reason for choosing Fluent UI.",
+ "why": "The main justification is undercut elsewhere: Decision (line 16) cites customizability, Consequences (line 25) says customizing CSS is rough around the edges, and Alternatives (line 41) says the app doesn't need to look unique. The other libraries are dismissed without being named (line 37), so a future reader can't tell whether the decision still holds."
+}

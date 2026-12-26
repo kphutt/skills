@@ -1,0 +1,20 @@
+{
+ "answer": "**Add a short \"Alternatives considered\" section that explains why you chose Storybook.** The context makes a good case for having a design system and a component sandbox, but the proposal then jumps straight to Storybook. A reviewer can agree with every word of the context and still have no basis for approving this tool, and that rationale is the main thing people will look for in an ADR later.\n\nThe gap matters more because of the risk you list. Storybook's separate build config could block babel or webpack upgrades, and at least one obvious alternative, a dev-only route inside the app, mostly avoids that. As written, the ADR raises a serious cost without saying why it's worth paying.\n\nHere's a draft to adapt, placed after \"Proposal\". The reasoning is my guess, so check it against your team's actual views:\n\n> ## Alternatives considered\n>\n> - **Dev-only `/styleguide` route in the app.** Uses our existing build, so there is no second config to maintain and no upgrade lag. However, we would have to build navigation, prop controls and isolation ourselves, and components could come to depend on app-level state and styles.\n> - **React Styleguidist.** Covers similar ground with a focus on documentation. It is also a separate tool tied to our webpack setup, so it carries a similar upgrade risk.\n> - **Do nothing.** No added cost, but developers keep rebuilding existing components and designers have no single place to see what is implemented.\n>\n> We prefer Storybook because it serves both needs, the design system and isolated development, with the least custom work. We accept the upgrade risk because Storybook is a development-only dependency: if it blocks an important upgrade, we can temporarily disable it without affecting production.\n\nThe last sentence matters most, because it turns the risk from an open worry into a tradeoff you've accepted, with a way out. If your team can't agree with it, that's a sign the in-app route deserves a closer look before this moves past \"Proposed\".",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23109,
+ "dollars": 0.07213549999999999,
+ "seconds": 11,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:15:10+00:00",
+ "failed": false
+}

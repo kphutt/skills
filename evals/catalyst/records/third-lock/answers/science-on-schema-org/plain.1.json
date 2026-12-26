@@ -1,0 +1,20 @@
+{
+ "answer": "**Make the Decision section an explicit rule for which predicate to use when, with one short JSON-LD example.** Right now it only lists vocabularies. The actual guidance is at the end of Context, and it's ambiguous: either derivation predicate is acceptable, using both has \"utility\", and `prov:wasDerivedFrom` is preferred in some cases. Two implementers could both follow this and produce different markup, leaving aggregators unable to rely on either pattern.\n\nI'd replace the Decision bullets with something like this:\n\n> | To express | Publishers | Predicate |\n> |---|---|---|\n> | Derived from a source dataset | MUST | `prov:wasDerivedFrom` |\n> | Same, for schema.org-only consumers | SHOULD also | `schema:isBasedOn` |\n> | New version of a dataset | MUST | `prov:wasRevisionOf` |\n> | Software run that produced it | MAY | `prov:wasGeneratedBy` → `provone:Execution` |\n>\n> Consumers MUST treat `schema:isBasedOn` between Datasets as `prov:wasDerivedFrom`.\n>\n> ```json\n> {\n>   \"@context\": {\n>     \"@vocab\": \"https://schema.org/\",\n>     \"prov\": \"http://www.w3.org/ns/prov#\"\n>   },\n>   \"@type\": \"Dataset\",\n>   \"@id\": \"https://example.org/dataset/B-v2\",\n>   \"prov:wasRevisionOf\": { \"@id\": \"https://example.org/dataset/B-v1\" },\n>   \"prov:wasDerivedFrom\": { \"@id\": \"https://example.org/dataset/A\" },\n>   \"isBasedOn\": { \"@id\": \"https://example.org/dataset/A\" }\n> }\n> ```\n\nThe MUST/SHOULD levels are my suggestion, so the group should confirm them. If requiring PROV is too strict for publishers, the main thing is to choose one required predicate for derivation.\n\nWriting the rule this way also exposes two problems to fix:\n\n- **Wrong predicate name:** `prov:generatedBy` doesn't exist in PROV-O. It should be `prov:wasGeneratedBy`, and anyone copying the current text will publish invalid markup.\n- **Versions and derivations overlap:** in PROV-O, `prov:wasRevisionOf` is a subproperty of `prov:wasDerivedFrom`, so every new version also counts as derived from the old one. The plan wants aggregators to cluster versions and link derived products separately, so tell consumers to check for `prov:wasRevisionOf` first.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23774,
+ "dollars": 0.086864,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:23:03+00:00",
+ "failed": false
+}

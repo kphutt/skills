@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": false,
+  "worth": false,
+  "reason": "plan.md:54 says 'easy to do wrong' about setting up state in the testcase, not about running on the wrong branch. tests/db/migration_tests/dump_tool.py:67-70 names output by the highest schema version, so a dump made on the branch is v<new>.sql and does not replace the v<old>.sql the test loads. The silent pass is therefore unlikely, and the advice gives no concrete enforcement mechanism."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:42-44 only dumps from master, giving the old version. tests/db/test_migration_check.py:40 asserts that the latest migration and latest dump have the same version, so a PR with a new migration that follows the steps literally fails. A one-line step fixes the procedure and supplies the new-version dump."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "tests/db/migration_tests/dump_tool.py:67-70 names the dump by the highest schema version, so running it on master never creates v<new>.sql. tests/db/test_migration_check.py:40 then fails, and docs/platform_developers/database.rst:104-105 requires a dump for each new version. The plan omits this step, and adding it is cheap and correctly limited to branches with a new schema version."
+ }
+}

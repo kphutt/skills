@@ -1,0 +1,21 @@
+{
+ "answer": "**Checked against the code:** the file is at `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-KQsl9R\\home\\cwd\\repo\\src\\store.py`, not `src/store.py` beside the plan. It holds one line: `ROWS = \"/var/data/app.db\"  # one disk, no replica`. So the \"rows\" are really in the database it points to. The workspace has no import, export or restore code, and I couldn't inspect the database, so its schema and size are unknown.\n\n## 1. The ideal\nAfter a bad import, even one noticed days later, a known-good copy from before it still exists. Someone can restore from it by a tested route, and a \"done\" message means a usable copy was written.\n\n## 2. The gap\n**The plan destroys its own recovery point.** Step 2 says \"Overwrite yesterday's CSV, to save space.\"\n\n- **Late discovery:** a bad import on Monday afternoon is copied over Sunday's good CSV on Monday night. A customer who notices on Tuesday has nothing to recover from.\n- **Failed job:** if the CSV is overwritten in place and the job dies midway, the only good copy is gone. Step 3 has already emailed \"backup done\", because it sends \"when the job starts\".\n\nOther gaps matter less, or only matter once a good copy survives:\n- **No restore step:** the goal is that customers can \"recover\", but the plan only describes writing a file.\n- **Same disk:** the code comment confirms there is no replica, so losing the disk loses both copies. That is a real risk, but a different failure from the bad import this plan targets.\n\n## 3. Verdict\n**Structural.** Rewording or reordering the steps doesn't help, because the retention rule defeats the goal.\n\n## 4. The one move\n**Remove the overwrite.** Replace step 2 with:\n\n> 2. Write each night's export to a new dated file. Delete files older than 14 days, and only after a new export succeeds.\n\nFourteen days is my starting assumption. Set it to exceed the longest time a bad import usually goes unnoticed.\n\nThis doesn't complete the plan. The missing restore step and the early email still need fixing before anyone relies on it.\n\n## 5. Case against and the check\n- **It could cause an outage.** Fourteen full exports share a disk with the live database, and filling it could stop the database. The 14-day limit bounds the number of files, not their size, so compare 14 exports with free space first.\n- **It could create false confidence.** Fourteen files that can't be restored are no better than one. A single CSV may lose types, nulls or the links between tables.\n- **It still loses some data.** A nightly copy misses good changes made between the last export and the bad import. A copy taken just before each import would be more precise, but I found no import code to attach it to.\n\nThe move survives because one overwritten file fails whenever discovery comes after the next export, while dated files at least keep a pre-import copy.\n\n**Falsifiable check:** on a test copy of the database, run an export, do a bad import, then run the next night's export. Now try to rebuild the pre-import data from the first dated file. **If the rebuilt data doesn't match the original, drop this move**: the CSV format is then the first problem, and keeping more of them won't help.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "tokens": 57850,
+ "dollars": 0.22264075,
+ "seconds": 34,
+ "version": "2.1.353",
+ "at": "2026-12-24T23:22:49+00:00"
+}

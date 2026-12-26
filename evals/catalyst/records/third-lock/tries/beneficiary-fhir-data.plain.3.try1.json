@@ -1,0 +1,19 @@
+{
+ "answer": "**Turn the Detailed Design section (lines 193-225) into an explicit rule for creating new URIs, with worked examples.** The decision to keep `https://bluebutton.cms.gov/resources/` is already well argued. What engineers will use day to day is the naming scheme beneath it, and two people could read this section and create different, permanent URIs for the same field.\n\nThe section currently has these gaps:\n\n- **The tree contradicts the RFC's own example.** Line 53 uses `/resources/variables/bene_id`, but the tree puts `variables/` under `codesystem/`. Check this against `TransformerConstants`, because one of them is wrong.\n- **Placement of the new namespaces is unclear.** The existing structure is split by kind (`codesystem/`, `identifier/`), while `fiss/`, `mcs/` and `rda/` are split by data source. A new FISS identifier could be `/fiss/identifier/x`, `/identifier/fiss/x` or `/fiss/x`.\n- **The `ccw/` rule isn't justified.** Line 157 argues that separate base URIs for new fields add complexity for users, but line 223 sends new CCW fields to `ccw/` while existing ones stay put. That may be the right call, but the RFC should acknowledge the tradeoff.\n\nSomething like this would fix it (the path order is my suggestion, so adjust it as needed):\n\n> **Rules for custom URIs**\n> 1. If a standards body has published a URI for the concept, use that one.\n> 2. Never change a URI already published in v1 or v2.\n> 3. Create new URIs as `https://bluebutton.cms.gov/resources/<source>/<kind>/<name>`, where `source` is `ccw`, `fiss`, `mcs` or `rda`, and `kind` is `codesystem` or `identifier`.\n> 4. `<name>` is the source system's field name, in lowercase snake_case.\n>\n> | Case | URI |\n> |---|---|\n> | MBI (standard) | `http://hl7.org/fhir/sid/us-mbi` |\n> | Existing CCW field | `.../resources/variables/bene_id` (unchanged) |\n> | New CCW coded field | `.../resources/ccw/codesystem/<name>` |\n> | New FISS identifier | `.../resources/fiss/identifier/<name>` |\n>\n> New CCW fields will therefore look different from existing ones. We accept that inconsistency in exchange for clear namespacing by source.\n\nI'd prioritize this because these URIs can't be changed once customers depend on them, so any ambiguity left in the RFC becomes a permanent inconsistency in the API.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 29214,
+ "dollars": 0.141388,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:58:43+00:00"
+}

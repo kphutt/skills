@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Drop the per-job registry:2 and actions/cache sidecar. Point BuildKit's docker.io mirror at the GHCR copies already made, republished under Docker Hub-shaped names, and remove the get_cache_build_args override in the same change.",
+ "why": "A transparent mirror fits the goal that Docker Hub limits can't fail a build, Dockerfiles stay canonical, and everything stays inside GitHub. The sidecar is the weak part."
+}

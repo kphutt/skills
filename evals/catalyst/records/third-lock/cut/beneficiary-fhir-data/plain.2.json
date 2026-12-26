@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Turn the Detailed Design section (lines 193-225) into an explicit rule for minting new URIs, with full worked examples.",
+ "why": "Engineers will use this RFC to choose URIs for new fields, but that section is two directory sketches and a sentence. URIs can't be changed once shipped, so ambiguity here becomes permanent."
+}

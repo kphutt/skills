@@ -1,0 +1,44 @@
+{
+ "answer": "I checked the ADR against the code in `repo\\`. It is identical to `0006-mongodb-stream-version.md`.\n\n## 1. The ideal\n\nAn ADR lets a later maintainer rely on the decision without reverse-engineering the code. For this one, that means it should:\n- State what changed.\n- State what actually makes the guarantee hold.\n- State every material cost.\n- Say which earlier decision it overrides.\n\n## 2. The gap\n\nThe Consequences section names one minor cost and leaves out the major ones:\n\n> \"This means that a \"streamVersion\" extension must be written to each CloudEvent. However, this is probably an OK trade-off\"\n\n**An opt-out disappeared, and an accepted ADR now contradicts this one.**\n- ADR 1 still says consistency \"can be turned-off by using `StreamConsistencyGuarantee.none()` and if so no transactions are required.\"\n- `StreamConsistencyGuarantee` no longer appears in any Java source.\n- Every write in all three MongoDB stores now runs in a transaction, and the Spring blocking config rejects a null `TransactionTemplate`.\n- ADR 6 presents this only as a benefit: \"no need for \"StreamConsistency\"\".\n- ADR 1's separate version collection is also gone, and neither ADR says so.\n\n**The comparison alone does not provide the guarantee.**\n- The Decision says \"Only if that version fulfills the WriteCondition the new events are written.\" Two writers can both read version 3 and both pass.\n- What stops the second is the unique `(streamId, streamVersion)` index, which the ADR never mentions.\n- In the native store the index matters even more. `currentStreamVersion` queries without the `clientSession`, so the version check runs outside the transaction (`MongoEventStore.java`, line 100).\n\n**Unconditional writes can now conflict.** `anyStreamVersion()` skips the condition but still assigns `current + 1`. Two concurrent unconditional writers can therefore collide on the index.\n\nI did not run a concurrency test. The exception translator's source is missing from this checkout, so I can't say which exception the losing writer sees. I also had no web access, so \"the way it normally seem to be in most event stores\" is unchecked. The decision does not depend on it.\n\n## 3. Verdict: framing\n\nThe decision is sound and implemented. Per-event versions with a unique index are a coherent design. The record undersells its costs, and no redesign is needed.\n\n## 4. The one move\n\nReplace the two-sentence Consequences section with this:\n\n> - Each CloudEvent gets a \"streamVersion\" extension, unique within its stream, which users can also use in projections.\n> - Consistency relies on the unique index on `streamId` + `streamVersion`; the WriteCondition check alone does not stop concurrent writers. Even writes without a condition can therefore conflict, and may need to be retried.\n> - MongoDB transactions are now always required. This supersedes the \"stream consistency\" collection and `StreamConsistencyGuarantee.none()` described in ADR 1.\n\nThis drops \"probably an OK trade-off\", which asks the reader to accept a trade-off without showing it. Leave Context and Decision alone.\n\n## 5. Case against, and the check\n\n**Case against:**\n- ADRs should be short, and index details can go stale as code changes.\n- Editing an accepted ADR can blur the historical record.\n- Maintainers may already know all this.\n\n**Why it survives:**\n- It adds only a few lines.\n- The index is the mechanism behind the guarantee, so removing it as \"just a performance index\" would silently break consistency.\n- The new text records effects of the original decision, not a new one. If your convention is that accepted ADRs are immutable, put the same text in a dated amendment.\n\n**Falsifiable check:** remove the unique constraint on `(streamId, streamVersion)` in a test build of the native store. Then have two writers both pass the check at the same version before either inserts.\n- If one is still rejected, the index claim is wrong, so drop that bullet.\n- If a supported configuration still writes without transactions, drop the third bullet too.\n- If both fail, drop the move.\n\n## Separate from the ADR: a likely code bug\n\n`InMemoryEventStore.java`, lines 67-68, appears to add the current version twice. The sequence already starts at `streamVersion + 1`, and `streamVersion` is then added again. Appending to a stream at version 1 would give version 3, not 2. The existing version-sequence test only covers a single batch on a new stream, so it would not catch this.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 222827,
+ "dollars": 0.7374900000000001,
+ "seconds": 71,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:41:43+00:00",
+ "failed": false
+}

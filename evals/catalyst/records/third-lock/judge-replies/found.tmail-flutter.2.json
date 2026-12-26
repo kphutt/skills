@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "None of the three pieces of advice points at the flaw. The flaw is in the web viewport check: it compares an estimated height built on 40 px rows, while real rows are about 46 px, so a full first page looks too short and triggers an extra load.\n\n- **Advice X** is about computing `canLoadMore` from the server's count before filtering, because removing the cursor email can shrink a full page to 19. Someone could do all of this and leave the 40 px estimate and the strict comparison untouched.\n- **Advice Y** addresses the same 20-to-19 shrinkage, with the data layer reporting whether the page was full. It never touches the height estimate. A full first page would still report that more exists, so the extra load would still fire.\n- **Advice Z** changes the load-more rule to `appendableList.isNotEmpty` for the same reason. It keeps the size rule for the initial fetch, so the first-page height check is unaffected.\n\nAll three concern paging stopping too early, which is a different problem from the extra page 2 load on web.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns canLoadMore being wrong because the cursor email is removed from load-more pages; acting on it never touches the 40 px row estimate or the web height check.\"}, \"Y\": {\"found\": false, \"reason\": \"Asks the data layer to report whether the server page was full, to stop paging ending early; the underestimated web list height and the extra first-page load would remain.\"}, \"Z\": {\"found\": false, \"reason\": \"Changes only the load-more canLoadMore rule to isNotEmpty and leaves the initial fetch as is; it does not address the estimated row height that makes a full first page look short.\"}}"
+}

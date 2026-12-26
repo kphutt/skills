@@ -1,0 +1,40 @@
+{
+ "answer": "# Catalyst verdict: RFC 0010, custom system URIs\n\n**Structural, but confined to one rule.** The main recommendation, to keep `https://bluebutton.cms.gov/resources/`, is sound. The rule for new CCW fields contradicts it and should be deleted.\n\nI checked the RFC against the repo at `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-K6lpNn\\home\\cwd\\repo`. I had no web access, so the CCW Data Dictionaries, HL7 pages, PR, JIRA ticket and Slack thread are unverified. I also couldn't check whether the `bluebutton.cms.gov` URLs still resolve.\n\n## 1. The ideal\nThe RFC sets its own bar: \"makes things easiest for our users,\" through URIs that are documented, descriptive and stable. An ideal version would:\n- settle the base URI\n- describe the current URI layout accurately\n- give one placement rule per data source, so an engineer adding a field knows its URI and a user can predict it\n- never split one kind of field across two locations without a user benefit\n\n## 2. The gap\nThe first point is met: the base URI is settled and well argued. The gap is in Detailed Design.\n\n**The CCW rule breaks the RFC's own principle.**\n- The RFC's primary justification is: \"having separate base URIs for new fields would make the API slightly more complex for end users.\" It adds that any change should happen \"all at once, across the whole API.\"\n- It then says: \"new CCW fields should use a base URI of `https://bluebutton.cms.gov/resources/ccw/`.\"\n- Existing CCW fields can't move without breaking users. The rule would therefore leave CCW variables permanently split between `/variables/` and `/ccw/`, depending on when BFD added them. Users can't see that date, and the RFC never defines \"new.\"\n\n**The code already has a single CCW namespace.**\n- `TransformerConstants.java:94` defines `BASE_URL_CCW_VARIABLES` as `/resources/variables`, documented as the base for `CcwCodebookVariable` URIs.\n- `CCWUtils.calculateVariableReferenceUrl` builds each URI from that constant plus the variable's ID. Following the RFC would mean adding an old/new distinction there.\n\n**The RFC's layout diagram hides this.**\n- It shows `variables/` nested under `codesystem/`. In the code it sits directly under `resources/`, as in the RFC's own example, `.../resources/variables/bene_id`.\n- I found no `codesystem/variables` URI anywhere in the repo.\n\n## 3. Verdict\n**Structural.** Rewording can't fix a rule that creates the split the RFC argues against.\n\n## 4. The one move\n**Delete this sentence:**\n\n> Similarly, new CCW fields should use a base URI of `https://bluebutton.cms.gov/resources/ccw/`.\n\nNew CCW variables then stay in `/variables/`, as the code does today. The RFC's `fiss/`, `mcs/` and `rda/` paths still separate non-CCW sources, which was the stated reason for namespacing.\n\n**Two follow-ups, separate from the move:**\n- **Diagram error:** move `variables/` up one level, whether or not the move is accepted.\n- **FISS/MCS mismatch:** the RFC recommends `/resources/fiss/` and `/resources/mcs/`, but `BBCodingSystems.java:29,46` already uses `/variables/fiss` and `/variables/mcs`. The endpoints that emit them are switched off in the repo's prod and prod-sbx configs (`pre_adj_resources_enabled: false`) and on in test. If those configs match what is deployed, aligning the code is cheap now and becomes a breaking change once the endpoints go live.\n\n## 5. Case against, and the check\n**How the move could make things worse:**\n- `/variables/` doesn't say \"CCW,\" while `/ccw/` is more descriptive, which is one of the RFC's goals.\n- `/ccw/` also protects against a future CCW field reusing an existing name with a different meaning.\n- Deleting the sentence leaves the rule implicit, so someone could later put non-CCW fields in `/variables/`. FISS and MCS already did.\n\n**Why it survives:** a clearer label on only some CCW fields is less predictable than one consistent location. The name-reuse risk is hypothetical, and the RFC already defers incompatible terminology changes as an open question. The `fiss/`, `mcs/` and `rda/` guidance stays in place to steer non-CCW fields elsewhere.\n\n**Falsifiable check:** compare the lowercased IDs of the CCW fields planned for addition with the IDs already under `/variables/`. If any ID matches but has a different meaning, drop this move, because a separate namespace would then be doing real work. If none do, delete the sentence.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 265511,
+ "dollars": 0.91771825,
+ "seconds": 103,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:44:32+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the true/false wording with one rule: a missing path is null; if runs when the condition is true, else (if present) when false; an erroring or non-boolean condition runs neither block and fails the mapping, never falling through to else. Thus .type != \"foo\" is true when .type is missing.",
+ "why": "The RFC's \"otherwise\" and \"resolves to false\" differ, so an erroring or string condition leaves else undefined. Vector keeps missing fields (Option) apart from Value::Null, and NotEqualsPredicate in check_fields.rs returns false for them, so a direct port would silently change behavior."
+}

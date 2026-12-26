@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In server(), before callServer(), check the file of every -getproject and requiresProcessingInputFile() request. With no root bound, bind to the file's discovered root; if the file is out of scope, send PPC_PROJECT_MISMATCH and parse nothing. In scope means under the root, a configured source directory, or an -I directory, matched on whole path components. Session-only operations -browse-next and pop skip this check.",
+ "why": "Dropping -p won't fix this: only -getproject runs the comparison, so ordinary requests such as -push never reach it. The check also runs after callServer(), which can parse foreign files first."
+}

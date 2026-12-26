@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:25-26,43,101 pairs a table keyed to a specific version with evolving community examples that use open ranges; repo/src/cljdoc/storage/sqlite_impl.clj import-doc writes only one version-id per build, so contributions would not reach already-built versions. Separate storage and sync fixes a core design mismatch."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 accepts both sources, but the checklist at 39-46 has no community repo, sync or range work. repo/src/cljdoc/analysis/git.clj analyzes one project repo at one revision and sqlite_impl.clj import-doc updates one version, so library examples fit the pipeline and community ones do not. Narrowing gives a decision that can be delivered."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:22-31 admits community examples lack a clean release mapping and evolve continuously, leaves the solution to an appendix sketch, and has no checklist task for them, while library examples are linkable to releases via Git. Splitting the ADR is cheap and keeps the unresolved half from being recorded as accepted."
+ }
+}

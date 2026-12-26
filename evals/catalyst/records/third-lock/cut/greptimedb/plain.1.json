@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Specify what the planner does at each of the five commutativity categories.",
+ "why": "The algorithm (lines 106-111) only says to 'stop at the first non-commutative node' and never explains the partial, conditional and transformed cases, which are the aggregates where pushdown pays off most. The only worked example (lines 112-129) is a projection, the easy case."
+}

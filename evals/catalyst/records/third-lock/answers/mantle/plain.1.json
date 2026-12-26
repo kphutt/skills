@@ -1,0 +1,20 @@
+{
+ "answer": "**Add a Consequences section that says what high-contrast users lose and why that's acceptable.** The plan removes an accessibility feature but only argues from maintenance cost and menu simplicity.\n\n- **The Context treats the feature working as a problem.** It lists `prefers-contrast: more` switching \"system\" users into high contrast alongside the maintenance costs. But those users asked their OS for more contrast, and the plan never says what they get now.\n- **The loss reaches beyond upgraded apps and can't be undone.** Under decision 2, `ThemeProvider` overwrites the shared `.ngrok.com` cookie on mount. Visiting one upgraded app therefore erases a user's high-contrast choice in apps still on older Mantle. Rolling back wouldn't restore it, because the original value is gone.\n\nSomething like this would cover it, with the brackets filled in from real data:\n\n> ## Consequences\n>\n> - Users with `prefers-contrast: more`, or a stored high-contrast theme, now get the base light or dark theme. [N%] of sessions used one.\n> - We accept this because the base themes meet [WCAG level] for [text, UI controls, chart slots], as enforced by [gate]. Known gaps: [list].\n> - `forced-colors: active` [is/is not] supported and tested.\n> - The cookie rewrite is one-way. It also removes the high-contrast preference in apps that have not upgraded, and a rollback does not restore it.\n> - We would revisit this if [trigger]. The likely route is a `prefers-contrast: more` block that overrides a few tokens, not a full theme.\n\nThe second bullet matters most. If you can't fill it in, the decision isn't ready to be \"Accepted\". In that case, consider the small `prefers-contrast` override now: it avoids maintaining four full stylesheets while still honoring the OS setting.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24279,
+ "dollars": 0.0928985,
+ "seconds": 14,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:58:40+00:00",
+ "failed": false
+}

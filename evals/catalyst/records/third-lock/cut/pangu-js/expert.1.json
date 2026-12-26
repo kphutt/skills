@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rule 3 (plan.md:9): a + or - directly after a number and its one- or two-character CJK unit stays an operator, not a sign: 2016 年 - 2018 年, 5 分鐘 - 10 分鐘, 100 元 + 200 元.",
+ "why": "As written, rule 3 turns 2016年-2018年 into 2016 年 -2018 年, which reads as negative 2018, and 100元+200元 into 100 元 +200 元. Authors can type spaces themselves, but extension users reading other people's pages can't."
+}

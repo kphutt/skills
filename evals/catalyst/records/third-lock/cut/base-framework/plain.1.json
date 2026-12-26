@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Enforce the \"no literal versions\" rule in CI: fail the build if any project file gives a literal version to a package covered by common.versions.props, naming the file and the property to use. Deliberate pins of other packages, such as System.Security.Cryptography.Pkcs, stay outside the check.",
+ "why": "The ADR says a test project cannot fall behind, but nothing in the decision enforces it. A literal such as Version=\"10.0.14\" still restores and passes CI, and the problem only appears at the next upgrade as the NU1605 failure that prompted the ADR. 72 literals have built up across 31 projects."
+}

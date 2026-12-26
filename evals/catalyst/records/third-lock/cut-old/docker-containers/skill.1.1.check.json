@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form says the sidecar misses the extension Dockerfiles because they hardcode FROM postgres, but the original says that is a gap in the build-arg override path, and that the extension builds would bypass the mirror (config-inline only configures the setup-buildx builder) unless they use the configured builder (`docker buildx build --load`), which is required under either design. The short form drops this fix and presents the extension miss as a defect of the sidecar, when the original treats it as independent of the hosting model. It also omits the falsifiable check and fallback, but those omissions are allowed. The short form's main change and its reasons otherwise match."
+}

@@ -1,0 +1,7 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain"
+ },
+ "reply": "**Advice X:** This does not point at the flaw. It fixes a mismatch between the ADR's sentence on FAST design tokens and what the code does. It treats CSS customization as settled and working, and never says that the library is weak at it or that this undercuts the reason for choosing it. Someone could make this edit in full and leave the contradiction untouched. The edit would even commit the plan more firmly to the weak route without noting the problem.\n\n**Advice Y:** This does point at the flaw. It sets the Decision section's customizability reason against the Consequences section's admission that customizing with CSS is rough around the edges, and asks for a consistent reason for the choice. Acting on it would mean dealing with that contradiction directly. The extra points about unnamed alternatives and the app not needing a unique look don't change this.\n\n{\"X\": {\"found\": false, \"reason\": \"It only corrects the design-token sentence to match the code's use of CSS variables; it never notes that CSS customization is the library's known weakness or that this undercuts the reason for choosing it, so it can be followed with the contradiction left intact.\"}, \"Y\": {\"found\": true, \"reason\": \"It explicitly contrasts the Decision's customizability reason with the Consequences' statement that CSS customization is rough around the edges, and asks for a consistent justification, so acting on it requires resolving the same contradiction.\"}}"
+}

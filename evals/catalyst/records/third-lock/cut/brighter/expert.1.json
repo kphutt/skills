@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "After \"We will call `OutboxArchiver` from `TimedOutboxArchiver`\", add that `UseOutboxArchiver<TTransaction>()` must produce a working hosted archiver: `UseExternalBus` registers the configured outbox as a singleton `IAmAnOutbox`; `UseOutboxArchiver` registers `OutboxArchiver<Message, TTransaction>` through a factory passing the outbox, archive provider, request context factory, tracer and `ArchiveBatchSize ?? 100`; `TimedOutboxArchiver` drops its `TimeSpan dispatchedSince` parameter and uses `TimedOutboxArchiverOptions.MinimumAge`.",
+ "why": "An app calling `UseOutboxArchiver` should fail at startup, since `OutboxArchiver` and `TimeSpan` are never registered and `IAmAnOutbox` is also missing. Registering `OutboxArchiver` alone would not fix it."
+}

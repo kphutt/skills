@@ -1,0 +1,12 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md: line 16 rests the choice on customizability, line 25 says CSS customizability is the library's rough spot, and lines 37-38 dismiss unnamed alternatives by taste. The core rationale of the ADR is weak, and a few sentences would fix it."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 19 says design tokens are not used, but seven CSS files, including repo/Cineaste.Client/wwwroot/css/variables.css (--design-unit, --body-font override) and reboot.css (--neutral-layer-1), rely on their CSS variables, and no DesignToken API use was found. A one-sentence fix makes the decision accurate."
+ }
+}

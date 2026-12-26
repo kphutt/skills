@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add what happens when a feature stops being experimental: a 'Leaving experimental' rule after the Decision covering promotion, removal, and review, and a Consequences entry noting that early adopters must change their code when a feature becomes GA.",
+ "why": "The ADR covers how a feature enters the experimental state but not how it leaves. Once customers must type `experimental`, promoting a feature to GA means removing that word, which breaks every early adopter's build. Consequences lists only benefits. Without a rule, each library will handle this differently, or features will stay experimental indefinitely."
+}

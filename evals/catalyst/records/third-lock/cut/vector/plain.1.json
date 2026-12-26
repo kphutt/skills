@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Specify what happens when an `if` condition doesn't resolve to `true` or `false`: add a Semantics section after the Doc-level Proposal covering missing fields, non-boolean conditions, condition errors, and `if` expressions without an `else`.",
+ "why": "The RFC defines only `true` and `false`, but log events often have missing fields and unexpected types. Those cases decide whether a mapping silently does the wrong thing, and they will be hard to change once users depend on them."
+}

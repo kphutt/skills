@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form adds a reason not in the original: it says the lack of a Consequences section violates COMPONENT_SPEC.md §1.8 as the reason for the change, and it presents 'Each high-contrast theme cost a full stylesheet...' as a reason the record already gives. In the original the main reason is that the record presents its largest trade-off as a pure win and never states who pays. Also, the short form says to move the Context sentence into Consequences, while the original says to delete it from Context and write a new Consequences bullet that reframes it as a cost, so the short form misstates the change."
+}

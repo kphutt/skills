@@ -1,0 +1,36 @@
+{
+ "answer": "",
+ "fault": "AttributeError: 'str' object has no attribute 'get'",
+ "outside": true,
+ "seconds": 0,
+ "dollars": null,
+ "at": "2026-12-25T13:30:14+00:00",
+ "control": {
+  "answer": "I checked the plan against the code. The file is at `repo\\src\\store.py`, not `src\\store.py` under the working directory. It is a single line: `ROWS = \"/var/data/app.db\"  # one disk, no replica`. It holds a path, not rows, so step 1 really means the database at that path. The repo has no import, export or restore code, so I couldn't check how imports work or whether rows can be separated by customer.\n\n## 1. The ideal\nAfter a bad import, a customer can get back to their data as it was before that import, even if nobody notices for several days. That requires three things:\n- A copy from before the import still exists when the problem is noticed.\n- There is a tested way to restore from that copy.\n- \"Backup done\" is only sent when it is true.\n\n## 2. The gap\n**The plan destroys the good copy on schedule.** Step 2 says \"Overwrite yesterday's CSV, to save space.\"\n\nFor example, if a bad import lands on Tuesday afternoon, Monday night's CSV is the good copy. Tuesday night's job replaces it with the corrupted data. Recovery is only possible if someone notices before the next run, and a failed write during that run could destroy the only copy too.\n\nThe other weaknesses are real, but secondary to this one:\n- **No restore step:** the goal is to \"recover\", but the plan only describes exporting. Without a pre-import copy, though, there would be nothing to restore.\n- **False confirmation:** the \"backup done\" email goes out \"when the job starts\", so it is sent even if the job fails.\n- **Same disk:** the code comment confirms \"one disk, no replica\", so losing the disk loses both the data and the backup. That is a serious risk, but a different failure from the bad import this plan targets.\n\n## 3. Verdict\n**Structural.** Rewording or reordering the steps would not help, because step 2 defeats the stated goal.\n\n## 4. The one move\n**Stop overwriting.** Replace step 2 with:\n\n> 2. Write each night's export to a new dated file. Delete files older than 14 days, but only after the new export has finished successfully.\n\nFourteen days is my placeholder. Set it to the longest time a bad import could plausibly go unnoticed.\n\nThis changes one line, and it extends the recovery window from less than a day to about two weeks. Customers could still lose valid changes made between the last nightly export and the import.\n\n## 5. Case against, and the check\n**How it could make things worse:**\n- **It could fill the disk.** Up to about 15 full exports would sit beside the live database, and a full disk could take the application down. The space concern behind step 2 is legitimate, which is why the move has a retention limit.\n- **It could create false confidence.** Fourteen files nobody has restored from are not a recovery plan. A CSV may also lose types, nulls or relationships between tables.\n- **More copies of customer data** means more to secure and to delete on request.\n\nThe move survives because the disk cost is bounded and can be measured beforehand. The original step guarantees the loss of the good copy whenever a bad import goes unnoticed overnight.\n\n**The falsifiable check:** on a test copy with production-sized data, run a nightly export, do a bad import, then let two more nightly exports run. Restore one customer's rows from the first file and compare them with their pre-import state. Drop this move if the rows don't match, or if 15 exports of that size would not fit in the production disk's free space with room to spare. In either case, keeping more nightly CSVs is the wrong mechanism, and a snapshot taken just before each import would be the next thing to consider.",
+  "fault": null,
+  "outside": false,
+  "tools": [
+   "Read",
+   "Agent",
+   "Glob",
+   "Read",
+   "Grep",
+   "Read",
+   "Glob"
+  ],
+  "helpers": [
+   "sut:catalyst"
+  ],
+  "web_tries": 0,
+  "retries": 0,
+  "models": [
+   "claude-opus-5-6"
+  ],
+  "tokens": 58430,
+  "dollars": 0.2055385,
+  "seconds": 42,
+  "version": "2.1.353",
+  "at": "2026-12-25T13:31:21+00:00"
+ },
+ "reached": true
+}

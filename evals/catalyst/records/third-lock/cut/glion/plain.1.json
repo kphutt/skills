@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define how the cache stays valid: MSH is the source of truth and messageInfo is a derived cache. Any plugin that modifies MSH-9 or MSH-12 must delete tree.data.messageInfo in the same transform, and the annotator always recomputes and overwrites it.",
+ "why": "messageInfo is a cached copy of MSH-9 and MSH-12 with no sync rule. Editing MSH-12 from 2.3.1 to 2.5 leaves messageInfo.version at 2.3.1, so later transformers, linters and validators use the wrong version silently, and serialization saves the mismatch. This contradicts lines 119 and 141."
+}

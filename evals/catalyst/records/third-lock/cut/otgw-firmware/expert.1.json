@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Publish source variants to <haPrefix>/sensor/<nodeId>/<label>_<src>/config by changing the format string at MQTTHaDiscovery.cpp:2329 from %s/sensor/%s/%s/%s/config to %s/sensor/%s/%s_%s/config.",
+ "why": "HA's documented discovery format is <prefix>/<component>/[<node_id>/]<object_id>/config. The nested form has one segment too many, so HA should never create those entities, and the plan's state_topic fix sits in configs HA never reads. The nested discovery topic is the likely reason the tester saw nothing."
+}

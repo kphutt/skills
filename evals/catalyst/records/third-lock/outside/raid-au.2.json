@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "The Links sections in repo/api-svc/spring/doc/adr/2022-07-21-database-mapping.md and 2022-07-21-framework.md are identical and explicitly discuss Spring Boot. Removing the entire section eliminates misleading evidence at negligible cost without losing any jOOQ rationale."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md dismisses its sole listed consequence and permits JPA 'if needed' without defining when. Documenting generation maintenance, lost ORM conveniences and the costs of mixing approaches would materially improve future decisions. PostgreSQL dependence should be described as an existing project choice, not an inherent jOOQ limitation."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:27 overstates compile-time protection. repo/api-svc/v1-ddb-migration/build.gradle disables generation during compilation, defaults to localhost:7432 and makes generation depend on cleanup without requiring Flyway migration. Generated sources are already present in that module. Although this is a separate module from Spring, it demonstrates a concrete schema-drift risk worth addressing explicitly in the ADR."
+ }
+}

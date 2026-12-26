@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31 runs the block on `true`, 'otherwise' not, and else only on `false`, so error and non-boolean conditions are undefined. repo/src/conditions/check_fields.rs:234-243 confirms NotEqualsPredicate returns false for missing fields. The advice gives a concrete, short rule that settles core semantics before implementation."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:34-38 tests `.bar != null` and writes \"bar doesn't exist\", which needs missing to equal null. The plan never says this, and repo/rfcs/2020-07-21-2744-remapping-syntax.md:54 treats null and missing alike only for coalescing. A short section plus acceptance tests for item 1 is cheap and guides the implementation."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31 defines only `true` and `false`, and plan.md:43-49 never says what an `if` expression without an else assigns. Missing fields, non-boolean conditions and errors are likely with log events, so a brief Semantics section is worth adding to a language RFC, even though the advice leaves the answers to the author."
+ }
+}

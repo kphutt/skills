@@ -1,0 +1,20 @@
+{
+ "answer": "**Narrow the decision to library examples only, and move community examples to their own ADR.**\n\nThe ADR accepts both sources, but only library examples are really designed:\n\n- **The hard problems come from the community side.** These are imperfect mapping to releases, a continuously evolving dataset, and version ranges. The ADR leaves them to \"a sketch at how this could be addressed\" in the appendix.\n- **The checklist has no community work.** Nothing covers creating the shared repo, ingesting it, resolving `version-range`, or moderating contributions.\n- **The data model only clearly fits library examples.** The completed table \"links examples to a specific version\". A community example covers a range, possibly open-ended (`0.1.0..`), so it must also attach to future releases and to docs that are already built. The ADR doesn't say how.\n\nLibrary examples avoid all this because they are tied to a release through Git. The remaining work for them is cache bundles and UI.\n\nThe Decision could read:\n\n> Add support for examples to cljdoc, provided by library authors as Markdown files in their Git repository. Examples are read at the release's Git revision and linked to that version, using `for-var`, `for-namespace` and, in multi-module repos, `for-artifact` front matter.\n>\n> Community-maintained examples are out of scope. They need version-range matching, re-ingestion independent of releases, and a moderation process, which a separate ADR will address.\n\nThe comparison table can then become the rationale for the split, and the community section of the appendix can move to the new ADR. As this one is already marked Accepted, you may prefer to supersede it rather than edit it, depending on your ADR convention.\n\nIf community examples are the main point of the feature, keep them in, but the Decision then needs to specify how version ranges resolve and when the shared repo is re-ingested.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24152,
+ "dollars": 0.0850065,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:38:01+00:00",
+ "failed": false
+}

@@ -1,0 +1,19 @@
+{
+ "answer": "**Add an automated check for the dependency boundary, and name it in the ADR.** The boundary is the subject of this decision, yet it's the part with nothing holding it in place.\n\nPoints 4 and 5 each name their guard (`snapshot_schema.golden`, `TestSnapshot_SameTreeSameSnapshot`). Points 1 and 2, on what belongs in `core/` and that extensions never depend on `cmd`, are only prose. Your Context section shows how that goes: ADR 0001 also stated its boundary in prose, `core/` outgrew it, and five extensions ended up importing `cmd/config` and cobra. As written, 0023 can drift the same way.\n\nI'd add something like this to the Decision Outcome, after point 2:\n\n> The boundary is enforced by `TestArchitecture_Imports`, which fails in CI if:\n> - anything in `extensions/` imports `cmd/...`, `engine` or cobra\n> - anything in `core/` imports `extensions/...`, `engine` or `cmd/...`\n>\n> Code belongs in `core/` only if it builds the shared model **and** must run before extensions see the results. Anything that meets only one of these goes in an extension. A new top-level package under `core/` requires amending this ADR.\n\nThe test can be a short one over `go list` output. The last paragraph matters because an import check can't catch `core/` growing for plausible reasons, which is what happened last time. \"Whatever must run before extensions can see it\" is loose enough to justify almost any addition.\n\nI only read `plan.md`, not the code, so if such a test already exists, the fix is just to cite it here.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24553,
+ "dollars": 0.089566,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:26:33+00:00"
+}

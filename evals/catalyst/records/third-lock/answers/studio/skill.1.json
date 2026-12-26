@@ -1,0 +1,47 @@
+{
+ "answer": "**Checks:** I verified the ADR's claims against the repo it belongs to. I have no web tool here, so I could not fetch the cited Atomic Design chapter. Nothing below depends on what it says.\n\n## 1. The ideal\n\nThis ADR should let a contributor who wasn't in the room answer three questions correctly:\n- **Why** the design system needs its own Tailwind setup.\n- **What is allowed where**: which styling belongs in `apps/design-system` and which stays in `packages/ui`.\n- **What it really costs.**\n\nIt should also fit ADR-0003, which it builds on. That ADR says the UI kit exists so developers can \"quickly incorporate standardized components into their projects.\"\n\n## 2. The gap\n\n**The need is real, though the ADR misdescribes it.** It says \"the design system doesn't provide a way to style components.\" In fact, stories already use Tailwind classes, but only the ones `ui` happens to generate:\n- `.storybook/preview.js` imports only `@asyncapi/studio-ui/styles.css`.\n- `packages/ui/tailwind.config.js` scans only `./components/**/*.tsx`, so story files are never scanned.\n- `DropdownMenu.stories.tsx:38` and `SlideOver.stories.tsx:22` use `text-black`, which appears nowhere in `packages/ui`. No rule should be generated for it, so it would silently do nothing. I inferred this from the config and did not run a build.\n\n**The main gap is that the decision sets no boundary.** The Context raises the right question: \"All of the styling has to be done in the `ui` package. why do we want to styling in design system?\" The Decision then answers with \"This will allow us to use the tailwind utility classes in our design system as well, such as Forms.\" That has two problems:\n- Forms are not utility classes, so the sentence doesn't make sense as written.\n- It never says whether a Form is a demo assembled in a story or a reusable component styled in the design-system app.\n\nThe second reading is costly. `apps/design-system` is a private Storybook app with no library entry point, while `packages/ui` is the package that exports components. A reusable Form styled in the app couldn't be imported by Studio, which defeats ADR-0003. `Getting Started.stories.mdx` makes this misreading more likely by telling people to \"work on your UI components in this project.\"\n\n**A smaller issue:** \"`concurently` have to be used\" is misspelled and stated too strongly. `@storybook/addon-styling` and `@storybook/addon-postcss` are already dev dependencies but aren't registered in `main.js`. Processing the CSS inside Storybook may therefore be an option, though I haven't tested it.\n\n## 3. Verdict: framing\n\nTailwind is the right choice. It is already used in `ui`, `studio` and `studio-next`, there is a shared `tailwind-config` package, and the unscanned stories are a real problem. What's missing is the scope of the decision.\n\n## 4. The one move\n\nReplace the Decision's second sentence, \"This will allow us to use the tailwind utility classes in our design system as well, such as Forms\", with:\n\n> Tailwind in the design system is only for composing and laying out stories, such as arranging `ui` components into a Form to show how they behave together. Any component meant for reuse, including its styling, still belongs in the `ui` package.\n\nThis swaps out a confused sentence, adds no new section, and answers the question the Context left open.\n\n## 5. Case against, and the falsifiable check\n\n**How it could make things worse:**\n- **It may put words in the authors' mouths.** The ADR is already Accepted, so if they meant organisms to live in the design system, this changes the decision rather than clarifying it. An author should confirm it.\n- **It could be too strict.** A Form might start as a story and later become reusable. The rule allows for that: move it to `ui` at that point.\n- **It may be redundant.** The existing stories already import their components from `ui`, so people may follow the convention anyway. But this ADR is what loosens that convention, so it is the right place to state the limit.\n\nIt survives, because the wording matches both the \"showcase\" purpose in the Context and how the repo is organized.\n\n**Check:** ask the ADR's author, \"If Studio needs this Form, where does its code live?\" If the answer is `apps/design-system`, drop the move. The gap would then be structural, because the ADR would conflict with ADR-0003 and need a new decision.\n\n**Relevant files** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo\\doc\\adr\\0005-use-tailwind-in-design-system.md` (the repo's copy of this ADR; apply the edit here too)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo\\doc\\adr\\0003-use-design-system.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo\\packages\\ui\\tailwind.config.js`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo\\apps\\design-system\\.storybook\\preview.js`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-f3o03l\\home\\cwd\\repo\\apps\\design-system\\.storybook\\main.js`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 155288,
+ "dollars": 0.5547817500000001,
+ "seconds": 71,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:47:32+00:00",
+ "failed": false
+}

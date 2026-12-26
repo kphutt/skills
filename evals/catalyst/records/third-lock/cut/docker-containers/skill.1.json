@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the sidecar and actions/cache hosting model and make GHCR the transparent mirror (mirrors = [\"ghcr.io/oorabona/dockerhub\"]), with the copy job publishing to upstream-shaped paths. Under either design, extension builds must use the configured builder (docker buildx build --load), or they would bypass the mirror (from memory).",
+ "why": "The sidecar's registry:2 is itself a Docker Hub pull, so a 429 can still fail a job. GHCR already holds shared, durable copies, while actions/cache can't warm parallel jobs within a run (from memory). The claim ruling out GHCR looks wrong for BuildKit, whose mirrors accept a path prefix (from memory)."
+}

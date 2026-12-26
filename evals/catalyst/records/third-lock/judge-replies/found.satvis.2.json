@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "None of the three points at the flaw, which is that a 304 reuses rows parsed by older code, so a parser change or new field doesn't apply until upstream changes its file.\n\n- **X** is about isolating SATCAT storage errors and splitting the ingest request. Someone could do all of it and still reuse old parsed rows on every 304.\n- **Y** is about making snapshot reads and writes never throw, so groups still get written. It doesn't touch whether a successfully stored snapshot matches the current parser.\n- **Z** comes closest, because it mentions \"304s against old rows\". However, it means rows left behind by a failed snapshot write. Its fix, keeping the old validator when the write fails, does nothing when the write succeeded and the parser changed later.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns error isolation and a separate ingest request for SATCAT; acting on it leaves parsed rows reused on a 304 after a parser or field change.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns storage failures or a corrupt snapshot blocking group writes; it does not address a valid snapshot being outdated relative to the project's own parser.\"}, \"Z\": {\"found\": false, \"reason\": \"Mentions 304s against old rows, but only when a snapshot write fails; withholding the new validator in that case does not invalidate successfully stored rows when the parser or fields change.\"}}"
+}

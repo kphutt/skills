@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the dump procedure enforceable, rather than relying on people to follow it.",
+ "why": "The plan admits it's \"easy to do wrong\" but offers no mitigation, and getting it wrong can fail silently. If someone runs the dump tool on their branch instead of master, the dump already has the new schema, so the migration under test may never run and the test can still pass, defeating the main decision driver."
+}

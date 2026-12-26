@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Storybook must load the app's global stylesheet, src/styles/main.scss, compiled the same way the app compiles it.",
+ "why": "The app loads global styles only in src/index.tsx:11, which Storybook never runs, so components lack the Lato fonts and Foundation base styles (main.scss:1-48). Storybook's CSS Modules rule would also rename global classes like show-for-large (BrowserBar.tsx:113)."
+}

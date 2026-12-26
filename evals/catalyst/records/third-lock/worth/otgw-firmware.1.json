@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md quotes [cut: a passage]'s 'no difference' report, admits HA does not fail on nested state topics, yet never explains the symptom or sets an acceptance check. A cheap toggle-and-capture test could have exposed the real discovery fault before a topic-breaking rename."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/OTGW-firmware/MQTTHaDiscovery.cpp:2329 emits a discovery topic with one segment too many for HA's documented format, which repo/docs/reviews/2026-04-24_v1.4.1-to-dev-handoff/FINDINGS.md quotes. plan.md explicitly keeps that path, so its stat_t fix sits in configs HA would ignore; a tiny format change fixes the likely cause."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/docs/adr/ADR-095 bases exclusivity on redundant same-value entities with near-identical names, not on nested topic shape, and repo/backlog/tasks/task-532 already gave three entities with the gateway variant on the bare name. The plan's supersession rationale and dashboard-stability claim are therefore wrong, and correcting them is a cheap edit to a document meant to record the reason."
+ }
+}

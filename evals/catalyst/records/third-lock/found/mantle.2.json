@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Asks to state the loss of prefers-contrast support as a cost; acting on it never touches the three-option menu group or its conflict with the plan's own argument."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns folding the dark stylesheet into mantle.css and avoiding a second breaking migration; unrelated to the theme menu's options."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Asks for a Consequences section on what high-contrast users lose; it mentions menu simplicity only in passing and does not point out that decision 6 keeps a three-option menu against that argument."
+ }
+}

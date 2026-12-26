@@ -1,0 +1,19 @@
+{
+ "answer": "**Make the Decision say how recurring jobs will be scheduled.** The Context asks for a way to \"automatically and regularly run a task\", but the Decision only covers \"processing asynchronous tasks\", which is a different problem. Open-source Sidekiq can run a job later (`perform_in`/`perform_at`), but it has no built-in recurring schedule. That needs an add-on such as `sidekiq-cron` or `sidekiq-scheduler`, or the paid Enterprise version.\n\nThe line about Sidekiq managing \"the scheduled task queue on initialiser\" hints that an add-on is assumed, but the record never names it. A future reader can't tell what was chosen, and the comparison with Cron is skewed because Sidekiq's extra dependency isn't counted.\n\nI'd replace the Decision with something like this, assuming `sidekiq-cron` is what you intended:\n\n> Use Sidekiq to process asynchronous tasks, with the `sidekiq-cron` gem to run them on a recurring schedule. Schedules are defined in code and loaded when Sidekiq starts, so every environment gets the same jobs. The first use is [task], running [frequency].\n\nFilling in the task and frequency also gives readers a way to judge whether Sidekiq was justified over plain Cron.\n\nA close second is the plan to reuse the caching Redis for jobs. Caches are often configured to evict keys when memory fills up, which could silently drop queued jobs. Sidekiq needs `maxmemory-policy noeviction`, so the Consequences should either commit to a separate Redis instance or acknowledge that risk.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23006,
+ "dollars": 0.0702955,
+ "seconds": 9,
+ "version": "2.1.353",
+ "at": "2026-12-25T19:22:52+00:00"
+}

@@ -1,0 +1,4 @@
+{
+ "same": false,
+ "problem": "The short form changes the main change and drops the gating logic. The original says to replace the Root Cause paragraph with a gating step: measure first (run _analyze and _explain on the reported queries), then let the results decide whether to build one first-number alias per range, full expansion, or something else, plus replace the tests. The short form says to replace the Root Cause paragraph 'before building the expansion' but omits the measure-first step. It also adds a claim that the plan's 15–25% index growth 'is justified by the root cause it currently gives', which turns around the original's point that the cost rests on a wrong diagnosis (a tokenising problem that doesn't exist)."
+}

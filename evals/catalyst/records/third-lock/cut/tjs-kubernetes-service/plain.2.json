@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Check that the cloud controller manager (CCM) is running before touching any node.",
+ "why": "The plan only finds out it's missing after the damage is done. reregister_node drains the node, deletes it and restarts the kubelet, then waits 10 minutes for a providerID (repo/bin/manage_nodes:77-86). Without a CCM, the node comes back with the uninitialized taint and the script exits. Control planes go first, so on stable the first casualty would be a control plane. ADR 0027 says TKS doesn't deploy the CCM itself, so this is an easy mistake to make."
+}

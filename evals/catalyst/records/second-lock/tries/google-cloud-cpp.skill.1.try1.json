@@ -1,0 +1,37 @@
+{
+ "answer": "## Catalyst: ADR \"customers must type `experimental`\"\n\nI checked the ADR against the repo it governs. I could not compile anything here, so the C++ behaviour below comes from the language rules, not from a build. The ADR cites no outside sources.\n\n### 1. The ideal\nEvery mechanism the ADR blesses should satisfy its one rule: application code that uses an experimental feature contains the word `experimental`, and code that omits it does not compile. A maintainer could then pick any of the four approaches and comply automatically.\n\n### 2. The gap\n**One of the four approved mechanisms does not enforce the rule, and the ADR says it does.**\n\n- **The rule:** experimental features \"**must** require the application developer to type `experimental`\".\n- **The claim:** `ExperimentalTag` \"cannot be created with a brace initializer, the caller would need to type `Experimental` when using such functions.\"\n- **The code** (`repo\\google\\cloud\\experimental_tag.h`, line 30):\n\n```cpp\nstruct ExperimentalTag {};\n```\n\nThat is an empty struct with no explicit constructor, so `{}` converts to it implicitly. Take this declaration from `bigquery_write_client.h`, line 148:\n\n```cpp\nAsyncAppendRows(ExperimentalTag, Options opts = {});\n```\n\nA customer can call `client.AsyncAppendRows({})` and never type `experimental`.\n\n**This affects shipped APIs.** The tag guards public streaming methods in BigQuery, Dialogflow CX, Dialogflow ES, Logging and Speech. The generator also emits it (`repo\\generator\\internal\\client_generator.cc`, line 126), so each new method of this kind inherits the hole.\n\n**Smaller gaps, not worth the one move:**\n- The ADR doesn't say how a feature graduates or what happens to its old name. For libraries, `howto-guide-declare-a-library-ga.md` already covers this.\n- It doesn't say whether existing APIs are exempt. `ListHmacKeys` in `storage\\client.h` is documented as \"not GA\" but has no `experimental` marker.\n\n### 3. Verdict: structural\nThe decision, rationale and rejected alternatives are sound. The gap is still structural, because the guarantee is false in the code and no rewording makes the tag enforce it. Deleting the false sentence would make the ADR more honest, but would leave an approved mechanism that breaks the ADR's own \"must\".\n\n### 4. The one move\n**Make the ADR's claim true by giving the tag an explicit, user-provided constructor. Leave the ADR text alone.**\n\n```cpp\nstruct ExperimentalTag {\n  // User-provided so that `{}` does not convert to this type in any supported\n  // C++ version. Callers must spell out `ExperimentalTag`.\n  // NOLINTNEXTLINE(modernize-use-equals-default)\n  explicit ExperimentalTag() {}\n};\n```\n\n- **Why not `= default`:** the project supports C++11 and up, and whether an explicitly defaulted constructor still leaves the type an aggregate has varied by standard version and compiler. A user-provided constructor avoids the question.\n- **Why the `NOLINT`:** the repo enables `modernize-*` with `WarningsAsErrors: \"*\"`, so clang-tidy would probably reject the empty body.\n\n### 5. Case against, and the check\n- **It could break callers.** Anyone passing `{}` today would stop compiling. The type's own comment says these functions may change \"without notice\", and those callers are the ones the ADR means to warn. I found no in-repo call passing a bare `{}` to the four guarded method names I searched. The existing `ExperimentalTag{}` test calls remain valid.\n- **It may be a trivial loophole.** Someone writing `{}` has probably seen the parameter type in the header or docs. But a later reader or code reviewer sees only `AsyncAppendRows({})`, with no warning and nothing to grep for. The ADR promises \"clearly signalling to any users\".\n- **It adds an odd-looking constructor and a lint suppression.** That is a real but small cost, confined to one header.\n\n**Falsifiable check:** add this assertion to a unit test before changing the header, and build it with the existing C++11 and C++20 CI builds, plus MSVC:\n\n```cpp\nvoid TakesTag(ExperimentalTag);\n\ntemplate <typename F>\nauto AcceptsBraces(F f, int) -> decltype(f({}), std::true_type{});\ntemplate <typename F>\nstd::false_type AcceptsBraces(F, long);\n\nstatic_assert(!decltype(AcceptsBraces(&TakesTag, 0))::value,\n              \"ExperimentalTag must not be constructible from {}\");\n```\n\n**Drop the move if the assertion already passes with today's `struct ExperimentalTag {};`.** That would mean the ADR is right and I have misread the language rules. If it fails before the change and passes after it on every supported compiler, the move stands, and the assertion should stay as a regression test.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 152964,
+ "dollars": 0.5612585,
+ "seconds": 75,
+ "version": "2.1.353",
+ "at": "2026-12-25T14:02:33+00:00"
+}

@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:54-60 is identical to the Links section in repo/api-svc/spring/doc/adr/2022-07-21-framework.md:67-73 and is explicitly about spring-boot, not jOOQ. It is a clear copy-paste error in a final ADR, and deleting it is trivial and loses nothing."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:47-51 lists only learning SQL and dismisses it, while repo/doc/adr/2022-07-21_example-adr.md asks for constraints and the sibling framework ADR lists real downsides. Codegen dependence (v1-ddb-migration/build.gradle) is unmentioned and 'if needed' for JPA is undefined, so a few bullets would cheaply improve the record."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/api-svc/v1-ddb-migration/build.gradle:139, 10, 142-147 and 172 confirm that generated classes can drift from migrations. But generated sources are already committed under src/main/generated, and the rest is workflow detail for a build check or coding guidelines; qualifying one ADR bullet would enforce nothing."
+ }
+}

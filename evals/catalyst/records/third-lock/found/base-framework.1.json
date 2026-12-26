@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Adds a CI check against literal versions only for the families the property file already covers; it can be followed fully while all other package versions stay in each project file and central package management is never considered."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Enforces the rule only for packages covered by common.versions.props and explicitly leaves other packages outside the check, so it accepts the partial coverage instead of questioning it or pointing to central package management."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Only fixes CI cache keys to hash common.versions.props; it takes the hand-made file as given and does not address its limited coverage or the existing central package management alternative."
+ }
+}

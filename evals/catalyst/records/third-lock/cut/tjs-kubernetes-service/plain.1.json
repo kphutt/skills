@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Decision, replace the claim that a missing CCM is the cause with: it stops at the first node lacking a providerID after 10 minutes and leaves the rest untouched. The cause may be an unapplied switch, a CCM that can't match the VM, or no CCM. The old Node is deleted. If the node returned, it stays tainted uninitialized; if not, restart its kubelet with talosctl.",
+ "why": "The command deletes the Node before learning whether the replacement initializes. If the first control-plane node never returns, a rerun fails at kubectl drain."
+}

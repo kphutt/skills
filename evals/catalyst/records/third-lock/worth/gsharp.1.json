@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "ExpressionBinder.Calls.Invocation.cs:2854-2866 confirms that a same-named source instance method ends lookup even when it is inapplicable. But the advice makes that defect the rule: it contradicts docs/adr/0063 section 7 (extensions are considered when no viable member exists) and C# semantics, and works against plan.md's goal of faithful C# extensions."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "ExpressionBinder.Calls.Invocation.cs:2856-2863 and 3034-3041 return an error before extension lookup at 2895, so host.M(\"x\") with an instance M(int) fails. Falling through matches docs/adr/0063 section 7 and C#, and plan.md:48-51 needs it because cs2gs emits such same-named extensions on owned types (Issue2821OwnedExtensionMemberTranslationTests.cs)."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31 and 43-44 give only the receiver-clause shape and one easy example, not the disambiguation rule. Parser.Members.cs:1741-1742 accepts any '[' after the name, so an ordinary `func extension(box Box) List[T] {...}` is misparsed as an extension. Requiring '(' after the balanced brackets is a cheap, correct fix that makes the contextual claim hold, though the case is rare."
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "answer": "**Make the ADR say that a card shows the file's current diff, not what that edit did, and define what happens when a file is edited more than once.**\n\nThe title says \"message-scoped\", and the Context promises to tie the diff to the Write/Edit row that caused it. But Decision 1 scopes cards only by path, and the Consequences section concedes that each card shows the current working-tree diff. That causes three problems the ADR doesn't address:\n\n- **Repeated edits:** if the agent edits `foo.ts` five times, five rows show identical cards, each with the cumulative diff and totals. Each one looks like the result of its own edit.\n- **Changes from elsewhere:** edits the user made beforehand, or that another session made to the same file, appear under this row. Decision 1's claim that other sessions \"cannot appear beside it\" is only true for other files.\n- **Disappearing history:** once the file is committed or reverted, it is clean, so under Decision 3 its cards vanish from old messages.\n\nYou don't need to reopen the rejected per-message patch stream. I'd add this as a Decision item:\n\n> Cards are path-scoped views of the current worktree, not records of individual edits. When several successful Write/Edit rows in a transcript target the same path, only the latest row renders a card. The card is labelled \"Current changes in this file\", and its diff may include changes made outside this message or session. The card is removed when the path becomes clean.\n\nThen retitle the ADR to something like \"Path-scoped inline review cards\", and narrow Decision 1's guarantee to \"unrelated files cannot appear beside it.\" E2E-057 should cover two edits to one file, a file that was already dirty, and a commit after an edit. I only read `plan.md`, so check whether the linked test plan already covers these.\n\nIf users really need to see what a particular edit changed, this design can't show it, and the patch-stream alternative would need another look.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23585,
+ "dollars": 0.0786835,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:47:44+00:00"
+}

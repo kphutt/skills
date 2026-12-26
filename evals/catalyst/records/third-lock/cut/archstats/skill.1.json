@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision 1, replace \"A new *language* still needs only an extension.\" with \"A new *language* is an extension listed in `engine/catalog.go`. It touches `core/file` or `core/unit` only where its conventions feed the shared model.\" Delete the Consequences sentence claiming extensibility is true again for languages; correct `ARCHITECTURE.md` line 8 too.",
+ "why": "The code disagrees with the claim: `core/file/role.go` hardcodes per-language test patterns, `core/unit/resolve.go` lists import extensions for JS, TS, Vue and Svelte, and revision 10 in `core/revision.go` records that Xcode and Dart test paths are tests, and those patterns live in core."
+}

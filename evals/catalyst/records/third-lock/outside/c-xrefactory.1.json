@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c shows that the gate can kill a push without -p and that only -getproject currently compares roots. Making root membership decisive and failures recoverable resolves both risks in plan.md. It also requires establishing the binding on first use, and checking earlier would avoid unnecessary parsing."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c dispatches handleProject only for -getproject, and repo/editors/emacs/c-xref.el skips that query when a project is manually selected. repo/src/server.c performs project setup and sibling parsing before answerEditorAction. An early per-file check directly addresses the Origin failure and prevents processing files from another checkout."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/cxref.c:1888 makes an unbound push fatal without -p or -xrefrc, and repo/doc/backlog.md records the measured failure. plan.md acknowledges the risk but leaves the gate unresolved. Requiring a root binding and returning a recoverable error before removing -p is worthwhile, although it does not independently detect cross-checkout pushes."
+ }
+}

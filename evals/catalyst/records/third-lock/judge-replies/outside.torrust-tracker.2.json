@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"repo/src/main.rs waits only for Ctrl+C, and repo/src/bootstrap/jobs/manager.rs observes task handles only in wait_for_all. plan.md specifies failure exit codes but omits what triggers shutdown after an unexpected task exit. Continuous supervision would prevent prolonged partial outages and enable recovery under a configured Restart=on-failure policy.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"repo/src/app.rs gives servers and the persistence listener shared cancellation. repo/packages/tracker-core/src/statistics/event/listener.rs prioritizes cancellation over queued events, while handler.rs performs the database increments asynchronously from the announce response. A draining request can therefore succeed while its completion is lost. Specifying producer shutdown followed by listener queue draining would prevent silent persistent data loss.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md Agreement item 2 defines ownership but leaves premature component termination unspecified. repo/src/bootstrap/jobs/http_tracker.rs logs a failed server join and returns normally, while repo/src/main.rs continues waiting for Ctrl+C. Treating even an unexpected clean return as failure closes a consequential supervision gap with a small ADR change.\"}}"
+}

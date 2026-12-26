@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the plan's paragraph at plan.md:73-76 with a requirement that no SATCAT step, including snapshot reads and writes, may abort a group refresh. Read failure: treat the snapshot as absent and log it. Write failure: still enrich from the fresh rows, report lastError, and publish the old snapshot's validator, not the new one.",
+ "why": "A fault in optional SATCAT data can block all fresh orbital data, and a corrupt snapshot would block it every run. In resolveSatcat, readSatcat (refresh.ts:72) and writeSatcat (refresh.ts:77) have no error handling, and handleIngest (api.ts:210) doesn't catch the error, so no group is stored."
+}

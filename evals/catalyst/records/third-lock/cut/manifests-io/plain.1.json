@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision Outcome, add link compatibility: freeze a checked-in manifest mapping each legacy public URL to its product, group, version, kind, and schema path. Legacy page URLs redirect permanently to canonical URLs, and legacy fragments resolve in the client. New schemas get only canonical URLs. Block cutover until CI shows each manifest entry resolves to the intended schema node, not merely a 200 response.",
+ "why": "The legacy names came from the Python converter being removed, so the aliases need a fixed source. Flattening may collapse several locations into one invented name, which a status-code check would miss."
+}

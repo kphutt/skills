@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In the Decision, replace 'This will allow us to use the tailwind utility classes in our design system as well, such as Forms' with: 'Tailwind in the design system is only for composing and laying out stories. Any component meant for reuse, including its styling, still belongs in packages/ui.'",
+ "why": "Forms are not utility classes, so the sentence is confused. It also leaves open whether a Form is a story demo or a reusable component styled in apps/design-system, which has no library entry point, so Studio could not import it, which defeats ADR-0003."
+}

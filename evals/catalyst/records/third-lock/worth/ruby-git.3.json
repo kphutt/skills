@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 22-35: the lexical `..` handling departs from the shell-prompt rule but is only mentioned inside part 3, while line 33 says there is one exception and names only the gitdir pointer. repo/UPGRADING.md:335-338 confirms the difference from a shell. A small edit makes the record's central rule accurate."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/lib/git/factories.rb:478 uses the already expanded directory when one is given and parses git's output only when it is nil, where the name is relative (lines 445-449). The closing sentence of plan.md is therefore false, and deleting it is nearly free in a lasting record."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/lib/git/path_resolver.rb:229-233 and repo/UPGRADING.md:305-312 show a relative :index silently binding to a different file. repo/README.md:467-468 promises warnings find every required change, and the v6 preparation steps omit this one. A small 5.x warning, like the v5.6.0 precedent, would prevent silent wrong-file use."
+ }
+}

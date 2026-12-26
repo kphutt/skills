@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md accepts both sources, but its checklist has no work for community repo sync or range matching. repo/src/cljdoc/analysis/git.clj analyzes one repo at one revision, and import-doc in repo/src/cljdoc/storage/sqlite_impl.clj writes to one version-id, so library examples fit and community ones do not. Splitting the ADR is a cheap edit that gives a deliverable scope."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md itself says community examples have no perfect mapping to releases and evolve continuously, yet only sketches version ranges in the appendix with no checklist item to resolve them. Library examples are linkable via Git, matching the per-version flow in repo/src/cljdoc/server/ingest.clj. Narrowing costs little and avoids accepting an undesigned half."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md's only storage item is a table linking examples to a specific version, while community examples evolve continuously and use open ranges like 0.1.0... repo/src/cljdoc/server/ingest.clj imports one version per build, so contributions would not reach already-built versions without a rebuild or separate sync. 'Can't be stored' is a bit strong, but the gap is central to making the community half work."
+ }
+}

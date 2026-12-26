@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "scripts/ci-detector/ci-force-csproj-order.py checks only grouping and alphabetical order, never Version, so plan.md:14 and the 'cannot fall behind' claim at plan.md:21 are unenforced. docs/adr/0075 invites new rules with a CI script, no csproj currently violates the rule, and the check is a small addition that prevents the NU1605 drift that prompted the ADR."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:14 states the no-literal rule, but no step in .github/workflows/net-core-build-and-test.yml or ci-force-csproj-order.py checks it. The 72 literals are history (plan.md:9) and already removed, but they show how drift happens. A cheap check naming the file and property, with the Pkcs pin in the SqlServer csproj exempt, makes the decision hold."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:17 says the CI cache keys include common.versions.props, but net-core-build-and-test.yml:45 and :106 and deploy-global-nuget.yml:38 hash only csproj files, common.props and (in two of them) common.test.props. A versions-only bump hits the old key exactly, so the new packages are downloaded each run and not saved. Three one-line edits make the ADR true."
+ }
+}

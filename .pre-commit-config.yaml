@@ -196,6 +196,24 @@ repos:
         pass_filenames: false
         files: ^(traps/|skills/(orient|readme-format)/|\.pre-commit-config\.yaml$)
         stages: [manual]
+      - id: catalyst-records-tests
+        name: catalyst records tests
+        entry: python -m pytest -q evals/catalyst/test_check.py
+        language: python
+        additional_dependencies:
+          # The same pins as the backlogs tests above.
+          - pytest==9.2.0
+          - pluggy==1.7.0
+          - iniconfig==2.3.1
+          - packaging==26.3
+          - pygments==2.21.0
+          - colorama==0.4.6
+          - exceptiongroup==1.3.2
+          - tomli==2.5.0
+          - typing-extensions==4.16.0
+        pass_filenames: false
+        files: ^(evals/catalyst/(test_check|records/check)\.py$|\.pre-commit-config\.yaml$)
+        stages: [manual]
       - id: skill-version-tests
         name: one version per skill
         entry: python -m pytest -q scripts/skill_version

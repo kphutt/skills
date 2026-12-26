@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Decision's second sentence, currently 'We will call OutboxArchiver from TimedOutboxArchiver', to: 'OutboxArchiver now owns archiving end to end, including its dependencies. UseOutboxArchiver will register it, using the outbox configured in UseExternalBus, and TimedOutboxArchiver will call it, taking the message age from TimedOutboxArchiverOptions.MinimumAge.'",
+ "why": "The ADR never says who builds the new class. In the repo, the archiver and outbox are never registered (lines 195 and 202 of UseExternalBus compare an open generic with a closed type), MinimumAge is never read, and no test calls UseOutboxArchiver."
+}

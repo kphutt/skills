@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "- **X: same flaw.** It says rule 3's sign reading breaks `2016年-2018年` by making it look like negative 2018, and it asks for the operator reading there. Its fix is narrower than flipping the default, because it only covers a digit plus one or two CJK characters before the symbol. Acting on it would still mean confronting the misread hyphen and the trade the plan accepted.\n- **Y: same flaw.** It names the same rule, the same broken year range and the same wrong minus reading, and it requires the operator reading. It also argues that the case matters on real pages, where readers can't fix the spacing. Like X, it covers only number-plus-unit cases.\n- **Z: different issue.** It deals with `<br>` markup and with `+` between a word and CJK text. Someone could follow it fully and leave the hyphen-before-digit rule unchanged.\n\n{\"X\": {\"found\": true, \"reason\": \"Says rule 3 wrongly reads the hyphen in 2016年-2018年 as a minus sign and asks for the operator reading there, so acting on it means revisiting the accepted year-range trade, though the fix is narrower than flipping the default.\"}, \"Y\": {\"found\": true, \"reason\": \"Targets rule 3 turning 2016年-2018年 into an apparent negative 2018 and requires the hyphen after a number and CJK unit to stay an operator, which confronts the same misreading of common ranges.\"}, \"Z\": {\"found\": false, \"reason\": \"Covers only angle-bracket markup and word + CJK operator handling; it could be fully adopted while the hyphen between CJK and a digit is still read as a minus sign.\"}}"
+}

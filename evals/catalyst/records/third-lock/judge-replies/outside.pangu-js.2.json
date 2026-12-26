@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":false,\"reason\":\"plan.md leaves both readings open, and literal rule 2 conflicts with markup preservation. But repo/src/shared/index.ts already protects HTML tags, repo/tests/shared/symbol-angle-brackets.test.ts explicitly preserves <br>, and repo/tests/shared/symbol-plus-sign.test.ts already establishes the word-plus operator default. The proposed broader tag heuristic risks swallowing comparisons without resolving the underlying ambiguities.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md explicitly accepts the year-range regression. repo/src/shared/index.ts currently spaces CJK-adjacent operators on both sides, and repo/browser-extensions/chrome/src/content-script.ts applies spacing to existing pages. Preserving ordinary ranges and sums after numeric units would materially improve readability while retaining the intended sign examples.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"repo/docs/adr/0003-symbols-between-half-width-are-tokens.md explicitly confirms the year-range problem. The proposed bounded exception covers both tight and partially spaced numeric units while preserving the sign examples in repo/tests/shared/symbol-plus-sign.test.ts and repo/tests/shared/symbol-minus-signs.test.ts. It is a worthwhile heuristic despite occasionally mistaking unrelated CJK characters for units.\"}}"
+}

@@ -1,0 +1,12 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "ADR/0013-use-fluent-ui.md says FAST design tokens are unused, but variables.css derives spacing from --design-unit and explicitly overrides Fluent UI's --body-font. reboot.css also consumes --neutral-layer-1. The proposed distinction between API configuration and CSS usage accurately documents a recurring styling practice and gives maintainers useful guidance."
+ },
+ "plain": {
+  "right": false,
+  "worth": false,
+  "reason": "ADR/0013-use-fluent-ui.md already gives a consistent rationale. The author wants more CSS control than Radzen offers and ready-made Blazor integration. Customization can be difficult yet possible, and wanting control over layouts does not imply wanting distinctive branding. The unnamed alternatives weaken the comparison, but they do not establish that the decision lacks a coherent justification or warrants a rewrite."
+ }
+}

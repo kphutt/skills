@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Extend the \"never throws\" boundary from fetchSatcat to all of resolveSatcat: log a failed snapshot read and treat the snapshot as absent; if the snapshot write fails, enrich from in-memory rows, record lastError, and publish the old stored validator, not the new one.",
+ "why": "Today a failed SATCAT snapshot read or write at refresh.ts:72 or :77 is unguarded, so resolveSatcat runs before any group is written and a failure there loses the whole refresh, with no lastError. This breaks the ADR's promise that SATCAT failure costs only enrichment freshness. Publishing the new validator for an unsaved snapshot would earn 304s against old rows."
+}

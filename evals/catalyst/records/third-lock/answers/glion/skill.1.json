@@ -1,0 +1,53 @@
+{
+ "answer": "## 1. The ideal\n\nThe ADR sets its own bar: \"single source of truth for message metadata\", \"no synchronization concerns\", and an end to redundant, inconsistent MSH parsing. An ideal version would:\n\n- Leave exactly one authoritative copy of version and message type.\n- Reject alternatives for reasons that hold up against the code.\n- Add a mechanism only where a simpler one demonstrably fails.\n- Agree with the project's other ADRs.\n\n## 2. The gap\n\nI checked the ADR against the repo by reading the code. I ran nothing.\n\n**The decision creates a second copy of the data.** MSH-9 and MSH-12 are already nodes in the tree. The annotator copies them once into `tree.data.messageInfo`, and nothing refreshes or invalidates the copy. The ADR claims \"No synchronization concerns\", but only compares `Root.data` with `VFile.data`. It never compares `Root.data` with the MSH nodes.\n\n- **It affects the ADR's own use case.** \"Transformers need to apply version-specific logic\", but a transformer that rewrites MSH-12 leaves `messageInfo.version` stale. Patterns 1-3 all trust the cached copy first.\n- **The default pipeline already has the wrong order.** `packages\\hl7v2\\src\\index.ts` runs `hl7v2AnnotateMessage` before `hl7v2DecodeEscapes`, which rewrites every subcomponent value. The version lint runs after both but reads the pre-decode copy. This only matters if MSH-9 or MSH-12 contains an escape, which should be rare.\n\n**ADR 0001 argues against this pattern.** It lists \"Avoid redundant or mutable duplicate state on nodes\" as a decision driver, and rejects `segment.name` because it \"reintroduces synchronization risk\". ADR 0001 is marked Proposed, but the AST types follow it. ADR 0002 doesn't mention the conflict.\n\n**The case against Alternative 3 (extract on demand) doesn't hold.**\n\n| Stated reason | What I found |\n|---|---|\n| \"Code duplication across plugins\" | The shared utility in step 1 already removes it. The ADR concedes this: \"Though we provide utility for this use case\". |\n| \"Poor performance when multiple plugins need metadata\" | No measurement is given. The only consumer in package source is `hl7v2-lint-message-version`. |\n\n**The `Root.data` rationale doesn't require a copy.** Serialized trees already contain the MSH nodes, and Pattern 4 (standalone tools) uses `getMessageInfo(tree)` with no annotation. The delimiter analogy is weak too: `toHl7v2` reads `data.delimiters` in order to serialize, but never reads `messageInfo`.\n\n**Type safety falls short of \"across the entire ecosystem\".** The augmentation lives in the annotator package, so code importing only the utility doesn't get it. The reference implementation has to cast: `rootTree.data as RootData & { messageInfo?: MessageInfo }`.\n\n**Not verified:** I had no web access, so I couldn't check the claims that `remark-frontmatter` and `remark-gfm` store this data in `node.data`. Check them before relying on \"Ecosystem Alignment\". My verdict doesn't depend on them.\n\n## 3. Verdict: structural\n\nRewording can't make a cached copy a single source of truth. The ADR carefully answers \"where should we store it?\" but skips \"should we store it at all?\"\n\n## 4. The one move\n\n**Reverse the decision to Alternative 3: don't store message metadata. Keep the MSH nodes as the only source, read through `@rethinkhealth/hl7v2-util-message-info`.**\n\nSuggested decision text:\n\n> Message metadata is not stored on the tree. MSH-9 and MSH-12 are the source of truth. Plugins and standalone tools read them through `@rethinkhealth/hl7v2-util-message-info`. A cache may be proposed later with benchmark evidence and an invalidation rule.\n\nIn practice, that means removing:\n- the `hl7v2-annotate-message` package and its changeset\n- its `.use()` call and dependency in `packages\\hl7v2`, plus the changeset announcing it\n- the cast and cached branch in the version lint, leaving `getMessageInfo(rootTree)`\n- Patterns 1-3, since Pattern 4 becomes the only pattern\n\nThe utility alone still fixes three of the four stated problems: duplication, inconsistency and coupling. The timing also helps. The annotator is at version `0.0.0` with a pending changeset, so it appears unreleased. Removing it after release would be a breaking change.\n\n## 5. Case against, and the check\n\n**How this could make things worse:**\n- It discards working, tested code and reopens an accepted decision.\n- Repeated extraction has a real cost. Each `getMessageInfo` call does four lookups, and `collectSegments` scans every segment without stopping at the first MSH. Large messages with many consumers would pay for that repeatedly.\n- `tree.data.messageInfo` is convenient to read, and outside plugins may already be planned around it.\n- If nobody ever rewrites MSH, the staleness risk is mostly theoretical.\n\n**Why it survives:** the performance cost is unmeasured, and with one consumer the cache saves nothing today. The annotator extracts four fields so that one lint can read one. A cache can be added later without breaking anyone, while removing a published one can't.\n\n**Falsifiable check:** on your largest realistic message, time four `getMessageInfo(tree)` calls, one for each consumer type the ADR names (linters, transformers, routers, validators). Compare that with the parse time. **If the four calls exceed 5% of parse time, drop this move and keep the annotator.** In that case the ADR still needs to replace \"No synchronization concerns\" with an explicit invalidation rule.\n\n**Relevant files**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\docs\\adr\\0002-message-metadata-storage.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\docs\\adr\\0001-segment-header-representation.md`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\packages\\hl7v2\\src\\index.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\packages\\hl7v2-annotate-message\\src\\index.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\packages\\hl7v2-decode-escapes\\src\\index.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\packages\\hl7v2-lint-message-version\\src\\index.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-bpP3SC\\home\\cwd\\repo\\packages\\hl7v2-util-query\\src\\query.ts`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 240761,
+ "dollars": 1.0223665,
+ "seconds": 114,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:54:26+00:00",
+ "failed": false
+}

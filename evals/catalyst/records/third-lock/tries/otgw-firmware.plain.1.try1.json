@@ -1,0 +1,19 @@
+{
+ "answer": "**Diagnose [cut: a passage]'s second complaint before treating the topic rename as the fix.** The ADR rests on this field report, but its own evidence suggests the rename won't resolve it.\n\n[cut: a passage] said: *\"I haven't noticed any difference between that option enabled and disabled.\"* The Context section then shows that HA subscribes to `state_topic` as a flat literal string, so nested topics work fine. That rules out topic shape as the cause and leaves the symptom unexplained. Under ADR-095, toggling the option should have visibly swapped the base entity for the source variants. If nothing changed, something else may be broken: the setting not persisting, discovery not republishing on toggle, or the source variants never being emitted.\n\nThis matters for two reasons:\n\n- **The bug could survive the change.** You'd ship a topic change that breaks manual configs, and [cut: a passage] could still see no difference.\n- **The migration may depend on the faulty part.** \"Migration is automatic\" assumes discovery republishes correctly. If republishing is the problem, HA users stay subscribed to the old topics, which the firmware no longer publishes to, and their source entities go stale.\n\nI'd add something like this after the HA source investigation:\n\n> **Root cause of the \"no difference\" report:** Topic shape does not explain this symptom, since HA handles nested topics correctly. Reproduced on [build] by toggling `bSeparateSources` and capturing `homeassistant/#` and `<base>/value/#` before and after. Finding: [cause]. Fixed by [this ADR / TASK-xxx].\n>\n> **Acceptance check:** On 2.0.0 hardware, toggling the option on adds the `_thermostat` and `_boiler` entities in HA, both receive values, and the canonical entity is unaffected. After an OTA upgrade from a nested-shape build, existing source entities update without manual action.\n\nThe rename can still stand on cleaner topology and better topic-browser display. If the cause turns out to be elsewhere, the ADR should make that its justification and track [cut: a passage]'s bug separately.\n\nI only reviewed the document, not the firmware code, so the possible causes above are hypotheses to test.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 27871,
+ "dollars": 0.1274235,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:06:47+00:00"
+}

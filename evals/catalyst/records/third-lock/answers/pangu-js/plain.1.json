@@ -1,0 +1,20 @@
+{
+ "answer": "**Settle the two open FIXMEs in the last bullet and move them into the decision as rules.** They look like leftovers, but both are symbols touching CJK, which is the case rules 2 and 3 are meant to settle. Until they're resolved, the tests can't fully pin the model, and whoever updates `src/shared/index.ts` ends up making the decision.\n\nThe tag case is the more serious one. Read literally, rule 2 turns `文字<br>換行` into `文字 < br > 換行`, which breaks the markup. Nothing in rules 3 or 4 clearly prevents that.\n\nI'd add something like this after rule 4:\n\n> 5. Where the characters alone can't settle the reading, use a fixed default:\n>    - **Tags:** `<` followed by a letter or `/`, with a matching `>`, is one preserved token. Never add spaces inside it, and leave its outer edges as typed (`文字<br>換行` and `寫一個<div>的標籤` are both unchanged). This overrides rule 2.\n>    - **Word + `+` + CJK:** follows rule 2 and reads as an operator (`[cut: a passage] + [cut: a passage]`). `Disney+上架` therefore becomes `Disney + 上架`. Accepted cost: the two have the same shape, so only a brand list could tell them apart.\n\nThese defaults avoid the worst failure in each case. Leaving a prose tag unspaced is only a cosmetic miss, while splitting real markup damages content. For `+`, a predictable rule with a known cost is easier to test than a guess, and you can add a short brand exception list later if it matters.\n\nThen replace the FIXME sentence in Consequences with those accepted costs, and turn both cases into ordinary test expectations.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24212,
+ "dollars": 0.088785,
+ "seconds": 13,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:19:10+00:00",
+ "failed": false
+}

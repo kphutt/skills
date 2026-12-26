@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the dispatch unit from region to datanode: send one sub-plan per distinct datanode, routed as DistTable::scan already does.",
+ "why": "Per-region dispatch returns wrong results whenever a datanode holds two or more regions of a table. Each request scans all of that node's regions, so rows repeat and sum(count(R)) double-counts. Current code groups regions by peer (repo/src/partition/src/manager.rs:66-94) and avoids this."
+}

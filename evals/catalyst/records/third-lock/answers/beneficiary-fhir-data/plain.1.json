@@ -1,0 +1,20 @@
+{
+ "answer": "**Turn the Detailed Design section into an explicit rule for creating new URIs, with worked examples.** The case for keeping `https://bluebutton.cms.gov/resources/` is already convincing. What's missing is what an engineer needs next: given a new field, what exactly is its URI? Lines 193-225 don't answer that, and they conflict with the rest of the RFC in three ways:\n\n- **The `ccw/` rule undercuts the main argument.** Line 157 says separate base URIs for new fields make the API more complex, and line 158 says to change everything at once. But line 223 puts new CCW fields under `resources/ccw/`, while existing ones stay under `variables/`. Users would have to know when a field was added to guess its URI.\n- **The documented structure doesn't match the example.** Line 53 uses `resources/variables/bene_id`, but the tree at lines 198-207 puts `variables/` under `codesystem/`. One of them is wrong or incomplete.\n- **The new namespaces are undefined.** `fiss/`, `mcs/` and `rda/` are listed as siblings with no explanation of which one applies when, or what goes beneath them.\n\nI'd replace lines 212-223 with something like this:\n\n> **Rules for new URIs**\n>\n> 1. If a standards body defines a URI for the concept, use it.\n> 2. If BFD already has a URI for the concept, reuse it unchanged.\n> 3. New CCW fields use the existing pattern: `resources/variables/<ccw_variable_name>`.\n> 4. Fields from other sources use `resources/<source>/<field_name>`, where `<source>` is the system that defines the field, not the pipeline that delivers it.\n> 5. Names are lowercase snake_case, matching the source's data dictionary. Once published, they never change.\n>\n> | Field | URI |\n> |---|---|\n> | MBI | `http://hl7.org/fhir/sid/us-mbi` |\n> | CCW beneficiary ID (existing) | `.../resources/variables/bene_id` |\n> | New CCW field | `.../resources/variables/<name>` |\n> | FISS claim status | `.../resources/fiss/<name>` |\n> | MCS claim status | `.../resources/mcs/<name>` |\n\nTwo of these rules are my choices, so check them with the team:\n\n- **Rule 3** reverses the `ccw/` recommendation. If you have a strong reason for `ccw/`, keep it, but explain why it's worth the split.\n- **Rule 4** probably eliminates `rda/`, assuming RDA is the delivery route for FISS and MCS data rather than a source of its own fields.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 29222,
+ "dollars": 0.14153349999999998,
+ "seconds": 12,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:06:30+00:00",
+ "failed": false
+}

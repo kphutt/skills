@@ -1,0 +1,28 @@
+{
+ "answer": "**Verification limits:** I could not check this against the code. The search tools were denied, and direct reads of `src/cxref.c`, `src/options.c` and `doc/backlog.md` under the working directory found no such files. The linked ADRs (0005, 0021, 0028) were not provided either. Everything below rests on the ADR's own text, and claims about code behaviour are the ADR's.\n\n## 1. The ideal\n\nSomeone who implements only the \"we decided to\" list gets the promised outcome. Specifically, they can replay the Origin scenario (locked to `c-xrefactory`, open `src/main.c` in the other worktree, push) and see \"Switch to this file's project?\". There is no crash, no fatal exit and no restart loop. Anything that outcome depends on is a decision, and Risks holds only what might go wrong afterwards.\n\n## 2. The gap\n\nThe core idea is right: a path binds, a name describes. **But the decision list omits a change that the ADR itself says is required.**\n\n- **Decided:** \"stop sending `-p` on every request … so `handleProject()` reaches the comparison at all\".\n- **Conceded under Risks:** \"`-push` as ok with `-p` and FATAL without\".\n- **Left open:** \"this decision removes one [hatch], so the gate has to be settled at the same time\". It never says how.\n- **Half an answer, also under Risks:** `FATAL_ERROR` \"turns it into a restart loop. `errorMessage` is what the convention asks for.\"\n\nThe Origin scenario is a push. On the ADR's own evidence, removing `-p` can turn that push into a dead server unless something else satisfies the gate first. Changing the severity alone does not deliver the outcome either: an `errorMessage` about a missing `-getproject` is not the mismatch prompt.\n\nThe gate also conflicts with the ADR's premises. The server is \"bound once and immutable afterwards\" and \"the root is always known\". If so, whether the client has asked for the project should not decide whether an action may run. What matters is whether the file belongs to the bound root.\n\nTwo smaller weaknesses, which are not the move:\n\n- **The prefix test is underspecified.** A raw string prefix treats `/x/c-xref-replay` as inside `/x/c-xref`, and it also accepts a worktree nested inside the main checkout. \"Distinguishable by construction\" therefore needs at least a path-separator boundary, and nested checkouts need more than that.\n- **The `-xrefrc` causality is not shown.** Every system test passes `-xrefrc`, yet 670 of 679 entries reach the convention body, and the `options.xrefrc` guard has zero coverage. So the ADR has not shown that `-xrefrc` causes the 9 other exits, or that removing it \"deletes\" the name branch.\n\n## 3. Verdict: structural\n\nA necessary part of the decision is undecided. Rewording the existing three decisions would not settle what the server does with a push that arrives without `-p`.\n\n## 4. The one move\n\n**Decide the gate in this ADR, by replacing it with the root check.** Add this to \"we decided to\", directly after the `-p` item:\n\n> - **replace the project gate in `answerEditorAction` with the root comparison**, in the same change that drops `-p`: a request whose file is inside the bound root proceeds, one outside it gets `PPC_PROJECT_MISMATCH`, and neither depends on a prior `-getproject`. A request that cannot be checked gets `errorMessage`, never `FATAL_ERROR`,\n\nThen delete the first two Risks bullets, keeping the `-push` / `-browse-next` measurements as one line of evidence under the \"facing the fact that\" list. This removes a precondition and its hatches rather than adding a mechanism, and the document stays about the same length.\n\n## 5. Case against, and the falsifiable check\n\n**How it could make things worse:**\n\n- **Scope creep.** An ADR about identity would now also change request handling. However, the ADR already says the two must land together, so leaving the gate out hides the scope without reducing it.\n- **The gate may protect something real.** `-getproject` might trigger initialisation, such as loading options or the snapshot, that later actions need. Removing the gate could then replace a loud failure with wrong results. This is the serious objection, and I cannot rule it out without the source.\n- **`-browse-next` may have a separate fault.** It is FATAL even with `-p`, so this change may not fix it. The ADR should not claim that it does.\n\nThe move survives because the ADR's stated premises make the gate redundant. If they do not hold in the code, the ADR needs to know that before it is accepted.\n\n**The check:** On a branch, apply only the three changes already decided and leave the gate alone. Replay the Origin scenario from a fresh server, then push from a file inside the bound root. **If the first gives the switch prompt and the second succeeds, both without `FATAL_ERROR`, drop this move**: the gate is not in the way, and the current Risks note is enough.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 80341,
+ "dollars": 0.42750925,
+ "seconds": 77,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:56:47+00:00"
+}

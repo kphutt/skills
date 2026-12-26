@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "State in the Decision section what happens when rounding breaks the coverage: if validation finds invalid edges after rounding, `finalize_geometry()` re-checks the unrounded table and, if that was valid, raises an error naming rounding as the cause and listing affected units, without attempting repair or writing unrounded output. Under `--no-clean`, report `invalid-edge` rows as usual.",
+ "why": "The plan never says what the tool does when per-polygon rounding fails to keep shared edges matched, though the whole decision rests on that. Rounding is last, so nothing downstream repairs it, and users can't tell whether their data or rounding is at fault."
+}

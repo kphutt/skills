@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the sidecar and actions/cache hosting model; make GHCR the transparent mirror with [registry.\"docker.io\"] mirrors = [\"ghcr.io/oorabona/dockerhub\"].",
+ "why": "The sidecar is itself a Docker Hub pull (registry:2 is pulled before any proxy exists), so 429 can still fail a build. It also misses the extension Dockerfiles that hardcode FROM postgres, and its 'anonymous' premise is outdated because jobs already log in. GHCR already holds durable copies (upstream-monitor.yaml:552), while actions/cache saves only at job end."
+}

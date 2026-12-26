@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Set canLoadMore from the number of emails the server returned before client-side filtering: serverCount >= requestedLimit. Expose this count on EmailsResponse.",
+ "why": "The repository removes lastEmailId from load-more responses (thread_repository_impl.dart:468-469), so the controller's length check against 20 (thread_controller.dart:1017) can see 19 from a full page and stop paging early, leaving older emails unreachable. The loader passes lastEmailId at thread_controller.dart:974."
+}

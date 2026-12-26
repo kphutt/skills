@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop at Non-commutative nodes, and at Partial, Conditional or Transformed Commutative nodes after splitting them into a region-side part below MergeScan and a frontend-side part above it. Swap plain Commutative nodes with MergeScan and continue. Make the later stop sentence match.",
+ "why": "The algorithm defines no action for Partial, Conditional or Transformed nodes. Continuing past them never terminates: min(MERGE(R)) becomes min(MERGE(min(R))). It also gives wrong results: with HAVING count(*) > 10, host a has 6 rows in each of two regions, so the filter drops it, but the correct count is 12."
+}

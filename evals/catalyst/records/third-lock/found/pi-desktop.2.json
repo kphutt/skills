@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Says cards show the file's current working-tree diff rather than what that edit did, and names both repeated edits and cards vanishing from old messages after a commit; acting on it means confronting the flaw, even though the remedy is mainly to document and define the behaviour."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Identifies that the Git diff is scoped to a file, not a message, so repeated edits show cumulative counts and commits remove cards; building Edit cards from the Edit's own stored input directly fixes this for Edits."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Identifies the same root mismatch, per-operation placement with per-file content diffed against HEAD, and removes cards from earlier rows so later agent edits no longer misattribute work to old messages; it does not address commits erasing the evidence."
+ }
+}

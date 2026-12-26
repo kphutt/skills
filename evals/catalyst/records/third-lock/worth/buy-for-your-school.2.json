@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/config/initializers/sidekiq.rb: the schedule loads only in configure_server, so plan.md:27's automatic provisioning needs a working worker. repo/docker-compose.yml gives web an env_file and Redis URLs but sidekiq none, and repo/app/services/get_contentful_entry.rb falls through to Contentful on a miss, hiding a dead worker. Correcting this is cheap and protects the resilience the job exists for."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked plan.md: the Context wants a regularly run task, but the Decision says only asynchronous tasks and sidekiq-cron is never named. repo/Gemfile:24 and repo/config/initializers/sidekiq.rb:7 confirm it does the scheduling. A one-line edit makes the Decision answer its Context and records a real dependency."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked plan.md: the Decision omits how recurring jobs are scheduled, though that is the need stated in the Context. Open-source Sidekiq has no recurring scheduler, and repo/Gemfile:24 shows sidekiq-cron was added for it. Naming the mechanism is a very cheap fix to the core of the ADR."
+ }
+}

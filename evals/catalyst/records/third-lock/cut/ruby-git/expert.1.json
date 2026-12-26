@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a Consequences note, and before v6.0.0 ships, a v5.x release that warns through Git::Deprecation when a relative :repository or :index would resolve differently under the new rule. Absolute paths clear the warning. Track it on issue 1871.",
+ "why": "The change alters calls that still succeed, so Git.open('/path/to/repo', index: 'scratch.index') silently uses a different file (UPGRADING.md:305-312, path_resolver.rb:229-233). README.md:467-468 promises deprecation warnings find every required change, and v5.6.0 warned for a similar change (UPGRADING.md:88-92)."
+}

@@ -1,0 +1,3 @@
+Check `plan.md` against `repo/`, the project as of the plan's writing. Work out the plan's real goal, and test the claims and assumptions its decision rests on against actual code, config and docs. Look too for what it misses: a simpler route, something the repo already does, a constraint it would break.
+
+Then give the single plan change that would most improve the outcome: what to change, why it matters, and evidence (file and line), separating verified from inferred. First try to refute it: the author may have had good reasons. If nothing survives that would change what gets built or decided, say to leave the plan alone. No runner-up list.

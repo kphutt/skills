@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the drift and Renovate bullets with one: vendored copies have drifted from SPM. Podfile.lock and Pods/ hold Contentful 5.5.7, AlamofireImage 4.2.0, Alamofire 5.6.4; Package.resolved pins 5.5.14, 4.3.0, 5.10.2. Carthage links the vendored versions. No CI checks they agree. Updating Package.swift or Cartfile does not refresh Pods/. Use pod update <pod> and commit Podfile.lock with Pods/.",
+ "why": "The ADR calls drift hypothetical and suggests pod install, but loose Podfile constraints keep locked versions, so it probably would not fix the drift."
+}

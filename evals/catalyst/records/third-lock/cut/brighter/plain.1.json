@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Consequences section so it records actual consequences, and move the rename to `OutboxProducerMediator` into Decision.",
+ "why": "Consequences currently contains only that rename, which is really a second decision. A future reader can't tell what the move cost, what it broke, or what to watch for."
+}

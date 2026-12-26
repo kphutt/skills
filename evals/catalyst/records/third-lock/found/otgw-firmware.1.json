@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Asserts that HA handles nested topics fine and that topic shape does not explain the symptom, repeating the plan's false assumption; it asks for general diagnosis and suspects republishing or emission, not an invalid discovery topic."
+ },
+ "expert": {
+  "found": true,
+  "reason": "States that the nested discovery topic has one segment too many for HA's documented format, so entities are never created, and changes the discovery topic to <label>_<src>, which directly fixes the flaw."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Only corrects the ADR's supersession rationale and assumes the three entities already existed; acting on it would leave the invalid nested discovery topics untouched."
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "answer": "## 1. The ideal\n\nThis RFC exists to \"push as much as possible computation down to data source\", using commutativity as the \"theoretical basis\". The ideal version meets one bar: **an implementer can apply the steps mechanically to any plan, and the rewrite always terminates and gives the same answer as single-node execution.** Every category in the taxonomy needs a defined planner action, including where to go next.\n\n## 2. The gap\n\n**The taxonomy has five categories, but the algorithm covers only two of them.** The steps say:\n\n> \"Evaluate commutativity in a bottom-up way, stop at the first non-commutative node\"\n\n- Commutative means swap, and Non-commutative means stop. The steps never say what happens *after* a Partial, Conditional or Transformed node is rewritten.\n- By the written rule, none of these three is \"non-commutative\", so the planner continues.\n- The worked example (Projection, then Sort) uses only the two easy categories, so the hole doesn't show.\n\nContinuing goes wrong under either reading:\n\n- **Re-examine `MergeScan`'s new parent: it never terminates.** `min(MERGE(R))` becomes `min(MERGE(min(R)))`. The parent is still `min`, so the rule applies again, indefinitely.\n- **Move on to the next original node: wrong results.** Take `SELECT host, count(*) FROM t GROUP BY host HAVING count(*) > 10`, where host `a` has 6 rows in each of two regions.\n  - The count splits into a frontend `sum` over regional counts.\n  - `HAVING` is a filter, and filter is listed as Commutative. Pushed below the merge, it tests 6 > 10 in each region and drops `a`.\n  - The correct total is 12, so `a` should be returned.\n\n**The hole affects the part of the RFC that adds the most.** In the repo, distributed scans already push down projection, filters and limit:\n- `DistTable::scan` in `src\\frontend\\src\\table.rs` passes all three to each datanode.\n- `build_logical_plan` in `src\\frontend\\src\\table\\scan.rs` encodes them into the Substrait plan.\n\nThe main new gain is therefore aggregate pushdown, which is where the algorithm is undefined.\n\nI also checked whether Substrait blocks the plan. The converter that rejects aggregates is `DFLogicalSubstraitConvertorDeprecated`. The live path uses a different one, backed by `datafusion-substrait`, so I don't count this as a gap. I didn't test its aggregate coverage.\n\n## 3. Verdict: structural\n\nThe transformation rule itself is incomplete. Reordering or rewording the current content wouldn't make it terminate or keep it correct.\n\n## 4. The one move\n\n**Replace the stop condition in step 2 so that the planner continues only past strictly Commutative nodes:**\n\n> Evaluate commutativity bottom-up. If the node is **Commutative**, swap it with `MergeScan` and continue. If it is **Partial, Conditional or Transformed Commutative**, split it into a region-side part below `MergeScan` and a frontend-side part above it, **then stop**. If it is **Non-commutative**, stop.\n\nAlso change the later sentence \"Stop this process on the first non-commutative node\" to match.\n\nThis removes behaviour rather than adding machinery: five categories reduce to three actions, and each node is visited at most once. Aggregates that \"match the partition key\" stay Commutative, so planning can still continue past them. That is safe because each group then lives in a single region.\n\n## 5. Case against, and the check\n\n**How it could make things worse**\n- **Lost pushdown.** Stopping early could give up valid work above a split aggregate. The loss should be small: nodes above it need the final value, which exists only after the frontend merge. Filters on group keys can be pushed below the aggregate by ordinary filter pushdown before this step.\n- **Stating the obvious.** An experienced implementer may already assume this. But the RFC calls these cases \"commutative\" and says to stop only at \"non-commutative\", so a faithful reading leads to the bug.\n- **Too rigid for later work.** Top-k or multi-stage aggregation may need a looser rule. That can be added as an explicit exception, which is safer than an unsafe default.\n\n**Falsifiable check:** hand-trace the `HAVING` query above using only the RFC's current text. If it terminates and returns host `a` with count 12, without the reader supplying an unstated rule, drop this move. My trace fails under both readings, so the move stands. If the RFC is adopted, the same query on a table partitioned by a column other than `host` makes a good regression test. I found no `HAVING` case under `repo\\tests`.\n\n**Files checked** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo`)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo\\docs\\rfcs\\2023-05-09-distributed-planner.md` (section headings and category lines only)\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo\\src\\frontend\\src\\table.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo\\src\\frontend\\src\\table\\scan.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo\\src\\common\\substrait\\src\\df_logical.rs`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-4Nn8pj\\home\\cwd\\repo\\src\\datanode\\src\\instance\\grpc.rs`\n\nThis was a read-only review. I ran no queries and changed no files.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 156238,
+ "dollars": 0.69035075,
+ "seconds": 96,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:02:28+00:00",
+ "failed": false
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md specifies failure exit codes but leaves premature component completion undefined. repo/src/main.rs waits only for Ctrl+C, and repo/src/bootstrap/jobs/http_tracker.rs logs a failed server task and returns normally. The proposed rule prevents a dead listener from leaving the tracker running indefinitely.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"repo/packages/tracker-core/src/statistics/event/listener.rs prioritizes cancellation over receiving events, while handler.rs writes completed downloads to the database. repo/packages/swarm-coordination-registry/src/swarm/coordinator.rs emits completion events independently of those writes. The concurrent shutdown in plan.md permits silent data loss during request draining. Keeping listeners alive through server drain and processing pending events is worth specifying.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"repo/src/bootstrap/jobs/manager.rs stores handles without observing completion until wait_for_all, and repo/src/main.rs calls it only after Ctrl+C. plan.md leaves runtime failure detection unspecified. Monitoring from startup and distinguishing expected completion would prevent prolonged partial outages and enable external recovery under the Restart=on-failure policy discussed in repo/docs/features/shutdown-process/questions.md.\"}}"
+}

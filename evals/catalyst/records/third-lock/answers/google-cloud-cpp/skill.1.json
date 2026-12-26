@@ -1,0 +1,37 @@
+{
+ "answer": "**Verdict: the gap is structural but small. The policy is right and should stay as written, but one of its four approved mechanisms isn't enforced by the code.** The fix is one line in a header, with no rewrite of the ADR.\n\nI checked the ADR against the `google-cloud-cpp` tree in the workspace. I only had read and search tools, so nothing below has been compiled. The C++ behavior is reasoned from the language rules. The ADR cites no outside source that needed fetching.\n\n## 1. The ideal\nThe ADR sets its own bar: experimental features in GA libraries \"**must** require the application developer to type `experimental`.\" At its ideal:\n- Every approach listed as acceptable makes it impossible to reach the feature without typing the word.\n- The compiler enforces this, not reviewers.\n- Every factual claim about the mechanisms matches the code.\n\n## 2. The gap\nThe ADR says of `google::cloud::ExperimentalTag`:\n\n> \"This type cannot be created with a brace initializer, the caller would need to type `Experimental` when using such functions.\"\n\nThe actual definition, at `repo\\google\\cloud\\experimental_tag.h:30`, is:\n\n```cpp\nstruct ExperimentalTag {};\n```\n\nThis is an empty aggregate, so a bare `{}` converts to it implicitly. The public signature at `repo\\google\\cloud\\bigquery\\bigquery_write_client.h:148` is:\n\n```cpp\nAsyncAppendRows(ExperimentalTag, Options opts = {});\n```\n\nA customer should therefore be able to write `client.AsyncAppendRows({})` and never type \"experimental\". That is the outcome the ADR forbids.\n\n- **It affects GA libraries.** The same pattern appears in the bigquery, logging and speech clients. `BUILD.bazel` lists bigquery as GA, and logging and speech as transition libraries.\n- **It will spread.** The generator emits this signature for bidirectional streaming methods (`repo\\generator\\internal\\client_generator.cc:126`).\n\nThe other approaches hold up. `storage_experimental` and the `experimental-` targets exist in the tree, and the README's stability policy backs them.\n\n## 3. Verdict: structural\nRewording can't fix this. Softening the sentence would make the ADR accurate, but would leave an approved mechanism that breaks the decision. The policy itself is sound.\n\n## 4. The one move\n**Make the ADR's claim true by giving `ExperimentalTag` an explicit, user-provided default constructor:**\n\n```cpp\nstruct ExperimentalTag {\n  // Explicit, so callers cannot pass a bare `{}`. They must name the type.\n  explicit ExperimentalTag() {}\n};\n```\n\nI chose `{}` over `= default` deliberately. The library supports C++11, and before C++17 an explicitly defaulted constructor may still leave the type an aggregate, which would keep the loophole open.\n\nLeave the ADR text alone. Its wording is slightly loose, since `ExperimentalTag{}` is also a brace initializer and stays legal. The rest of the sentence makes the intent clear.\n\nI considered adding a section on how features graduate or get removed, and decided against it. `howto-guide-declare-a-library-ga.md` already covers this for libraries, and the ADR's job is the signal, not the lifecycle.\n\n## 5. Case against, and the falsifiable check\n**How this could make things worse:**\n- **It may be an imaginary problem.** I found no caller in the repo passing a bare `{}`. Someone who does has probably seen the parameter type in the header or docs.\n- **It could break users.** Any customer already passing `{}` would stop compiling. The type's documentation says these functions may change without notice, and the fix is to type the name the policy requires.\n- **It adds some friction.** `clang-tidy` may ask for `= default`, which would need a suppression comment. The ABI dumps may also need refreshing.\n\n**Why it survives:** the change is one line, and the existing golden-test calls use `ExperimentalTag{}`, which remains valid. It also gets more expensive to make as generated methods and callers accumulate.\n\n**The check:** using the repo's C++11 and C++20 builds, compile a call to a function taking `ExperimentalTag`, passing a bare `{}`.\n- **Drop the move** if that call already fails against the current header, because the ADR would then be correct as it stands.\n- **Also drop it** if, after the change, `{}` still compiles or `ExperimentalTag{}` stops compiling. In that case, correct the ADR's sentence instead.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 153476,
+ "dollars": 0.57407875,
+ "seconds": 78,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:17:59+00:00",
+ "failed": false
+}

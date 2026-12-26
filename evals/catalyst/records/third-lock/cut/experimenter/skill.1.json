@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make a missing `experiment` annotation a launch-time error: Experimenter rejects a mobile `messaging` branch, control included, if any message in `messages` lacks `\"experiment\": \"{experiment}\"`, checked in `_validate_feature_configs`. Replace the ADR's unconditional exposure claim with a conditional one.",
+ "why": "Option 3's benefit depends on each message being annotated. An unannotated message still displays but records no exposure, so exposures go missing silently. The repo makes omissions likely: the manifests describe message-under-experiment as an id or prefix, and the schema check accepts messages without `experiment`. A launch-time check catches this before users are enrolled."
+}

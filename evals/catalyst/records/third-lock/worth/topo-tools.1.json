@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does not say how a rounding-caused invalid edge is told apart from a data defect, and ST_ReducePrecision does round each geometry on its own. But the plan already validates after rounding, and check_invalid_edges in repo/topo_tools/core/coverage.py raises, so bad output is never written. plan.md also measured 0 invalid edges before and after on two layers, one with 15.6M vertices. Re-checking the unrounded table only improves the error wording for an unobserved case, and needs a kept copy plus a second costly check."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "In repo/topo_tools/core/coverage.py, merge_micro_polygons and the check_micro_polygons gate both use SNAP_TOLERANCE, with rounding in between. A part just over 1e-8 can therefore survive the merge, narrow, and abort the run. plan.md wrongly says the earlier merge already removes these. docs/adr/0142 records a real run failing this way when snapping narrowed a 1.14 mm sliver. A small repair margin is cheap, keeps rounding last, and still reports the merged part, at the cost of slightly widening the merge rule in docs/dev/shared.md."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md rounds and then validates micro-polygons with no merge in between, and repo/topo_tools/core/topo_clean/_03_clean.py runs its last merge before the outputs stage. Rounding can therefore create a defect that raises MICRO_POLYGONS. docs/adr/0142 fixed the same failure by merging again after the step that narrows parts. Reusing merge_micro_polygons here is a small change that avoids aborting a finished run, though its issue rows must be carried into the report and the result must stay on the grid."
+ }
+}

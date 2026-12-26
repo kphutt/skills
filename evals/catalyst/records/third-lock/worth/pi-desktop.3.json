@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/apps/desktop/src/lib/workspace-review.ts:66-79 matches by path only against the shared current diff, so repeated Edits show identical cumulative cards that vanish once the file is clean. ChatTranscript.tsx:488,581 shows toolArgs is already on the message and mod.rs:531-534 requires old_string/new_string, so true per-edit cards need no new persistence and would deliver the message scope the ADR title promises."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "The behaviour is real in workspace-review.ts:66-79, but plan.md:51-53 already says a card reflects the current working-tree diff for its path and that later or external edits update it. The rest only asks to 'define' the repeated-edit case without proposing a rule, so it would mostly restate the ADR and leave the duplicate cards in place."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/apps/desktop/src/components/ChatTranscript.tsx:793-798 renders a card after every tool row and workspace-review.ts:66-79 matches on path only, so repeated edits give identical cards; E2E-057 in 04-e2e-test-plan.md:1360 only caps cards per row. Showing the card on the latest row per path is a cheap, concrete rule that removes the duplicates and keeps the shared Git diff the ADR wants."
+ }
+}

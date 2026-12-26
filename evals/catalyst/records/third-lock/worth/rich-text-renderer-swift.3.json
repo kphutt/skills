@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/RichTextRenderer.xcodeproj/project.pbxproj links libPods-RichTextRenderer.a, and Pods-RichTextRenderer.release.xcconfig statically links Contentful into the framework, while repo/Cartfile makes Carthage build Contentful too and repo/README.md:33 says to add all XCFrameworks. Two copies are therefore likely, and RichTextDocumentRenderer.swift:35 drops failed casts silently. plan.md:53-55 claims the flow works as written with no evidence, so one small consumer test checks the decision's main justification."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/.github/workflows/codeql.yml only triggers on .github/workflows/** and builds nothing, and plan.md:67-82 admits drift is unenforced yet offers only a manual pod install rule. A named CI follow-up is cheap to record and would guard the bare-checkout build the decision exists to provide, though the advice is loose about what exactly to check."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/Podfile.lock and repo/Pods/Manifest.lock hold Contentful 5.5.7, AlamofireImage 4.2.0 and Alamofire 5.6.4, while repo/Package.resolved pins 5.5.14, 4.3.0 and 5.10.2, so drift is already real where plan.md:67 says it can happen. repo/Podfile has loose constraints, so pod install keeps the locked versions and pod update is needed. It is a small text edit that corrects both a key fact and the maintenance instruction."
+ }
+}

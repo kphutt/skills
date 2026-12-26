@@ -1,0 +1,50 @@
+{
+ "answer": "# Catalyst on ADR-0105\n\nI checked the ADR against the repository in the working directory. It was a static read only: I ran no restore, build or CI.\n\n## 1. The ideal\n\nBy ADR-0001's own bar, an ADR records the context, the decision, and \"what must be kept in step\". For this one, that means:\n\n- One edit to `common.versions.props` moves every library and test to the new patch.\n- Everything that depended on the old location of the versions follows them to the new one.\n- Every present-tense statement in the Decision section is true of the repository.\n\n## 2. The gap\n\n**The core decision holds:**\n- `common.versions.props` has both properties at `10.0.14`, and both `common.props` and `common.test.props` import it.\n- No project under `src/` or `test/` writes a shared version as a literal. The one `10.0.14` literal is the `Pkcs` pin the ADR declares, and a comment in that `.csproj` explains it.\n- The three test-host packages appear only in `common.test.props`.\n\n**The third decision is false.** The ADR says: \"The CI cache keys include `common.versions.props`.\" None of the three keys does:\n\n| Location | Files hashed |\n|---|---|\n| `net-core-build-and-test.yml:45` (unit tests) | `'**/*.csproj', 'common.props'` |\n| `net-core-build-and-test.yml:106` (integration tests) | `'**/*.csproj', 'common.props', 'common.test.props'` |\n| `deploy-global-nuget.yml:38` | `'**/*.csproj', 'common.props', 'common.test.props'` |\n\nThis is a small regression caused by the ADR's own change. When the versions lived in `common.props`, an upgrade changed every key. Now the \"one edit\" the ADR promises changes none of them.\n\nAs I understand `actions/cache`, an exact key hit is not saved again. After an upgrade, each run would restore the old packages and download the new ones again, until some other hashed file changes. I had no web access to confirm this against its documentation. The cost is CI time, not wrong builds.\n\n**Checked and set aside:**\n- **Samples:** `samples/Directory.Packages.props` still lists three packages at `10.0.13`. No sample project references them directly, so I found no evidence of a repeat NU1605 failure.\n- **Enforcement:** I found no script that checks the \"no literal\" rule, so \"cannot fall behind\" is slightly strong. There are no violations today, and by the ADR's own account an older literal fails the restore loudly. A new checker isn't worth adding.\n\n## 3. Verdict: structural, but narrow\n\nThe design is right, but one stated decision was not carried out. Rewording could make the sentence true, but the cache keys would still miss upgrades.\n\n## 4. The one move\n\n**Make the third decision true: add `'common.versions.props'` to the three existing `hashFiles(...)` lists. Leave the ADR text as it is.**\n\n```yaml\n# net-core-build-and-test.yml:45\nhashFiles('**/*.csproj', 'common.props', 'common.versions.props')\n# net-core-build-and-test.yml:106 and deploy-global-nuget.yml:38\nhashFiles('**/*.csproj', 'common.props', 'common.test.props', 'common.versions.props')\n```\n\nI considered the subtractive option, deleting the bullet. That makes the document accurate by dropping a correct requirement and keeping the regression.\n\n## 5. Case against, and the check\n\n**How it could make things worse:**\n- **It may not matter much.** Restores still succeed without it, so the gain is only time and an accurate ADR. That is enough for three small edits, but not for anything larger.\n- **It adds another list to maintain.** A `common*.props` glob looks tidier, but it would give the unit and integration jobs the same key. They could then compete to save one cache, and the job that restored fewer packages might win. Adding the file explicitly keeps their keys distinct.\n- **It causes a cache miss on each upgrade.** That is the intended behaviour, and the existing `restore-keys` prefix still provides a warm start.\n\nThe move survives these objections.\n\n**Falsifiable check:** on a scratch branch without the fix, change only `common.versions.props` and compare the key logged by the \"Cache NuGet\" step before and after. If the key already changes, the gap is imaginary and the move should be dropped. From the workflow files, I expect it to stay the same.\n\n**Separate housekeeping, not part of the move:** `docs/adr/README.md` has no row for 0105, although ADR-0001 requires the index to be updated in the same pull request.\n\n**Relevant files** (all under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EQFfbc\\home\\cwd\\repo`):\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EQFfbc\\home\\cwd\\repo\\.github\\workflows\\net-core-build-and-test.yml`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EQFfbc\\home\\cwd\\repo\\.github\\workflows\\deploy-global-nuget.yml`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EQFfbc\\home\\cwd\\repo\\common.versions.props`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-EQFfbc\\home\\cwd\\repo\\docs\\adr\\README.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 175697,
+ "dollars": 0.72166925,
+ "seconds": 84,
+ "version": "2.1.353",
+ "at": "2026-12-25T15:30:05+00:00"
+}

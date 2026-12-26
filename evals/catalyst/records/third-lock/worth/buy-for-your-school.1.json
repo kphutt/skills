@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:11 asks for a regularly run task, but the Decision at plan.md:19 covers only async processing. Gemfile:23-24 shows open-source Sidekiq needing the separate sidekiq-cron gem. A one-line edit makes the record answer its own core need."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:19 omits scheduling and never names sidekiq-cron, though Gemfile:24 lists it and config/initializers/sidekiq.rb:7 loads the schedule with it. The replacement line is accurate, nearly free, and records the dependency that meets the stated need."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:27 overclaims: config/initializers/sidekiq.rb:1-9 loads the schedule only in a Sidekiq server process, and the sidekiq service in docker-compose.yml:45-54 lacks the env file and Redis URLs web has. get_contentful_entry.rb:17-21 hides a dead worker by falling through to Contentful, so requiring a configured, verified worker would catch a real fault."
+ }
+}

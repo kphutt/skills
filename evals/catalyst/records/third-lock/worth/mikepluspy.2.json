@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 20 relies on CI passing on the newest Python, but pr_checks.yml runs only lint and type checks on 3.13, pytest is commented out in python-app.yml and python_publish.yml, and full_test_self_hosted.yml says the runner was removed. full_test.yml is manual only and uses MIKE+ 2025. Running just test on the oldest and newest Python is cheap and closes a real gap before release."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md compares no alternative policy and line 35 admits the cost, so the gap is real. But the ADR already gives its reason for SPEC 0 (alignment with the scientific stack), states the cost and explains the pip fallback, so a comparison would mostly document a settled choice and is unlikely to change the outcome."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 20 uses the CI claim to decline SPEC 0's exception, yet python_publish.yml publishes with its test job disabled, adr/0001 says CI only runs ruff and mypy, and the manual full_test.yml installs MIKE+ 2025, not 2026. One recorded run against MIKE+ 2026 is low effort and gives real evidence before the floors ship."
+ }
+}

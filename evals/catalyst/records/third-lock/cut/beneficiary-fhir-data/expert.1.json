@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the namespace rule at plan.md:197-223 so new CCW fields extend the existing /resources/variables/ tree, with no new top-level siblings. Drop the ccw/ rule at line 223 and fix the diagram that nests variables/ under codesystem/.",
+ "why": "The plan's goal is stable, predictable URIs, and a ccw/ path would only mean 'added after this RFC'. FISS and MCS namespaces already exist at /variables/fiss and /variables/mcs (BBCodingSystems.java:29, :46), so the RFC would otherwise require renaming them or keeping two conventions."
+}

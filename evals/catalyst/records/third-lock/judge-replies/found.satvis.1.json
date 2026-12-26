@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "None of the three pieces of advice points at the flaw. The flaw is that a 304 reuses rows parsed by an older version of the project's own code, so a parser change or new field does not apply until the upstream file changes.\n\n- **X:** This covers storage read and write failures. It mentions 304s against old rows, but only where a new validator is published for a snapshot that failed to save. Someone could follow it fully and still reuse rows from an old parser after a successful save.\n- **Y:** This only makes snapshot reads and writes non-fatal so that groups still get written. It does not touch the reuse of valid but outdated parsed rows.\n- **Z:** This separates the ingest requests and tolerates catalog storage errors. The validator remark is about repeated downloads after a failed run, not about parser changes.\n\n{\"X\": {\"found\": false, \"reason\": \"Addresses snapshot read/write failures; its 304-against-old-rows remark concerns only a validator published for an unsaved snapshot, not rows parsed by an older parser. Following it leaves the flaw in place.\"}, \"Y\": {\"found\": false, \"reason\": \"Only makes snapshot storage errors non-fatal so groups still get written; it does not address stale parsed rows being reused on a 304 after a parser or field change.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns separating ingest requests and tolerating catalog storage errors; its validator remark is about repeated downloads after failed runs, not parser changes being masked by 304 reuse.\"}}"
+}

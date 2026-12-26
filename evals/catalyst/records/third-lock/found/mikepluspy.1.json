@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Concerns the unsupported claim that CI passes on the newest Python and asks for a recorded test run; it can be fully satisfied while floors still rise mid-year-line."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Cites the same user cost, but only to ask for a comparison of SPEC 0 with an end-of-life policy; it never raises the conflict with the year-line promise, and adding the comparison could leave calendar-based mid-year floor raises in place."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns CI tests that do not run and asks for a real test check before floor-raising releases; it does not address floors rising within a year line or the no-breaking-changes promise."
+ }
+}

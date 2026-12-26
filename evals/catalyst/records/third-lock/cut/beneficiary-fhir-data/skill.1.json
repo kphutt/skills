@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Delete the sentence: \"Similarly, new CCW fields should use a base URI of https://bluebutton.cms.gov/resources/ccw/.\"",
+ "why": "The RFC says separate base URIs for new fields would make the API slightly more complex for end users, yet this rule splits CCW variables between /variables/ and /ccw/. TransformerConstants.java:94 already defines one CCW namespace, /resources/variables."
+}

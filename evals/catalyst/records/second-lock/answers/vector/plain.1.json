@@ -1,0 +1,20 @@
+{
+ "answer": "**Add a section that defines what happens when the condition isn't cleanly `true` or `false`.** The RFC covers the syntax and the happy path, but observability data is often messy, with missing fields, wrong types and failed comparisons. Those cases are currently undefined, and the text is ambiguous about them:\n\n- **Conflicting rules:** line 31 says the `if` block runs on `true` and \"otherwise\" doesn't, but `else` runs only on `false`. If `.bar` is a string in `if .bar { … } else { … }`, it's unclear whether `else` runs, neither block runs, or the mapping errors.\n- **Missing vs. null:** the main example uses `.bar != null` to mean \"bar exists\", but the RFC never says that a missing field evaluates to `null`. If it's an error instead, the example breaks.\n- **No `else` in the expression form:** in `.content = if .type == \"foo\" { .foo.content }`, it's unclear whether a false condition sets `.content` to null, leaves it untouched, or is a parse error.\n\nThese choices are hard to reverse once users' configs depend on them, and step 1 of the plan can't be implemented without settling the first two.\n\nI'd add something like this after the examples:\n\n> ### Evaluation semantics\n>\n> - Conditions must resolve to a boolean. There is no truthiness coercion, and any other type is a mapping error.\n> - A path to a missing field resolves to `null` in a condition, so `.bar != null` is false for both missing and explicitly null fields.\n> - If evaluating a condition fails, neither block runs and the error is handled like any other `remap` mapping error.\n> - An `if` used as a value must have an `else`. Omitting it is a parse error.\n\nThe specific answers are my suggestions. I lean strict because you can loosen a rule later without breaking working configs, but not easily tighten one. If the previous RFC already settles any of these, link to that section instead; I haven't checked it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23250,
+ "dollars": 0.0786985,
+ "seconds": 11,
+ "version": "2.1.353",
+ "at": "2026-12-25T14:09:50+00:00",
+ "failed": false
+}

@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md identifies a public naming problem. app/models/helpers/role_types.rb already exposes space_supporter, and both supporter migrations in db/migrations define equivalent schemas. Reusing the old table would avoid the upgrade hazard and preserve any rows with restrictive foreign keys. The joins in app/models/runtime/space.rb, user.rb, route.rb and app_model.rb would also need updating, but that effort is justified."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md leaves removal to a future reconsideration without specifying a safe upgrade prerequisite. decisions/0007-implementing-v3-roles.md confirms that older instances query the migrated database during rolling upgrades. Requiring an intermediate release materially improves safety, although the proposed dates and ownership still need filling in."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "spec/support/deprecation_helpers.rb and spec/unit/models/runtime/space_supporter_spec.rb confirm that the 2022/01/08 test is only a calendar reminder. It cannot establish upgrade order. A documented minimum supported source version addresses the compatibility requirement in decisions/0007-implementing-v3-roles.md and makes the downtime consequence in plan.md unnecessary for supported upgrade paths. Documentation alone cannot prevent unsupported upgrades."
+ }
+}

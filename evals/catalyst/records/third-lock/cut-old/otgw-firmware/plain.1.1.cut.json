@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a root-cause section after the HA source investigation that explains [cut: a passage]'s report of no difference with the option enabled or disabled, rather than treating the topic rename as the fix. Include an acceptance check: on 2.0.0 hardware, toggling the option adds the _thermostat and _boiler entities in HA.",
+ "why": "HA handles nested topics correctly, so topic shape does not explain the symptom and the bug could survive the rename. The ADR-095 migration assumes discovery republishes correctly, and it may depend on the faulty part."
+}

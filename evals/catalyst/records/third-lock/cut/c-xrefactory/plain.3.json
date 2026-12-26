@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the gate in answerEditorAction test whether the server has a bound root, not whether the request carried -p or followed -getproject. A request with no bound root gets errorMessage, and the server stays alive.",
+ "why": "The ADR decides to stop sending -p, but its Risks say -push turns FATAL without -p and that the gate must be settled at the same time. Nothing in the ADR settles it, so implementing the decision as written would turn a working -push into a server kill."
+}

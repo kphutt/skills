@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite the Decision section to state what Tailwind may be used for in the design system and what stays in `ui`: Tailwind is a development dependency used only in Storybook to lay out and showcase organisms such as Forms, components exported from the design system contain no Tailwind classes, and component styling remains the responsibility of the `ui` package.",
+ "why": "The Decision allows Tailwind utilities anywhere in the design system, which can be read as shipped styling, while the Context only needs basic styling support to showcase organisms like Forms. That boundary is the main thing a reader needs from this ADR and it is currently missing."
+}

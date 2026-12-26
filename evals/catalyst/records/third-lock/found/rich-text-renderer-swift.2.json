@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Asks for CI enforcement against stale Pods and an unproven build claim; a sync or build check would pass while the framework still embeds duplicate copies of the libraries."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Explicitly says Carthage users probably get two copies of Contentful, tests for duplicate-class warnings and dropped nodes, and falls back to linking Carthage dependencies, which is the actual fix."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns version drift between vendored Pods and SPM and how to refresh it; aligning versions would leave the statically embedded duplicate copies in place."
+ }
+}

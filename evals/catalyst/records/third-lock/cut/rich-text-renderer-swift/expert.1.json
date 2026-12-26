@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Gate the decision on one test: follow the README's Carthage setup in a small app, decode a rich text document using the app's own import Contentful, and check the output isn't empty and the console shows no duplicate-class warnings. If it fails, adopt the Carthage-dependency alternative and drop the do-not-delete rule (plan.md:79-80).",
+ "why": "Carthage users probably get two copies of Contentful, and Swift treats types from separate copies as different. The renderer's conditional cast at RichTextDocumentRenderer.swift:35 silently drops nodes that fail, so the likely symptom is missing or blank rich text with no error."
+}

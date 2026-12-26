@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72,77 are unguarded and awaited at :112 before any writeGroup, so a KV error loses the whole refresh despite the ADR's promise; the fix is small, and push-gp.mjs:51-80 confirms that publishing an unsaved validator would earn 304s against old rows."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72,77 can throw before groups are written at :120-141, and store.ts:60 rejects on invalid JSON before coerceSatcat runs, so a corrupt key would block every refresh; guarding both calls is cheap and delivers the plan's stated guarantee."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/worker/src/gp/refresh.ts:72,77,112,164 and repo/worker/scripts/push-gp.mjs:117-142 confirm the unguarded storage calls, shared POST and index written last; treating storage errors as no catalog fixes the main defect, and a separate request isolates payload failures a try/catch cannot, though it needs a new ingest path."
+ }
+}

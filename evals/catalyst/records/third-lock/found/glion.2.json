@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Identifies messageInfo as a derived cached copy of MSH-9/MSH-12 that goes stale when the tree is edited, contradicting the no-sync claim, and requires invalidation and recompute rules to handle it."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Says the plan creates a second copy of MSH-9/MSH-12 that nothing refreshes or invalidates, and recommends not storing it and reading from the header instead, which removes the flaw."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns extracting the version from the right component of MSH-12 for multi-component values; acting on it would leave the stored duplicate and its lack of synchronization untouched."
+ }
+}

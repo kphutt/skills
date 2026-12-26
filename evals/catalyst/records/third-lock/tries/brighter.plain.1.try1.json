@@ -1,0 +1,19 @@
+{
+ "answer": "**Rewrite the Consequences section so it records actual consequences.** Right now it contains only a rename to `OutboxProducerMediator`, which is really a second decision. A future reader can't tell what the move cost, what it broke, or what to watch for, and that's the main reason to keep an ADR.\n\nMove the rename into Decision, then use something like this, checking it against the code since I've only read the plan:\n\n```markdown\n## Consequences\n\n- `ExternalServiceBus` no longer has archiving as a reason to change; its\n  remaining responsibility is mediating between producer and outbox.\n- `OutboxArchiver` now owns the archive implementation, so it needs its own\n  access to the outbox and archive provider, rather than reaching them\n  through the bus.\n- Removing `Archive`/`ArchiveAsync` from `ExternalServiceBus` is a breaking\n  change for any code calling them directly. [State whether they are public,\n  and the migration path.]\n- `TimedOutboxArchiver` still owns the timer and the global distributed lock.\n  Calling `OutboxArchiver` directly bypasses that lock, so those callers must\n  prevent concurrent archiving themselves.\n- This does not address the complexity CodeScene flagged; that remains\n  separate work.\n- Renaming `ExternalServiceBus` to `OutboxProducerMediator` touches [scope of\n  references] and is [breaking / internal only].\n```\n\nThe breaking-change and locking points matter most, because they're the ones that could catch someone out later.\n\nThere's also a quick fix to make: the Context says \"see ADR 0020\", but this document is number 20, so it cites itself. It probably means an earlier ADR on `ExternalServiceBus` complexity.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 22845,
+ "dollars": 0.07009299999999999,
+ "seconds": 9,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:41:56+00:00"
+}

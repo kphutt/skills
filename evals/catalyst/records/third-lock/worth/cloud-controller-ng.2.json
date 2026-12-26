@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/spec/support/deprecation_helpers.rb only compares dates, so it cannot ensure operators passed through the two-table release; plan.md:35 concedes downtime and ADR 0007 requires backwards-compatible migrations. A one-sentence release condition is a cheap fix for a broad API failure."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:22 sketches a two-release sequence but only says to 'consider dropping' the table, with no release condition or operator rule. Y is partly repetitive and has blanks, but its explicit drop condition and required intermediate release address the outage risk at plan.md:35."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:14 objects only to the role name, already space_supporter in repo/app/models/helpers/role_types.rb; repo/app/models/runtime/space_supporter.rb sets its table explicitly, so it could use the old one. That avoids the second table, time bomb, drop and downtime for the price of an internal naming mismatch."
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:41-43 says ExperimentalTag cannot be created with a brace initializer, but repo/google/cloud/experimental_tag.h:30 is `struct ExperimentalTag {};`, so `{}` converts to it. bigquery_write_client.h:148 takes the tag plus defaulted Options, so AsyncAppendRows({}) skips the opt-in word. The fix is tiny, keeps ExperimentalTag{} call sites working, and enforces the ADR's core rule."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md indeed has no exit rule and its Consequences do not mention the code change at promotion. But it already warns that these APIs may change or be removed, repo/README.md:450 says experimental symbols are not public API, and repo/doc/contributor/howto-guide-declare-a-library-ga.md covers promotion of whole libraries. A lifecycle policy goes beyond this narrow decision and adds little."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/google/cloud/experimental_tag.h:30 is an empty aggregate, so a bare `{}` is accepted, contradicting plan.md:41-43. An explicit user-provided constructor makes the type a non-aggregate and blocks this even in C++11, which the plan says is supported. It is a one-line change that makes the ADR's claim true for all the Async streaming APIs using the tag."
+ }
+}

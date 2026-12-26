@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Within a transcript, only the latest successful workspace Write/Edit row for a given path renders an InlineReviewCard, immediately after that row. The card shows the file's current cumulative working-tree diff. Earlier rows for the same path render no card; their tool input stays available by expanding the row.",
+ "why": "The card is placed per operation but its content is per file: findWorkspaceChangeForMessage matches on path only, and git-diff.ts:236-243 diffs against HEAD, so an agent editing src/a.ts five times yields five identical cumulative cards (ChatTranscript.tsx:793-798). E2E-057 only requires at most one card per row."
+}

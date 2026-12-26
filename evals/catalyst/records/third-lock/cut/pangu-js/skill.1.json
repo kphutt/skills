@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Narrow rule 3's sign reading so a sign does not attach when a digit plus one or two CJK characters comes right before it, with an optional space after the digit; the operator reading stands (`2016 年 - 2018 年`, `3 個 + 2 個`).",
+ "why": "Rule 3 currently breaks correct output: `2016年-2018年` renders as `2016 年 -2018 年`, which reads as negative 2018. The trade is mostly avoidable, since in a range or sum the number and unit come before the symbol, not in the ADR's sign examples (`打 +886`, `氣溫是 -5 度`)."
+}

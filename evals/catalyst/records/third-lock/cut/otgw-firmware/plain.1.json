@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Before treating the topic rename as the fix, diagnose [cut: a passage]'s \"no difference\" report: reproduce it by toggling `bSeparateSources`, capture topics before and after, and record the finding and an acceptance check in the ADR.",
+ "why": "HA handles nested topics fine, so topic shape doesn't explain the symptom; persistence, discovery republishing or source-variant emission may be broken (hypotheses; firmware code not reviewed). The rename could break manual configs while the bug survives. If republishing is faulty, migration fails too: HA users stay subscribed to old, no longer published topics and source entities go stale."
+}

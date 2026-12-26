@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only corrects the ADR's supersession rationale and dependent claims; it can be fully carried out while leaving the invalid nested discovery topics untouched."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Identifies that the nested discovery topic has one segment too many for HA's documented format, so entities are never created, and flattens it to <label>_<src>, which is the exact flaw and fix."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Asks for a general diagnosis of the tester's report but asserts HA handles nested topics fine and points to other causes, so acting on it would not require dealing with the invalid discovery topic shape."
+ }
+}

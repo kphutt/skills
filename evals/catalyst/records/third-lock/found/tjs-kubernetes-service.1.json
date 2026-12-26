@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Objects to the premise that the CCM only initializes nodes at registration and proposes tainting the existing node. This would avoid the Node deletion incidentally, but it never identifies the new pod CIDR, stale Flannel/bridge state, or the missing cross-node traffic test."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Same taint-in-place alternative, argued from the CCM premise and the disruptive drain with emptyDir deletion. It sidesteps the flaw by accident and says nothing about pod CIDR changes, Flannel, or broken traffic between nodes."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only corrects the failure explanation and recovery steps when a node never gets a providerID. It keeps the delete and kubelet restart, so the stale Flannel/pod CIDR problem remains even when the node returns Ready."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give SATCAT its own ingest request, and treat any catalog storage error in the group refresh as \"no catalog this run\".",
+ "why": "The promise \"A SATCAT failure costs enrichment freshness and nothing else\" isn't delivered: readSatcat() and writeSatcat() (repo/worker/src/gp/refresh.ts:72 and :77), including the 8.9 MB write, lack error handling and run before any group is written (:112). The 6.7 MB CSV shares the groups' POST (repo/worker/scripts/push-gp.mjs:117-127), so a failure there blocks the groups too. The validator is written last (refresh.ts:164), so a failed run repeats the full catalog download and post."
+}

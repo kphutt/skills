@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:80-82 admits rollback does not clear caps for accounts with no legacy cap. In repo/scripts/cron/cgroupIopsLimitApply.php a null read cap is skipped, and derivation is disabled for md-backed /home (line 64) and, in readIopsPolicy.php, when class floors exceed the host ceiling. Whole md hosts, which enforce newly includes, could therefore stay throttled after switching to off. A guarded clear is modest work and makes the emergency exit function."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/scripts/lib/cgroup/ioCeiling.php publishes the max daily P95 of observed reads over 7 days, and dynamicIopsAllocation.php:26 sizes the enforce pool from it alone, so caps can depress their own input. The 2x-10x multiplier softens this but does not prevent it when a few heavy users hold small shares. ADR 0063 says the cache is 'never an enforcement authority', and DynamicIopsEnforceFixture.php stubs capacity at 500, so tests cannot show it. A pinned ceiling with the existing missing-ceiling fallback is a small fix for a core design flaw."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:31-35 sizes the pool from the published ceiling alone, which repo/scripts/lib/cgroup/ioCeiling.php computes from recent observed usage, not device capacity. Once caps bind and the uncapped days leave the 7-day window, the pool can shrink. Pinning a pre-enforcement value in the existing cgroup.policy.local.php opt-in is cheap, breaks the loop, and still avoids the automatic use of inflated fio figures the plan feared."
+ }
+}

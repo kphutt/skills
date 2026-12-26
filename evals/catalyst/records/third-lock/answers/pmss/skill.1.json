@@ -1,0 +1,44 @@
+{
+ "answer": "## 1. The ideal\n\nAn enforcement ADR meets its purpose when an operator can opt in a host and trust three things:\n- Caps respond to demand and contention, and never to their own past effect.\n- Every input that sizes a cap is valid for enforcement.\n- Failure and rollback behave as stated.\n\nThe ADR's own bar is \"real read-cap enforcement on opted-in hosts and a conservative iowait curb.\" Conservative means stable: under constant demand, caps should not drift.\n\n## 2. The gap\n\n**The pool is sized from a number that enforcement itself pushes down.** The ADR never mentions this. I checked it by reading the repo; I did not run anything.\n\n- **The ADR's rule:** \"Enforce mode sizes the pool from the published ceiling alone and ignores the storage benchmark.\"\n- **What that ceiling is:** `ioCeiling.php` publishes the highest daily P95 of *observed* host reads over the last 7 completed days. That measures traffic, not capacity.\n- **What its own ADR says:** ADR 0063 states \"it is not a per-device capacity test\" and \"this cache is never an enforcement authority.\" ADR 0230 names the parts of ADR 0177 it supersedes, but neither cites nor supersedes 0063.\n- **The loop:** caps clip reads, so observed P95 falls. Once the pre-enforcement days leave the window, the ceiling falls, the pool shrinks and the caps tighten.\n\nThe pool is 10x the ceiling at low pressure and 2x at high pressure (1.5x with the full curb). The loop therefore shrinks whenever the accounts reading at P95 hold less than about 10% of total share at low pressure, or 50% at high pressure.\n\nIllustration: 50 equal accounts, ceiling 1000, low pressure, and 3 accounts reading at their caps.\n\n| Window turnover | Ceiling | Cap per account |\n|---|---|---|\n| Start | 1000 | 200 |\n| 1 | 600 | 120 |\n| 2 | 360 | 72 |\n| 3 | 216 | 43 |\n\nThis continues toward the floor of 15, with no change in demand or hardware.\n\n**Why existing safeguards miss it:**\n- Legacy derivation also uses this ceiling, but its class floors are 200 to 750. The enforce default is 15.\n- Shadow mode never throttles, so shadow evidence cannot show the loop.\n- The enforce test fixture stubs capacity as a constant (500), so the hermetic tests cannot show it either.\n\nDropping the benchmark was reasonable, since a page-cached figure is useless. But it also removed the only input that throttling does not depress.\n\n## 3. Verdict: structural\n\nRewording would only disclose the loop. The decision about where the pool's capacity comes from has to change.\n\n## 4. The one move\n\n**In enforce mode, stop reading the live ceiling. Use a fixed, operator-pinned value instead.**\n\nReplace the \"Enforce mode sizes the pool…\" paragraph with:\n\n> Enforce mode sizes the pool from `cgroup.dynamicIops.readCeiling`, a host-local value the operator sets at opt-in from the ceiling published before enforcement. The live published ceiling and the storage benchmark are not used: the first is depressed by the caps it would size, and the second can be page-cached. If the value is missing or invalid, fall back to `missing-ceiling`. Off and shadow are unchanged.\n\n- **In code:** validate the optional setting in `pmssDynamicIopsSettings`, and use it in place of `$passive` for the enforce pool in `pmssDynamicIopsAllocate`. The `missing-ceiling` and `keep-kernel` paths already exist.\n- **Fit with the ADR:** operators already hand-edit `cgroup.policy.local.php` to opt in, so this is one more number there. It adds no state file, service or cron entry.\n- **Responsiveness:** PSI and iowait still move the pool every cycle.\n\n## 5. Case against, and the check\n\n**How this could make it worse:**\n- **Staleness:** a pinned value goes out of date after a disk swap, a degraded array or a change in tenants, while the live ceiling adjusts. The pressure multiplier and curb only partly compensate.\n- **Bad pin:** a value taken in a quiet week stays too low until someone edits it.\n- **Manual step:** each host needs one more action. Forgetting it adds no caps, which is the safe direction.\n- **Possibly unnecessary:** if many accounts read at once, or caps rarely bind, the 2x to 10x multiplier may prevent any shrinkage.\n\nThe move survives because a stale pin is visible and can be corrected, while the loop tightens customer caps silently and looks like normal operation.\n\n**Falsifiable check:** on a QA host with placement verified, run a constant read workload in which a few accounts hit their caps and together hold under 10% of total share. Keep the current live ceiling and enforce for at least 15 days, or two full windows. **If `published.read_iops` stays within 10% of its pre-enforcement value, drop this move.**\n\n**Related, not a second move:** the ADR says accounts with no legacy cap keep their enforced caps after rollback. On md-backed hosts, legacy derivation is disabled, so that covers *every* account without a valid explicit limit. Any caps tightened by this loop would therefore survive rollback there. The rollback test covers only a non-md host with an explicit limit.\n\n**Files behind these findings** (under `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-CsUB7L\\home\\cwd\\repo\\`):\n- `scripts\\lib\\cgroup\\ioCeiling.php`\n- `scripts\\lib\\cgroup\\dynamicIopsAllocation.php`\n- `scripts\\lib\\cgroup\\dynamicIopsPolicy.php`\n- `scripts\\lib\\cgroup\\dynamicIopsShadow.php`\n- `scripts\\lib\\cgroup\\readIopsPolicy.php`\n- `scripts\\cron\\cgroupIopsLimitApply.php`\n- `scripts\\lib\\tests\\development\\DynamicIopsEnforceFixture.php`\n- `scripts\\lib\\tests\\development\\DynamicIopsEnforceCycleTest.php`\n- `etc\\seedbox\\config\\cgroup.policy.php`\n- `docs\\adr\\0063-passive-host-io-ceiling-estimates.md`",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 195089,
+ "dollars": 0.8093865,
+ "seconds": 101,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:24:38+00:00",
+ "failed": false
+}

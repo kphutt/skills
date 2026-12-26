@@ -1,0 +1,35 @@
+{
+ "plain": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   false,
+   false
+  ]
+ },
+ "expert": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   true,
+   true
+  ]
+ },
+ "skill": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   false,
+   false
+  ]
+ }
+}

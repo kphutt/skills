@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a CI check that enforces the decision, and make it a named follow-up in the record.",
+ "why": "At the moment, the whole decision depends on people remembering a rule. The document names the main risk itself: `Pods/` can go stale, Renovate's manifest-only updates make that likely, and no CI builds the library. Its only safeguard is \"run `pod install` and commit the result.\" The Carthage claim that the flow \"works as written\" is also stated without evidence."
+}

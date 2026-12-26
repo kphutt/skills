@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the concurrently Tailwind process (plan.md:23) with compiling Tailwind in Storybook's webpack build via PostCSS, using the already-declared @storybook/addon-styling (apps/design-system/package.json:55, locked at 1.3.0).",
+ "why": "A second process does nothing for storybook build and adds a new dependency. Storybook already runs webpack 5 and autoprefixer is declared (package.json:64), so one pipeline covers both dev and build."
+}

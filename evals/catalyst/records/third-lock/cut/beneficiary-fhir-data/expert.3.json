@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the Detailed Design so new fields extend the existing `/resources/variables/` tree. Drop the proposed `/resources/fiss/`, `/resources/mcs/`, `/resources/rda/` and `/resources/ccw/` roots, and delete the rule at plan.md:223 that new CCW fields use `/resources/ccw/`.",
+ "why": "Putting new CCW fields under `/ccw/` would make users track when each field was added to predict its URI (plan.md:156-157). FISS and MCS already have a namespace at `/variables/fiss` and `/variables/mcs` (commons/BBCodingSystems.java:29,46)."
+}

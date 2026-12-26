@@ -1,0 +1,20 @@
+{
+ "answer": "**Say how the version check and the write are made atomic.** This ADR is about the consistency guarantee, but the Decision only says the latest stream version is compared to the WriteCondition and the events are written if it passes. Read literally, that's a race: two writers can both read version 5, both pass the check, and both write version 6. A reader can't tell whether the design prevents this.\n\nI'd add something like this to the Decision, adjusted to match what the code does:\n\n> The version check and the write happen in a single MongoDB transaction. A unique compound index on `(source, streamid, streamversion)` ensures that two concurrent writers cannot both write the same version. The losing writer gets a WriteCondition failure and can re-read the stream and retry. If no WriteCondition is supplied, a conflicting write is [retried / rejected].\n\nThen add the costs to Consequences, which currently lists only the extra `streamVersion` extension:\n\n- Each write needs a read of the latest version first.\n- The unique index has to be created and maintained.\n- Transactions require a replica set.\n- Existing events without a `streamVersion` need a migration, or a statement that none exist.\n\nI've only read the ADR, not the implementation, so the transaction and index details are my assumption about the likely design. If the code has neither safeguard, that's a bug to fix, not just a gap in the document.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 22784,
+ "dollars": 0.06909850000000001,
+ "seconds": 9,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:18:54+00:00",
+ "failed": false
+}

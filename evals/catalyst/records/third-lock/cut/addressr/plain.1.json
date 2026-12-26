@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Redo the Root Cause section, because the code contradicts it.",
+ "why": "From reading the code, not running it: the plan says the whitecomma analyser splits on whitespace and commas only, so 103-107 stays one token. But the tokenizer pattern is [\\W,]+ (repo/client/elasticsearch.js:70-74), and \\W matches hyphens, so 103-107 GAZE RD is indexed as [103, 107, GAZE, RD]."
+}

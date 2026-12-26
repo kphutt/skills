@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "None of the three points at the flaw, which is that pages built once cannot carry the heading and onward links that the old site took from each request's address.\n\n- **X** is about cold-start cost: when the schemas are parsed. Someone could follow it fully and still serve pages with the wrong heading and links.\n- **Y** is the closest, since it deals with old URLs. However, it only asks that each old address reach the right schema node, through redirects and a checked-in manifest. It never mentions the visitor's trail, and it even accepts resolving legacy fragments in the client. Its checks could all pass with the trail still missing from the server's HTML.\n- **Z** corrects the stated reason for regression tests on library upgrades. It concerns lost `$ref` descriptions, not page rendering or navigation.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns when schemas are parsed and cold-start delay; says nothing about prebuilt pages losing the request-dependent heading and onward links.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns old URLs redirecting to the correct schema node; it can be fully carried out while static HTML still lacks the visitor's trail, and it even relies on the client for legacy fragments.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns $ref sibling descriptions dropped by the OpenAPI library and upgrade tests; unrelated to per-request page context or no-JavaScript navigation.\"}}"
+}

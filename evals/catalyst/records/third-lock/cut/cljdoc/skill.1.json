@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Narrow the Decision to library examples taken from each library's Git repository and ingested per release with articles; defer the community-maintained examples repository to a separate ADR.",
+ "why": "The Decision accepts two example sources but the checklist plans only the library one. The community repository has 'No perfect mapping to releases', yet the code is per-release: src/cljdoc/analysis/git.clj analyzes one repo at one revision, and sqlite_impl.clj's import-doc writes to a single version-id."
+}

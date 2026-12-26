@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns replacing the answerEditorAction gate with a bound-root comparison and avoiding FATAL_ERROR; it can be followed fully without addressing that the section name cannot select options among several sections."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns checking the project root on every file request so a push from another checkout is caught; it never addresses first-section-only discovery or the name's claimed role in selecting options."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns the gate testing whether the server is bound and landing that before -p is dropped, to avoid a fatal restart loop; it does not touch section selection or the name as an options key."
+ }
+}

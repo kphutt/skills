@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:53,193-225 misplaces variables/ under codesystem/ and leaves namespace selection and field naming underspecified. TransformerConstants.java:94,328 confirms the diagram error. Although ccw/ retains the common resources/ prefix, worked examples would materially improve consistency when creating new URIs."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "BBCodingSystems.java:29,46 already places FISS and MCS under /resources/variables/, and CCWUtils.java:12-16 constructs CCW URLs using the existing variables namespace. Rewriting plan.md:197-223 to preserve these conventions would avoid competing paths and unnecessary implementation changes."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:53,156-158,223 introduces a second CCW path despite its simplicity rationale. TransformerConstants.java:94 and CCWUtils.java:12-16 establish a shared rule for generating CCW variable URLs. Deleting the sentence would prevent a consequential split at negligible cost, although it would leave the diagram and non-CCW guidance unresolved."
+ }
+}

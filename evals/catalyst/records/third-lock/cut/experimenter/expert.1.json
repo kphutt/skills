@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace plan.md:117, which removes the message-under-experiment property, with an optional experiment message property. Keep message-under-experiment as deprecated, with a defined transition.",
+ "why": "Removing the key would stop exposure recording for older app versions and for live experiments that only use the old key. Live experiments cannot be edited to fix this."
+}

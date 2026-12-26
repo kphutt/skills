@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the two-sentence Consequences section with three bullets: each CloudEvent gets a \"streamVersion\" extension, unique within its stream; consistency relies on the unique index on `streamId` + `streamVersion`, not the WriteCondition check alone, so unconditional writes can conflict and may need retrying; MongoDB transactions are now always required, superseding the \"stream consistency\" collection and `StreamConsistencyGuarantee.none()` in ADR 1.",
+ "why": "The current text calls the extension trade-off \"probably an OK trade-off\" and omits the index mechanism, the removed opt-out, and the mandatory transactions, which ADR 1 still contradicts."
+}

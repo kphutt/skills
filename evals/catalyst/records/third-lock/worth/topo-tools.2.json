@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "In repo/topo_tools/core/topo_clean/_03_clean.py the last merge_micro_polygons runs before _04_outputs.py calls finalize_geometry, which in core/coverage.py rounds and then runs check_micro_polygons, which raises. A part just over 1e-8 can therefore abort the run, contrary to plan.md's claim that the merge pass already removes them. docs/adr/0142 records a real 1.14 mm sliver narrowed under the limit after the merge, so the case is plausible and a post-rounding merge is a cheap fix, though it must also report its rows."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "core/coverage.py uses the same SNAP_TOLERANCE for the pre-rounding merge and the post-rounding gate, so there is no margin for rounding, which can narrow a part by up to about 1.41e-9. docs/adr/0142 shows a real sliver at 1.14 mm against a 1.11 mm limit, inside that window. A slightly wider repair threshold is a small change that avoids a hard failure at the end of a run, reports the part, and keeps rounding as the last geometry step as plan.md intends."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does not say how to tell rounding-caused invalid edges from data faults, but it does validate after rounding, and finalize_geometry in core/coverage.py already raises INVALID_EDGES or writes invalid-edge rows, so bad output is never silently written. plan.md measured 0 invalid edges after rounding on two layers, one with 15.6M vertices, and topo_clean/_03_clean.py already checks edges before rounding when it cleans. Keeping and re-checking an unrounded copy only improves an error message for a rare case."
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "answer": "**Make the `..`-through-a-symlink behavior an explicit exception to the rule.** At the moment it's buried mid-paragraph in part 3, and it contradicts the headline.\n\nThe record promises that a path \"means what it would mean typed at a shell prompt,\" and says `File.expand_path` \"does what the shell plus git would do.\" For `link/../repo`, it doesn't. A shell passes that argument through untouched, and the OS follows `link` before applying `..`. `File.expand_path` removes `link/..` as text, so the two can locate different repositories. Part 3 admits the lexical behavior but never says it breaks the rule.\n\nLine 33 then says \"There is one exception\" and names the `gitdir:` pointer. That isn't really an exception, because the pointer is file content rather than a path a caller gives to a factory method, so the rule never covered it. The record labels an out-of-scope case as the exception and leaves the real one unlabeled. A future maintainer could reasonably \"fix\" the symlink behavior to match the headline, or cite the headline to close a valid bug report.\n\nI'd cut the `..` sentence from part 3, soften \"does what the shell plus git would do\" to \"does this for every case but one\", and replace the exception paragraph with something like:\n\n> There is one exception. `File.expand_path` normalizes `..` lexically, so `link/../repo`, where `link` is a symlink to a directory, resolves beside the link, whereas at a shell prompt it would resolve beside the link's target. We accept this because [reason]. A caller who needs the physical path passes `File.realpath(...)`.\n>\n> A relative target inside a `gitdir:` pointer file is outside this rule: it is file content written by git, not a path given by a caller, and it resolves against the pointer file's directory.\n\nYou'll need to supply the `[reason]`, since the record doesn't currently give one. A likely candidate is that `File.realpath` fails on paths that don't exist yet, which `Git.init` and `Git.clone` routinely receive. The `File.realpath` advice has the same limit, so for a new directory the caller would resolve the existing parent and join the new name onto it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24611,
+ "dollars": 0.09452050000000001,
+ "seconds": 14,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:31:04+00:00"
+}

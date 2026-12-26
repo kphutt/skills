@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md lines 119 and 141 claim no synchronization concerns and a single source of truth, but messageInfo is a copy of MSH that all the fallback patterns prefer, and no invalidation rule is given. repo/packages/hl7v2-annotate-message/src/index.ts already overwrites on each run, so only a short documented rule is missing, and it prevents silent stale versions."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does create a duplicate with no refresh rule, repo/docs/adr/0001-segment-header-representation.md does list avoiding mutable duplicate state, and the performance claim is unmeasured. But the annotator is opt-in with a fallback to the utility and follows the delimiter precedent, so reversing the whole decision costs more than stating a staleness rule."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/packages/hl7v2-util-message-info/src/extract.ts:41 calls value(tree, \"MSH-12\"), and value() in repo/packages/hl7v2-util-query/src/query.ts:223 returns null when a node has more than one child. So 2.5^FRA^2.1 gives no version, and repo/packages/hl7v2-lint-message-version/src/index.ts:40 reports MSH-12 as missing. Reading MSH-12.1 is a tiny fix for a real failure on valid messages."
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 16 gives customizability as the sole reason for the choice, while line 25 says the library is rough especially in CSS customizability, and line 37 dismisses unnamed libraries without a reason. The rationale is the core of an ADR and a few sentences would fix it."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/Cineaste.Client/wwwroot/css/variables.css uses --design-unit and reboot.css uses --neutral-layer-1, so line 19 of the ADR is imprecise. But using CSS variables is still pure CSS, the sentence plausibly means the token API, and the stylesheets already show the convention, so this is a minor wording point."
+ }
+}

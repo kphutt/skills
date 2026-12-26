@@ -1,0 +1,19 @@
+{
+ "answer": "**Make the dump procedure (steps 3-6) enforceable, rather than relying on people to follow it.** The plan admits it's \"easy to do wrong\" but offers no mitigation, and getting it wrong can fail silently. If someone runs the dump tool on their branch instead of master, the dump already has the new schema. The migration under test may then never run, and the test can still pass, which defeats the main decision driver.\n\nI'd replace steps 3-6 with one script and a guard in the tests:\n\n> 3. Run `make_dump.sh <base-ref>`. It checks out the base ref in a temporary git worktree, copies in your `dump_tool.py`, and runs it against that ref's code and dependencies. It then writes the dump to your branch, recording the source commit and schema version.\n> 4. Commit the dump, `dump_tool.py` and the testcase together.\n>\n> Every migration test must assert that the dump's schema version is **older** than the migration under test before running the update.\n\nIf you only do half of this, do the assertion. It's cheap, and it turns the silent failure into a loud one. The script then removes the awkward juggling of uncommitted changes across branches. It's also much simpler than option 3, because the old code is checked out once when the dump is created, not on every test run.\n\n`make_dump.sh` is a name I made up, and I only read the plan, not `dump_tool.py` or the existing tests. Check whether they already have a version check like this.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 23677,
+ "dollars": 0.078065,
+ "seconds": 10,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:21:39+00:00"
+}

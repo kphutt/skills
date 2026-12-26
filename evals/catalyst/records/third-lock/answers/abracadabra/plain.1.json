@@ -1,0 +1,20 @@
+{
+ "answer": "**Rewrite the Consequences section to say what the decision costs, not just what it fixes.** At the moment it's two GIFs showing that Recast worked. That supports the decision, but it doesn't tell a future maintainer what they now have to live with, which is the main reason to keep an ADR (this file is one, despite the name `plan.md`).\n\nThe text also oversells the result. The quote says Recast reprints only the parts you modify, so the parts you do modify can still be reformatted. The ADR never says so, and someone will eventually report it as a bug.\n\nHere's a possible replacement, to check against your actual experience:\n\n```markdown\n## Consequences\n\n**Better:** Code we don't modify keeps its original formatting, including code\nnested inside a transformed node. Refactoring diffs contain only the intended change.\n\n**Worse, or to watch for:**\n\n- Nodes we create or modify are still printed in Recast's style, which may not\n  match the user's. We accept this; running a formatter afterwards is up to the user.\n- Preserving formatting relies on Recast tracking the original AST. Transformations\n  should modify the parsed tree in place, because replacing or cloning large\n  subtrees loses the original formatting.\n- We now depend on Recast as well as Babel. New syntax must be supported by both\n  Babel's parser and Recast's printer before we can handle it.\n```\n\nKeep the GIFs below this as a before/after illustration, with a one-line text summary so the section still makes sense if the links break.\n\nThe in-place modification point is probably the most valuable, since it affects how every future refactoring gets written.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 22884,
+ "dollars": 0.069268,
+ "seconds": 8,
+ "version": "2.1.353",
+ "at": "2026-12-25T16:56:15+00:00",
+ "failed": false
+}

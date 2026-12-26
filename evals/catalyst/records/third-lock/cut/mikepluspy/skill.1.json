@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop relying on CI tests that don't run: delete the claim that CI already passes on the newest Python, and replace it with a check that runs today: test the oldest and newest supported Python with just test on a MIKE+ machine before any floor-raising release.",
+ "why": "CI runs only ruff and mypy on 3.13 (pr_checks.yml); the pytest step in python-app.yml and the test job in python_publish.yml are commented out, and the self-hosted runner was removed. ADR 0001 says the same, and ADR 0002's only reason for declining SPEC 0's exception rests on CI."
+}

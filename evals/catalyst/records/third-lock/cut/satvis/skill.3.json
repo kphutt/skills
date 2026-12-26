@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Move the 'never throws' boundary from fetchSatcat to resolveSatcat, covering the snapshot read and write: a failed read counts as no stored snapshot; a failed write enriches from the parsed rows, records lastError, and publishes the old validator.",
+ "why": "resolveSatcat has no catch around store.readSatcat (line 72) or store.writeSatcat (line 77) in worker\\src\\gp\\refresh.ts. A failed 8.9 MB snapshot write therefore rejects refreshGroups before any writeGroup (line 139), though the ADR promises a SATCAT failure costs only enrichment."
+}

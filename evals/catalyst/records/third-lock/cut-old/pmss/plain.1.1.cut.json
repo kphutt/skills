@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Roll back to off or shadow so the next IOPS cycle restores any legacy read cap. Otherwise write `<major:minor> 0` to the cgroup-v1 read-IOPS throttle file, only if the kernel value matches the last `dynamic-iops` audit entry for that account and device; log mismatches and skip them. Audit removals as `dynamic-iops-rollback`.",
+ "why": "As written, off leaves caps in place for accounts with no legacy read cap (lines 80-82), so throttled accounts stay frozen at their last value with no stated end. Keep-kernel (line 85) also preserves caps when inputs are missing, so off must work."
+}

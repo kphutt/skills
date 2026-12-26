@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md Consequences holds only two before/after GIFs and no costs, while repo/docs/adr/0002 and 0003 both state downsides. Real limits exist (tokens needed in repo/src/refactorings/ast.ts, output patch in flip-if-else.ts), so a cheap rewrite makes the ADR more honest and useful."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/refactorings/ast.ts line 104 prints only the selected node and callers write it at that node's loc; from knowledge of Recast (not run), this strips the original indentation from later lines, so nested code is misaligned. flip-if-else.test.ts covers only top-level code. Printing the whole file with a matching loc is a small central fix that serves the plan's goal."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/refactorings/flip-if-else.ts lines 25-28 regex-patch Recast's output for recast#612, and plan.md Consequences mentions no limit. One short paragraph records a concrete, verified trade-off at almost no cost."
+ }
+}

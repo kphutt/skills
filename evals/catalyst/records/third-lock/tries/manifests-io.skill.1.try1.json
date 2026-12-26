@@ -1,0 +1,50 @@
+{
+ "answer": "**Verdict: the decision is sound, but one \"Bad\" consequence gives the wrong reason and hides the design's main known cost. Replace that bullet and leave the rest alone.**\n\nI checked the ADR against the code in `repo\\` by reading only; I ran no tests or builds. I had no web access and could not read the kin-openapi v0.149.0 source. What I say about the library therefore rests on this repo's code, comments and tests.\n\n## 1. The ideal\nAn ADR is for the maintainer who later changes the decision, for example by bumping kin-openapi or deleting code that looks redundant. This one should:\n- state the choice and why the alternatives lost;\n- name the real costs, each with its true cause;\n- hold the chosen option to the same standard used to reject the others. Here that standard is fidelity to the source schemas.\n\n## 2. The gap\nMost of the ADR holds up:\n\n| ADR claim | What the code shows |\n| --- | --- |\n| No converter; original CRDs are the source | `schema.Load` reads `ETL/crds` and `oaspec/kubernetes` directly |\n| Legacy names are only aliases | `legacyAliases` maps old names to schema locations |\n| Aliases need compatibility tests | `TestCorpusAndLegacyRoutes` pins counts and hashes for 28 product versions |\n| No Node in production | The final Docker stage is distroless and runs the Go binary |\n\nThe weak point is this bullet:\n\n> \"Library upgrades require corpus regression tests because Kubernetes schema extensions are not ordinary endpoint documentation.\"\n\n**The stated cause doesn't match the code.** Extensions are read straight from the library's own model (`s.Extensions[...]` in `page.go`, `ref.Value.Extensions[...]` in `catalog.go`). They have no workaround.\n\n**The loss the code does work around is never mentioned.** `internal\\schema\\descriptions.go` says:\n\n> `// OpenAPI v2 drops $ref siblings, including field-specific descriptions.`\n\nTo recover those descriptions, `preserveRefDescriptions` walks the raw input a second time and stores them in a side table (`refDescriptions`), outside the shared model. `buildRow` then uses them to override the referenced type's description.\n\n**It affects a lot of content.** I counted 4,259 `$ref` entries with their own non-empty description across the six Kubernetes files, 797 of them in 1.34. Without the side table, those fields would show the shared type's generic description instead of their own.\n\n**The ADR applies its standard unevenly.** It rejects option 2 for \"lossy flattening behavior\" but doesn't say that the chosen path also loses data unless corrected. \"One schema model\" is true only with that side table.\n\nThe practical risk is that a maintainer who trusts the ADR watches extensions during an upgrade, or removes the second pass as redundant with the \"one schema model\".\n\n## 3. Verdict: framing\nThe architecture is right, and the code already handles the loss. `TestKubernetesFieldMetadataParity` compares descriptions and required flags with the raw Kubernetes files. Only the record is wrong.\n\n## 4. The one move\nReplace that bullet, without adding a section:\n\n> - The shared model does not retain descriptions placed beside a `$ref`, so a second pass over the raw input restores them. Keep that pass, and run the corpus parity tests on every kin-openapi upgrade.\n\nApply it to `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-ZXzh79\\home\\cwd\\repo\\adr\\0001-read-source-schemas-with-one-go-model-and-render-documentati.md`, which has the same text as `plan.md`.\n\n## 5. Case against, and the check\n- **It puts implementation detail in an ADR.** This is the strongest objection, since the code comment already covers the mechanism. But the existing bullet already gives a technical reason, and it is the wrong one. The swap adds one sentence.\n- **It could go stale** if a later kin-openapi version keeps these descriptions. The parity tests would still be the right thing to run, and the ADR could then be amended.\n- **It drops the extensions warning.** Extensions do matter: the Kubernetes resource index depends on `x-kubernetes-group-version-kind`. But the corpus test already fails on an empty index, and the new bullet still requires corpus tests on upgrade.\n- **It edits an accepted ADR.** This corrects a consequence, not the decision, so it doesn't need a superseding ADR.\n\n**Falsifiable check:** in a scratch branch, disable both `preserveRefDescriptions` calls in `internal\\schema\\catalog.go` and run:\n\n`go test ./internal/schema -run TestKubernetesFieldMetadataParity`\n\n- **If it fails** with description mismatches, the loss is real and the edit stands.\n- **If it passes**, the library already keeps the descriptions. Drop this edit and consider deleting the second pass instead.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 250733,
+ "dollars": 0.7833447499999999,
+ "seconds": 78,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:37:47+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "If the branch adds a new schema version, run the dump tool on the branch and commit the resulting v<new_version>.sql as a final addition.",
+ "why": "The procedure produces only the old-version dump. dump_tool.py (lines 67-70) names output by the highest schema version, so no v<new>.sql is created, and tests\\db\\test_migration_check.py (line 40) then fails. docs\\platform_developers\\database.rst (lines 104-105) requires a dump for each new version."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Narrow the decision to library examples only, and move community examples to their own ADR.",
+ "why": "Library examples are designed, while the hard community problems (imperfect release mapping, an evolving dataset, version ranges) are only sketched in the appendix and have no checklist work. Library examples are tied to a release through Git."
+}

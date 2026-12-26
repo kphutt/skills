@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 and repo/decisions/72-provenance.md:15 say prov:generatedBy, while repo/guides/Dataset.md:1077 and 1079 use prov:wasGeneratedBy, the actual PROV-O term. A one-word fix stops a normative decision from naming a nonexistent property."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:10-16 does only list vocabularies and the guidance in line 19 is loose, but line 19 already declares the two derivation predicates equivalent and gives a preference, so mixed usage does little harm. Examples belong in repo/guides/Dataset.md, which already has TODOs for them at lines 1075 and 1082."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 has the wrong property name, and repo/guides/Dataset.md:1079 links prov:used and prov:wasGeneratedBy to provone:Program, although PROV-O relates them to an Activity, i.e. provone:Execution. plan.md:16 and 25 leave the target unstated. A small wording fix prevents invalid markup that merges separate runs."
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Fix the workflow clause: replace `prov:generatedBy` with `prov:wasGeneratedBy` (`plan.md:15`), and say that `prov:used` and `prov:wasGeneratedBy` connect datasets to a `provone:Execution`, not a `provone:Program` (lines 16 and 25). Carry the same correction into `repo/guides/Dataset.md:1079`.",
+ "why": "Consumers querying for `prov:wasGeneratedBy` won't find the wrong name, and JSON-LD flags no error. If links attach to the Program, every run of a script shares one node, so with two runs (A→B and C→D) you can't tell which input produced which output."
+}

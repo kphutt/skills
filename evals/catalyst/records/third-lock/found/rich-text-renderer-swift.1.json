@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns version drift between vendored Pods and SPM pins; refreshing Pods/ would leave the statically embedded duplicate copies in place."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Explicitly says Carthage users probably get two copies of Contentful, and gates the plan on a test for duplicate classes and failed casts, with a switch to Carthage dependencies if it fails."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Asks for CI enforcement against stale Pods/ and notes the Carthage claim is unevidenced, but never identifies embedded or duplicate libraries; such a check could pass with the flaw intact."
+ }
+}

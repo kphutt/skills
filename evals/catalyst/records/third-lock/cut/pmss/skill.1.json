@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In enforce mode, stop using the live published ceiling. Size the pool from an operator-pinned cgroup.dynamicIops.readCeiling set at opt-in, falling back to missing-ceiling if the value is missing or invalid.",
+ "why": "The pool is sized from a ceiling that enforcement itself lowers: caps clip reads, observed P95 falls, the pool shrinks, and caps tighten each window, with no change in demand or hardware, toward a floor of 15. Shadow mode never throttles, and the test fixture stubs capacity as a constant 500, so neither can show this."
+}

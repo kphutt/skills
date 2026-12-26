@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the ADR's claim true by giving `ExperimentalTag` an explicit, user-provided default constructor: `struct ExperimentalTag { explicit ExperimentalTag() {} };`, so callers cannot pass a bare `{}`.",
+ "why": "`ExperimentalTag` is an empty aggregate at `repo\\google\\cloud\\experimental_tag.h:30`, so a bare `{}` converts to it and skips the required word `experimental`, which the ADR forbids. An explicit user-provided constructor blocks this; `= default` would not, before C++17."
+}

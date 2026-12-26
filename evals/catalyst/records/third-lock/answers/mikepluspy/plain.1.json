@@ -1,0 +1,20 @@
+{
+ "answer": "**Add the case for choosing SPEC 0 over a slower policy.** The context asks \"how far to go\", but the ADR never compares alternatives, even though line 35 admits a serious cost. Someone on Python 3.12 can't get support for a MIKE+ update such as U2 without upgrading Python, although 3.12 gets upstream security fixes until October 2028.\n\nThe obvious rival is to drop a Python version when it reaches upstream end-of-life. That would put the floor at about 3.11 today, not 3.13. The current argument, that users get versions the rest of their stack supports, doesn't settle it. pip already installs older numpy and pandas releases on older Pythons, so a lower floor wouldn't stop users from having a compatible stack.\n\nI'd add a short section like this, provided the reasons are true for you:\n\n> ## Alternatives considered\n>\n> **Drop Python versions at upstream end-of-life (floor 3.11 today).** This would let users on 3.11 and 3.12 keep getting MIKE+ update support. We rejected it because [the actual cost, e.g. CI time on licensed self-hosted runners, or language features we need]. We accept that some users must upgrade Python to get a MIKE+ update, because [evidence that this is rare or easy, e.g. most users manage their own environments].\n\nIf you can't fill in those brackets convincingly, reconsider the decision itself. One middle ground is to follow SPEC 0 but raise the Python floor only at a new MIKE+ year line, so nobody loses update support mid-year.\n\nSeparately, there's a small error to fix: the numpy floor doesn't match your own rule. Line 17 sets the floor at the oldest release \"not yet 2 years old\". numpy 2.2 came out in December 2024, so on the ADR's date that gives 2.2, not 2.3. SPEC 0's schedule works by quarter, so say \"reaches 2 years old during or before the current quarter\" is dropped, and word the Python rule the same way.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 24607,
+ "dollars": 0.104033,
+ "seconds": 19,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:39:02+00:00",
+ "failed": false
+}

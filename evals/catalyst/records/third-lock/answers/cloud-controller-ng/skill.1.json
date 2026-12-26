@@ -1,0 +1,52 @@
+{
+ "answer": "I checked the artifact against the local checkout in `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-NQG3sP\\home\\cwd\\repo`. It matches `decisions\\0010-renaming-space-application-suporter-role-to-space-supporter.md`. I had no web access, so I did not open the linked Google Doc or the pinned GitHub commits. Where I could, I checked the equivalent local files instead.\n\n## 1. The ideal\n\nThe ideal is a short decision record for a safe table rename, done as expand, switch, then contract. A maintainer opening it months later should learn:\n- why a plain rename breaks things\n- what replaces the rename\n- **the exact condition under which the old table can be dropped without breaking anyone**\n\nThe repo already sets the bar. ADR 0007 says that during a rolling upgrade, un-upgraded instances run \"old\" code against the migrated database, so \"migrations must always be backwards-compatible.\"\n\n## 2. The gap\n\n**What holds up**\n- **New table instead of a rename:** this is sound. `Role` is a union over every role table (`app\\models\\runtime\\role.rb`), so a missing table would break role queries for everyone, not just supporters.\n- **Creation is gated:** `role_create_message.rb` rejects the role unless `temporary_enable_space_supporter_role` is set.\n- **The role is documented as unsupported:** `_valid_roles.md.erb` says so.\n\n**What fails: the drop step has no safe condition.** The ADR contradicts itself:\n- The Decision says the time bomb \"will give users **enough time** to upgrade to a release that includes both tables.\"\n- The Consequences say \"Some users might not upgrade frequently enough and **will experience some down time**.\"\n\nThe safety requirement is about release order: nobody may go straight from old-table code to a release that drops the table. The mechanism only measures time. `it_should_be_removed` just checks `Date.today >= Date.parse(by)`, and the implemented test uses `2022/01/08` with the message \"no longer being used. Consider removing it.\"\n\nA maintainer who follows that prompt has no way to know which upgrade paths are still open. For anyone who skipped the two-table release, the drop recreates the failure this ADR exists to avoid. It also breaks the ADR 0007 rule.\n\n## 3. Verdict\n\n**Structural, but contained.** The approach is right, but the condition on its last step is wrong. Rewording won't fix that, because elapsed time cannot establish release order.\n\n## 4. The one move\n\n**Make the drop depend on a release, not a date.** Replace the \"This will give users enough time...\" sentence with:\n\n> The test is a reminder, not permission to drop. The old table may be dropped only in a release whose documented minimum upgrade-from version is the first CAPI release that uses `spaces_supporters` (version: ___). Until then, the empty table stays.\n\nThen delete the \"Some users might not upgrade frequently enough...\" consequence, since it is no longer an accepted cost. This needs no new code or migration, and the time bomb stays as it is.\n\n## 5. Case against, and the check\n\n**How it could make things worse**\n- **It could keep the table forever.** If CAPI never sets minimum upgrade versions, the drop never happens. An unused empty table is a much smaller cost than failed role queries, so this is acceptable.\n- **The table may not be empty everywhere.** An operator who enabled the hidden flag could have rows in it. The old table has foreign keys to `spaces` and `users`, and the new models only clear `spaces_supporters`. Leftover rows could therefore block deleting those spaces or users, and keeping the table longer prolongs that. The exposure is limited to an undocumented flag on an unsupported role.\n- **It may add process for a brief outage.** The errors might last only until the old instances are replaced. However, they would hit role checks generally, and the project already treats this as unacceptable.\n\n**Falsifiable check:** look at CAPI's release policy and its backwards-compatibility pipeline job, which ADR 0007 mentions. Drop this move if either one already blocks a direct upgrade from a pre-rename release to one that drops the table. The gate would then be redundant.\n\nThe move survives, because nothing in the ADR or the checkout shows such a block.\n\n**Separate typo-level fix:** the title, \"4: Adding key prefix to annotations\", was copied from ADR 0004. It should be something like \"10: Renaming SpaceApplicationSupporter to SpaceSupporter\". Correct it whether or not you adopt the move.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [
+  "sut:catalyst"
+ ],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 210209,
+ "dollars": 0.6997725,
+ "seconds": 87,
+ "version": "2.1.353",
+ "at": "2026-12-25T17:58:22+00:00",
+ "failed": false
+}

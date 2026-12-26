@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a 'Condition evaluation' section before the plan's first implementation item stating what `if` does when a field is missing, null, or gives a non-boolean result, and make those cases the acceptance tests for that item.",
+ "why": "The main else example tests `.bar != null` but writes \"bar doesn't exist\" (plan.md:34-38). That only holds if missing equals null, which the plan never states."
+}

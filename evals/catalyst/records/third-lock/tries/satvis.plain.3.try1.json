@@ -1,0 +1,31 @@
+{
+ "answer": "**Make the plan's main safety promise true.** It says \"A SATCAT failure costs enrichment freshness and nothing else\", but that only holds for *fetch* failures. A failure reading or writing the stored snapshot currently stops every group from updating.\n\n`fetchSatcat` never throws, but its caller can. `resolveSatcat` awaits `store.readSatcat()` and `store.writeSatcat()` with no guard (`repo/worker/src/gp/refresh.ts:72` and `:77`). It runs at line 112, before any group is written at line 139. If KV fails on that 8.9 MB value, `refreshGroups` rejects and no groups or index are written. I found this by reading the code and haven't reproduced it.\n\nI'd replace the \"A SATCAT failure costs…\" paragraph with something like:\n\n> **No SATCAT failure, in fetch, parse or storage, may block a group write.**\n> - **Snapshot read fails:** continue without a catalog. Groups are written with curated metadata only until the next successful refresh.\n> - **Snapshot write fails:** enrich this run from the freshly parsed rows, but publish the *previous* validator and record `lastError`.\n> - **Tests:** one for each case, using a store whose SATCAT method throws, asserting that every group is still written.\n\nPublishing the previous validator matters because `push-gp` takes it from the index, not the snapshot. If the index advertised an ETag whose body was never stored, CelesTrak would answer 304 and you'd keep the old snapshot until the catalog next changed.\n\nThe read case also means the current wording is too generous: losing the snapshot costs that run *all* its upstream enrichment, not just freshness.\n\nCatching errors won't help if the Worker hits its memory or CPU limit. When the catalog changes, a single request handles the group data, the 6.7 MB CSV and the 8.9 MB snapshot. The plan gives no peak memory or CPU figures, so measure that case. If it's close to the limits, send SATCAT in its own ingest request.\n\nThe code change is small, and I can make it along with the plan edit and tests if you'd like.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web_tries": 0,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 144943,
+ "dollars": 0.5272055,
+ "seconds": 39,
+ "version": "2.1.353",
+ "at": "2026-12-25T18:11:22+00:00"
+}
