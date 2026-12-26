@@ -155,9 +155,8 @@ Draft:
 """
 
 
-names: Sequence[
-    tuple[str, re.Pattern[str]]
-] = ()  # the user's private list, which `main` loads before anything else
+# The user's private list, which `main` loads before anything else.
+names: Sequence[tuple[str, re.Pattern[str]]] = ()
 
 
 class BadInput(Exception):
