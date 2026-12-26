@@ -470,3 +470,19 @@ def test_an_old_draft_with_a_name_does_not_stop_a_clean_one(kit):
     assert "changed after round 1" in kit.said
     kit.put("run/answer-1.json", json.dumps({"findings": [FINDING | {"quote": NAME}]}))
     assert kit.call("prepare", 1, run_dir=kit.tmp / "other") == 0
+
+
+def test_a_name_split_over_two_lines_of_the_draft_can_be_taken_out_in_the_last_round(kit):
+    # The README's row for a helper's reply: a new run folder would be over the cap here.
+    kit.put("run/answer-1.json", json.dumps({"findings": []}))
+    for name in ("old", "older"):
+        (kit.tmp / name).mkdir()
+        for file in ("draft-1.md", "answer-1.json"):
+            kit.put(f"{name}/{file}", (kit.tmp / "run" / file).read_text(encoding="utf-8"))
+    kit.put("run/answer-1.json", reply(FINDING, "Zed\\nQuill"))
+    assert kit.call("finish") == 2 and kit.said.startswith("STOPPED: answer-1.json")
+    assert kit.call("prepare", 1, run_dir=kit.tmp / "new") == 2
+    assert kit.said.startswith("CANNOT CHECK: this draft already had 3 round(s)")
+    for name in ("answer", "proof"):
+        (kit.tmp / "run" / f"{name}-1.json").unlink()
+    assert kit.call("prepare") == 0

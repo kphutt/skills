@@ -101,10 +101,10 @@ The message never shows the name. It says where the name is, as closely as it ca
 |---|---|
 | The draft, the context file or the reader phrase | Take it out and prepare the round again, or take it off the list if it may be public. |
 | A folder or file path | Use a path without it. Your account name is often in the path of your home folder, so if you list it, keep the run folder somewhere else. |
-| A helper's reply | Look for the name in the draft first, since one split over two lines is missed there. If it's there, take it out and start at round 1 in a new run folder. If not, ask a new helper once more and save its reply over the old one. |
+| A helper's reply | Look for the name in the draft first, since one split over two lines is missed there. If it's there, take it out, delete that round's `answer-N.json` and `proof-N.json`, and prepare the same round again. If not, ask a new helper once more and save its reply over the old one. |
 | A `decisions-N.json` file or `final.md` | Take the name out of that file and run the command again. |
 | Another file from an earlier round | Start at round 1 in a new run folder. The rounds you have used still count. |
-| A prompt, or "this output is left out" | A common word on your list, such as "flow", may match the script's own text. Take that word off the list. |
+| A prompt, the `prepared-N.json` or `round-N.json` of the round you are on, or "this output is left out" | A common word on your list, such as "flow", may match the script's own text. Take that word off the list. |
 
 When `prepare` stops at a name in the draft, it saves nothing. It also deletes the prompts of that round if no helper has answered them, and tells you if it can't.
 
