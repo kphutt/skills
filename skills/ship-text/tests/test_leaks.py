@@ -85,6 +85,8 @@ A_TERM = "a term from the user's private list"
         ("see qz-12, Zed Quills and Zed", []),
         ("ask Zed  \n  Quill now\nand on", [1]),
         ("ask Zed\n\nQuill", []),
+        ("> ask Zed\n> Quill now", [1]),
+        ("> > ask Zed\n> > Quill now", [1]),
         ("ask Zed\nQuill and Zed Quill", [1, 2]),
         ("ask Zed\nQuill about QZ-12", [1, 2]),
         ("ask\nZed Quill", [2]),
@@ -95,6 +97,12 @@ A_TERM = "a term from the user's private list"
 def test_a_term_from_the_list_is_found_with_its_line(text, lines):
     assert leaks.find(text, leaks.load_terms()) == [(n, A_TERM) for n in lines]
     assert leaks.find(text) == []
+
+
+def test_a_term_split_over_two_line_ends_is_not_found(private_list):
+    private_list.write_text("Zed Van Quill", encoding="utf-8")
+    assert leaks.find("ask Zed\nVan Quill", leaks.load_terms()) == [(1, A_TERM)]
+    assert leaks.find("ask Zed\nVan\nQuill", leaks.load_terms()) == []
 
 
 def test_an_accent_stored_on_its_own_is_the_same_letter(private_list):

@@ -27,10 +27,10 @@ An installed ship-text folder cannot import from another kit. It keeps its own c
 
 The maintainer's own content, in a repo marked private by design (an operator runbook, say), may name the maintainer's own paths and trackers. The repo marks itself with a committed marker file, and only there do private paths and `id:` patterns pass. Email addresses and names never pass.
 
-## When the terms file is missing
+## When there is no terms file
 
-The checks that need it report "not checked" on the round's first line, under item 3 of [ST-3](ship-text-skipped-reviewer.md). The other checks still run.
+When `PUBLIC_READINESS_WORDS` is not set, the checks that need the file report "not checked" on the round's first line, under item 3 of [ST-3](ship-text-skipped-reviewer.md). The other checks still run. When it names a file that is missing or cannot be read, the round stops and says so, as the commit gate does.
 
 ## Done when
 
-A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and `id:` patterns only. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's. The commit gate flags a tracker ID from an `id:` line, as it does from a `re:` line, and a test pins it.
+A test draft holding one leak of each kind is flagged once per kind. The same draft in a repo marked private by design passes the paths and `id:` patterns only. With `PUBLIC_READINESS_WORDS` not set, the terms are reported as not checked. The copy test fails when the copied patterns differ from the gate's. The commit gate flags a tracker ID from an `id:` line, as it does from a `re:` line, and a test pins it.
