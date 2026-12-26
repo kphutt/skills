@@ -1,16 +1,26 @@
-"""Find private details in a draft: home folder paths and email addresses.
+"""Find private details in a draft: home folder paths, email addresses and the user's own names.
 
 `review.py` runs this on every draft, code blocks included, since a pasted log is where such a
 detail hides. A finding gives the line and the kind, never the text, because output gets logged.
-It does not look for names, phone numbers, street addresses, secrets or tracker IDs.
+The names are in the file PUBLIC_READINESS_WORDS points at, one a line, the same file that
+make-public's commit gate reads. It does not look for phone numbers, street addresses or secrets,
+or for a name or a tracker ID that is not in that file.
 
 Standard library only.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import unicodedata
+from collections.abc import Sequence
+from pathlib import Path
 
+import lint
+
+ENV = "PUBLIC_READINESS_WORDS"
 # From here to `PATHS`, the same lines as in make-public's commit_gate.py. A test compares them.
 NOREPLY = re.compile(r"(?:\d+\+)?[^@+\s]+@users\.noreply\.github\.com|noreply@github\.com", re.I)
 # What may come right before a plain term or a Windows drive: no letter or digit,
@@ -42,6 +52,75 @@ EXAMPLE = re.compile(r"[@.](?:example(?:\.(?:com|net|org))?|test|invalid|localho
 
 
 PATH = "a home folder path"
+LISTED = "a name from your private list"
+
+
+class GateError(Exception):
+    """The file of private terms can't be used."""
+
+
+def git(*args: str) -> tuple[int, str]:
+    found = lint._on_path("git")
+    if not found:
+        return 1, ""  # Without git, the draft can still be checked.
+    p = subprocess.run([found, *args], stdin=subprocess.DEVNULL, capture_output=True)
+    return p.returncode, p.stdout.decode("utf-8", "replace")
+
+
+# The next two functions are the same as in make-public's commit_gate.py. A test compares them.
+def term_pattern(term: str) -> re.Pattern[str]:
+    """Finds the plain term in any case, but not inside a longer word.
+
+    An end of the term that is not a letter or a digit, such as the "@" in "@a.example", can
+    stand right beside one.
+    """
+    text = re.escape(term)
+    start = START if term[0].isalnum() else ""
+    end = r"(?![^\W_])" if term[-1].isalnum() else ""
+    # The term is looked for first: trying each start before it takes several times as long.
+    return re.compile(rf"(?={text}{end}){start}{text}", re.I)
+
+
+def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
+    """Return the private term patterns, or None when the variable is unset."""
+    if ENV not in os.environ:
+        return None
+    name = os.environ[ENV].strip()
+    if not name:
+        raise GateError(f"{ENV} is set but empty. Unset it, or point it at the terms file")
+    # Never echo the path: it is a private local path itself.
+    try:
+        path = Path(name).expanduser().resolve()
+        code, top = git("rev-parse", "--show-toplevel")
+        if code == 0 and path.is_relative_to(Path(top.strip()).resolve()):
+            raise GateError(f"{ENV} points inside the repository. Keep the terms file outside it")
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise GateError(f"the file {ENV} names is not UTF-8. Save it as UTF-8") from None
+    except (OSError, ValueError, RuntimeError):
+        raise GateError(f"the file {ENV} names cannot be read") from None
+    pats = []
+    for number, line in enumerate(text.splitlines(), 1):
+        term = unicodedata.normalize("NFC", line.strip())
+        if not term or term.startswith("#"):
+            continue
+        # Name the line only, never its text: every line is a private term.
+        bad = f"line {number} of the terms file"
+        if term.startswith("re:"):
+            try:
+                pat = re.compile(term[3:])
+            except re.error:
+                raise GateError(f"{bad} is not a valid regex") from None
+            if pat.search(""):
+                raise GateError(f"{bad} matches empty text, so it would match every line")
+        elif "#" in term:
+            raise GateError(f"{bad} has a # after the term. Put comments on their own line")
+        else:
+            pat = term_pattern(term)
+        pats.append(("term", pat))
+    if not pats:
+        raise GateError(f"the file {ENV} names holds no terms")
+    return pats
 
 
 def _is_someones(m: re.Match[str]) -> bool:
@@ -64,3 +143,20 @@ def find(text: str) -> list[tuple[int, str]]:
         if _has_email(line):
             found.append((n, "an email address"))
     return found
+
+
+def listed(text: str, terms: Sequence[tuple[str, re.Pattern[str]]]) -> list[int]:
+    """The number of each line that holds a name from the list."""
+    found = []
+    for n, line in enumerate(unicodedata.normalize("NFC", text).split("\n"), 1):
+        # Two spaces, a tab or a no-break space inside a name still show the name.
+        forms = {line, " ".join(line.split())}
+        if any(pattern.search(form) for _, pattern in terms for form in forms):
+            found.append(n)
+    return found
+
+
+def list_is_in(folder: Path) -> bool:
+    """Whether the file of private names is somewhere in this folder."""
+    name = os.environ.get(ENV, "").strip()
+    return bool(name) and Path(name).expanduser().resolve().is_relative_to(folder)

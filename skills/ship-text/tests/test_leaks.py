@@ -1,6 +1,8 @@
 """Tests for scripts/leaks.py. The commit gate refuses home paths, so they are built here."""
 
 import importlib.util
+import inspect
+import subprocess
 from pathlib import Path
 
 import leaks
@@ -72,10 +74,77 @@ def test_a_code_block_is_read_and_each_kind_counts_once_a_line():
     ]
 
 
-def test_the_shared_patterns_are_the_commit_gates():
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        ("Ask Zed Quill.\n\nThen zed quill", [1, 3]),
+        ("see QZ-12", [1]),
+        ("see qz-12, Zed Quills and Zed", []),
+        ("ask Zed\nQuill", []),
+    ],
+)
+def test_a_name_from_the_list_is_found_with_its_line(text, lines):
+    assert leaks.listed(text, leaks.load_terms()) == lines
+    assert leaks.listed(text, ()) == []
+
+
+def test_an_accent_stored_on_its_own_is_the_same_letter(private_list):
+    private_list.write_text("Zo\u00eb", encoding="utf-8")
+    assert leaks.listed("ask Zoe\u0308 now", leaks.load_terms()) == [1]
+
+
+def test_a_pattern_for_the_end_of_a_line_is_found_on_any_line(private_list):
+    private_list.write_text("re:zorb$", encoding="utf-8")
+    assert leaks.listed("a zorb\nzorb b\nzorb", leaks.load_terms()) == [1, 3]
+
+
+def test_no_list_is_none_and_a_bad_one_never_shows_its_text(private_list, monkeypatch):
+    private_list.write_text("fine\nre:zorb(", encoding="utf-8")
+    with pytest.raises(leaks.GateError) as stop:
+        leaks.load_terms()
+    assert str(stop.value) == "line 2 of the terms file is not a valid regex"
+    monkeypatch.delenv(leaks.ENV)
+    assert leaks.load_terms() is None
+
+
+def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "terms.txt").write_text("zorb", encoding="utf-8")
+    monkeypatch.setenv(leaks.ENV, str(tmp_path / "terms.txt"))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(leaks.GateError, match="inside the repository"):
+        leaks.load_terms()
+
+
+def test_the_list_is_read_where_git_is_missing(monkeypatch, private_list):
+    monkeypatch.chdir(private_list.parent)
+
+    monkeypatch.setenv("PATH", "")
+    assert leaks.git("--version") == (1, "")
+    assert len(leaks.load_terms()) == 2
+
+
+def test_a_folder_name_git_prints_in_another_encoding_does_not_stop_the_check(monkeypatch):
+    done = subprocess.CompletedProcess([], 0, b"/caf\xe9\n")
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: done)
+    assert len(leaks.load_terms()) == 2
+
+
+def test_the_shared_code_is_the_commit_gates():
     path = Path(__file__).parents[2] / "make-public" / "scripts" / "commit_gate.py"
     spec = importlib.util.spec_from_file_location("commit_gate", path)
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
     assert gate.PATHS == leaks.PATHS
     assert gate.NOREPLY == leaks.NOREPLY
+    assert (gate.START, gate.ENV) == (leaks.START, leaks.ENV)
+    for name in ("term_pattern", "load_terms"):
+        copy, original = getattr(leaks, name), getattr(gate, name)
+        assert inspect.getsource(copy) == inspect.getsource(original)
+
+
+def test_a_folder_is_known_to_hold_the_list(private_list, tmp_path, monkeypatch):
+    assert leaks.list_is_in(private_list.parent)
+    assert not leaks.list_is_in(tmp_path)
+    monkeypatch.delenv(leaks.ENV)
+    assert not leaks.list_is_in(Path.cwd())

@@ -18,6 +18,15 @@ for name in [n for n in os.environ if n.startswith("GIT_")]:
     del os.environ[name]
 
 
+@pytest.fixture(autouse=True)
+def private_list(tmp_path_factory, monkeypatch):
+    """A list of private terms, so no test reads the one on this machine."""
+    path = tmp_path_factory.mktemp("list") / "terms.txt"
+    path.write_text("# mine\nZed Quill\nre:\\bQZ-\\d+\n", encoding="utf-8")
+    monkeypatch.setenv("PUBLIC_READINESS_WORDS", str(path))
+    return path
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "needs_vale: runs the real Vale")
 

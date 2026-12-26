@@ -7,7 +7,7 @@ Status: version 0.1.0, a draft. It has not been shown to find more than simply a
 ship-text reviews a draft of public text before you post it: a commit message, a pull request body, a review comment, release notes, a ticket or a doc. It runs up to three rounds, and each round has these parts:
 
 - **A lint.** [Vale](https://vale.sh), a prose checker, runs 18 rules on the draft, such as no semicolons and a 60-word limit for a list item.
-- **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft.
+- **A check for private details.** It flags home folder paths and email addresses, in code blocks too, and your tool asks you about each before a reader sees the draft. If you keep [a list of private names](#keep-a-list-of-private-names), a draft that holds one stops the round before anything else runs.
 - **One fresh reader.** A helper agent that has not seen your conversation answers four questions. Is any phrase stiff, padded or vague? Does it make sense on first read? Does it flow? Does it claim more than the code does?
 - **A claim check, when the draft talks about code.** A second fresh helper lists the draft's claims and runs each one, or opens its source. A claim it finds false or can't prove becomes a finding.
 
@@ -73,13 +73,41 @@ The lint exits 0 when clean, 1 when it found something and 2 when it could not c
 
 The two scripts named here are in this folder, and your tool runs them for you.
 
-1. `scripts/review.py prepare` lints the draft, looks for private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
+1. `scripts/review.py prepare` looks for the names on your private list, if you keep one, and stops if it finds one. Then it lints the draft, looks for other private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
 2. Your tool gives that prompt to a new helper agent and saves the reply. If you named a code folder and did not ask for a read-only review, a second prompt goes to a second helper, which runs the claims.
 3. `scripts/review.py finish` checks that the reply is there and in the right shape. If it isn't, the script exits 2, so a failed reader never counts as a clean round.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
 
 The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one. A text less than half the size of the other counts as a different draft.
+
+## Keep a list of private names
+
+You can list the names that must never go out, such as a client or an unreleased project. Save them in a UTF-8 text file, one a line, and set the environment variable `PUBLIC_READINESS_WORDS` to its path. Keep the file outside your repository and outside any folder you pass to `--code`. [The make-public kit](../make-public/README.md) reads the same file.
+
+- A plain name matches in any case, but not inside a longer word: `Acme` matches `acme` and not `Acmeville`.
+- A line that starts with `re:` is a Python regular expression, where capitals count unless you say otherwise.
+- A line that starts with `#` is a comment.
+
+Every `scripts/review.py` command then looks for those names in its options and in each file it takes text from, before it uses that text. The draft is checked before it is linted. When the script finds a name, it stops with a message like this:
+
+```text
+STOPPED: the draft, line 4: a name from your private list
+```
+
+The message never shows the name. It says where the name is, as closely as it can.
+
+| Where the name is | What to do |
+|---|---|
+| The draft, the context file or the reader phrase | Take it out and prepare the round again, or take it off the list if it may be public. |
+| A folder or file path | Rename it, or use a path without the name. Your account name is often in the path of your home folder, so if you list it, keep the run folder somewhere else. |
+| A helper's reply | Look for the name in the draft and the context file first, since one split over two lines is missed there. If it's there, take it out, delete that round's `answer-N.json`, `proof-N.json` and `round-N.json`, whichever exist, and prepare the same round again. If not, ask a new helper once more and save its reply over the old one. If that reply has the name too, delete it and finish the round, which then counts as not fully reviewed. |
+| A `prepared-N.json`, `round-N.json` or `decisions-N.json` file, or `final.md` | Take the name out of that file and run the command again. If it's a common word, such as "flow", take it off the list instead, since it may match the script's own text. |
+| A prompt, or "this output is left out" | A common word on your list may match the script's own text. Take that word off the list. If you listed your account name, the hidden text may be an error that gives a path in your home folder, such as an old Vale's: `vale --version` must say 3.26.0 or later. If `finish` then says the round is already finished, delete that `round-N.json` and run it again. |
+
+When `prepare` stops at a name in the draft, it saves nothing. It also deletes the prompts of that round if no helper has answered them, and tells you if it can't.
+
+If the variable is set and the file can't be used, every command stops. If it is not set, the first line of each command says private names were not checked, and the rest runs as usual.
 
 ## Turn a rule off
 
@@ -97,8 +125,9 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 - The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
 - The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
-- The check for private details reads only the draft. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Nothing checks those.
-- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check for home folder paths and email addresses reads only the draft and the final text. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Those are checked only for the names on your private list.
+- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names that are not on your list, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
 - The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.
 
