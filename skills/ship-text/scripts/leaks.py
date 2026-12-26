@@ -96,9 +96,12 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
             raise GateError(f"{ENV} points inside the repository. Keep the terms file outside it")
         text = path.read_bytes().decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise GateError(f"the file {ENV} names is not UTF-8. Save it as UTF-8") from None
+        text = "\0"
     except (OSError, ValueError, RuntimeError):
         raise GateError(f"the file {ENV} names cannot be read") from None
+    # Without a byte order mark, UTF-16 can pass as UTF-8 with these characters between the letters.
+    if re.search(r"[\0-\x08\x0e-\x1f]", text):
+        raise GateError(f"the file {ENV} names is not UTF-8. Save it as UTF-8")
     pats = []
     for number, line in enumerate(text.splitlines(), 1):
         term = unicodedata.normalize("NFC", line.strip())

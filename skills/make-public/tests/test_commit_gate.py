@@ -143,6 +143,24 @@ class CommitGateTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not UTF-8", err)
 
+    def test_refuses_a_terms_file_in_utf_16_with_no_byte_order_mark(self) -> None:
+        # The last two have no plain letter and no line end, so they hold no zero byte.
+        for text in ("Zanzibar Widgets\n", "# only a comment", "\u0416\u0443\u043a", "\u0e44\u0e17\u0e22"):
+            for code in ("utf-16-le", "utf-16-be"):
+                with self.subTest(text, code=code):
+                    self.terms.write_bytes(text.encode(code))
+                    self.stage("Built at Zanzibar Widgets.\n")
+                    status, err = self.gate("staged")
+                    self.assertEqual(status, 2)
+                    self.assertIn("not UTF-8", err)
+
+    def test_a_terms_file_with_accents_tabs_and_windows_line_ends_is_read(self) -> None:
+        self.terms.write_bytes("\tCaf\u00e9 Zorb\r\n\u0416\u0443\u043a\r\n".encode())
+        for text in ("At Caf\u00e9 Zorb.\n", "By \u0416\u0443\u043a.\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertEqual(self.gate("staged")[0], 1)
+
     def test_terms_file_with_a_bom_still_matches_its_first_term(self) -> None:
         self.terms.write_text("Zanzibar Widgets\n", encoding="utf-8-sig")
         self.stage("Built at Zanzibar Widgets.\n")
