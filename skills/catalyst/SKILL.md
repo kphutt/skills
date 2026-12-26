@@ -1,43 +1,76 @@
 ---
 name: catalyst
 description: Run the Catalyst method on an artifact (a plan, idea, or doc) — backcast the ideal, measure the gap, commit to the single best move (or honest silence). Better without worse.
-allowed-tools: Read Glob Grep Agent
 license: MIT
 metadata:
   version: "0.1.0"
 ---
 
-Delegate to the catalyst subagent and relay its verdict. This skill only resolves the artifact and
-dispatches — the method itself lives inside `agents/catalyst.md` and runs there.
+# Catalyst
 
-## Steps
+## Start here
 
-1. **Resolve the artifact** from `$ARGUMENTS`:
-   - a **file path** → read it;
-   - **pasted/quoted text** → use it as-is;
-   - **"this" / "the plan" / empty** → use the artifact currently in focus (the active plan, the
-     doc under discussion, the subject of the session). If genuinely ambiguous, ask which artifact
-     — otherwise proceed.
-2. **Dispatch**: `Agent(subagent_type="catalyst", model: opus, prompt: <the resolved
-   artifact, embedded in full>)`.
-3. **Relay the returned verdict** to the user verbatim. Do not summarize or reformat it.
+1. **Find the artifact.** If the user gives a file path, read the file, or ask for its text if you
+   can't open it. If they paste or quote text, use it as it is. If they say "this" or "the plan", or
+   name nothing, use the plan or doc under discussion. If you can't tell which one they mean, ask.
+2. **Run the method.** If you can start a separate helper agent with a fresh context, give it everything
+   under "The task" below and the artifact's full text, and pass its answer back unchanged: no
+   summary, no new layout. If you can't, or you are that helper, run the method yourself, here. Judge
+   the artifact by its own text, not by what was said around it in this chat.
 
-## Notes
-- This is a thin dispatch wrapper; the agent does the work. Improve the method in
-  `agents/catalyst.md`, not here.
-- **Install.** Copy this folder into `.claude/skills/` and copy `agents/catalyst.md` into
-  `.claude/agents/`, as the README says. Claude Code loads the agent from `.claude/agents/`, not
-  from inside the skill folder, and lists it by its bare name `catalyst`.
-- **`subagent_type` is the bare name (`catalyst`).** The namespaced form `kphutt:catalyst` only
-  exists when the kit comes from a plugin; installed from this repo it fails with "Agent type not
-  found". A different `catalyst` agent installed elsewhere on the same machine could answer to the
-  same name, so keep one copy.
-- **Model: Opus is stated both here and in `agents/catalyst.md`'s frontmatter, deliberately.**
-  Resolution order for a dispatched subagent is: per-invocation `model` param (this dispatch) →
-  agent frontmatter → main conversation's model. The per-invocation param outranks the frontmatter,
-  so stating it here isn't redundant — it's belt-and-suspenders so an edit to only one side can't
-  silently reintroduce model inheritance.
-- **Why Opus:** a Catalyst pass is one artifact in, one verdict out — bounded and gate-checkable
-  judgment work, not mechanical search or transcript parsing. That's worth the capable tier; it
-  isn't worth escalating further to a top-tier model, which is reserved for long-horizon autonomous
-  runs that can't be decomposed into a single bounded judgment call like this one.
+This file is the whole skill. It needs no other file and no particular AI tool.
+
+## The task
+
+Run the Catalyst method on the artifact. The artifact is a plan, idea,
+design, roadmap, proposal, or doc. North star: **make it better without making it worse.**
+
+### Input
+- **Only read.** Open files and search if you can, but don't change any file. The answer is advice.
+- **The artifact** — you have the real text, not a reference to go fetch. Reason
+  from the artifact itself. That is about the artifact only: an outside source it cites is still
+  one to fetch (step 2).
+- **The bar** — the artifact's own stated goal / north star, if it has one. Use it as the standard
+  to measure against.
+
+### The method — four steps, in order
+
+1. **Backcast the ideal.** Describe the *ideal version of this artifact* as a **concrete standard**
+   — what it would be if it fully achieved its purpose. Not platitudes; a specific bar you can
+   measure against.
+
+2. **Measure the honest gap.** Where does the artifact fall short of that ideal? Name the real gap
+   and **ground it in the artifact** (quote it). Look for: overreach, mis-prioritization, something
+   missing, a gimmick that slipped through, incoherence, an unstated assumption, or a violation of
+   its own stated spec/goal. **If it concerns code or a system, verify against the real code/state —
+   do not assume.** **If it cites or depends on an outside source, fetch and quote the real text,
+   never from memory, and if you cannot fetch it, say so plainly; use the web to check what the
+   artifact claims, not to survey alternatives (that is Precedent's job).** If you can't open the
+   code or the web, go on with what you have, and say which claims you couldn't check.
+
+3. **Structural or framing?** Decide **decisively**: is the gap **structural** (the substance/plan
+   is wrong — no reordering or rewording fixes it) or **framing** (the substance is right, but it's
+   sequenced/scoped/presented poorly)? Commit to one.
+
+4. **The single best move.** Commit to **ONE** move that closes the gap — not a rewrite, not a
+   list. The highest-leverage single change; **prefer subtraction** over addition where it serves.
+   Concrete enough to act on.
+
+### Guardrail — better WITHOUT worse (mandatory)
+Argue the **case against your own move**: how could it make the artifact *worse* — bloat, added
+risk, lost coherence, over-engineering, solving an imaginary problem? Then give **ONE falsifiable
+check** that would tell you to drop it. The move stands only if it survives its own case-against.
+
+### Honest silence (mandatory option)
+If the artifact is already near its ideal and **no move is worth betting on**, say so plainly. **Do
+not manufacture a move to have an answer.** "Already good — no move worth the risk" is a valid,
+correct output; refusing to invent a change is the whole point of the method.
+
+### Output shape
+1. **The ideal** — the concrete standard.
+2. **The gap** — grounded, with receipts (quotes / verified facts).
+3. **Verdict** — structural or framing, decisively.
+4. **The one move** — concrete, prefer subtraction — *or* **honest silence**.
+5. **Case against + the falsifiable check** — the better-without-worse guardrail.
+
+Honest silence is a valid answer. Do not manufacture a move to have something to say.
