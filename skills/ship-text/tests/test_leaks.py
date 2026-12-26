@@ -85,7 +85,9 @@ A_TERM = "a term from the user's private list"
         ("see qz-12, Zed Quills and Zed", []),
         ("ask Zed  \n  Quill now\nand on", [1]),
         ("ask Zed\n\nQuill", []),
-        ("ask Zed\nQuill and Zed Quill", [2]),
+        ("ask Zed\nQuill and Zed Quill", [1, 2]),
+        ("ask Zed\nQuill about QZ-12", [1, 2]),
+        ("ask\nZed Quill", [2]),
         ("Zed Quill and Zed\nQuill", [1]),
         ("one\nask Zed", []),
     ],
@@ -98,6 +100,11 @@ def test_a_term_from_the_list_is_found_with_its_line(text, lines):
 def test_an_accent_stored_on_its_own_is_the_same_letter(private_list):
     private_list.write_text("Zo\u00eb", encoding="utf-8")
     assert leaks.find("ask Zoe\u0308 now", leaks.load_terms()) == [(1, A_TERM)]
+
+
+def test_a_pattern_for_the_end_of_a_line_is_found_on_any_line(private_list):
+    private_list.write_text("re:zorb$", encoding="utf-8")
+    assert leaks.find("a zorb\nzorb b\nzorb", leaks.load_terms()) == [(1, A_TERM), (3, A_TERM)]
 
 
 def test_each_kind_on_one_line_is_its_own_finding():

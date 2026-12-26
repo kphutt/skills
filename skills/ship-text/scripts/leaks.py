@@ -134,25 +134,30 @@ def _has_email(line: str) -> bool:
     return any(_is_someones(m) for m in EMAIL.finditer(line))
 
 
-def _has_term(line: str, terms: Terms) -> bool:
-    line = unicodedata.normalize("NFC", line)
-    return any(pattern.search(line) for _, pattern in terms)
+def _term_lines(lines: list[str], terms: Terms) -> set[int]:
+    """The number of each line that a term starts on. A name can be split over a line end."""
+    lines = [unicodedata.normalize("NFC", line) for line in lines]
+    found = set()
+    for n, line in enumerate(lines, 1):
+        this = line.rstrip()
+        both = " ".join([this, *(after.lstrip() for after in lines[n : n + 1])])
+        for _, pattern in terms:
+            # A match that starts after this line is the next line's own.
+            if pattern.search(line) or any(m.start() < len(this) for m in pattern.finditer(both)):
+                found.add(n)
+    return found
 
 
 def find(text: str, terms: Terms = ()) -> list[tuple[int, str]]:
     """The line and the kind of each private detail, one finding a line for each kind."""
     found = []
     lines = text.split("\n")
-    has_term = [_has_term(line, terms) for line in lines]
+    has_term = _term_lines(lines, terms)
     for n, line in enumerate(lines, 1):
         if any(re.search(p, line) for p in (*PATHS, GIT_BASH)):
             found.append((n, PATH))
         if _has_email(line):
             found.append((n, "an email address"))
-        # A name of two words can be split over a line end. It counts for the line it starts on.
-        look_on = n < len(lines) and not has_term[n]
-        if has_term[n - 1] or (
-            look_on and _has_term(f"{line.rstrip()} {lines[n].lstrip()}", terms)
-        ):
+        if n in has_term:
             found.append((n, TERM))
     return found
