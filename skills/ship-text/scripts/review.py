@@ -285,14 +285,9 @@ def check(text: str, terms: leaks.Terms = ()) -> tuple[list[str], bool]:
     """What the lint and the leak check say, and whether a code fence was left open."""
     result = lint.lint_text(text)
     private = leaks.find(text, terms)
-    # Many rules quote the words around what they found, from the line before or after too.
-    near = {i for n, _ in private for i in range(n - 1, n + 2)}
-    alerts = []
-    for a in result.alerts:
-        said = a.message
-        if a.line in near or leaks.find(said, terms):
-            said = "found something here. The words are left out: a private detail is close by."
-        alerts.append(f"line {a.line}: {a.check} {said}")
+    # A rule can quote words from another line than the one it names, so no quote is safe to print.
+    hidden = "found something here. The words are left out: this draft holds a private detail."
+    alerts = [f"line {a.line}: {a.check} {hidden if private else a.message}" for a in result.alerts]
     for n, kind in private:
         alerts.append(f"line {n}: PRIVATE {kind}. Take it out unless it is meant to be public.")
     return alerts, result.fence_left_open

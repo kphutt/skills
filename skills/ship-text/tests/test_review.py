@@ -588,7 +588,7 @@ def test_a_final_text_the_lint_could_not_finish_is_on_the_first_line(run, capsys
 # Private details.
 
 LEAK = "Take it out unless it is meant to be public."
-HIDDEN = "found something here. The words are left out: a private detail is close by."
+HIDDEN = "found something here. The words are left out: this draft holds a private detail."
 
 
 def test_a_private_detail_is_a_finding_and_its_text_is_never_printed(run, capsys):
@@ -672,39 +672,24 @@ def test_a_list_that_cannot_be_used_stops_the_round(run, capsys, private_list):
     assert not (run.dir / "prompt-2.md").exists()
 
 
-def test_a_lint_finding_never_quotes_a_private_detail(monkeypatch):
-    home = "/" + "home/ana"
+def test_no_lint_finding_quotes_a_draft_with_a_private_detail(monkeypatch):
     seen = [
-        lint.Alert(1, "ShipText.Leaks", f"'{home}' is a private path."),
-        lint.Alert(3, "ShipText.Bold", "bold 'Note'."),
-        lint.Alert(4, "ShipText.Bold", "bold 'So'."),
-        lint.Alert(5, "ShipText.Punctuation", "';' is banned. Found in 'us; ana'."),
-        lint.Alert(6, "ShipText.Punctuation", "';' is banned. Found in 'zorb; ask'."),
-        lint.Alert(7, "ShipText.Punctuation", "'!' is banned. Found in 'zorb ! or'."),
-        lint.Alert(8, "ShipText.Bold", "bold 'Then'."),
-        lint.Alert(9, "ShipText.Bold", "bold 'or ana@mail.zorb'."),
+        lint.Alert(1, "ShipText.Punctuation", "';' is banned. Found in 'Quill; then'."),
+        lint.Alert(9, "ShipText.Bold", "bold 'Note'."),
     ]
     monkeypatch.setattr(lint, "lint_text", lambda text: lint.Result(seen, 1, 0, False))
-    draft = (
-        f"{home}\n\n**Note**\n**So**\nwrite to us;\nana@mail.zorb; ask or ana@mail.zorb\n! or\n"
-        "**Then**\n**or\nthen\nana@mail.zorb**"
-    )
-    assert review.check(draft) == (
+    assert review.check("Write to us.\n\n\nAsk ana@mail.zorb.") == (
         [
-            f"line 1: ShipText.Leaks {HIDDEN}",
-            "line 3: ShipText.Bold bold 'Note'.",
-            "line 4: ShipText.Bold bold 'So'.",
-            f"line 5: ShipText.Punctuation {HIDDEN}",
-            f"line 6: ShipText.Punctuation {HIDDEN}",
-            f"line 7: ShipText.Punctuation {HIDDEN}",
-            "line 8: ShipText.Bold bold 'Then'.",
+            f"line 1: ShipText.Punctuation {HIDDEN}",
             f"line 9: ShipText.Bold {HIDDEN}",
-            f"line 1: PRIVATE a home folder path. {LEAK}",
-            f"line 6: PRIVATE an email address. {LEAK}",
-            f"line 11: PRIVATE an email address. {LEAK}",
+            f"line 4: PRIVATE an email address. {LEAK}",
         ],
         False,
     )
+    assert review.check("Write to us.")[0] == [
+        "line 1: ShipText.Punctuation ';' is banned. Found in 'Quill; then'.",
+        "line 9: ShipText.Bold bold 'Note'.",
+    ]
 
 
 def test_a_round_can_be_prepared_again_until_a_reader_answers(run, capsys):
