@@ -74,7 +74,9 @@ def instructions(folder: Path) -> str:
 def ties(folder: Path) -> list[str]:
     skill = instructions(folder)
     readme = (folder / "README.md").read_text(encoding="utf-8")
-    return products(skill) + products(opening(readme)) + MODEL.findall(readme)
+    # work-audit's SKILL.md keeps every step in the README, so all of it is instructions.
+    read = readme if folder.name == "work-audit" else opening(readme)
+    return products(skill) + products(read) + MODEL.findall(readme)
 
 
 @pytest.mark.parametrize("folder", skill_folders(), ids=lambda p: p.name)
@@ -140,6 +142,15 @@ def test_the_backlog_files_are_not_read(tmp_path):
         (tmp_path / name).write_text("# a\n", encoding="utf-8")
     (tmp_path / "a-notes.md").write_text("Tried with Codex.\n", encoding="utf-8")
     assert ties(tmp_path) == []
+
+
+@pytest.mark.parametrize(("name", "found"), [("work-audit", ["Claude"]), ("other", [])])
+def test_a_readme_that_holds_the_steps_is_read_in_full(tmp_path, name, found):
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "SKILL.md").write_text("Read README.md.", encoding="utf-8")
+    (folder / "README.md").write_text("# a\n\n## Steps\n\nUse Claude.\n", encoding="utf-8")
+    assert ties(folder) == found
 
 
 def test_only_the_opening_is_read():
