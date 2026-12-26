@@ -100,11 +100,10 @@ The message never shows the name. It says where the name is, as closely as it ca
 | Where the name is | What to do |
 |---|---|
 | The draft, the context file or the reader phrase | Take it out and prepare the round again, or take it off the list if it may be public. |
-| A folder or file path | Use a path without it. Your account name is often in the path of your home folder, so if you list it, keep the run folder somewhere else. |
-| A helper's reply | Look for the name in the draft first, since one split over two lines is missed there. If it's there, take it out, delete that round's `answer-N.json`, `proof-N.json` and `round-N.json`, whichever exist, and prepare the same round again. If not, ask a new helper once more and save its reply over the old one. |
-| A `decisions-N.json` file or `final.md` | Take the name out of that file and run the command again. |
-| Another file from an earlier round | Start at round 1 in a new run folder. The rounds you have used still count. |
-| A prompt, the `prepared-N.json` or `round-N.json` of the round you are on, or "this output is left out" | A common word on your list, such as "flow", may match the script's own text. Take that word off the list. |
+| A folder or file path | Rename it, or use a path without the name. Your account name is often in the path of your home folder, so if you list it, keep the run folder somewhere else. |
+| A helper's reply | Look for the name in the draft and the context file first, since one split over two lines is missed there. If it's there, take it out, delete that round's `answer-N.json`, `proof-N.json` and `round-N.json`, whichever exist, and prepare the same round again. If not, ask a new helper once more and save its reply over the old one. If that reply has the name too, delete it and finish the round, which then counts as not fully reviewed. |
+| A `prepared-N.json`, `round-N.json` or `decisions-N.json` file, or `final.md` | Take the name out of that file and run the command again. If it's a common word, such as "flow", take it off the list instead, since it may match the script's own text. |
+| A prompt, or "this output is left out" | A common word on your list may match the script's own text. Take that word off the list. If `finish` then says the round is already finished, delete that `round-N.json` and run it again. |
 
 When `prepare` stops at a name in the draft, it saves nothing. It also deletes the prompts of that round if no helper has answered them, and tells you if it can't.
 

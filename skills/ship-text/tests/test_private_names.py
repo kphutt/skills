@@ -472,6 +472,27 @@ def test_an_old_draft_with_a_name_does_not_stop_a_clean_one(kit):
     assert kit.call("prepare", 1, run_dir=kit.tmp / "other") == 0
 
 
+def test_a_round_can_be_finished_without_a_reply_that_keeps_naming_someone(kit):
+    kit.put("run/answer-1.json", reply(FINDING, NAME))
+    assert kit.call("finish") == 2 and kit.said.startswith("STOPPED: answer-1.json")
+    (kit.tmp / "run/answer-1.json").unlink()
+    kit.call("finish")
+    assert "NOT FULLY REVIEWED" in kit.said
+    assert (kit.tmp / "run/round-1.json").exists()
+
+
+def test_a_name_listed_later_can_be_taken_out_of_a_finished_round(kit, private_list):
+    kit.call("finish")
+    kit.decide()
+    kit.put("run/final.md", "Ask us.")
+    record = kit.tmp / "run/round-1.json"
+    before = record.read_text(encoding="utf-8")
+    kit.put("run/round-1.json", before.replace("{", '{"note": "' + NAME + '", ', 1))
+    assert kit.call("report") == 2 and kit.said.startswith("STOPPED: round-1.json")
+    kit.put("run/round-1.json", before)
+    assert kit.call("report") == 0
+
+
 def test_a_name_split_over_two_lines_of_the_draft_can_be_taken_out_in_the_last_round(kit):
     # The README's row for a helper's reply: a new run folder would be over the cap here.
     kit.put("run/answer-1.json", json.dumps({"findings": []}))
