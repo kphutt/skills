@@ -512,6 +512,12 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertEqual(err.getvalue(), f"not a git repository that you can read: {self.repo}\n")
 
+    def test_a_repo_in_a_folder_that_cannot_be_read_stops_the_run(self) -> None:
+        repo = self.repo / "missing"
+        with mock.patch.object(pr.os, "stat", side_effect=PermissionError):
+            self.assertEqual(self.stopped("--repo", str(repo)),
+                             f"--repo is not a folder: {repo}\n")
+
     def test_a_words_file_beside_the_scanned_subfolder_stops_the_run(self) -> None:
         sub = self.repo / "docs"
         sub.mkdir()
