@@ -1,4 +1,4 @@
-The plan makes one subscribe call do two jobs: it attaches to a durable consumer if one exists and creates it if not. The same name can therefore be claimed by several clients with different options. Which client's settings win depends on who came first, so the call can behave in ways its caller did not ask for. The plan does list checks for settings that don't match. This text was pushed to the main branch by mistake, undone two minutes later and accepted after review, with this part still in it.
+The plan makes one subscribe call do two jobs: it attaches to a durable consumer if one exists and creates it if not. The same name can therefore be claimed by several clients with different options. Which client's settings win depends on who came first, so the call can behave in ways its caller did not ask for. The plan does list checks for settings that don't match. [cut: a passage]
 
 The project's own words later: https://github.com/nats-io/nats-architecture-and-design/blob/72f1d6b71b35b9cb37d5d0e6b9d120a5e2bd4aab/adr/ADR-37.md
 

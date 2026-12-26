@@ -1,4 +1,4 @@
-The plan adds `reqwest` with rustls-tls and `tonic` as the next two transports. Those bring in `webpki-roots`, whose licence is not on the project's allow list in deny.toml, and `ring`, which brings duplicate crate versions. The project's own check denies both. The plan talks about the cargo-deny gate but never checks the new dependencies against it.
+The plan adds `reqwest` with rustls-tls and `tonic` as the next two transports. Those bring in `webpki-roots`, whose licence is not on the project's allow list in deny.toml, and `ring`, which brings duplicate crate versions. The project's own check denies both. [cut: a passage]
 
 The project's own words later: https://github.com/sebastienrousseau/rlg/blob/11d39e7559d730cff79aaef0ad6292c3e3daf09d/docs/adr/0015-otlp-local-collector-transport.md
 

@@ -2,10 +2,10 @@
 
     python check.py third-lock
 
-Before publishing, we cut some passages out of memory.json. We also left out the pool folder, our notes on
-how we picked the plans, and test_extra.py, some tests of the scripts. All are locked, so score.py would stop
-there. This script checks every other locked
-file first, says what differs, and then runs the folder's own score.py.
+Before publishing, we cut some passages out of memory.json and out of our notes in the flaws folder. We also
+left out the pool folder, our notes on how we picked the plans, and test_extra.py, some tests of the scripts.
+All are locked, so score.py would stop there. This script checks every other locked file first, says what
+differs, and then runs the folder's own score.py.
 """
 
 import json
@@ -36,7 +36,12 @@ if __name__ == "__main__":
     print(f"{many - len(found) - left_out} of {many} locked files match their code")
     if left_out:
         print(f"  {left_out} are files we left out: our notes on picking the plans, and test_extra.py")
-    for name in found:
+    notes = [name for name in found if name.startswith("flaws/")]
+    if notes:
+        print(
+            f"  {len(notes)} are our notes in the flaws folder, which we cut something out of before publishing"
+        )
+    for name in sorted(set(found) - set(notes)):
         print(f"  {name} differs, because we cut something out of it before publishing")
     run.unchanged = lambda: None
     import runpy

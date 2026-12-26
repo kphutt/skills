@@ -1,6 +1,4 @@
-The web fix changes only the comparison from 'at most' to 'less than'. The height it compares is still a guess built on 40 px rows, while the web row code that day draws taller ones. A full first page therefore still looks too short, and the extra load the plan meant to stop still happens.
-
-The project's own words later: https://github.com/linagora/tmail-flutter/blob/f66316fc2225c3eae3dea27462ecee36001033f5/docs/decisions.md
+The web fix changes only the comparison from 'at most' to 'less than'. [cut: a passage] The project's own words later: https://github.com/linagora/tmail-flutter/blob/f66316fc2225c3eae3dea27462ecee36001033f5/docs/decisions.md
 
 > the estimate assumed 40 px rows, shorter than the real rows, so a full first page looked short and every return to a folder sent page 2 again though the list could already scroll.
 

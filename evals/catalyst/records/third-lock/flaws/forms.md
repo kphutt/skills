@@ -1,4 +1,4 @@
-The plan picks GOV.UK Notify to deliver filled-in forms to the staff who process them, and says it has the features needed. Notify is built for simple messages to the public, and its own guidance says it does not allow bold text, subheadings or different fonts. The plan says it needs emails in many formats but never checks that need against those limits. It lists only attachments and reply-to addresses as gaps.
+The plan picks GOV.UK Notify to deliver filled-in forms to the staff who process them, and says it has the features needed. Notify is built for simple messages to the public, and its own guidance says it does not allow bold text, subheadings or different fonts. [cut: a passage] It lists only attachments and reply-to addresses as gaps.
 
 The project's own words later: https://github.com/govuk-forms/forms/tree/c5ebe3c338d75101fab86381a03fb53d94818d3b/ADR (record ADR019)
 

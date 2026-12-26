@@ -1,6 +1,4 @@
-The plan picks the library because it can be customised. Its own consequences section says the library is rough, above all when customised with CSS, which is the very way the plan means to do it. The main reason for the choice and the known weakness contradict each other.
-
-The project's own words later: https://github.com/TolikPylypchuk/Cineaste/blob/3947fee63e1dddcdd1625b52f3d896fa028d78bd/docs/adr/0014-use-mudblazor.md
+The plan picks the library because it can be customised. [cut: a passage] The project's own words later: https://github.com/TolikPylypchuk/Cineaste/blob/3947fee63e1dddcdd1625b52f3d896fa028d78bd/docs/adr/0014-use-mudblazor.md
 
 > Unfortunately, Microsoft's Fluent UI library is not easily customizable, and quite incomplete.
 

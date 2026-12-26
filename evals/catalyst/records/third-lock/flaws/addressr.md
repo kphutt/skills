@@ -1,4 +1,4 @@
-The plan treats every number between the first and last number of a range as part of the property. Under Australian odd/even numbering, numbers such as 104 and 106 are across the street from a 103-107 property, so a search on this field would give the wrong property. The project later found that the field was written in a place the search never looked, so this field never caused it. The design was still wrong.
+The plan treats every number between the first and last number of a range as part of the property. Under Australian odd/even numbering, numbers such as 104 and 106 are across the street from a 103-107 property, so a search on this field would give the wrong property. The project later found that the field was written in a place the search never looked, so this field never caused it. [cut: a passage]
 
 The project's own words later: https://github.com/mountain-pass/addressr/blob/9eec5fbfec57891f1b948b5cb747ce9efc68a6cb/docs/decisions/028-range-number-endpoint-only.proposed.md
 

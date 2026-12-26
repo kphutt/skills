@@ -1,4 +1,4 @@
-The plan let any podcast member finalize or reopen any scheduling, so one member could decide or undo a poll that another member was running. It rejected a single owner only because a poll would break if that user left, without considering a way to hand the role over.
+The plan let any podcast member finalize or reopen any scheduling, so one member could decide or undo a poll that another member was running. [cut: a passage]
 
 The project's own words later: https://github.com/podlove/radiator/blob/c2b206b682ef479db1aba88e296686e3deaab675/docs/adrs/0002-organizer-decides.md
 

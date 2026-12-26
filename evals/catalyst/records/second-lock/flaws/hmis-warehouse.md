@@ -1,4 +1,4 @@
-The plan chose a self-hosted identity provider that the team had never run, for installations that need a long support life. The product shipped new versions very often and offered no long-term-support line, and the plan did not weigh that.
+The plan chose a self-hosted identity provider that the team had never run, for installations that need a long support life. [cut: a passage]
 
 The project's own words later: https://github.com/greenriver/hmis-warehouse/blob/90cdc6e9f032e10c411b3972bd5bee1c2bc2b8fa/docs/adr/0008-identity-management.md
 
