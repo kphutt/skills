@@ -2,13 +2,13 @@
 
 Kind: guide
 
-Status: version 0.1.0. Five entries, each with a measured or estimated saving. The measurements come from one long session and its helpers on one repository, so treat the shares as an example and take your own.
+Status: version 0.1.0. Five entries, each with a measured or estimated saving. The measurements come from one repository: one long session and its helpers for SPEND-1 to SPEND-3, and its test suite for SPEND-5, so treat the shares as an example and take your own.
 
 How to cut what an AI coding agent spends in tokens and credits, while keeping the checks that catch mistakes. It reads as a backlog: take the entries in order, apply one, check it worked, then take the next. It needs no special tooling. Examples name Claude Code because the data comes from it; any agent that reports its token use will do.
 
 ## Before and after
 
-SPEND-5 on a real command. Before, in verbose mode, the agent reads one line for each of 1,071 passing tests, 134,835 characters in all:
+SPEND-5 on a real command. Before, in verbose mode, the command prints one line for each of 1,071 passing tests, 134,835 characters in all:
 
 ```text
 python -m pytest -v skills
@@ -27,7 +27,7 @@ python -m pytest -q skills
 1071 passed, 14 subtests passed in 89.21s (0:01:29)
 ```
 
-Both name a failing test and show its error. Quiet mode shortens the comparison of the two values, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,087 characters.
+Both name a failing test and show its error. Quiet mode shortens a long comparison of the two values, unless the `CI` variable is set, so rerun that one test with `-vv` when you need all of it. The default mode, with neither flag, prints 2,087 characters.
 
 ## The sample
 
@@ -51,12 +51,12 @@ The cache is why the first two rows exist. A model has no memory between request
 | Quality it can cost | What you may lose by applying it, and how to keep it. |
 | Measured on, Recheck by | When the figures were read, and when to read them again. Tools and prices change, and some entries will stop being true. |
 
-The order is by the most each entry could have saved in the sample, largest first. The entries overlap: the $11.65 in SPEND-1 is also part of SPEND-3, so do not add them up. SPEND-4 and SPEND-5 have no such figure and come last.
+The order is by the most each entry could have saved in the sample, largest first. The entries overlap: the $11.65 in SPEND-1 and the $24.45 in SPEND-3 count some of the same rewriting, so do not add them up. SPEND-4 and SPEND-5 have no such figure and come last.
 
 ## SPEND-1: Cut the text every request carries
 
 - **Change:** Shorten what loads at the start of every session: the instructions file, tool and skill lists, and anything a start-up hook adds.
-- **Why:** That text is resent with every request, in the main session and in each helper, whether the task needs it or not.
+- **Why:** That text is resent with every request, in the main session and in most helpers, whether the task needs it or not. Some helpers start without the instructions file, such as Claude Code's Explore and Plan.
 - **Saving:** Measured: the text of each session's first request cost $53.64 over the session, 30% of the sample's cost, n=2,561 requests: $35.10 to read it from the cache, $6.89 to write it the first time and $11.65 to write it again after the cache expired. That is the ceiling, since some of the text is needed. The first request held 92,598 tokens in the main session and a median of 69,115 in the helpers (n=39), the task's own prompt included. Counted by taking that many tokens from the front of every later request, priced as the log says they were billed. Text written after the conversation was compacted is left out, because the log does not show how much of it was starting text. Cutting 10,000 tokens would have saved about $4.40 in reads alone.
 - **Source:** The sample above. The vendor gives the same advice: keep the instructions file under 200 lines and move task-specific parts into skills, which load only when used. https://code.claude.com/docs/en/costs
 - **How to apply:**
@@ -93,7 +93,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **Change:** Before a wait longer than the cache lasts, finish the piece of work and write down the result. Pick it up in a fresh, small conversation.
 - **Why:** Once the cached copy expires, the next request pays to write the whole conversation again.
 - **Saving:** Measured: rewriting conversations the cache had held cost $24.45 more than reading them would have, 14% of the sample's cost, n=34 rewrites. 32 of the 34 followed a pause of more than 5 minutes. 25 were in helpers, almost all waiting between 5 minutes and an hour, and the median rewrite was about 150,000 tokens. Only one came with a change of model. Counted as each request that read less than half of the previous request's tokens from the cache while staying at least 70% as large. This is also a ceiling: a fresh conversation has to load its own starting text.
-- **Source:** The sample above. In Claude Code the main conversation's cache lasts an hour on a subscription within its included usage and 5 minutes otherwise, and helpers get 5 minutes: https://code.claude.com/docs/en/prompt-caching
+- **Source:** The sample above. By default, the main conversation's cache in Claude Code lasts an hour on a subscription within its included usage and 5 minutes otherwise, and most helpers get 5 minutes. Settings can change both: https://code.claude.com/docs/en/prompt-caching
 - **How to apply:**
   1. Do not let a helper sit waiting for a slow job. Have it start the job, report and end. Start a new helper with the result.
   2. Before you leave a long session for longer than its cache lasts, save the state in a file. Come back to a cleared session that reads that file.
@@ -101,7 +101,7 @@ The order is by the most each entry could have saved in the sample, largest firs
 - **How to check it worked:** Claude Code v2.1.251 or later shows the main conversation's cache misses in `/usage`. For other agents, look for requests with a high cache-write count and a low cache-read count.
 - **Applies when:** The conversation is large, and the wait is longer than the cache lasts.
 - **Does not apply when:** The conversation is small, or its detail is hard to write down, such as a long debugging trail. One rewrite is then the better price.
-- **Keeping the cache for an hour instead:** worth it only with many pauses. For the helpers in this sample it would have saved about $2 in writes ($32 against the $34 they did cost), because it avoids most rewrites but makes every write dearer.
+- **Keeping the cache for an hour instead:** worth it only with many pauses. For the helpers in this sample it would have saved less than $1 of the $34 their writes cost, because it avoids most rewrites but makes every write dearer.
 - **Quality it can cost:** A fresh conversation knows only what was written down. Note the open questions and what was ruled out, as well as the result.
 - **Measured on:** 2026-12-22.
 - **Recheck by:** 2027-03-22.
@@ -125,11 +125,11 @@ The order is by the most each entry could have saved in the sample, largest firs
 ## SPEND-5: Keep script and test output quiet
 
 - **Change:** Run checks in their quiet mode, and make your own scripts print only errors and surprises.
-- **Why:** Everything a command prints joins the conversation and is resent from then on.
-- **Saving:** Measured: 37% fewer characters than the default (2,087 down to 1,318) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large. Fewer characters need not mean a lower bill: in a study of Claude Code on 103 tasks, a setup that cut an estimated 38% of the tool output tokens cost 6.8% more than the same tasks without it (712 runs each way). That setup compressed the output. Quiet flags were not tested.
+- **Why:** What a command prints joins the conversation and is resent from then on. Claude Code keeps very long output out: past about 30,000 characters from a command that succeeds, the agent gets a short preview and a file to read.
+- **Saving:** Measured: 37% fewer characters than the default (2,087 down to 1,318) and 99% fewer than verbose mode (134,835), n=1 test suite, one run in each mode. Counted in characters, not tokens. If your agent already runs tests in the default mode, the saving is small. If it uses `-v`, it is large, unless the agent keeps output that long out of the conversation. Fewer characters need not mean a lower bill: in a study of Claude Code on 103 tasks, a setup that cut an estimated 38% of the tool output tokens cost 6.8% more than the same tasks without it (712 runs each way). That setup compressed the output. Quiet flags were not tested.
 - **Source:** This repository's test suite, run with `python -m pytest skills`, once as is, once with `-v` and once with `-q`. The study: https://arxiv.org/html/2607.12161v4
 - **How to apply:**
-  1. Put the quiet command in the agent's instructions (`pytest -q`, `cargo test -q`). With npm, pass the test runner's own quiet option after `--`, such as `npm test -- --test-reporter=dot` for Node's built-in runner; `npm test --silent` hides only npm's own lines.
+  1. Put the quiet command in the agent's instructions (`pytest -q`, `cargo test -q`). With npm, pass the test runner's own quiet option after `--`, such as `npm test -- --test-reporter=dot` for Node's built-in runner when the script is plain `node --test` (after a file name, Node ignores the option); `npm test --silent` hides only npm's own lines.
   2. In your own scripts, print one result line on success, and every error in full.
   3. Turn a warning that repeats per item into a count and a pointer: `12 files skipped, see skipped.txt`.
   4. Write a status line as information, such as `12 checked, 0 failed`, so the agent does not take it for a task.
