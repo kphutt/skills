@@ -130,7 +130,8 @@ def test_a_folder_name_git_prints_in_another_encoding_does_not_stop_the_check(mo
     assert len(leaks.load_terms()) == 2
 
 
-ROOT = Path(__file__).parents[3]
+# `.parent` stops at the root folder, where `.parents[3]` would fail and stop the whole file.
+ROOT = Path(__file__).parent.parent.parent.parent
 
 
 @pytest.mark.skipif(
