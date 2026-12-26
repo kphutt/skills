@@ -8,7 +8,7 @@ Open work that spans the whole skills repo: packaging, the commit gate, the READ
 - Repo: https://github.com/kphutt/skills
 - Board: this file
 - Plan for the first release: [ship-text v0.1](docs/plans/ship-text-v0.1-release.md)
-- Skill backlogs: [act-by-default](skills/act-by-default/act-by-default-backlog.md), [comments](skills/comments/comments-backlog.md), [readme-format](skills/readme-format/readme-format-backlog.md), [work-audit](skills/work-audit/work-audit-backlog.md), [agent-spend](skills/agent-spend/agent-spend-backlog.md), [orient](skills/orient/orient-backlog.md), [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md), [make-public](skills/make-public/make-public-backlog.md) and [release-notes](skills/release-notes/release-notes-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
+- Skill backlogs: [act-by-default](skills/act-by-default/act-by-default-backlog.md), [comments](skills/comments/comments-backlog.md), [readme-format](skills/readme-format/readme-format-backlog.md), [work-audit](skills/work-audit/work-audit-backlog.md), [agent-spend](skills/agent-spend/agent-spend-backlog.md), [orient](skills/orient/orient-backlog.md), [ship-text](skills/ship-text/ship-text-backlog.md), [backlogs](skills/backlogs/backlogs-backlog.md), [make-public](skills/make-public/make-public-backlog.md), [release-notes](skills/release-notes/release-notes-backlog.md), [catalyst](skills/catalyst/catalyst-backlog.md) and [precedent](skills/precedent/precedent-backlog.md). The [prefix registry](skills-notes.md#prefix-registry) lists every backlog and its prefix
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
 Next ID: SK-62
