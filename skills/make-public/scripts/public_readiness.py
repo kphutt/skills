@@ -9,7 +9,8 @@ signed tag that a merge commit keeps. It searches them for:
 
   email   an author, committer or tagger address that is not a GitHub noreply one
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
-  id      a match for a tracker ID pattern you pass with --id-pattern
+  id      a tracker ID, by the prefix you pass with --id-prefix, such as ABC
+          for ABC-12, or by a regex of your own with --id-pattern
   word    a term from a word list you keep outside the repository (--words)
 
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
@@ -36,13 +37,13 @@ every time.
 
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
-tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
-needs --words, and the two pull request checks need --github. A shallow clone
+tracker ID scrub needs --id-prefix or --id-pattern, the personal data and
+employer-name scrub needs --words, and the two pull request checks need --github. A shallow clone
 stops the run with 2, and a ref that leads to no commit makes it end with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
-      --id-pattern '(?i)\\bABC-\\d+\\b' --github owner/repo
+      --id-prefix ABC --github owner/repo
 """
 
 from __future__ import annotations
@@ -97,7 +98,7 @@ WITHHELD = "a match (withheld, because a private term is beside it)"
 # None means it always runs.
 COMPONENTS = [
     ("private path scrub", "path", None),
-    ("tracker ID scrub", "id", "--id-pattern REGEX"),
+    ("tracker ID scrub", "id", "--id-prefix PREFIX"),
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
 NOT_REQUESTED = 3
@@ -221,6 +222,21 @@ def option_patterns(option: str, given: list[str]) -> list[re.Pattern[str]]:
     return patterns
 
 
+def id_patterns(prefixes: list[str]) -> list[re.Pattern[str]]:
+    """Finds the IDs with each prefix, in any case. An ID can stand beside an underscore, as in the
+    branch name `fix_abc-12_dates`, and text can follow its number, but nothing longer ends in the
+    prefix: `xabc-9` is no `ABC` ID."""
+    patterns = []
+    for number, prefix in enumerate(prefixes, 1):
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", prefix):
+            stop(
+                f"--id-prefix number {number} is not a prefix. Give the part before the hyphen, "
+                "such as ABC for ABC-12, or use --id-pattern for an ID of another shape"
+            )
+        patterns.append(re.compile(rf"{START}{prefix}-[0-9]+", re.I))
+    return patterns
+
+
 class Patterns:
     """What to search for, and what the output must not show."""
 
@@ -228,7 +244,8 @@ class Patterns:
         paths = [re.compile(p) for p in DEFAULT_PATHS]
         paths += option_patterns("--path-pattern", args.path_pattern)
         self.shown = [("path", p) for p in paths]
-        self.shown += [("id", p) for p in option_patterns("--id-pattern", args.id_pattern)]
+        ids = id_patterns(args.id_prefix) + option_patterns("--id-pattern", args.id_pattern)
+        self.shown += [("id", p) for p in ids]
         # Not an empty one, which would allow an empty match, found again and again.
         self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
@@ -676,10 +693,19 @@ def main() -> int:
         help="file of private terms, kept OUTSIDE the repo: one per line, or re: and a regex",
     )
     ap.add_argument(
+        "--id-prefix",
+        action="append",
+        default=[],
+        metavar="PREFIX",
+        help="the letters before the hyphen in a private tracker's IDs, such as ABC for ABC-12; "
+        "finds them in any case; repeat for several",
+    )
+    ap.add_argument(
         "--id-pattern",
         action="append",
         default=[],
-        help="regex for a private tracker ID; repeat for several",
+        metavar="REGEX",
+        help="regex for a private tracker ID of another shape; repeat for several",
     )
     ap.add_argument(
         "--path-pattern",
@@ -726,7 +752,10 @@ def main() -> int:
 
     # A scrub counts as requested only when it has something to search for,
     # so a --words file holding only comments is not a pass either.
-    given = {"--id-pattern REGEX": bool(args.id_pattern), "--words FILE": bool(pats.words)}
+    given = {
+        "--id-prefix PREFIX": bool(args.id_prefix or args.id_pattern),
+        "--words FILE": bool(pats.words),
+    }
     allow = {e.lower() for e in args.allow_email}
     results = [("personal email scrub", *check_emails(repo, allow, pats), None)]
     read: list[str] = []

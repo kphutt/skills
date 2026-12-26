@@ -135,7 +135,7 @@ class ReadinessTest(unittest.TestCase):
             self.assertNotIn("clean", ln)
             # One line per component, so a second "clean" line can't follow it.
             self.assertEqual(out.count(f"[{name}]"), 1, out)
-        self.assertIn("--id-pattern", self.line(out, "tracker ID scrub"))
+        self.assertIn("--id-prefix PREFIX", self.line(out, "tracker ID scrub"))
         self.assertIn("--words", self.line(out, "personal data and employer-name scrub"))
 
     def test_scrubs_that_need_no_input_still_run(self) -> None:
@@ -150,6 +150,27 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.line(out, "tracker ID scrub"), "[tracker ID scrub] clean")
         self.assertEqual(self.line(out, "personal data and employer-name scrub"),
                          "[personal data and employer-name scrub] clean")
+
+    def test_a_prefix_finds_its_ids_and_no_others(self) -> None:
+        [abc, team] = pr.id_patterns(["ABC", "t2_x"])
+        for text in ("ABC-12", "abc-12", "fix_abc-12", "abc-12_fix", "abc-12fix", "/Abc-12/",
+                     "%2FABC-12", "UTF-8 ABC-12"):
+            with self.subTest(text):
+                self.assertEqual(abc.search(text)[0].lower(), "abc-12")
+        for text in ("UTF-8", "xabc-9", "9abc-9", "abc-x", "abc", "abc12", "abcd-1", "t2_x-1"):
+            with self.subTest(text):
+                self.assertIsNone(abc.search(text))
+        self.assertTrue(team.search("T2_X-1"))
+
+    def test_each_prefix_and_pattern_is_searched_for(self) -> None:
+        self.commit("notes.md", "See abc-12, XYZ-3 and case 77. In UTF-8.\n")
+        _, out = self.run_script("--id-prefix", "ABC", "--id-prefix", "XYZ",
+                                 "--id-pattern", r"case \d+")
+        self.assertIn("3 finding(s)", self.line(out, "tracker ID scrub"))
+        for option in ("--id-prefix", "--id-pattern"):
+            with self.subTest(option):
+                _, out = self.run_script(option, "QQ")
+                self.assertEqual(self.line(out, "tracker ID scrub"), "[tracker ID scrub] clean")
 
     def test_a_term_in_history_is_a_finding(self) -> None:
         (self.repo / "notes.md").write_text("Built at Zanzibar Widgets.\n", encoding="utf-8")
@@ -207,7 +228,8 @@ class ReadinessTest(unittest.TestCase):
                 self.assertEqual(self.paths(page), [])
 
     def paths(self, line: str, *allowed: str) -> list[str]:
-        args = argparse.Namespace(allow_path=allowed, path_pattern=[], id_pattern=[], words=None)
+        args = argparse.Namespace(allow_path=allowed, path_pattern=[], id_prefix=[],
+                                  id_pattern=[], words=None)
         found: dict = {}
         pr.scan_text(line, "here", pr.Patterns(args, self.repo), found)
         return [match for _, match, _ in found]
@@ -443,7 +465,7 @@ class ReadinessTest(unittest.TestCase):
                             ("Tango x", True), ("tango x", False)):
             with self.subTest(text):
                 hits: dict = {}
-                args = mock.Mock(words=str(self.words), path_pattern=[], id_pattern=[],
+                args = mock.Mock(words=str(self.words), path_pattern=[], id_prefix=[], id_pattern=[],
                                  allow_path=[])
                 pr.scan_text(text, "here", pr.Patterns(args, self.repo), hits)
                 self.assertEqual(bool(hits), found)
@@ -498,6 +520,15 @@ class ReadinessTest(unittest.TestCase):
                     self.assertEqual(self.stopped(option, "fine", option, bad),
                                      f"{option} number 2 is not a valid regex\n")
 
+    def test_a_prefix_that_is_not_one_stops_the_run(self) -> None:
+        for bad in ("", "ABC-", "ABC-12", "A.C", "1AB", "_AB", " ABC", "ABC\n", "\u00c4BC"):
+            with self.subTest(bad):
+                # A prefix can be private, so the message counts it and does not show it.
+                self.assertEqual(
+                    self.stopped("--id-prefix", "XYZ", "--id-prefix", bad),
+                    "--id-prefix number 2 is not a prefix. Give the part before the hyphen, such "
+                    "as ABC for ABC-12, or use --id-pattern for an ID of another shape\n")
+
     def test_a_repo_that_is_not_a_folder_stops_the_run(self) -> None:
         for repo in (self.repo / "missing", self.repo / "notes.md"):
             with self.subTest(repo.name):
@@ -550,7 +581,7 @@ class ReadinessTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 pr.main()
         self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
-                      "regex --id-pattern", " ".join(out.getvalue().split()))
+                      "regex --id-prefix PREFIX", " ".join(out.getvalue().split()))
 
     def found(self, *args: str) -> str:
         """The output of a run that must find the term."""
