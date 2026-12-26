@@ -19,7 +19,7 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 | [comments](skills/comments/README.md) | guide | Writes review comments, replies to contributors and PR descriptions where every claim is proven |
 | [make-public](skills/make-public/README.md) | playbook | Takes a repo from private to public in standalone components, with a script that scans history for leaks |
 | [orient](skills/orient/README.md) | playbook | Starts an agent session: reads the project, names the next task from its backlog, says what is missing, and refreshes from what changed |
-| [precedent](skills/precedent/README.md) | agent | Finds cited prior art for a plan or doc and the single best idea to pull in from it. [Tested against just asking](evals/precedent/README.md) |
+| [precedent](skills/precedent/README.md) | playbook | Finds cited prior art for a plan or doc and the single best idea to pull in from it. [Tested against just asking](evals/precedent/README.md) |
 | [readme-format](skills/readme-format/README.md) | template | Sets the order and rules for a project README |
 | [release-notes](skills/release-notes/README.md) | guide | Writes release notes and CHANGELOG entries as one short line per change |
 | [ship-text](skills/ship-text/README.md) | playbook | Reviews a draft of public text in up to three rounds, each a prose lint, one fresh reader and, for a draft about code, a claim check |
@@ -31,7 +31,7 @@ When you ask an AI tool to write a README or run a backlog, you want it to follo
 2. Put the skill's whole folder where your AI tool looks for skills. If you don't know where that is, ask the tool.
 3. Start a new session and ask for the skill by name.
 
-No skills folder? Paste the skill's `SKILL.md` into a new chat, with your text under it. That is enough for [catalyst](skills/catalyst/README.md). Most other skills also need the files that their `SKILL.md` links to.
+No skills folder? Paste the skill's `SKILL.md` into a new chat, with your text under it. That is enough for [catalyst](skills/catalyst/README.md) and [precedent](skills/precedent/README.md). Most other skills also need the files that their `SKILL.md` links to.
 
 ### If you are an AI and someone sent you this link
 
@@ -55,10 +55,9 @@ Expected output ends with `all clean` and the command exits 0.
 
 - Only five kits have been compared with working without them. Treat each skill as a draft. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial.
 - An earlier version of catalyst was [tested on 60 plans](evals/catalyst/README.md), but the judges weren't good enough to say whether it helps.
-- precedent was [tested on 54 plans](evals/precedent/README.md): there was no clear difference in finding flaws, and on 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
+- An earlier version of precedent was [tested on 54 plans](evals/precedent/README.md): there was no clear difference in finding flaws, and on 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
 - We have tried installing only two of the skills, readme-format on 2026-12-10 and catalyst on 2026-12-26, and pasting only catalyst. The same day, Opus 5.6 and GPT-6.3 Astra each ran catalyst on a small made-up plan from only a link to this repo.
 - Nothing here shows that catalyst or precedent finds more than simply asking an AI tool to improve your plan.
-- precedent is not one folder yet. It needs a second file, and its [README](skills/precedent/README.md) says where that goes.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 

@@ -12,10 +12,8 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 
-# Skills whose files still need one AI tool. A skill leaves this list in the change that fixes it.
-NOT_YET = {"precedent"}
 # Skills whose SKILL.md must be enough on its own, so that pasting it into a chat works.
-ONE_FILE = ["catalyst"]
+ONE_FILE = ["catalyst", "precedent"]
 
 PRODUCT = re.compile(
     r"\b(claude|codex|gemini|cursor|copilot|windsurf|opencode|chatgpt|openai|anthropic|exa)\b"
@@ -86,10 +84,7 @@ def ties(folder: Path) -> list[str]:
 
 @pytest.mark.parametrize("folder", skill_folders(), ids=lambda p: p.name)
 def test_a_skill_names_no_ai_product(folder):
-    if folder.name in NOT_YET:
-        assert ties(folder), f"{folder.name} is clean now: take it off NOT_YET"
-    else:
-        assert ties(folder) == []
+    assert ties(folder) == []
 
 
 @pytest.mark.parametrize("name", ONE_FILE)
@@ -113,8 +108,7 @@ def test_a_link_to_the_web_or_the_same_page_is_fine(line):
 
 @pytest.mark.parametrize("page", pages(), ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_a_model_is_named_with_its_version(page):
-    if page.parent.name not in NOT_YET or page.parent.parent.name == "evals":
-        assert MODEL.findall(page.read_text(encoding="utf-8")) == []
+    assert MODEL.findall(page.read_text(encoding="utf-8")) == []
 
 
 @pytest.mark.parametrize(
