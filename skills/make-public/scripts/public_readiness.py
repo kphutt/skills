@@ -177,7 +177,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
     """
     path = path.resolve()
     # `repo` can be a folder inside the repository. A bare repository has no top folder.
-    top = run(["git", "rev-parse", "--show-toplevel"], repo)[1].rstrip("\r\n")
+    top = run(["git", "rev-parse", "--show-toplevel"], repo)[1].removesuffix("\n")
     if path.is_relative_to(Path(top or repo).resolve()):
         stop("--words must be outside the repository, so the list is never committed")
     # No message echoes the path or a term: both are private.
