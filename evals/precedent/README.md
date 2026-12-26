@@ -2,7 +2,7 @@
 
 [Precedent](../../skills/precedent/) is a skill: a set of instructions an AI follows to look up what others have already done, and then name the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave an AI 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files, and search the web with a coding tool's built-in search:
+We gave an AI 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files, and search the web and open pages with a coding tool's built-in tools:
 
 - **Plain question:** "Read plan.md. Look at what others have already done, on the web. What one change would improve this most?"
 - **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it without seeing Precedent or any of the plans.
