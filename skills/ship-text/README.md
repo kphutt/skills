@@ -49,7 +49,7 @@ The readers raised ten points in all, and all ten were applied. The lint found n
 
 ## What you need
 
-- Python 3.10 or later. The scripts use its standard library only.
+- Python 3.10 or later. The scripts use its standard library only. On a Mac or a Linux system with no `python` command, use `python3` instead.
 - [Vale](https://vale.sh/docs/install) 3.26.0 or later on your PATH. Without it the skill stops and says so. There is no switch to skip the lint.
 - An AI coding tool that reads `SKILL.md` files and can start a helper agent with a fresh context: one that sees only its own prompt and none of your conversation.
 

@@ -8,7 +8,7 @@ metadata:
 
 Review one draft, revise it, and show the author the result. Never post, commit or push it.
 
-You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. There is no way to skip the lint or the reader.
+You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. If `python` is not found, try `python3` before you call it missing, and use it in every command below. There is no way to skip the lint or the reader.
 
 Leave good text alone. Text that is true, and that its reader understands, stays as it is. A review that changes nothing is a good result.
 
