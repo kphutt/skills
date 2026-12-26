@@ -28,7 +28,7 @@ def settled():
 def unchanged():
     raise SystemExit("run.unchanged was called")
 """
-SCORE = "import run\n\nif __name__ == '__main__':\n    run.unchanged()\n    print('the score')\n"
+SCORE = "import run\n\nif __name__ == '__main__':\n    assert run.unchanged() is None\n    print('the score')\n"
 LOCKED = {
     "run.py": RUN,
     "score.py": SCORE,
@@ -63,10 +63,10 @@ def cut(records, *names):
         (records / "lock" / name).write_text("[cut: a passage]", encoding="utf-8")
 
 
-def check(records):
+def check(records, folder="lock"):
     # -B, so no __pycache__ changes what the folder holds between two runs.
     return subprocess.run(
-        [sys.executable, "-B", "check.py", "lock"], cwd=records, capture_output=True, text=True
+        [sys.executable, "-B", "check.py", folder], cwd=records, capture_output=True, text=True
     )
 
 
@@ -88,6 +88,13 @@ def test_it_says_which_files_were_cut_or_left_out(records):
         "  memory.json differs, because we cut something out of it",
         "the score",
     ]
+
+
+def test_a_slash_after_the_folder_name_changes_nothing(records):
+    cut(records, "memory.json")
+    done = check(records, "lock/")
+    assert (done.returncode, done.stderr) == (0, "")
+    assert done.stdout == check(records).stdout
 
 
 def refused(records, name):

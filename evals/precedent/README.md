@@ -27,12 +27,14 @@ We counted 34 of the plans as having a flaw, because their own projects later ch
 
 "Useful" means the judges found the advice right and worth acting on. It can be useful and still be about something other than the flaw. "Needless" means the advice was wrong or not worth acting on. In this test it was always the second, because the judges found the main claim of every answer right, in all three groups.
 
+Advice can also find the flaw and still not be worth acting on. That was so for 5 of Precedent's 7, 1 of the plain question's 6 and 0 of the short prompt's 5.
+
 We were looking for a skill that is way better than just asking. Before the test, we set two marks for that, and Precedent had to pass both, by our main judges' votes and again by GPT's:
 
 1. **Find the flaw on at least 9 more plans than each of the others, by more than luck would explain.** It found 1 more than the plain question and 2 more than the short prompt. Luck alone could easily do that.
 2. **Give needless advice at most 15 percentage points more often than the other two do on average.** By our main judges' count, it was 39 points more often.
 
-So it missed both. If you want advice on a plan, the [short prompt](expert.md) is yours to copy. By our main judges' count, it was useful more often than Precedent and needless less often.
+So it missed both. If you want advice on a plan, the [short prompt](expert.md) is yours to copy. By our main judges' count, it was useful more often than Precedent and needless less often. On useful advice, it was 39 percentage points ahead of Precedent (95% range: 21 to 58), and the plain question was 21 ahead (0 to 39). We had set no mark for that, so it decided nothing.
 
 ## Where the judges disagreed
 
