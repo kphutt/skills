@@ -5,6 +5,8 @@
 Before publishing, we cut some passages out of memory.json and out of our notes in the flaws folder. We also left
 out test_extra.py, some tests of the scripts. All are locked, so score.py would stop there. This script checks
 every other locked file first, says what differs, and then runs the folder's own score.py.
+
+A copy of the folder must keep its name, because cuts.json lists the cuts by it.
 """
 
 import json
