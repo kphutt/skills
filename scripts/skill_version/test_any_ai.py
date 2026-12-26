@@ -29,12 +29,19 @@ MODEL = re.compile(
     r"\b(?:Opus|Sonnet|Haiku|Fable|GPT|Gemini)\b(?![ -]\d)|\bClaude (?:Opus|Sonnet|Haiku|Fable)\b"
 )
 
-# A link to another file, or the name of a folder next to SKILL.md.
-OTHER_FILE = re.compile(r"\]\((?!#|https?://)|\b(?:agents|references|assets|scripts|docs)/")
+# A link to another file, the name of a Markdown file, or a folder next to SKILL.md.
+OTHER_FILE = re.compile(
+    r"\]\((?!#)|[\w./-]+\.md\b|\b(?:agents|references|assets|scripts|docs|design)/"
+)
 
 
 def products(text: str) -> list[str]:
     return [m.group() for m in PRODUCT.finditer(FILE_NAMES.sub("", text))]
+
+
+def other_files(text: str) -> list[str]:
+    """Each place that sends the reader to a second file. A web address is not one."""
+    return OTHER_FILE.findall(re.sub(r"https?://[^\s)>]+", "#", text))
 
 
 def opening(readme: str) -> str:
@@ -92,18 +99,29 @@ def test_the_skill_file_is_enough_on_its_own(name):
     folder = ROOT / "skills" / name
     text = (folder / "SKILL.md").read_text(encoding="utf-8")
     assert "## The task" in text
-    assert OTHER_FILE.findall(text) == []
+    assert other_files(text) == []
     assert not (folder / "agents").exists()
 
 
-@pytest.mark.parametrize("line", ["It is in agents/catalyst.md.", "Read [the rules](README.md)."])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "It is in agents/catalyst.",
+        "It is in `design/concept`.",
+        "First read `METHOD.md` in this folder.",
+        "Follow the rules in README.md.",
+        "Read [the rules](rules.txt).",
+    ],
+)
 def test_a_second_file_is_found(line):
-    assert OTHER_FILE.findall(line)
+    assert other_files(line)
 
 
-@pytest.mark.parametrize("line", ["[a page](https://example.com)", "[below](#the-task)"])
+@pytest.mark.parametrize(
+    "line", ["[a page](https://example.com/docs/x.md) and more", "[below](#the-task)"]
+)
 def test_a_link_to_the_web_or_the_same_page_is_fine(line):
-    assert OTHER_FILE.findall(line) == []
+    assert other_files(line) == []
 
 
 @pytest.mark.parametrize("page", pages(), ids=lambda p: p.relative_to(ROOT).as_posix())
