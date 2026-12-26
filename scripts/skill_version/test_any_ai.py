@@ -57,8 +57,15 @@ def pages() -> list[Path]:
     ]
 
 
+def instructions(folder: Path) -> str:
+    """SKILL.md and the reference files it sends the AI to, less web addresses of sources."""
+    files = [folder / "SKILL.md", *sorted((folder / "references").rglob("*.md"))]
+    text = "\n".join(p.read_text(encoding="utf-8") for p in files)
+    return re.sub(r"https?://[^\s)>]+", "", text)
+
+
 def ties(folder: Path) -> list[str]:
-    skill = (folder / "SKILL.md").read_text(encoding="utf-8")
+    skill = instructions(folder)
     readme = (folder / "README.md").read_text(encoding="utf-8")
     return products(skill) + products(opening(readme)) + MODEL.findall(readme)
 
@@ -105,6 +112,17 @@ def test_a_model_with_no_version_is_found(line):
 @pytest.mark.parametrize("line", ["Opus 5.6", "GPT-6.3 Astra", "`claude-opus-5-6`", "Gemini 4"])
 def test_a_model_with_its_version_is_fine(line):
     assert MODEL.findall(line) == []
+
+
+def test_a_reference_file_is_read_but_not_its_links(tmp_path):
+    (tmp_path / "references").mkdir()
+    (tmp_path / "SKILL.md").write_text("Read references/steps.md.\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# a\n", encoding="utf-8")
+    steps = tmp_path / "references" / "steps.md"
+    steps.write_text("See [a page](https://claude.com/x) and more.\n", encoding="utf-8")
+    assert ties(tmp_path) == []
+    steps.write_text("See [a page](https://claude.com/x), then use Codex.\n", encoding="utf-8")
+    assert ties(tmp_path) == ["Codex"]
 
 
 def test_only_the_opening_is_read():
