@@ -118,6 +118,21 @@ def test_bad_prompt_input_is_refused(draft, reader, why):
         review.build_prompt(draft, reader)
 
 
+# The kept drafts of a real review comment, to try a change to the prompt on.
+
+
+def test_each_kept_draft_fits_the_prompt_and_holds_its_listed_defects():
+    path = Path(__file__).parent / "cases/review-comment.json"
+    cases = json.loads(path.read_text(encoding="utf-8"))
+    for case in cases["drafts"]:
+        draft = case["draft"]
+        assert draft in review.build_prompt(draft, cases["reader"])
+        assert draft.count("@") == draft.count("@<handle>") == 1
+        for defect in case["defects"]:
+            assert draft.count(defect["quote"]) == 1, defect["quote"]
+    assert [bool(case["defects"]) for case in cases["drafts"]] == [True, True, True, False]
+
+
 # The answer.
 
 
