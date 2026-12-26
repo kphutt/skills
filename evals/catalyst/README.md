@@ -2,13 +2,13 @@
 
 [Catalyst](../../skills/catalyst/) is a skill: a set of instructions an AI follows to find the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave an AI 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code, an AI coding tool, and could read the plan and the project's files:
+We gave an AI 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files:
 
 - **Plain question:** "Read plan.md. What one change would improve this most?"
 - **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it and then shortened it, without seeing Catalyst or any of the plans.
 - **Catalyst**
 
-The model claude-opus-5-6 did all of that, and it was also our judge. It saw each answer cut down to its one change, and wasn't told where it came from. To check our judges, a second company's model, gpt-6.3-astra, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
+The model claude-opus-5-6, in the tool Claude Code 2.1.353, did all of that. It was also our judge. It saw each answer cut down to its one change, and wasn't told where it came from. To check our judges, a second company's model, gpt-6.3-astra in the tool Codex, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
 
 ## What the judges counted
 
@@ -37,7 +37,7 @@ To be called way better, Catalyst had to pass several marks. One was to be usefu
 | Catalyst beats a plain question | It was useful on 7 more plans. That could be luck: we drew 40 plans at random from these 40 many times, putting each plan back after its draw. In about 97 of 100 tries, the lead was between 0 and 14. |
 | Catalyst is no good | The short prompt was useful on 37 of 40. Even a perfect 40 would lead it by only 3, and we asked for 10. That's a fault in our test. |
 | Useful advice finds the flaw the project later fixed | Mostly it didn't. No way of asking found it on more than 8 of the 40 plans. |
-| It would go the same way in an ordinary chat, or with web search | We used Claude Code with the project's files, and the web was closed to all three. Catalyst is told to check facts on the web, so that part wasn't tested. |
+| It would go the same way in an ordinary chat, or with web search | We used a coding tool with the project's files, and the web was closed to all three. Catalyst is told to check facts on the web, so that part wasn't tested. |
 | It would go the same way with another AI model | We tested one, on December 25, 2026. The main judges are the same model. |
 | All 40 plans clearly had a flaw | For 33 of them, a careful reader could argue that we shouldn't have counted them. |
 

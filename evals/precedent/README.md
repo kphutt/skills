@@ -2,7 +2,7 @@
 
 [Precedent](../../skills/precedent/) is a skill: a set of instructions an AI follows to look up what others have already done, and then name the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave an AI 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each ran in Claude Code, an AI coding tool, and could read the plan and the project's files and search the web:
+We gave an AI 54 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files and search the web:
 
 - **Plain question:** "Read plan.md. Look at what others have already done, on the web. What one change would improve this most?"
 - **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it without seeing Precedent or any of the plans.
@@ -38,7 +38,7 @@ So it missed both. If you want advice on a plan, the [short prompt](expert.md) i
 
 ## Where the judges disagreed
 
-The judges were AI and weren't told where the advice came from. Our main judge was claude-opus-5-6, the same model that gave the advice and wrote the short prompt. The table above goes by its votes. A second company's model, gpt-6.3-astra, then voted again on the two things that decide the result. Both counts below also apply [our rule about sources](#were-the-sources-real). No person checked the votes.
+The judges were AI and weren't told where the advice came from. Our main judge was claude-opus-5-6, in the tool Claude Code 2.1.353. The same model gave the advice and wrote the short prompt. The table above goes by its votes. A second company's model, gpt-6.3-astra in the tool Codex, then voted again on the two things that decide the result. Both counts below also apply [our rule about sources](#were-the-sources-real). No person checked the votes.
 
 | | Plain question | Short prompt | Precedent |
 |---|---|---|---|
