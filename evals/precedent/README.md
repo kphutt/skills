@@ -66,7 +66,7 @@ The AI agent that ran this test also read the 10 pieces from Precedent that our 
 | Precedent is no good | With so few plans, even a much better skill can miss the marks. In [our simulations](what-better-means.md), one that finds the flaw 60% of the time, against 15% and 20%, passes about 3 times in 4 if all three give needless advice on a quarter of the plans that held up. |
 | It can't warn you that somebody has already built what you're planning | We hardly tested that, though it's a large part of what Precedent is for. A careful reader could have found most of these flaws in the plan or the project's own files. |
 | The gap in needless advice comes only from the advice | Judges saw a short form of each answer, made by AI. We had to redo 47 of Precedent's 52, 23 of the plain question's and 15 of the short prompt's, mostly because something was left out. We can't rule out that this moved some votes. |
-| It would go the same way with another AI model, or with another search tool | We tested one model, on December 26, 2026 (UTC). Precedent prefers a search tool called Exa, and none of the three had it. |
+| It would go the same way with another AI model, or with another search tool | We tested one model, on December 26, 2026 (UTC). The version we tested preferred a search tool called Exa, and none of the three had it. |
 | Every plan clearly belongs in its group | For 32 of the 34 with a flaw and 7 of the 20 that held up, a careful reader could argue with our choice. |
 | Needless advice would be as common on newer plans | All 20 plans that held up were written before 2025, and 28 of the 34 with a flaw were written later. So we measured needless advice only on older plans, with today's web. |
 

@@ -65,7 +65,7 @@ Your AI finds the plan and works through five steps:
 4. Work out why that example works, and fit the reason to your plan.
 5. Commit to the single idea most worth pulling in, or to honest silence when none is.
 
-If your tool can start a helper agent that hasn't seen your chat, that helper does the work. If it can't, the same AI does the work in the chat. If a search or a page fails, the last line of the answer says so.
+If your tool can start a helper agent that hasn't seen your chat and can search the web, that helper does the work. If it can't, the same AI does the work in the chat. If a search or a page fails, the last line of the answer says so.
 
 For how it differs from [catalyst](../catalyst/README.md), see `../catalyst/docs/catalyst-vs-precedent.html`.
 
