@@ -42,4 +42,4 @@ The checks that need it report "not checked" on the round's first line, under it
 
 ## Done when
 
-A test draft holding one leak of each kind is flagged once per kind. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's. A tracker ID on the list, as a `re:` line, stops a round, and a test pins it.
+A test draft holding one leak of each kind is flagged once per kind. A missing terms file is reported as not checked. The copy test fails when the copied patterns differ from the gate's. A test runs the `re:` line the README shows and finds a tracker ID with it. Another shows that a line on the list stops a round.
