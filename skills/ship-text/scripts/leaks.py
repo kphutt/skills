@@ -134,31 +134,15 @@ def _has_email(line: str) -> bool:
     return any(_is_someones(m) for m in EMAIL.finditer(line))
 
 
-def _term_lines(lines: list[str], terms: Terms) -> set[int]:
-    """The number of each line that a term starts on. A name can be split over a line end."""
-    lines = [unicodedata.normalize("NFC", line) for line in lines]
-    found = set()
-    for n, line in enumerate(lines, 1):
-        this = line.rstrip()
-        # Whatever the next line starts with, such as spaces or a quote mark, is not the name.
-        both = " ".join([this, *(re.sub(r"^\W+", "", after) for after in lines[n : n + 1])])
-        for _, pattern in terms:
-            # A match that starts after this line is the next line's own.
-            if pattern.search(line) or any(m.start() < len(this) for m in pattern.finditer(both)):
-                found.add(n)
-    return found
-
-
 def find(text: str, terms: Terms = ()) -> list[tuple[int, str]]:
     """The line and the kind of each private detail, one finding a line for each kind."""
     found = []
-    lines = text.split("\n")
-    has_term = _term_lines(lines, terms)
-    for n, line in enumerate(lines, 1):
+    for n, line in enumerate(text.split("\n"), 1):
         if any(re.search(p, line) for p in (*PATHS, GIT_BASH)):
             found.append((n, PATH))
         if _has_email(line):
             found.append((n, "an email address"))
-        if n in has_term:
+        composed = unicodedata.normalize("NFC", line)
+        if any(pattern.search(composed) for _, pattern in terms):
             found.append((n, TERM))
     return found
