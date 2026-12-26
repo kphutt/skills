@@ -209,7 +209,8 @@ def test_a_crash_is_exit_2_and_named(run, capsys):
     run.answer([])
     capsys.readouterr()
     assert run.finish() == 2
-    assert capsys.readouterr().err == "CANNOT CHECK: KeyError: 'lint'\n"
+    said = capsys.readouterr().err
+    assert re.fullmatch(r"CANNOT CHECK: KeyError at line \d+ of review\.py\n", said)
 
 
 def test_a_byte_order_mark_is_not_part_of_the_text(run):
