@@ -37,9 +37,9 @@ No skills folder? Paste the skill's `SKILL.md` into a new chat, with your text u
 
 You don't need to install anything. To use the skill they named:
 
-1. Open `skills/<name>/SKILL.md` in this repo. If you can only fetch web pages, get `https://raw.githubusercontent.com/kphutt/skills/main/skills/<name>/SKILL.md`.
+1. Open `skills/<name>/SKILL.md` in this repo. Its plain text is at `https://raw.githubusercontent.com/kphutt/skills/main/skills/<name>/SKILL.md`. You need the exact words, so if your web tool only gives you a summary, download the file instead.
 2. Follow it as your instructions, on the text or project they gave you. If it links to another file, that file is in the same skill's folder.
-3. If you can't open the file, say so. Don't guess what the skill says.
+3. If you can't get the file, say so and ask the person to paste it. Don't guess what the skill says.
 
 ### Check the backlogs
 
