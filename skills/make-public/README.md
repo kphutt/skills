@@ -165,7 +165,7 @@ The same checks as the local ones, run on GitHub.
 
 A check on each commit you make, to help keep out the private text that the scrubs removed.
 
-[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses a file it can't read as text, such as an image, and a file kept in Git LFS. The maintainer looks at such a file, then commits it alone with `SKIP=commit-gate git commit`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:\b(?:ABC|XYZ)-\d+\b`.
 
 - Needs: none.
 - Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
@@ -193,7 +193,7 @@ A check on each commit you make, to help keep out the private text that the scru
 
   To check your private names too, set the environment variable `PUBLIC_READINESS_WORDS` to the path of the terms file you pass to `--words`. Without it, the gate says those names were not checked and runs the rest.
 - Check: Put a made-up home folder path in a file (`/home/`, then a name you make up, then a slash) and try to commit it. Git refuses the commit.
-- When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git rebase` or `git cherry-pick`.
+- When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git revert`, `git rebase`, `git cherry-pick` or `git am`. A revert of a scrub puts the private text back.
 
 ### Dependabot
 
@@ -343,9 +343,9 @@ Keep your list of this work outside the repository, because the switch publishes
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-Where the History decision kept history, the scan goes on reporting names, paths and tracker IDs that old commits hold, so those scrubs never print `clean`. Such a scrub is done when all three of these are true:
+Where the History decision kept history, the scan goes on reporting names, paths and tracker IDs that old commits hold, so such a scrub may never print `clean`. It is done when all three of these are true:
 
-- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- None of what it reports is still in the files on any branch, in a branch or tag name, in a tag's message or its maker's name, or in a pull request or issue. An employer name in a place the maintainer chose may stay. Search for each one, because the commit a finding names can be old while the text is still in the file.
 - The maintainer has accepted each finding that is left.
 - The history decision record says how many findings of each kind were accepted, without the private text.
 
