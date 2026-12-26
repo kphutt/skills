@@ -136,6 +136,6 @@ A rule marked "our choice" rests on one maintainer's judgment and no measurement
 - Semantic Versioning: https://semver.org/spec/v2.0.0.html
 - "Demystifying Software Release Note Issues on GitHub" (Wu and others), for upgrade notes that cover breaking changes and say what to do: https://arxiv.org/abs/2203.15592
 - GOV.UK, why its sentence limit is 25 words: https://insidegovuk.blog.gov.uk/2014/08/04/sentence-length-why-25-words-is-our-limit/
-- Examples of one line per change with a PR link: uv (https://github.com/astral-sh/uv/blob/main/CHANGELOG.md), and cargo-mutants (https://mutants.rs/changelog.html).
-- A public CHANGELOG in this format: [gdmutant CHANGELOG](https://github.com/kphutt/gdmutant/blob/main/CHANGELOG.md).
+- An example of one line per change with a PR link: uv (https://github.com/astral-sh/uv/blob/main/CHANGELOG.md). One line per change, mostly without the link: cargo-mutants (https://mutants.rs/changelog.html).
+- A public CHANGELOG with the same headings, but without the PR links, and with some entries longer than this format allows: [gdmutant CHANGELOG](https://github.com/kphutt/gdmutant/blob/main/CHANGELOG.md).
 - Maintainer decisions: the short version, without backstory, on every release note and CHANGELOG entry (2026-11-14); outside contributors credited by @handle (2026-11-14); a draft that explained every change and caveat was rejected as too long, and a version cut for length rather than purpose dropped new flags.

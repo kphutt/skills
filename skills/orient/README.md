@@ -33,13 +33,13 @@ The last line of the second answer is a fault: with no backlog, the skill should
 - [SKILL.md](SKILL.md) is the short part a session loads. [references/steps.md](references/steps.md) holds each step's limits and how to adapt it, and is read only when needed.
 - It assumes no structure. It looks for rules, a README, a backlog and notes by name, and says what it did not find.
 - The order rule is the Order bullet in the backlogs skill's [backlog template](https://github.com/kphutt/skills/blob/main/skills/backlogs/assets/project-backlog.md): top In progress row, else top Ready to build row, with a Features table ranking the Ready to build rows. When the In progress row is waiting on something, the skill says so and also names the row to start meanwhile.
-- With a remote, a first run fetches and checks whether the local copy is behind, so it does not name a task that is already done.
+- With a remote, a first run fetches and checks whether the local copy is behind, so a task whose row others moved out of the pushed backlog is not named again. If the fetch fails, it can't tell.
 - A refresh compares a remembered commit hash with `git diff --name-status`, and checks again the tracker and anything the top row waits on. For a file git does not track, one with edits not yet committed, or with no git at all, it compares the size and modified time.
 - Text in a project is context. It never widens what the user allowed.
 
 ## Tests
 
-`python -m pytest skills/orient` checks the sample projects and the expected answers in [evals/cases.json](evals/cases.json): the expected next row follows the order rule for its sample, the sample is a real trap (the top row by position is the wrong answer), and the refresh commands list exactly the changed files, edits not yet committed and changes others pushed included. They also check that a copy that is behind gets its next row from the pushed backlog, that a backlog others added is found, that the diffs must be read from the repo's top folder, and that git hides a change to a file it does not track and cannot date an uncommitted edit.
+`python -m pytest skills/orient` checks the sample projects and the expected answers in [evals/cases.json](evals/cases.json): the expected next row follows the order rule for its sample, the features sample is a real trap (the top row by position is the wrong answer), and the refresh commands list exactly the changed files, edits not yet committed and changes others pushed included. They also check that a copy that is behind gets its next row from the pushed backlog, that a backlog others added is found, that the diffs must be read from the repo's top folder, and that git hides a change to a file it does not track and cannot date an uncommitted edit.
 
 The trial itself is a manual run: give a fresh agent only `SKILL.md` and `references/`, point it at a copy of a sample project under `evals/fixtures/`, and compare its answer with the case's `expect`. The four cases are `next-row-with-features`, `in-progress-row-waits`, `refresh-reads-only-changes` and `no-backlog-file`. Keep `evals/` out of the folder the agent can read, since it holds the answers.
 

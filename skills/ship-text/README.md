@@ -40,8 +40,8 @@ After two rounds of ship-text on 2026-12-22, on the passage they come from:
 
 We picked this text because a separate automated review of that pull request had already found two false claims in it. The two readers were not told, so we can say what they caught and what they missed:
 
-- Caught: the script [doesn't read inline review comments](https://github.com/kphutt/skills/pull/131#discussion_r5026410316), which also go public. A maintainer who trusted the first version would not have known to read them.
-- Missed: neither scan [reads the lines a merge commit adds](https://github.com/kphutt/skills/pull/131#discussion_r5026410294), and `gitleaks` skips some files too. So "the lines each commit adds" is still wrong after both rounds.
+- Caught: the script [didn't read inline review comments](https://github.com/kphutt/skills/pull/131#discussion_r5026410316), which also go public. It reads them now. A maintainer who trusted the first version would not have known to read them.
+- Missed: neither scan [read the lines a merge commit adds](https://github.com/kphutt/skills/pull/131#discussion_r5026410294), and `gitleaks` skips some files too. The script reads those lines now, and `gitleaks` still doesn't. So "the lines each commit adds" was still wrong after both rounds.
 
 The make-public kit's own page has since been corrected on both points.
 
@@ -71,7 +71,7 @@ The lint exits 0 when clean, 1 when it found something and 2 when it could not c
 
 ## How it works
 
-The two scripts named here are in this folder, and your tool runs them for you.
+The script named here is in this folder, and your tool runs it for you.
 
 1. `scripts/review.py prepare` looks for the names on your private list, if you keep one, and stops if it finds one. Then it lints the draft, looks for other private details and writes a prompt. The prompt is fixed, asks the four questions, and gives no hint of the answer you hope for.
 2. Your tool gives that prompt to a new helper agent and saves the reply. If you named a code folder and did not ask for a read-only review, a second prompt goes to a second helper, which runs the claims.
@@ -79,7 +79,7 @@ The two scripts named here are in this folder, and your tool runs them for you.
 4. Your tool applies or declines each finding with a reason. The next round can't start until each has one.
 5. After the last round, `scripts/review.py report` lists what happened, each declined finding and any late change nobody reviewed.
 
-The review stops after three rounds at most, and a new run folder doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one. A text less than half the size of the other counts as a different draft.
+The review stops after three rounds at most, and a new run folder beside the old one doesn't give the same draft more. The script reads the folders next to the run folder and counts the rounds of the last week on any draft that shares most of its long words with this one. A text with less than half as many different long words as the other counts as a different draft.
 
 ## Keep a list of private names
 
@@ -89,7 +89,7 @@ You can list the names that must never go out, such as a client or an unreleased
 - A line that starts with `re:` is a Python regular expression, where capitals count unless you say otherwise.
 - A line that starts with `#` is a comment.
 
-Every `scripts/review.py` command then looks for those names in its options and in each file it takes text from, before it uses that text. The draft is checked before it is linted. When the script finds a name, it stops with a message like this:
+Every `scripts/review.py` command then looks for those names in its options and in each file whose words can end up in a prompt or a message, before it uses that text. The draft is checked before it is linted. When the script finds a name, it stops with a message like this:
 
 ```text
 STOPPED: the draft, line 4: a name from your private list
@@ -117,16 +117,16 @@ To turn a rule off, add a line at the end of `vale/.vale.ini` with the rule's na
 
 ## Known limits
 
-- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what you decided.
-- The claim check costs a second helper in every round. On six false claims from this repo's READMEs, with one run each, it found all six. The reader found three and doubted a fourth. After that trial the claim check's prompt gained the rules against publishing, installing, deleting and getting around a refused command, and the reader's prompt now says not to run the code. We picked those claims because they were known to be false, so expect less on other text. It also flags claims that fail only in a rare case, and you decide those. [The design page](../../docs/designs/ship-text-proof-step-concept.md) has the details.
+- It has not been shown to find more than simply asking an AI tool to review your text. In one trial, on one pull request description with one run each, a plain request raised 9 points and this kit's reader raised 6. Two of the reader's points matched one of the plain request's. We did not score which points were more useful. The reader's first question has been reworded since that trial. What the kit adds is a fixed prompt, the exact words each point is about, and a log of what was decided.
+- The claim check costs a second helper in every round. On six false claims from this repo's READMEs, with one run each, it found all six. The reader found three and doubted a fourth. After that trial the claim check's prompt gained the rules against publishing, installing, deleting and getting around a refused command, and the reader's prompt now says not to run the code. We picked those claims because they were known to be false, so expect less on other text. It also flags claims that fail only in a rare case, and your tool has to sort those out. [The design page](../../docs/designs/ship-text-proof-step-concept.md) has the details.
 - The claim check runs commands with the permissions your AI tool gives its helpers. Its prompt forbids publishing, installing and deleting, but nothing enforces that. For code you would not run yourself, such as a stranger's pull request, ask for a read-only review. The first reader can then still open the code, but its prompt says not to run it, and there is no claim check. That too is an instruction, not a lock.
 - We can't say how many problems it catches, or how often it raises a false one.
-- A fresh reader can keep finding small points. That is why the rounds stop at three and you decide each point.
-- The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count, and the script then stops and names the folders.
+- A fresh reader can keep finding small points. That is why the rounds stop at three and your tool may decline a point.
+- The round count sees only run folders that sit side by side. A run folder kept elsewhere starts a new count. Two different texts with most of their words in common share one count. Once it reaches three, the script stops and names the folders.
 - The helpers use the same model provider as your tool, so they may share the blind spots of whatever wrote the draft.
 - The rules are English only, and they are one maintainer's taste.
 - The check for home folder paths and email addresses reads only the draft and the final text. The first helper also gets the context file and the reader phrase, and both helpers get the full path of the code folder. Those are checked only for the names on your private list.
-- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, and none inside fenced code, since it names nobody. The check does not look for names that are not on your list, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
+- The check finds home folder paths and email addresses in their usual form. It misses one written another way, such as "name at site", an address with `%40` for the `@`, or a folder name such as `C--Users-ana`. A path that starts with `~/` gets an ordinary lint finding, unless the next name starts with a dot. Inside fenced code it gets none, since it names nobody. The check does not look for names that are not on your list, phone numbers, street addresses, secrets or tracker IDs. Check all of those yourself. `scripts/lint.py` alone finds only home paths, and not inside fenced code.
 - The check for listed names finds a name as you wrote it, on one line. It misses one that runs over two lines or is spelled another way. It does not read the files in a `--code` folder, which a helper can open. Your AI tool has the draft in its own chat before any check runs. `scripts/lint.py` alone doesn't know the list, and it prints the words it flags.
 - The draft, the context you give, any file a helper opens and the output of any command it runs go to your AI tool's model provider.
 - The lint can't tell a doc from a comment, so it flags bold and long list items in both. In a doc, the playbook allows both, so you may keep those findings. It never flags a long sentence outside a list. This README keeps some of its own.

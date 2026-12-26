@@ -10,7 +10,7 @@ Changing a repository to public publishes its whole history, not just today's fi
 
 The scans in the going-public set go back through the commits on every ref in your clone. Each one reads this much:
 
-- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files. It does not read commit or tag messages, so the [Full-history secret scan](#full-history-secret-scan) has a second command for them.
+- `gitleaks git --log-opts="--all" .` reads the lines that ordinary commits (not merge commits) add to text files, except in files on the skip list in [its default config](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml), such as images and lock files. It also skips files that `.gitattributes` marks `-diff`, and lines that hold `gitleaks:allow`. It does not read commit or tag messages, so the [Full-history secret scan](#full-history-secret-scan) has a second command for them.
 - `scripts/public_readiness.py` reads the lines that commits add to files, including lines typed while merging. It also reads commit messages, file names, branch and tag names, tag messages, and the names and addresses of the people who made the commits and tags. Its last lines say what it read in that run. With `--github`, it also reads the titles, bodies and conversation comments of pull requests and issues, the summary text of each review, the branch name of each pull request, and review comments on lines with the file name and code GitHub shows above them. It says whether your clone holds the last commit of each pull request.
 
 A clean result covers only that. A person looks at everything else the switch publishes, and the Visibility switch waits for the maintainer's explicit go-ahead.
@@ -32,7 +32,7 @@ A project README in the standard format.
 
 - Needs: none.
 - Adds: `README.md` at the root.
-- Check: It follows [readme-format](../readme-format/README.md): title, one-line description, what it is, quick start, limits, license last.
+- Check: It has the parts that [readme-format](../readme-format/README.md) requires, with the license last.
 - When to use it: Always. Anyone who lands on the repo reads this first.
 
 ### LICENSE
@@ -40,8 +40,8 @@ A project README in the standard format.
 A license chosen on purpose, so others may legally reuse the work.
 
 - Needs: GitHub, for the check only.
-- Adds: `LICENSE` at the root, a License section in the README, and a decision record that says why. Pick a license, such as MIT or Apache-2.0. See [Choosing the license](#choosing-the-license).
-- Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID, and the README's License section (if there is a README) names the same ID.
+- Adds: `LICENSE` at the root, a License section in the README if there is one, and a decision record that says why. Pick a license, such as MIT or Apache-2.0. See [Choosing the license](#choosing-the-license).
+- Check: `gh api repos/OWNER/REPO/license --jq .license.spdx_id` prints the chosen SPDX ID (for a dual license, one of the two), and the README's License section (if there is a README) names the same ID.
 - When to use it: The repo is public or about to be. Without a license nobody may reuse the code.
 
 ### Pull request commits in your clone
@@ -55,20 +55,20 @@ The commits GitHub keeps for each pull request, fetched so the scans can read th
 
 ### Full-history secret scan
 
-A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, and in every commit and tag message, on every ref in your clone.
+A search for secrets in the lines that ordinary commits add to the text files `gitleaks` reads, and in every commit and tag message, on every ref in your clone. It misses the message of a tag that only another tag points to.
 
 ```sh
 gitleaks git --log-opts="--all" .
 (set -o pipefail; (git log --all --format='%H%n%B' && git for-each-ref refs/tags --format='%(refname)%0a%(contents)') | gitleaks stdin)
 ```
 
-On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too, so a damaged clone can't pass.
+On Windows, run both in Git Bash. In the second one, `pipefail` makes a `git` error fail the scan too. Neither one reliably notices a damaged clone, so run `git fsck` first, which must exit 0.
 
 To see which message holds a secret, save the text to a file outside the repo and run `gitleaks stdin --redact -f json -r - < FILE`. Each finding's `StartLine` is its line in that file, and the commit hash or tag name is on a line above it.
 
 - Needs: none.
 - Adds: Nothing in the repo. It is a run. A secret found is revoked and replaced, not just deleted.
-- Check: both commands exit 0 (another scanner will do if it reads at least as much).
+- Check: `git fsck` and both commands exit 0 (another scanner will do if it reads at least as much).
 - When to use it: Before any visibility change, and again on a schedule if the repo is public.
 
 ### Personal email scrub
@@ -104,7 +104,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder when it has a folder inside it, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -203,7 +203,7 @@ Public work tracking in three Markdown files.
 
 - Needs: none.
 - Adds: The three backlog files from [backlogs](../backlogs/README.md), holding no private content.
-- Check: The three files exist, and `python scripts/public_readiness.py` is clean on them.
+- Check: The three files exist, and `python scripts/public_readiness.py` reports no finding in them.
 - When to use it: The repo tracks its work in the open.
 
 ### Required status checks
@@ -219,7 +219,7 @@ Branch protection that blocks a merge until named checks pass.
 
 GitHub's score for the community files a public repo has.
 
-- Needs: GitHub, README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts exactly these files).
+- Needs: GitHub, README, LICENSE, CONTRIBUTING, Code of conduct, SECURITY.md, Issue and PR templates (the score counts these files and the repository's description).
 - Adds: Nothing new. It shows the gaps in the files above.
 - Check: `gh api repos/OWNER/REPO/community/profile --jq .health_percentage` prints 100.
 - When to use it: You want GitHub to show the repo as complete.
@@ -298,7 +298,7 @@ Then the Visibility switch, which needs all of them and the maintainer's go-ahea
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when clean, 1 on a finding, and 2 when a check could not run or was not requested, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
+[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when every check ran and found nothing, and 1 when every check ran and one found something. It exits 2 when a check could not run or was not requested, even if another check found something, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
 ## Example recipes
 

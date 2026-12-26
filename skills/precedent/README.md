@@ -4,7 +4,7 @@ Kind: agent
 
 Runs the Precedent method on a plan, idea or doc: it finds real, cited examples of the same problem solved well, and commits to the single best idea to pull in from them, or says plainly that there is none.
 
-- Needs: Claude Code, and web search. Copy this folder to `.claude/skills/` and `agents/precedent.md` to `.claude/agents/`, so the agent is listed as `precedent`. It uses the Exa search tools when they are set up.
+- Needs: Claude Code, and web search. Copy this folder to `.claude/skills/` and `agents/precedent.md` to `.claude/agents/`, so the agent is listed as `precedent`. It uses the Exa search tools when they are set up under the server name `exa` or `claude_ai_Exa`.
 - Adds: No files beyond the two copies above.
 - Heads up: Running it can send parts of your artifact to outside search and fetch services, so do not point it at anything you would not want leaving your machine.
 - Check: The reply cites the prior art it found and names one move with its reason, or says that no move clears the bar.
@@ -47,7 +47,7 @@ dependency for a low-volume, single-client uploader. [...]
 
 ## How it works
 
-The skill in `SKILL.md` finds the artifact and hands it, in full, to the agent in `agents/precedent.md`. The agent searches for real examples, reads them, and judges the artifact against the closest ones. It uses the Exa search tools when they are set up and the built-in web tools otherwise; when Exa was missing or failed, its last line says so. The skill then passes the agent's verdict back word for word.
+The skill in `SKILL.md` finds the artifact and hands it, in full, to the agent in `agents/precedent.md`. The agent searches for real examples, reads them, and judges the artifact against the closest ones. It uses the Exa search tools when they are set up under one of those two names, and the built-in web tools otherwise; when Exa was missing or failed, its last line says so. The skill then passes the agent's verdict back word for word.
 
 For how it differs from [catalyst](../catalyst/README.md), see `../catalyst/docs/catalyst-vs-precedent.html`.
 

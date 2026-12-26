@@ -15,7 +15,7 @@ Why: one audit of seven merged PRs, each with a clean review, confirmed 13 real 
 
 ## Before you start
 
-1. List the scope: the PRs, commits and other actions in range (messages sent, files written, worktrees removed). Confirm the PR list with `gh pr list --state merged` and the history, and add anything missed.
+1. List the scope: the PRs, commits and other actions in range (messages sent, files written, worktrees removed). Confirm the PR list with `gh pr list --state merged --limit 1000` (without a limit it lists 30) and the history, and add anything missed.
 2. Read the repo's rules: `AGENTS.md`, the contributing guide, the backlog files, and wherever its merge-gate rules are written.
 3. Load the private terms. They live outside the repo, in the file named by the `PUBLIC_READINESS_WORDS` environment variable, in the format the commit gate reads (the docstring of make-public's `scripts/commit_gate.py`): one term per line, `#` lines are comments, and a line starting `re:` is a case-sensitive regular expression. If the variable is unset or the file cannot be read, the private-term check is "not checked" (rule 4).
 
