@@ -33,8 +33,8 @@ def differs(here, lock):
 
 
 if __name__ == "__main__":
-    # Only the name, so a slash after it, as a shell may add, changes nothing.
-    here, lock = Path(__file__).resolve().parent, Path(sys.argv[1]).name
+    # Path drops a slash at the end, which a shell may add. The rest stays, so a copy elsewhere isn't passed unread.
+    here, lock = Path(__file__).resolve().parent, Path(sys.argv[1]).as_posix()
     run, many, found, left_out = differs(here, lock)
     print(f"{many - len(found) - left_out} of {many} locked files match their code")
     if left_out:

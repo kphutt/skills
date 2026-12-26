@@ -99,6 +99,14 @@ def test_a_slash_after_the_folder_name_changes_nothing(records):
     assert done.stdout == check(records).stdout
 
 
+def test_a_copy_in_another_folder_is_not_passed_unread(records):
+    shutil.copytree(records / "lock", records / "copy" / "lock")
+    (records / "copy" / "lock" / "rules.md").write_text("changed", encoding="utf-8")
+    done = check(records, "copy/lock")
+    said = "rules.md doesn't match its code, and we didn't cut anything there"
+    assert (done.returncode, done.stdout, done.stderr.strip()) == (1, "", said)
+
+
 def refused(records, name):
     done = check(records)
     said = f"{name} doesn't match its code, and we didn't cut anything there"
