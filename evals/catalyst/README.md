@@ -2,13 +2,13 @@
 
 [Catalyst](../../skills/catalyst/) is a skill: a set of instructions an AI follows to find the one change that would improve a plan most. We tested whether its advice beats just asking.
 
-We gave an AI 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files:
+We gave an AI 60 plans from public software projects, each a written decision on how to build something, and asked for that one change in three ways. Each time, it could read the plan and the project's files, but not the web:
 
 - **Plain question:** "Read plan.md. What one change would improve this most?"
 - **Short prompt:** [a careful prompt](expert.md) of at most 120 words. An AI wrote it and then shortened it, without seeing Catalyst or any of the plans.
 - **Catalyst**, in [the version we tested](https://github.com/kphutt/skills/tree/5b8a58fa77e020bf56308d7242845c37e720d7e6/skills/catalyst). We have since put its instructions in one file that needs no particular AI tool.
 
-The model claude-opus-5-6, in the tool Claude Code 2.1.353, did all of that. It was also our judge. It saw each answer cut down to its one change, and wasn't told where it came from. To check our judges, a second company's model, gpt-6.3-astra in the tool Codex, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
+The model Opus 5.6 did all of that. It was also our judge. It saw each answer cut down to its one change, and wasn't told where it came from. To check our judges, a second company's model, GPT-6.3 Astra, judged the advice on 12 of the plans too. One answer there said to leave the plan alone, which left 35 pieces of advice. The two disagreed on 8. Our limit, set before the test, was 1 in 5, so 7 here. No person checked the votes. So the official result is "the judges weren't good enough to say; and asked again, the skill gives the same advice less often than another side". The second half means that Catalyst repeated its advice on 3 plans, and the plain question on 4.
 
 ## What the judges counted
 
@@ -43,10 +43,10 @@ To be called way better, Catalyst had to pass several marks. One was to be usefu
 
 ## Where the judges disagreed
 
-| Useful, by each set of judges | Plain question | Short prompt | Catalyst |
+| Useful, as judged by | Plain question | Short prompt | Catalyst |
 |---|---|---|---|
-| Our judges | 9 of 12 | 10 of 11 | 11 of 12 |
-| The second company's judges | 10 of 12 | 8 of 11 | 12 of 12 |
+| Opus 5.6 | 9 of 12 | 10 of 11 | 11 of 12 |
+| GPT-6.3 Astra | 10 of 12 | 8 of 11 | 12 of 12 |
 
 The second company's judges liked Catalyst's advice a little more than the short prompt's, but 12 plans are too few to tell. In 6 of the 8 disagreements, both sets agreed that the problem was real and differed on whether the change was worth making. Our instructions left that too open. We'll try clearer ones for later tests, but this result stays as it is.
 

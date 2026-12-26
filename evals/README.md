@@ -7,6 +7,8 @@ A skill is a set of instructions for an AI tool. It should make the tool better 
 | Catalyst | [Our judges weren't good enough to say](catalyst/). By their votes, it was useful about as often as a short prompt. | December 25, 2026 |
 | Precedent | [No clear difference in finding flaws](precedent/). By our judges' votes, it gave needless advice far more often than just asking. Judges from another company saw a much smaller gap. | December 26, 2026 |
 
+In both tests the advice came from Opus 5.6. It could read the plan and its project's files, and in the Precedent test it could also search the web.
+
 This page describes the Catalyst test, which came first. [What changed for Precedent](#what-changed-for-precedent) is further down.
 
 ## How a test works

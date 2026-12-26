@@ -10,7 +10,7 @@ Runs the Catalyst method on a plan, idea or doc: it pictures the ideal version, 
 - Check: The reply names one move, argues against it and gives a test that would drop it, or says that no move clears the bar.
 - When to use it: Before you build from a plan or ship a doc, to make it better without making it worse.
 
-Status: a draft. On 2026-12-26 we ran the example below once each with Opus 5.6, GPT-6.3 Astra and Gemini 4 Neon, and got a full answer each time. Nothing here shows it finds more than simply asking an AI tool to improve your plan: we [tested an earlier version on 60 plans](../../evals/catalyst/README.md), and our judges weren't good enough to say whether it helps.
+Status: a draft. On 2026-12-26 we ran the example below once with each of three models, from three companies, and got a full answer each time. Nothing here shows it finds more than simply asking an AI tool to improve your plan: we [tested an earlier version on 60 plans](../../evals/catalyst/README.md), and our judges weren't good enough to say whether it helps.
 
 ## Use it
 
@@ -28,7 +28,7 @@ Input, a short plan in a file:
 Plan: add a settings page with 14 options so users can tune everything. Ship in one release.
 ```
 
-Output, from the run with Opus 5.6. It is shortened: `[...]` marks each cut, and heading, bold and list marks are left out.
+Output, from the run with Opus 5.6. The other two models were GPT-6.3 Astra and Gemini 4 Neon. This output is shortened: `[...]` marks each cut, and heading, bold and list marks are left out.
 
 ```text
 1. The ideal
