@@ -152,7 +152,8 @@ class CommitGateTest(unittest.TestCase):
                     self.stage("Built at Zanzibar Widgets.\n")
                     status, err = self.gate("staged")
                     self.assertEqual(status, 2)
-                    self.assertIn("not UTF-8", err)
+                    says = "the file PUBLIC_READINESS_WORDS names is not UTF-8. Save it as UTF-8"
+                    self.assertEqual(err.strip(), f"commit gate: {says}")
 
     def test_a_terms_file_with_accents_tabs_and_windows_line_ends_is_read(self) -> None:
         self.terms.write_bytes("\tCaf\u00e9 Zorb\r\n\u0416\u0443\u043a\r\n".encode())
