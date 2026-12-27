@@ -63,7 +63,7 @@ Your AI finds the plan and works through four steps:
 3. Decide whether the gap is structural or only a matter of framing.
 4. Commit to the single move that closes the most gap without making anything worse, or to honest silence when no move is worth making.
 
-If your tool can start a helper agent that hasn't seen your chat, that helper does the work. If it can't, the same AI does the work in the chat.
+If your tool can start a helper agent that hasn't seen your chat and can open the same files and web pages, that helper does the work. If it can't, the same AI does the work in the chat.
 
 ## Files
 
