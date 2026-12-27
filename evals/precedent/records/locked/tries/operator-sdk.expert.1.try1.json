@@ -1,0 +1,344 @@
+{
+ "answer": "**Recommendation: keep one Pod per test, but add a rule that every selected test ends in a result, even if its Pod never produces one.** The plan only covers the case \"when the test pod completes\" (`plan.md:265`). A mistyped tag, private registry or unschedulable Pod never completes, so a runner built as written would wait forever and never reach \"display the test results\".\n\n## What to edit\nAdd this to \"Custom Test Execution\", after `plan.md:266`:\n\n> Scorecard reports at least one result for every selected test. Each test has a deadline, enforced by the CLI: 60s by default, overridable with a `timeout` field on the DSL entry.\n>\n> Scorecard records `state: error` and continues to the next test if:\n> - the Pod can't be created\n> - the deadline passes\n> - the log isn't a valid `ScorecardTestResult`\n>\n> The error result takes its labels from the DSL entry, and its name from the `test` label, or the image if there is none. `errors` holds the Pod or container reason, and `log` holds any raw output. Scorecard captures these before deleting the Pod.\n\nAlso add three cases to the test plan: a nonexistent image, a container that exits without JSON, and a passing test after each.\n\n## Why it matters here\n- **The current code already does this.** CR status polling is bounded, with a 60s default (`resource_handler.go:50-51`, `interfaces.go:72-73`). Waiting for the operator Pod is capped at 60s (`resource_handler.go:180`). A plugin failure becomes a reported result (`interfaces.go:51-61`, `93-101`).\n- **The documented plugin contract promised it too.** \"Invalid JSON in `stdout` will result in the plugin being marked as errored\" (`doc/test-framework/scorecard.md:173`). The plan drops that promise.\n- **It fits the existing API.** `error` is already a v1alpha2 state (`types.go:32`), and any non-pass state exits 1 (`scorecard.go:103-107`).\n\n## Outside evidence\n\n| Source | What happened | How it differs from ours |\n|---|---|---|\n| [Sonobuoy #559](https://github.com/vmware-tanzu/sonobuoy/issues/559) | \"On PKS the tests never complete even after several hours.\" | An in-cluster aggregator runs conformance plugins. Ours is a CLI running small tests. |\n| [Sonobuoy PR #720](https://github.com/vmware-tanzu/sonobuoy/pull/720), the merged fix | The aggregator \"exits abruptly and does not launch other plugins or report the failure on the plugin status.\" The fix sends a failing result instead. | Same as above, but this is the same rule I'm proposing. |\n| [Sonobuoy #1118](https://github.com/vmware-tanzu/sonobuoy/issues/1118) | A bad registry name with `--wait` \"will cause the Sonobuoy to run for 1 day\". | The stuck Pod was the aggregator, not a plugin. |\n| [gapdrill PR #7](https://github.com/gapdrill/gapdrill/pull/7) | With an unpullable `helm test` image, \"the tests waited out their whole three-minute timeout.\" | A small project. It had a timeout, and the fix was to fail sooner. |\n\nKubernetes explains why waiting for completion isn't enough: `Pending` includes \"[the time spent downloading container images over the network](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)\".\n\n**The simpler option doesn't replace the plan.** Helm judges tests by exit code alone: \"[The container should exit successfully (exit 0) for a test to be considered a success](https://helm.sh/docs/topics/chart_tests/).\" That would lose the suggestions and errors scorecard exists to report.\n\n## Cost\n- **Code:** one DSL field, a bounded wait and an error-result helper.\n- **False errors:** slow image pulls or long suites can exceed 60s. Kuttl's own [default timeout is 30 seconds](https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md), so a multi-step suite could easily go over. That is why the override is per test.\n\n## Do the plan's other assumptions hold?\n- **Correct:** exactly two tests use the proxy (`basic_tests.go:143`, `olm_tests.go:282`).\n- **Understated:** seven of the eight built-in tests depend on a live CR or proxy logs; only bundle validation doesn't. Scorecard will stop creating CRs and starting the operator, so migrating them means rewriting them, not just repackaging them.\n- **Missing:** the sample DSL leaves out `WritingIntoCRsHasEffectTest` without saying it is being dropped.\n\n## Limits of this research\n- Two searches for operator-sdk scorecard issues were blocked in this environment. I found no evidence from this project's own later history, so check its issue tracker.\n- I read the web pages through a tool that extracts passages, so check the quotes before reusing them.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom test pod logs bundle ConfigMap too large limit issue"
+   },
+   "at": "2026-12-26T08:04:45+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard \"failed to parse\" OR \"error unmarshalling\" test pod log output JSON issue github timeout wait-time ImagePullBackOff"
+   },
+   "at": "2026-12-26T08:04:46+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes pod logs as result channel unreliable truncated log rotation Sonobuoy results Tekton termination message Argo pod logs parsing results issue"
+   },
+   "at": "2026-12-26T08:04:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://helm.sh/docs/topics/chart_tests/",
+    "prompt": "Quote verbatim how a test's success or failure is determined (exit code), and anything about timeouts, logs, service accounts."
+   },
+   "at": "2026-12-26T08:05:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/main/plugins/",
+    "prompt": "Quote verbatim how a plugin reports results (done file, results directory), result formats, timeouts, and what happens when the plugin fails or never reports."
+   },
+   "at": "2026-12-26T08:05:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tektoncd/pipeline/issues/4808",
+    "prompt": "Quote verbatim the description of the problem with results via termination message and any discussion of using pod logs as the results channel, including drawbacks."
+   },
+   "at": "2026-12-26T08:05:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy plugin timeout pod ImagePullBackOff never completes aggregator reports error failed status issue"
+   },
+   "at": "2026-12-26T08:05:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Airflow KubernetesPodOperator xcom sidecar why not logs stdout JSON result parsing pod logs mixed stderr KFP Argo \"outputs.result\""
+   },
+   "at": "2026-12-26T08:05:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Airbyte OR Dagster kubernetes pod logs JSON messages parse stdout missing lost log lines kubernetes API issue \"pod logs\" result unreliable"
+   },
+   "at": "2026-12-26T08:05:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/559",
+    "prompt": "Quote verbatim the problem description, symptoms (hang duration), and the maintainers' resolution. Is it closed, by which PR?"
+   },
+   "at": "2026-12-26T08:05:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/1118",
+    "prompt": "Quote verbatim the problem description, the impact, the proposed solution, and status/resolution."
+   },
+   "at": "2026-12-26T08:05:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kuttl.dev/docs/testing/reference.html",
+    "prompt": "Quote verbatim anything on report formats (reportFormat JSON/XML), reportName, reportGranularity, timeouts, and that a test suite holds many test cases."
+   },
+   "at": "2026-12-26T08:05:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+    "prompt": "Quote verbatim the text on activeDeadlineSeconds, DeadlineExceeded, and what happens to pods when a Job terminates or is deleted."
+   },
+   "at": "2026-12-26T08:05:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "Quote verbatim the definitions of the Pod phases Pending, Succeeded, Failed, and any mention that image download time counts as Pending."
+   },
+   "at": "2026-12-26T08:05:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dagster-io/dagster/issues/34593",
+    "prompt": "Quote verbatim the core problem statement and impact, and status."
+   },
+   "at": "2026-12-26T08:05:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "helm test hangs pod ImagePullBackOff timeout \"helm test\" issue logs lost test pod failed github"
+   },
+   "at": "2026-12-26T08:06:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "Quote verbatim any text on Pending phase including image download time, container Waiting state, and activeDeadlineSeconds.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T08:06:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/pull/720",
+    "prompt": "Quote verbatim the PR description: what went wrong, what was changed, is it merged?"
+   },
+   "at": "2026-12-26T08:06:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/1978",
+    "prompt": "Quote verbatim the problem description, how long the aggregator is stuck, and status."
+   },
+   "at": "2026-12-26T08:06:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/gapdrill/gapdrill/pull/7",
+    "prompt": "Quote verbatim the PR description about helm test and unpullable images, time wasted, and the approach."
+   },
+   "at": "2026-12-26T08:06:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/website/main/content/en/docs/concepts/workloads/pods/pod-lifecycle.md",
+    "prompt": "Quote verbatim the table rows defining the Pod phases Pending, Succeeded and Failed."
+   },
+   "at": "2026-12-26T08:06:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md",
+    "prompt": "Quote verbatim anything on reportFormat, reportName, timeout defaults and test suites containing many tests."
+   },
+   "at": "2026-12-26T08:06:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 717721,
+ "dollars": 1.9913926,
+ "seconds": 136,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:06:50+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `electrode_resistances` (`returnpath.py`) solve each node's resistance to earth instead of paralleling electrodes: per metallic group use `_NodalEquations`, conductors as branches, electrodes as shunts, inject 1 A, `'min'` case. Keep 0 for no electrode; limit `r_grid` help text to the electrode and its busbar connection. First compare both RA values on real projects: if difference times rule current stays under 2.5 V for E-08, E-11, E-18, only add an ADR sentence that conductor resistance is neglected, invalid near 1 Ω.",
+ "why": "RA includes protective conductor resistance; omitting it can only cause false passes, mainly E-18 with overcurrent devices. With 30 mA RCDs it is negligible."
+}

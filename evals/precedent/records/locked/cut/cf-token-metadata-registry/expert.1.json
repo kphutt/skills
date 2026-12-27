@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In `Cip68FTDatumParser`, if `decimals` is present but not an integer from 0 to 255, log a WARN and return `Optional.empty()` from `parse`; absent stays valid. Reverse four `OutOfRangeDecimals` tests, fix the `plan.md` bullet, clean up existing bad rows. First query stored rows with null `decimals` whose datum contains the key; if many tokens would be lost, reconsider.",
+ "why": "The plan says such datums are rejected, but only the field is dropped, so the bad row wins and the API loses a valid 6. Tokens whose only datum is bad will return 404 without CIP-26 metadata."
+}

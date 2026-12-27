@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The way push is implemented in dockerd atm always creates new manifests on push.",
+ "date": "2021-12-20 (issue opened); quoted comment 2022-03-24"
+}

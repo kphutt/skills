@@ -1,0 +1,188 @@
+{
+ "answer": "**Add release-age policy to version selection.** The engine currently picks the highest published version that satisfies the range. Package managers increasingly don't, so the plan's \"byte-equivalent to a real install\" contract fails whenever a very recent release is in range.\n\n## Why this one\n- **The defaults have changed.** pnpm 11 and later [ignore versions less than 1 day old by default](https://pnpm.io/settings/dependency-resolution), including transitive ones. Yarn [made a 1-day gate its default in 4.15.0](https://github.com/yarnpkg/berry/releases). npm has an [opt-in `min-release-age`](https://docs.npmjs.com/cli/v11/using-npm/config), and Bun has an equivalent setting.\n- **It can break the customer's build.** pnpm's docs say it re-checks existing lockfile entries on install. In [one published test](https://dev.to/fullstackschool/set-a-minimum-release-age-in-npm-then-test-what-it-lets-through-2am1), `pnpm install --frozen-lockfile` rejected a too-new entry. npm, Yarn and Bun installed it.\n- **On those three it fails silently.** The recipe can lock an hours-old release that the customer's policy was meant to block, across a whole fleet, with no failure recorded.\n- **Removing the shell-out removed the protection.** The old path copied `.npmrc` into the scratch directory, so a recent npm would have applied the project's setting.\n\nRenovate has already hit this. It [passes npm a `--before` cutoff](https://docs.renovatebot.com/key-concepts/minimum-release-age/) when regenerating locks, and has an experimental option to sync with pnpm and Yarn settings.\n\n## What the code does today\n- I found no release-age handling in the ADRs or the JavaScript module.\n- `NativeLockEngine.java:2097` and `:2215`, and `NpmGraphBuilder.java:176`, `:228` and `:532`, all choose from the unfiltered version list.\n- `NpmRegistryClient.java:42` requests only the abbreviated packument, which [has no per-version publish times](https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md).\n- `RegistryDiscovery.java:153` reads only `.npmrc` data. The plan (line 103) says `.yarnrc.yml` and pnpm config are read too, but I found no code doing that. Those files hold the Yarn and pnpm settings.\n\n## Suggested text for the Decision section\n\n> **Release-age policy.** Version selection honors the project's own gate: npm `min-release-age`/`before`, pnpm `minimumReleaseAge`, Yarn `npmMinimalAgeGate`, Bun `minimumReleaseAge`, and their exclusion lists. Settings come from `.npmrc`, `pnpm-workspace.yaml`, `.yarnrc.yml` and `bunfig.toml`, or from a host override on `NodeExecutionContextView`.\n>\n> When unset, the default is that of the package manager version in `packageManager`. If that version is unknown, pnpm and Yarn Berry use 1 day.\n>\n> Candidates are filtered once, behind the registry client, so both resolution scopes see the same versions. When a gate is active, the client fetches the full packument for its `time` map, only for packages whose version is being selected. Already-locked versions are kept.\n>\n> If no version qualifies, the engine follows that package manager's strict or fallback behavior. Where that means failing, it emits no lock and records `RELEASE_AGE_BLOCKED` with the version and the time it becomes eligible. Missing publish times also follow the package manager's rule.\n\nFor tests, use a fixed clock and a stub packument with one version inside the window. Cover a direct bump, a transitive add, an excluded package and a missing `time` for each package manager.\n\n## The tradeoffs\n- **Cost:** full packuments are larger, so gated runs download more.\n- **Urgent security fixes:** a fix released an hour ago will be blocked under a strict gate. I'd keep that as the default and require an explicit per-package exemption, because bypassing a customer's policy should be their decision.\n\nSources: [pnpm settings](https://pnpm.io/settings/dependency-resolution) · [Yarn releases](https://github.com/yarnpkg/berry/releases) · [npm config](https://docs.npmjs.com/cli/v11/using-npm/config) · [Renovate](https://docs.renovatebot.com/key-concepts/minimum-release-age/) · [npm registry metadata](https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md) · [lockfile test](https://dev.to/fullstackschool/set-a-minimum-release-age-in-npm-then-test-what-it-lets-through-2am1) · [cooldown comparison, including Bun](https://hidekazu-konishi.com/entry/dependency_cooldowns_by_package_manager.html)\n\nI haven't edited `plan.md` or run any of the code. Do you want me to add this section to the plan?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm min-release-age pnpm minimumReleaseAge yarn npmMinimalAgeGate bun minimumReleaseAge default lockfile resolution 2026"
+   },
+   "at": "2026-12-26T06:56:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Renovate Dependabot update package-lock.json without running npm install lockfile regeneration native resolver arborist package-lock-only"
+   },
+   "at": "2026-12-26T06:56:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "reimplement npm lockfile resolution compatibility differences package-lock.json peer dependencies hoisting Bun Deno Aube vlt \"package-lock.json\" byte-identical"
+   },
+   "at": "2026-12-26T06:56:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pnpm.io/settings",
+    "prompt": "Quote everything about minimumReleaseAge, minimumReleaseAgeExclude, minimumReleaseAgeStrict, minimumReleaseAgeIgnoreMissingTime: defaults, which versions, whether it applies to transitive dependencies, and whether lockfile entries are verified during install/frozen-lockfile. Also trustPolicy and registry metadata 'time' field notes."
+   },
+   "at": "2026-12-26T06:57:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hidekazu-konishi.com/entry/dependency_cooldowns_by_package_manager.html",
+    "prompt": "For npm, pnpm, Yarn, Bun: defaults and since which version, exact behaviour when resolving a too-new version, whether locked versions are checked by frozen installs, what update bots do, and whether the abbreviated packument includes publish times. Quote with their cited official sources."
+   },
+   "at": "2026-12-26T06:57:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/using-npm/config",
+    "prompt": "Quote the full entries for min-release-age, min-release-age-exclude (if present), before, legacy-peer-deps, and install-strategy."
+   },
+   "at": "2026-12-26T06:57:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pnpm.io/settings/dependency-resolution",
+    "prompt": "Explain minimumReleaseAge, minimumReleaseAgeStrict, minimumReleaseAgeExclude, minimumReleaseAgeIgnoreMissingTime: defaults and versions, transitive deps, verification of existing lockfile entries / frozen-lockfile, and what registry metadata (time field, full vs abbreviated) is needed."
+   },
+   "at": "2026-12-26T06:57:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.to/fullstackschool/set-a-minimum-release-age-in-npm-then-test-what-it-lets-through-2am1",
+    "prompt": "What did the author observe for npm ci, pnpm --frozen-lockfile, yarn --immutable and bun with too-new versions already in the lockfile? Include versions, error codes."
+   },
+   "at": "2026-12-26T06:57:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/yarnpkg/berry/releases",
+    "prompt": "Find release notes mentioning npmMinimalAgeGate default 1d; quote version and date."
+   },
+   "at": "2026-12-26T06:57:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md",
+    "prompt": "Does the abbreviated metadata (application/vnd.npm.install-v1+json) include the 'time' field with per-version publish times? List the top-level fields of the abbreviated form and of the full form."
+   },
+   "at": "2026-12-26T06:57:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.renovatebot.com/key-concepts/minimum-release-age/",
+    "prompt": "What does Renovate say about transitive dependencies, lockfile generation, package managers' own release age settings (npm, pnpm, yarn), missing timestamps, and security updates?"
+   },
+   "at": "2026-12-26T06:58:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 499358,
+ "dollars": 1.289335,
+ "seconds": 123,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:58:48+00:00",
+ "failed": false
+}

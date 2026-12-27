@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "`/nix/var/nix/profiles/system` if `user` is `root` and profile name is `system`",
+ "date": ""
+}

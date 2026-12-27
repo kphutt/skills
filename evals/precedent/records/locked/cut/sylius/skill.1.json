@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep Option 3 (no flags), but add a label rule to the Decision Outcome: each option shows the language's name in that language (\"Deutsch\", \"Français\"), whatever the current UI language, with region as text for variants (\"English (Germany)\"), generated from platform locale data, not by hand. Don't add it if the picker sets content rather than interface language, or if testers can already get back from an unreadable language unaided using the labels.",
+ "why": "The ADR doesn't say which language names appear in; \"German\" and \"Deutsch\" both satisfy it. People may not read the current interface, so must recognise their own option."
+}

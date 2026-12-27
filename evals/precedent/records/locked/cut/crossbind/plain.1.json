@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the addons work in worker_threads before publishing, and make that a check in verify_node.",
+ "why": "As planned, slow GDAL, GEOS or curl calls are synchronous and freeze the whole Node process, and users can't move them off the main thread. core/embind-napi/cpp/src/node_api_module.cpp:97 refuses worker_threads, and the planned checks never run a worker."
+}

@@ -1,0 +1,198 @@
+{
+ "answer": "**Change the deploy-rs `system` profile to activate as root, then prove it with one real deploy and rollback on huginn.** The deploy-rs-only decision holds up. But as wired now, I don't think it can activate a NixOS system, so the ADR's safety story rests on a path that doesn't work. This comes from reading the code; I haven't run a deploy.\n\n**What's wrong**\n\n`flake.nix:69-71` sets `user = \"tom\"`, `sshUser = \"tom\"` and `interactiveSudo = true`. In the deploy-rs revision you have locked:\n- **No sudo:** it's only used [when `user` differs from the SSH user](https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/lib.rs). Here they match, so `interactiveSudo` has nothing to act on and `switch-to-configuration switch` runs as unprivileged `tom`.\n- **Wrong profile:** only `root` plus `system` maps to [`/nix/var/nix/profiles/system`](https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs). For `tom`, it uses a per-user profile, so any rollback acts on that instead of the real system generations.\n\ndeploy-rs's own [system example](https://github.com/serokell/deploy-rs/blob/master/examples/system/flake.nix) logs in as `admin` with `user = \"root\"`.\n\n**The fix**\n\n```nix\nprofiles.system = {\n  user = \"root\";\n  sshUser = \"tom\";\n  interactiveSudo = true;\n  path = deployLib.activate.nixos nixosConfigurations.${hostname};\n};\n```\n\nThen replace Decision 2 in `plan.md`, and its copy in `docs/adr/0001-fleet-deploy-rs.md`:\n\n> 2. **deploy-rs only** for remote activation. The `system` profile activates as `root`, via SSH as `tom` with interactive sudo. This ADR is unproven until huginn has completed (a) a real deploy that advances `/nix/var/nix/profiles/system`, and (b) a deliberately unconfirmed deploy that magicRollback reverts. Link the evidence here.\n\nYour fleet principle already says to \"exercise rollback before trusting fleet deploy\", but I found no record of a drill in the files I searched. The current checks wouldn't catch this either: `flake.assay.nix` only matches strings in the source. Run the drill with console access to huginn.\n\n**Fix these next**\n- **SSH exposure:** the threat model says the firewall is closed on public interfaces, but NixOS's SSH module [opens its port by default](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/services/networking/ssh/sshd.nix), and the repo never overrides that. Set `services.openssh.openFirewall = false` once Tailscale SSH works; `tailscale0` is already trusted.\n- **Bad boots:** magicRollback [checks that the machine is reachable after activation](https://github.com/serokell/deploy-rs), not that it survives its next reboot. Another NixOS fleet owner [identified the same gap](https://github.com/FilipNowakowicz/nixos-config/issues/741) and proposes systemd-boot boot counting. That's worth adding, but only after basic activation works.\n\nDo you want me to make the `flake.nix` and ADR edits? You would need to run the huginn drill yourself.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "deploy-rs magicRollback limitations reboot boot failure not covered NixOS bootloader boot counting automatic rollback"
+   },
+   "at": "2026-12-26T11:19:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NixOS fleet deploy-rs vs comin pull vs push deployment 2026 experience homelab tailscale magic rollback"
+   },
+   "at": "2026-12-26T11:19:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/serokell/deploy-rs",
+    "prompt": "Quote verbatim everything about magicRollback, autoRollback, confirmTimeout, activationTimeout, --boot, dry-activate, interactiveSudo, sshUser, and any limitation notes."
+   },
+   "at": "2026-12-26T11:19:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/FilipNowakowicz/nixos-config/issues/741",
+    "prompt": "Quote what is said about deploy-rs protection gaps, boot counting, and the proposed solution."
+   },
+   "at": "2026-12-26T11:19:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genebean/dots/pull/863",
+    "prompt": "What caused deploy-rs to roll back, and what was the fix? Quote key details."
+   },
+   "at": "2026-12-26T11:19:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/src/lib.rs",
+    "prompt": "Quote verbatim the code of the `defs` function, especially where sudo is set depending on profile_user vs ssh_user, and get_profile_info / ProfileInfo path code for root vs non-root users."
+   },
+   "at": "2026-12-26T11:20:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/master/examples/system/flake.nix",
+    "prompt": "Quote verbatim the deploy.nodes section including user and sshUser."
+   },
+   "at": "2026-12-26T11:20:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/lib.rs",
+    "prompt": "In `defs`, under what exact condition is sudo Some(...) vs None? Quote the match lines. How is interactive_sudo used?"
+   },
+   "at": "2026-12-26T11:20:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs",
+    "prompt": "Quote the get_profile_path function's logic: which directory is used when profile_user is \"root\" versus another user, and profile_name \"system\"? Also what does activation do on failure of nix-env --set?"
+   },
+   "at": "2026-12-26T11:20:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/flake.nix",
+    "prompt": "Quote the activate.nixos definition: the activation commands, dryActivate and boot variants."
+   },
+   "at": "2026-12-26T11:20:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/master/nixos/modules/services/networking/ssh/sshd.nix",
+    "prompt": "Quote the openFirewall option definition (default and description) and where it sets networking.firewall.allowedTCPPorts."
+   },
+   "at": "2026-12-26T11:20:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 365689,
+ "dollars": 0.9795842,
+ "seconds": 95,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:21:02+00:00",
+ "failed": false
+}

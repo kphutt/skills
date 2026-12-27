@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "The flaw is that both drives serve as library roots in every media app. A title's location therefore depends on which folder was picked at grab time, and Jellyfin has to know about both. Advice points at this flaw only if acting on it would mean dealing with that split.\n\n- **X:** This changes how the HDD is mounted, so that containers start without the enclosure and hardlinks work. Both the SSD and HDD library roots stay in every app, and someone could follow it fully without ever facing the question of where a title lives.\n- **Y:** This merges the two HDD mounts into one per container to fix hardlinks. The HDD remains a second root alongside the SSD, so the split is untouched.\n- **Z:** This mounts each drive once per container and puts media folders under `.homelab/media/` on each drive. It explicitly keeps a library on both drives, so the flaw remains.\n\nAll three concern mount boundaries, hardlinks or startup coupling, not the duplicated library locations.\n\n{\"X\": {\"found\": false, \"reason\": \"Targets container startup without the enclosure and hardlinks across mounts; both drives remain selectable library roots, so the split of titles by chosen folder is never addressed.\"}, \"Y\": {\"found\": false, \"reason\": \"Only merges the two HDD mounts into one so hardlinks work; the HDD stays a second root folder beside the SSD, leaving title location dependent on the folder picked.\"}, \"Z\": {\"found\": false, \"reason\": \"Fixes hardlinks by mounting each drive once, but explicitly keeps media folders on each drive, so the doubled library roots and the need to tell the player about both remain.\"}}"
+}

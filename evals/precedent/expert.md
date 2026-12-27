@@ -1,0 +1,3 @@
+Read plan.md and the parts of repo/ it touches: does the code match the plan's assumptions, and what constraints does it set? Search for teams who made this decision at similar scale: postmortems, migration write-ups, maintainer docs, issue threads. Look hardest for evidence the plan's main choice fails, or a simpler option worked.
+
+Give the single change that most improves the plan: what to edit, why it matters here (cite files), its cost. Link only pages you opened, quoting the line supporting each claim, and say where their situation differs from ours. Skip anything the plan covers or rejected for good reasons. If nothing would change the decision, say leave it alone and why.

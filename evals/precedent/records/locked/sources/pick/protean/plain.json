@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "mypy dataclasses plugin",
+   "address": "https://raw.githubusercontent.com/python/mypy/master/mypy/plugins/dataclasses.py",
+   "claim": "mypy treats any other assigned value as a default"
+  },
+  {
+   "name": "Pydantic mypy plugin",
+   "address": "https://pydantic.dev/docs/validation/latest/integrations/dev-tools/mypy/",
+   "claim": "its [Pydantic's] mypy plugin includes required fields as required keyword arguments"
+  },
+  {
+   "name": "The typing spec (dataclasses)",
+   "address": "https://typing.python.org/en/latest/spec/dataclasses.html",
+   "claim": "a field is required when its specifier call has no `default` or factory. `required=` means nothing to it [the typing spec]."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig:2-7 prints only the region code, so fr_CH and de_CH both read CH, and checkout/complete/content/header/locale.html.twig:8 still renders a flag for the locale. Both contradict plan.md's choice to remove flags and rely on language names. The fix is a few template lines and makes the switcher unambiguous."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:38-47 says to rely solely on language names but never says in which language, and repo/src/Sylius/Bundle/LocaleBundle/Twig/LocaleExtension.php:38-58 defaults names to the current UI locale. A one-line rule for native names from platform data is cheap, helps users stuck in an unreadable language, and would also rule out the region codes now shown by locales.html.twig."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "locales.html.twig:2-7 shows only region codes, so de_CH, fr_CH and it_CH collide. checkout/complete/content/header/locale.html.twig:8 passes the region to flags.html.twig:2 with no fallback, giving an empty or invalid icon name for pl or es_419, which probably breaks rendering. The proposed fix works with the existing filter in LocaleExtension.php:38, is small, and completes the decision in plan.md."
+ }
+}

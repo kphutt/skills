@@ -1,0 +1,178 @@
+{
+ "answer": "**Give the shutdown a time budget.** ADR-0009 fixes the order in which components stop, but not how long each may take. As written, River, the last runtime component to stop, can get no drain time at all. I read the code and vendor docs but didn't run a reproduction.\n\n## What goes wrong today\n- **HTTP and River share one 15s deadline** (`runtime.go:119`). Watermill has its own 15s `CloseTimeout` that ignores it (`events/runtime.go:34`).\n- **River can be cancelled immediately.** If HTTP and Watermill use up the 15s, `jobs.Stop(ctx)` gets an expired context. The code then calls `cancelProcess()`, which hard-cancels running jobs because `SoftStopTimeout` isn't set.\n- **Cancelled course builds are lost.** `exercise_loader` has `MaxAttempts: 1`, and `fail()` writes the failure using the cancelled context. The version therefore stays `building` \"for the reaper\" (`loader.go:132`), but I found that reaper only in the legacy Rails code, not the Go code.\n- **Total time isn't bounded.** The stages can take 15s + 15s, plus up to 15s for telemetry cleanup. `group.Wait()` also waits indefinitely if a job ignores cancellation.\n\n## What others do\n- **[River](https://riverqueue.com/docs/graceful-shutdown)** now recommends `SoftStopTimeout`: jobs get a drain window, then their contexts are cancelled. It [arrived in v0.38](https://riverqueue.com/blog/a-better-client-stop), and you're on v0.41. River also warns that stopping can hang if jobs ignore cancellation, and recommends an external final deadline.\n- **[Uber's Fx](https://pkg.go.dev/go.uber.org/fx)** puts all its stop hooks under one total deadline, 15s by default.\n- **[Kubernetes](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)** sends SIGKILL when the grace period ends, 30s by default. Your legacy chart uses 45s, with a 15s `preStop` sleep on the web container.\n\n## Text to add to the Decision section\n\n> Shutdown has a total budget of 40s, and no stage may spend another's reserve:\n>\n> | Stage | Limit |\n> |---|---|\n> | HTTP drain, then `Close` | 10s |\n> | Watermill `CloseTimeout` | 5s |\n> | River soft stop (`SoftStopTimeout`) | 15s |\n> | River unwind after cancellation | 5s |\n> | Resource close and telemetry flush | 5s |\n>\n> Each stage gets a fresh context. River's `Stop` context is 20s, covering both River stages. If River still hasn't stopped, the coordinator logs it, stops waiting, and exits non-zero after cleanup. The deployment's grace period must exceed `preStop` + 40s.\n\nThe numbers are my starting point, so adjust them to your real request and job durations. With the legacy 15s `preStop`, you'd need a grace period of about 60s.\n\nIn code, this means:\n- per-stage contexts in `shutdown`\n- `SoftStopTimeout` in `jobs.NewClient`\n- a shorter Watermill `CloseTimeout`\n- a bounded wait on `Stopped()`\n- a limit around the bucket and database `Close` calls, which take no context\n\nAdd a test where HTTP uses its full allowance and River still receives a live context. The current drain-failure test returns its error instantly, so it can't catch this.\n\n**What this won't fix:** a build that needs more than 15s will still be cancelled and left in `building`. Porting the reaper is the natural follow-up.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "River Go job queue graceful shutdown Stop StopAndCancel soft stop hard stop timeout realistic shutdown"
+   },
+   "at": "2026-12-26T10:48:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Go graceful shutdown Kubernetes readiness fail before http.Server Shutdown timeout budget errgroup multiple components second signal"
+   },
+   "at": "2026-12-26T10:48:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/docs/graceful-shutdown",
+    "prompt": "Quote exactly: how SoftStopTimeout works, which version added it, what happens when the Start context is cancelled with and without it, what Stop(ctx) does when ctx expires, StopAndCancel, and warnings about workers that ignore cancellation."
+   },
+   "at": "2026-12-26T10:48:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/blog/a-better-client-stop",
+    "prompt": "Quote exactly what changed in client stop, the version it shipped in, the SoftStopTimeout semantics, and the before/after code."
+   },
+   "at": "2026-12-26T10:48:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+    "prompt": "Quote verbatim the SoftStopTimeout config doc comment, and the full code and comments of the Start, Stop, StopAndCancel and Stopped methods, including how fetchCtx/workCtx derive from the Start ctx."
+   },
+   "at": "2026-12-26T10:48:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ThreeDotsLabs/watermill/v1.5.2/message/router.go",
+    "prompt": "Quote verbatim the CloseTimeout doc comment and the full code of Router.Run, Router.Close, waitForHandlers and closeWhenAllHandlersStopped."
+   },
+   "at": "2026-12-26T10:48:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "What is the default terminationGracePeriodSeconds, does the preStop hook count against it, and what happens when it expires? Give short quotes."
+   },
+   "at": "2026-12-26T10:48:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/go.uber.org/fx",
+    "prompt": "What do StopTimeout, DefaultTimeout and App.Stop say about a deadline shared across all OnStop hooks, and what happens to remaining hooks once it expires? Short quotes."
+   },
+   "at": "2026-12-26T10:48:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+    "prompt": "What is the default grace period, does the preStop hook count against it, and what happens when it expires? Short quotes."
+   },
+   "at": "2026-12-26T10:49:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+    "prompt": "In Client.Start, what is the parent of workCtx when SoftStopTimeout is zero vs positive? In Client.Stop, what happens to running jobs if ctx is already expired? What does Config validation require of SoftStopTimeout, and what are the defaults for JobTimeout and RescueStuckJobsAfter?"
+   },
+   "at": "2026-12-26T10:49:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 611692,
+ "dollars": 1.0414203999999998,
+ "seconds": 100,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:49:46+00:00",
+ "failed": false
+}

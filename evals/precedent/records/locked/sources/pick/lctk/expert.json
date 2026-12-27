@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "GitLab polling docs",
+   "address": "https://docs.gitlab.com/development/polling/",
+   "claim": "Polling with ETags works for them [GitLab] because a hit skips the expensive read. They [GitLab] don't \"allow adding new features that require polling and hit the database\"."
+  },
+  {
+   "name": "Django docs",
+   "address": "https://docs.djangoproject.com/en/5.1/topics/conditional-view-processing/",
+   "claim": "On its [Django's] generic ETag middleware: \"It doesn't save you from generating the response, which may be expensive.\""
+  },
+  {
+   "name": "sose #678",
+   "address": "https://github.com/brunolnetto/sose/pull/678",
+   "claim": "\"Every resource lookup copied all durable resource state.\" Returning frozen records cut a 300-holder in-memory lookup from about 25.8 ms to 0.18 ms."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

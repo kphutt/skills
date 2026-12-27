@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets server-side snapshot() deep-copy cost and stale cache keys after buffer replacement; acting on it leaves live status in state_revision, so full state would still be resent."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns HTTP caching of preview and cloud bytes by evidence revision; does not touch the /api/state heartbeat or its version check."
+ },
+ "plain": {
+  "found": true,
+  "reason": "States that state_revision covers live sync/stillness so it changes nearly every poll and the 304 almost never fires; fixes it by moving live status to a separate small endpoint and excluding it from the revision."
+ }
+}

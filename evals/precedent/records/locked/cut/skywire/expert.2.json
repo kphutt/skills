@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the 'Data endpoints stay same-origin (/api/...)' bullet with a host-supplied io contract: bundles never call fetch, WebSocket or EventSource on absolute paths; the host passes opts.io with fetch(path) and url(path).",
+ "why": "The wasm-visor can't answer tpviz's requests: its core only serves /network-view and /network/transports, and tpviz's raw fetch bypasses in-tab routing, so the Network Visualizer tab breaks there. Root paths also collide in the native hypervisor, where /api/ping returns PONG!"
+}

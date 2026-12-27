@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the Bool with a three-valued PasswordDemand (PasswordNotDemanded, PasswordDemandedMissing, PasswordDemandedSupplied), built from usedPassword and needsPassword, in ConnectionAcquireError PasswordDemand Text.",
+ "why": "It stays a refinement within one stage, answers the objection to alternative 5 by giving three observations rather than 'nothing further is known', removes the positional Bool, and makes needs-without-used unrepresentable, which libpq cannot produce."
+}

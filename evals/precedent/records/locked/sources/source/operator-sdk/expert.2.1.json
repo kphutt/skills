@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "It exits abruptly and does not launch other plugins or report the failure on the plugin status.",
+ "date": "2019-05-21"
+}

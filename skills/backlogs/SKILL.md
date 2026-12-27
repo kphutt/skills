@@ -4,7 +4,7 @@ description: Set up or keep a repository's in-repo backlog (three project-named 
 license: MIT
 ---
 
-Three files per repo, named for the project: `<project>-backlog.md` (open work), `<project>-archive.md` (closed work), `<project>-notes.md` (facts git can't show). Copy them from [assets/](assets/) and replace `<project>` and `<PREFIX>`.
+Three files per repo, named for the project: `<project>-backlog.md` (open work), `<project>-archive.md` (closed work), `<project>-notes.md` (facts git can't show). Copy them from [assets/](assets/) and fill in the placeholders that [step 2 of the setup](HOW-TO-START.md#steps-for-every-path) lists.
 
 - Only the maintainer's backlog-sync PRs (titled `chore(backlog):`) edit them, from fresh `main`, one open at a time. The rule belongs to the role, not the title. A feature PR or contributor PR never edits them. Our own PR ends its body with `Closes: <PREFIX>-12`, or `Closes: none, <reason>`. An outside PR is never matched to a row while it is open: the maintainer adds `Closes: <PREFIX>-12` to the squash message at merge.
 - After merge, move the row to the archive with the real PR and commit. A row that will not be built is archived too, never deleted: What wrapped up starts with `Dropped:` and the reason, and Shipped in reads `Not built`. IDs are permanent and never reused. The prefix is two or three capital letters.

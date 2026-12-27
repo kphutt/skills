@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Tells the author to stop pinning the upstream and let px resolve it per request from Windows settings, so it follows proxy changes without rerunning start; this directly removes the stale-address flaw."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Keeps the saved upstream from the last px.ini with no lookup and only addresses px blocking itself after failed logins; following it leaves the address stale after a network change."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Replaces the fixed server with the PAC URL so px looks up the proxy per request, noting that a fixed server never reloads; acting on it deals with the stale pinned upstream, at least where an AutoConfigURL exists."
+ }
+}

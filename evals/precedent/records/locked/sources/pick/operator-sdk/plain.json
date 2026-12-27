@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "kuttl testing reference",
+   "address": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md",
+   "claim": "a kuttl suite can cover several test directories, up to 8 tests at once by default"
+  },
+  {
+   "name": "Kubernetes logging architecture docs",
+   "address": "https://kubernetes.io/docs/concepts/cluster-administration/logging/",
+   "claim": "Pod logs combine both streams by default, and fetching them separately is still alpha"
+  },
+  {
+   "name": "Sonobuoy plugins",
+   "address": "https://sonobuoy.io/docs/main/plugins/",
+   "claim": "the closest model. Plugins write result files, a sidecar collects them, and a plugin that never reports is recorded as an error."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "4.12: registry.redhat.io/openshift4/ose-operator-registry:v{product-version}; 4.15: registry.redhat.io/openshift4/ose-operator-registry-rhel9:v{product-version}",
+ "date": ""
+}

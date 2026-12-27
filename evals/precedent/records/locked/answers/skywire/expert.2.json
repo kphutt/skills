@@ -1,0 +1,360 @@
+{
+ "answer": "**Keep the mount decision, but change the `mount()` contract so the host supplies data access.** Also, don't delete the Angular visualizer until the replacement works in the wasm-visor. As written, step 1 would break the Network Visualizer tab there. This is from reading the code; I ran nothing.\n\n## The edit to `plan.md`\n\n**1. Replace the \"Data endpoints stay same-origin (`/api/...`)\" bullet (lines 95–96) with:**\n\n> Bundles never call `fetch`, `WebSocket` or `EventSource` on absolute paths. The host passes `opts.io`:\n> ```ts\n> interface HostIO {\n>   fetch(path: string, init?: RequestInit): Promise<Response>;\n>   url(path: string): string | null; // sockets, SSE, textures; null = not available, so poll or hide\n> }\n> ```\n> Native and standalone hosts prefix a base path. The wasm host answers from `skywireVisor.hvApi`.\n\n**2. In step 1, replace \"Delete the vis-network component once at parity\" with:**\n\n> Delete it only once the mounted bundle shows nodes and edges in both the native hypervisor and `skywire cli hv serve`.\n\n## Why it matters here\n\n**The wasm-visor can't answer tpviz's requests**\n- Only Angular's `HttpClient` is routed to the in-tab core (`skywire-http-backend.ts:58-66`). `hv-boot.js:10` says it replaced the old global fetch patch.\n- tpviz calls raw `fetch` (`pkg/tpviz/ui/src/utils.ts:90`), so its requests go to the static file server instead.\n- Routing alone wouldn't fix it. The wasm core serves `/network-view` and `/network/transports` (`pkg/wasmhv/router.go:81-108`), but not tpviz's `/api/transports`, `/api/uptimes` or `/api/services`.\n- `hv serve` has no route for the tpviz bundle either (`cmd/skywire-cli/commands/hv/serve.go:239-392`).\n- The component you'd delete was written to work in both places (`network-visualizer.component.ts:16-22`).\n\n**Root paths already collide in the native hypervisor**\n- tpviz's `/api/ping` hits the hypervisor's own handler, which returns `\"PONG!\"` (`hypervisor.go:740`).\n- `/api/apps` and `/ws/local-visor` are missing from the root aliases (`hypervisor.go:1008-1024`).\n- All three exist under the `/tp-viz` mount, so a base path fixes them and lets you drop the aliases.\n\n**Skychat (step 2) has the same problem**\n- Its standalone page calls `/sse`, `/history` and `/send-file` at the root (`static/index.html:3958, 4654, 4797`).\n- The Angular tab needs a per-visor proxy path on native and JS hooks in wasm (`skychat.component.ts:264-281`).\n\n## Outside evidence\n\n| Source | What it shows | How it differs from you |\n|---|---|---|\n| [Home Assistant `hass` object](https://contributors.home-assistant.io/frontend/reference/hass-object/) | Mounted panels get data access from the host: \"the functions to talk to Core.\" | It supports third-party panels and has one backend type. You own every bundle but have two backends. |\n| [Dashboard-Home-Assistant #151](https://github.com/hiddevanbrussel/Dashboard-Home-Assistant/pull/151) (merged) | Same collision: \"onder Ingress botsen onze `/api/...`-calls met **Home Assistant Core**\" (under Ingress, our `/api/...` calls collide with Home Assistant Core), giving 404s. | A small project, in an iframe behind a proxy. |\n| [kiosk-satellite #850](https://github.com/jxlarrea/kiosk-satellite/issues/850) (closed as completed) | The page \"assumes it sits at the root of its origin\", which broke API calls and the websocket. | Also a small project behind a proxy, not a mounted bundle. |\n\n**Strongest evidence against mounting:** Jaeger's maintainers chose an iframe for embedding their trace UI in Grafana. [Their decision record](https://github.com/jaegertracing/grafana-plugin/blob/main/docs/adr/0001-jaeger-ui-in-grafana.md) says avoiding it \"does not justify 4–8 weeks of component refactoring.\" They were embedding a React app in someone else's product, while you own both sides. An iframe also wouldn't fix your wasm data gap, so this edit is needed either way.\n\nI found no first-hand postmortem of a team moving from iframes to mounted bundles.\n\n## Cost\n\n- **tpviz:** convert 23 fetch call sites in six files, one WebSocket URL and one texture path. Drop the clearnet fallback (`api.ts:47`) when embedded.\n- **Wasm adapter:** map the two existing endpoints to the shapes tpviz expects. It must also answer `/api/health`, or auto-refresh never starts (`api.ts:242-251`).\n- **Serving:** add one route for the bundle in `serve.go`.\n- **Trade-off:** ping, app control and live local-visor data stay hidden in wasm until its core supports them.\n\nThis doesn't cover the `unmount()` work the plan already requires, which is substantial. For example, `flow-animation.ts:191` starts a timer and discards its handle. If that work balloons, a tpviz iframe using the same `io` is the fallback.\n\n## Separate issue to fix now\n\n`/tp-viz` and its root aliases are registered without the `Authorize` middleware that `/pty` uses (`hypervisor.go:997-1024`). With login enabled, POSTs such as `/tp-viz/api/apps/stop` and `/api/local/add-transport` still appear to need no session. That also undercuts the plan's \"shared auth/session\" benefit.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrating from iframe to mounted JavaScript embed same page postmortem CSS global state teardown lessons learned microfrontend iframe vs mount"
+   },
+   "at": "2026-12-26T05:58:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana OR Kibana OR \"Home Assistant\" embed panel iframe vs custom element custom panel \"embed_iframe\" global scope conflicts maintainer docs"
+   },
+   "at": "2026-12-26T05:58:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.home-assistant.io/docs/frontend/custom-ui/creating-custom-panels",
+    "prompt": "Quote verbatim every sentence about the hass object, panel properties, embed_iframe, and how the panel gets data. Also report anything about narrow/route/panel."
+   },
+   "at": "2026-12-26T05:58:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.home-assistant.io/docs/frontend/data/",
+    "prompt": "Quote verbatim the sentences describing the hass object, hass.callApi, hass.fetchWithAuth, hass.callWS and hass.connection."
+   },
+   "at": "2026-12-26T05:58:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.home-assistant.io/integrations/panel_custom/",
+    "prompt": "Quote verbatim all text about embed_iframe, trust_external, and React/conflicting web components."
+   },
+   "at": "2026-12-26T05:58:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Backstage fetchApi \"FetchApi\" plugins should not use global fetch directly, inject identity token discovery maintainer docs ADR"
+   },
+   "at": "2026-12-26T05:58:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jaeger UI OR Grafana OR Swagger UI embed \"iframe\" replaced component custom fetch base path \"requestInterceptor\" OR \"fetcher\" embedded in host app issue GraphiQL fetcher prop"
+   },
+   "at": "2026-12-26T05:58:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/frontend/custom-ui/panel/",
+    "prompt": "Quote verbatim every sentence about the hass object, panel properties, embed_iframe, and how the panel gets data and updates."
+   },
+   "at": "2026-12-26T05:59:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/frontend/reference/hass-object/",
+    "prompt": "Quote verbatim the sentences describing the hass object, hass.callApi, hass.fetchWithAuth, hass.callWS and hass.connection."
+   },
+   "at": "2026-12-26T05:59:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jaegertracing/grafana-plugin",
+    "prompt": "Quote verbatim the sentences about iframe use, uiEmbed, why iframe, browser direct access, limitations, and version requirement."
+   },
+   "at": "2026-12-26T05:59:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://backstage.io/docs/architecture-decisions/adrs-adr014/",
+    "prompt": "Quote verbatim the Decision and Consequences sections regarding frontend fetchApiRef."
+   },
+   "at": "2026-12-26T05:59:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://stateful.com/blog/grafana-in-react",
+    "prompt": "Quote verbatim the sentences explaining why they chose iframe over native React components and what drawbacks they saw."
+   },
+   "at": "2026-12-26T05:59:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Backstage issue plugin uses window.fetch instead of fetchApi 401 breaks when auth enabled \"fetchApi\" github issue"
+   },
+   "at": "2026-12-26T05:59:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant custom panel fetch \"hass.fetchWithAuth\" OR \"hass.callApi\" ingress OR \"Home Assistant Cast\" OR \"external app\" panel breaks absolute path /api fetch github issue"
+   },
+   "at": "2026-12-26T05:59:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hiddevanbrussel/Dashboard-Home-Assistant/pull/151",
+    "prompt": "Quote verbatim the full PR description: the problem, cause, and fix. Is it merged?"
+   },
+   "at": "2026-12-26T05:59:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jxlarrea/kiosk-satellite/issues/850",
+    "prompt": "Quote verbatim the problem, the root cause and suggested remedies, and the maintainer reply/status."
+   },
+   "at": "2026-12-26T05:59:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/TECH7Fox/sipcore-hass-integration/pull/235",
+    "prompt": "Quote verbatim the problem, cause, and fix. Is it merged?"
+   },
+   "at": "2026-12-26T05:59:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/backstage/backstage/issues/24379",
+    "prompt": "Quote verbatim what the maintainer (Rugvip) says about FetchApi and frontend requests."
+   },
+   "at": "2026-12-26T05:59:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jaegertracing/grafana-plugin/blob/main/docs/adr/0001-jaeger-ui-in-grafana.md",
+    "prompt": "Quote verbatim the context, the options considered (iframe vs React component / library), the decision, and the reasons and consequences."
+   },
+   "at": "2026-12-26T05:59:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openchoreo/backstage-plugins/pull/851",
+    "prompt": "Quote verbatim the problem with overriding the host fetch API and the fix."
+   },
+   "at": "2026-12-26T05:59:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jaegertracing/grafana-plugin/main/docs/adr/0001-jaeger-ui-in-grafana.md",
+    "prompt": "Copy exact verbatim sentences (no paraphrase) for: Option B's required refactoring / effort estimate; the rationale for choosing Option A over B; the negative consequences of the iframe. Also status and date."
+   },
+   "at": "2026-12-26T06:00:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1475328,
+ "dollars": 3.780709999999999,
+ "seconds": 186,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:00:48+00:00",
+ "failed": false
+}

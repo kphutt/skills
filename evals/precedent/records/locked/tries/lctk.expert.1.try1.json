@@ -1,0 +1,251 @@
+{
+ "answer": "**Recommendation:** keep the plan's design, but change its cache rule so a cache hit never calls `DetectionBuffer.snapshot()`. As written, the plan caches the cheap part and still pays for the expensive part on every poll. This comes from reading the code; I haven't timed it.\n\n## Why it matters here\n\n- **The snapshot is the expensive step.** Plan lines 47–50 take the snapshot under the node lock, then look up the cache. But `snapshot()` deep-copies every retained ROS message pair (`detection_buffer.py:401`). Quality is already computed at mutation time (`detection_buffer.py:652`), so the cache mostly saves a diversity calculation and some dict building.\n- **It holds an important lock.** `state()` takes the snapshot under `state_lock` (`main.py:1613`). That lock also gates detection admission and the publishing timer (`main.py:1604-1608`). The \"cheap heartbeat\" would therefore still get slower with each capture, even when it returns 304.\n- **Page load is quadratic.** `preview()` and `cloud()` each take a full snapshot just to check that an ID exists (`main.py:1841`, `1853`). With N captures, loading the clouds costs N requests × N pair copies. The plan doesn't mention this path.\n- **The proposed key can repeat.** Each buffer starts at revision 0 (`detection_buffer.py:303`), and an intrinsics change installs a new buffer (`main.py:722`). A browser tab that slept through the change could match an old revision, unless `session_epoch` changes too.\n\n## The edit\n\nMake it in `plan.md` and in the identical `docs/adr/0008-revisioned-assisted-review-session.md`. Replace the first two sentences of the \"small read model\" paragraph (lines 47–50) with:\n\n> The node caches one immutable review projection: capture IDs, source stamps, placements/diversity, scene geometry, estimate and status, but no wire messages. Its key is (Detection Buffer instance, `DetectionBuffer.revision`), where `revision` is a new read-only property that copies nothing. Under the node lock, a request reads only that key and the evidence metadata. It calls `snapshot()` only on a miss. `/api/state`, `/api/scene`, preview and cloud all use this projection, including for capture-ID checks. `snapshot()` keeps its detached-copy contract.\n\nOn line 34, add that `session_epoch` also changes when the Detection Buffer is replaced.\n\n**Cost:**\n- One property, one cached value and four changed call sites.\n- Three tests: repeated reads take no new snapshot, a mutation causes exactly one rebuild, and a replaced buffer never matches an old validator.\n- One more derived object to keep immutable.\n\nDon't simply memoize `snapshot()`. `test_detection_buffer.py:401` mutates a returned snapshot and expects the next one to be clean.\n\nBefore building it, time `snapshot()` at 1, 10 and 40 captures on the Jetson. If it is negligible at 40, skip the cache change but keep the epoch fix.\n\n## What others found\n\n| Source | Evidence | How they differ |\n|---|---|---|\n| [GitLab polling docs](https://docs.gitlab.com/development/polling/) | Polling with ETags works for them because a hit skips the expensive read. They don't \"allow adding new features that require polling and hit the database\". | Many users, with SQL and Redis. You have one process and probably one browser. |\n| [Django docs](https://docs.djangoproject.com/en/5.1/topics/conditional-view-processing/) | On its generic ETag middleware: \"It doesn't save you from generating the response, which may be expensive.\" | General framework guidance, not an incident. |\n| [sose #678](https://github.com/brunolnetto/sose/pull/678) (merged) | \"Every resource lookup copied all durable resource state.\" Returning frozen records cut a 300-holder in-memory lookup from about 25.8 ms to 0.18 ms. | Also Python, but its records hold only immutable scalars. Yours contain mutable ROS messages, so the projection leaves them out. |\n| [OctoPrint #5193](https://github.com/OctoPrint/OctoPrint/issues/5193) | \"High CPU usage when UI is open and printing, affecting print time and quality\" | A similar small-device setup (Raspberry Pi 4). The cause was a refresh loop, possibly involving a plugin, plus slow file lookups, not deep copies. |\n| [anshar #302](https://github.com/entur/anshar/pull/302) (merged) | Counterexample: with shared cached objects, \"one request's changes reached every later response from that pod.\" | Java, with transforms that mutate objects. This is why the projection must be immutable. |\n\nI found no comparable team for whom ETag polling itself failed, so I'd keep it.\n\n## Do the plan's assumptions match the code?\n\nMostly. The 500 ms poll, the list rebuild on each render, the blocking first paint and the repeated preview fetches are all there (`main.js:143-176`, `chrome.js:422`). There are two mismatches:\n\n- **The Three.js scene isn't rebuilt on every heartbeat.** `SceneModel.sync` already updates it incrementally (`scene_model.js:381`), and the scene is refetched only when its revision changes (`main.js:95`).\n- **`scene_revision` doesn't reliably cover camera pose today.** Capture bumps it at `main.py:916`, but the new pose is written later, at `main.py:1105`, with no second bump. A poll in between keeps the old camera pose until the next scene change. The plan already requires this revision to be maintained, so treat it as a bug to fix during implementation.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django conditional view processing etag_func compute ETag cheaply without generating response ConditionalGetMiddleware still generates full response"
+   },
+   "at": "2026-12-26T06:43:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OctoPrint issue ETag 304 /api/files stale or slow etag computation lock Flask polling performance"
+   },
+   "at": "2026-12-26T06:43:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rclpy copy.deepcopy message slow performance issue ROS 2 Python message deepcopy"
+   },
+   "at": "2026-12-26T06:43:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "postmortem deepcopy on every read cache snapshot lock contention removed deep copy performance fix polling status endpoint python"
+   },
+   "at": "2026-12-26T06:43:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "GitLab development docs \"Polling with ETag caching\" Redis middleware before request database CPU"
+   },
+   "at": "2026-12-26T06:43:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.djangoproject.com/en/5.1/topics/conditional-view-processing/",
+    "prompt": "Quote verbatim the sentences on computing etag without the view, on ConditionalGetMiddleware vs condition decorator, and on what cost is saved or not saved."
+   },
+   "at": "2026-12-26T06:43:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OctoPrint/OctoPrint/issues/5193",
+    "prompt": "Quote verbatim the problem statement, root cause, timing figures for 304 responses, polling cause, maintainer comments and resolution."
+   },
+   "at": "2026-12-26T06:43:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vtggit/AISCP/issues/1420",
+    "prompt": "Quote verbatim the statements about deepcopy cost, profile figures, and the fix. State whether results after the fix are reported."
+   },
+   "at": "2026-12-26T06:43:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "removed deepcopy from cache read return shared immutable object performance pull request Home Assistant OR Kubernetes OR Netbox \"deepcopy\" expensive every request"
+   },
+   "at": "2026-12-26T06:43:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.gitlab.com/development/polling/",
+    "prompt": "Return verbatim the rationale and the \"how it works\" sections, including every sentence on SQL queries, Redis, cache hit/miss, and alternatives like websockets."
+   },
+   "at": "2026-12-26T06:44:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/python-poetry/poetry/pull/8031",
+    "prompt": "Quote verbatim the PR description, timings, merge status, and any reviewer concerns about mutation."
+   },
+   "at": "2026-12-26T06:44:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/brunolnetto/sose/pull/678",
+    "prompt": "Quote verbatim the problem, the measurements, the fix, merge status, and any caveats."
+   },
+   "at": "2026-12-26T06:44:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nscaledev/uni-identity/pull/572",
+    "prompt": "Quote verbatim the problem, the measurements, the fix, merge status, and reviewers' concerns."
+   },
+   "at": "2026-12-26T06:44:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/entur/anshar/pull/302",
+    "prompt": "Quote verbatim the problem, cause, fix, and merge status."
+   },
+   "at": "2026-12-26T06:44:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes controller-runtime cache deep copy on every List expensive CPU UnsafeDisableDeepCopy issue \"deep copy\""
+   },
+   "at": "2026-12-26T06:44:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1026893,
+ "dollars": 3.0779587,
+ "seconds": 159,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:45:01+00:00"
+}

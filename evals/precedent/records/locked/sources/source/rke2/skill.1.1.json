@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "panic: runtime error: invalid memory address or nil pointer dereference.",
+ "date": "2024-03-21"
+}

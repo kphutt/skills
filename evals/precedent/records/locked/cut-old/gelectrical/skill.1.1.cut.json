@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `electrode_resistances` in `returnpath.py` (lines 602–621) include protective conductor resistance, not only the parallel electrode values.",
+ "why": "IEC 60364-4-41 defines RA as the sum of electrode and protective conductor resistance. The code drops conductor resistance, which can only produce false passes. For E-18 with an overcurrent device at Ia = 80 A, a 0.5 Ω electrode gives 40 V, a pass; adding 50 m of 2.5 mm² copper PE (about 0.36 Ω) gives about 69 V, a fail."
+}

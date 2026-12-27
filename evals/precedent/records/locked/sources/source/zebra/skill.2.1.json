@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "control.Add(vChecks); ... UpdateCoins(tx, view, ...); ... if (!control.Wait())",
+ "date": "2015-2025 (copyright line: \"Copyright (c) 2015-2025 The Zcash developers\")"
+}

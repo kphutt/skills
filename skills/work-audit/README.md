@@ -15,7 +15,7 @@ Why: one audit of seven merged PRs, each with a clean review, confirmed 13 real 
 
 ## Before you start
 
-1. List the scope: the PRs, commits and other actions in range (messages sent, files written, worktrees removed). Confirm the PR list with `gh pr list --state merged` and the history, and add anything missed.
+1. List the scope: the PRs, commits and other actions in range (messages sent, files written, worktrees removed). Confirm the PR list with `gh pr list --state merged --limit 1000` (without a limit it lists 30) and the history, and add anything missed.
 2. Read the repo's rules: `AGENTS.md`, the contributing guide, the backlog files, and wherever its merge-gate rules are written.
 3. Load the private terms. They live outside the repo, in the file named by the `PUBLIC_READINESS_WORDS` environment variable, in the format the commit gate reads (the docstring of make-public's `scripts/commit_gate.py`): one term per line, `#` lines are comments, and a line starting `re:` is a case-sensitive regular expression. If the variable is unset or the file cannot be read, the private-term check is "not checked" (rule 4).
 
@@ -33,7 +33,7 @@ Why: one audit of seven merged PRs, each with a clean review, confirmed 13 real 
 
 Goal: the same facts in far fewer words. Run it on each new or much-changed page, on PR bodies, and on this audit's own report.
 
-1. Count the words before: `python -c "import sys; print(len(open(sys.argv[1], encoding='utf-8').read().split()))" FILE`.
+1. Count the words before: `python -c "import sys; print(len(open(sys.argv[1], encoding='utf-8').read().split()))" FILE`. On a Mac or a Linux system with no `python` command, use `python3` instead.
 2. Set the target: at most half the words, counted over the whole text. Text moved into a fold still counts. A layered rewrite can shrink what a reader sees first and still grow overall.
 3. List every fact first: each number, name, date, link, limit and "X does Y".
 4. Propose the shorter version in the report. Until ship-text's long-doc method (row ST-13 in [its backlog](../ship-text/ship-text-backlog.md)) ships, cut only what is said twice, hedges said more than once, setup before the point, and provenance repeated in the body. When ST-13 ships, use its techniques instead; this kit keeps only the count, the target and the fact check.

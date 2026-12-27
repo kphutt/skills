@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the native engine, but gate calling Phase B \"Implemented\" on a CI-only differential harness: the pinned, real package manager judges every emitted lock, using commit-pinned real projects, a frozen registry and a package-manager-against-itself control. First pilot 300 real lock-and-edit cases, weighted towards whole-closure edits; skip the harness if no lock is rejected and control or npm version explains every byte difference.",
+ "why": "Goldens cover only chosen cases, and byte-equivalence is undefined without a named version. Whole-closure edits are riskiest, and a bad lock goes out silently across a fleet as a successful edit."
+}

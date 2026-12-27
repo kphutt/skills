@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The last valid configuration for an xDS API will continue to apply if an configuration update rejection occurs.",
+ "date": "No date on the page. The footer only says © Copyright 2016-2026."
+}

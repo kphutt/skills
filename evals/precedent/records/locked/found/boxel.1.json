@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Concerns making the §1.8 build record hold shipped code and hashes so CI catches changes; acting on it leaves the shared-library import ban and hand-copied components untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns hashing emitted files and modules, patch edits and unchecked deploy builds; it never touches the cost of copying UI components or the claim that an Ember app avoids it."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns tying served bytes to reviewed bytes through hashes and rebuilds; §1.4 styles appear only as unrecorded files, not as hand-kept copies of the app's components."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "Explicitly identifies gameplay changes after RunFrame missing layout validation and adds a pre-draw pass to catch them."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Explicitly identifies the one-frame stale layout caused by world updates after RunFrame and proposes pre-draw validation, subject to verification."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Explicitly identifies gameplay changes drawing with frame-old bounds and moves validation after gameplay, immediately before rendering."
+ }
+}

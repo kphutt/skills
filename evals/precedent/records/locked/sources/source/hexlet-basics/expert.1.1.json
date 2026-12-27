@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "cancelling the start context is equivalent to StopAndCancel. | if jobRow.Attempt >= jobRow.MaxAttempts {",
+ "date": ""
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "GitHub's `actions/checkout`",
+   "address": "https://github.com/actions/checkout/blob/main/.github/workflows/check-dist.yml",
+   "claim": "commits its built `dist/`. CI rebuilds it and fails on any diff, so reviewers see the code that will run. This is the closest model. [This = committing the built output and failing CI when a rebuild differs]"
+  },
+  {
+   "name": "MetaMask",
+   "address": "https://github.com/MetaMask/metamask-extension/pull/48544",
+   "claim": "commits generated per-package policies, and changes to them go to a dedicated reviewer group"
+  },
+  {
+   "name": "WhatsApp Web's Code Verify",
+   "address": "https://engineering.fb.com/2022/03/10/security/code-verify/",
+   "claim": "compares hashes of the JavaScript the browser received with hashes published by Cloudflare. That goes further than you need now, but it also checks content. [That = comparing received JavaScript hashes with published hashes]"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

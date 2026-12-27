@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Default: 1440 ... Type: number (minutes) ... applies to all dependencies, including transitive ones.",
+ "date": ""
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define `InstrumentComponent::m_sName` as a shared mic/channel key across the kit, not a free-text label, and specify how old files migrate to it.",
+ "why": "The plan discards the only record that the snare's \"Room\" and the kick's \"Room\" belong together, and a future song-level mixer needs that grouping without a format change. Migration also affects sound: the sampler multiplies component gain by drumkit component volume (Sampler.cpp:769-770), so dropping that volume changes playback unless it is folded in."
+}

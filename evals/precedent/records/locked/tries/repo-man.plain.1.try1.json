@@ -1,0 +1,125 @@
+{
+ "answer": "**The change I'd make:** replace the last consequence, \"`CliRunner` can be used for testing\", with a design rule: **load config when a command is invoked, never at import, and pass it through Click's context.** Your Context section requires a testable CLI, and Click alone doesn't deliver that. The code built on this decision shows why.\n\n**What goes wrong today** (from reading the code; I didn't run it)\n- **Choices are fixed at import.** `click.Choice(get_valid_repo_types())` at `repo/src/repo_man/cli.py:110` reads `repo-man.cfg` from the current directory on import. If a test imports the module where there's no config, the only valid type is `all`, so `list -t <flavor>` is rejected whatever fixture the test creates later.\n- **Tests skip the startup checks.** These live in `main()` (`cli.py:57-66`), outside the Click command, so `CliRunner.invoke(cli)` never reaches them. They also make `repo-man --help` fail in an unconfigured directory.\n- **Nothing catches this.** The only test checks that the package imports, and `fail_under` is `0.00`.\n\n**What others have done**\n- [Click's testing docs](https://click.palletsprojects.com/en/stable/testing/) deprecate `isolated_filesystem()`, with removal planned for Click 9.0. They recommend temporary directories with absolute paths, without changing the working directory. repo-man's hardcoded relative config path can't be tested that way.\n- [HERMES's ADR on the same choice](https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html) also picked Click. It compares argparse, Click and Typer, and records downsides, while yours lists only benefits.\n\n**Suggested text**, replacing the `click.Choice` and `CliRunner` bullets:\n\n```markdown\n- Static validations can be generated quickly using `click.Choice`, `required=True`, and so on\n- Repository flavors come from the config file, so they must not be passed to `click.Choice` in a decorator, which is evaluated at import. Validate them in an option callback against the loaded config\n- The `cli` group accepts a `--config` path, loads the config, and stores it on `ctx.obj`. Subcommands read it from there, and no module reads files at import\n- Startup checks live in the `cli` group rather than in `main()`, so tests and users follow the same path\n- `CliRunner` can then test each command against a config in a temporary directory. Each subcommand needs at least one such test\n- Costs: a runtime dependency, and some wiring to pass the config through the context\n```\n\n`--config` would be a new option. Repository paths should also resolve relative to that file's directory, because `Path(\".\")` has the same problem.\n\nIf you treat accepted ADRs as immutable, make this ADR 6 and link it from this one. The runner-up is a short \"Considered options\" section like HERMES's. It would explain the choice better, but wouldn't change how the tool behaves.\n\nI tried to check whether the upstream repo-man project has already fixed this, but those pages were blocked here. It's worth a look before you start. I haven't edited any files.\n\nSources:\n- [Click: Testing](https://click.palletsprojects.com/en/stable/testing/)\n- [HERMES ADR 10](https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "architecture decision record Python CLI Click vs argparse vs Typer considered options ADR"
+   },
+   "at": "2026-12-26T06:59:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://click.palletsprojects.com/en/stable/why/",
+    "prompt": "What are Click's stated reasons versus argparse, and its stated limitations/tradeoffs? Quote key lines."
+   },
+   "at": "2026-12-26T06:59:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "easy-as-python repo-man CLI Click manage repositories flavors GitHub daneah"
+   },
+   "at": "2026-12-26T06:59:06+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html",
+    "prompt": "Reproduce the ADR's context, considered options, decision outcome, and pros/cons for each option, verbatim where possible."
+   },
+   "at": "2026-12-26T06:59:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/easy-as-python/repo-man/main/src/repo_man/cli.py",
+    "prompt": "Return the full code verbatim. In particular show how config is loaded, how click.Choice is populated, and how main() and cli() are structured."
+   },
+   "at": "2026-12-26T06:59:21+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/easy-as-python/repo-man/main/docs/CHANGELOG.md",
+    "prompt": "Return all entries after 0.0.5 verbatim."
+   },
+   "at": "2026-12-26T06:59:22+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://click.palletsprojects.com/en/stable/testing/",
+    "prompt": "How does CliRunner invoke commands, what does isolated_filesystem do (does it change the current working directory), and how is a context object passed with obj? Quote key lines."
+   },
+   "at": "2026-12-26T06:59:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 98823,
+ "dollars": 0.3775358,
+ "seconds": 48,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:59:45+00:00"
+}

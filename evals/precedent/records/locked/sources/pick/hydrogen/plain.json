@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "DrumGizmo",
+   "address": "https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats",
+   "claim": "declares named channels on the kit, and each instrument maps its own channels to them by name."
+  },
+  {
+   "name": "MixWave",
+   "address": "https://support.mixwave.com/help/sleep-token-ii-user-guide",
+   "claim": "has overhead and room levels per drum, plus kit-wide ambient strips."
+  },
+  {
+   "name": "SFZ",
+   "address": "https://sfzformat.com/tutorials/volume/",
+   "claim": "can put one control on all close-mic samples and another on all far-mic samples."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

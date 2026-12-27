@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In `repo/package.json`, add `\"esbuild\": \"0.27.3\"` to `overrides`, regenerate the lockfile with the image's npm version, and drop `NPM_CACHE_KEY`. First build `--target deps-production` on a new linux/amd64 buildx builder; if the current lockfile installs cleanly, don't change this.",
+ "why": "Probably not a stale cache; the key never reaches the mounts. With `--omit=dev`, tsx's esbuild 0.28.0 installs but its `dev`-flagged binary is dropped, so it finds 0.27.3. Inferred from the lockfile, not a build. The override is unproven and puts tsx 4.22.3 outside its `~0.28.0` range, so check `dev:bot`, `dev:backend` and `check:deps`."
+}

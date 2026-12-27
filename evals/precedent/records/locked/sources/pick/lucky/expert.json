@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "npm 10's omit code (reify.js)",
+   "address": "https://raw.githubusercontent.com/npm/cli/release/v10/workspaces/arborist/lib/arborist/reify.js",
+   "claim": "drops a package on `node.dev && this.#omitDev`. It drops `devOptional` packages only when optional packages are omitted too."
+  },
+  {
+   "name": "Docker's docs",
+   "address": "https://docs.docker.com/build/building/variables/",
+   "claim": "Build arguments declared in the global scope of a Dockerfile aren't automatically inherited into the build stages."
+  },
+  {
+   "name": "npm cache docs",
+   "address": "https://docs.npmjs.com/cli/v10/commands/npm-cache",
+   "claim": "All data that passes through the cache is fully verified for integrity on both insertion and extraction."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

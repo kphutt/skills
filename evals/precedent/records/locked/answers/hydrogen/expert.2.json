@@ -1,0 +1,248 @@
+{
+ "answer": "**Keep the decision to drop `DrumkitComponent`, but add a rule for its saved volume.** On load, multiply each old `<drumkitComponent><volume>` into the gain of the matching `InstrumentComponent`s. The plan gives the name a new home (`m_sName`) but never says what happens to the volume.\n\n## The edit\nAdd under **Consequences** in `plan.md`:\n\n> * On load, a legacy `componentList` is still parsed. For each `instrumentComponent`, the `drumkitComponent` with the matching `component_id` supplies `m_sName`, and its `volume` is multiplied into the component's `gain`. This applies to both `Drumkit::loadFrom` and `Legacy::loadEmbeddedSongDrumkit`. If a `componentList` is ever written for older versions, its volume must be 1.0. A test covers a two-component kit and song with volumes other than 1.\n\n## Why it matters here\n- **The volume is audible and saved.** `Sampler.cpp:769-770` multiplies component gain by drumkit-component volume. The Mixer fader sets that volume (`Mixer.cpp:279`), and `DrumkitComponent.cpp:97` saves it.\n- **The loss would be written to disk without asking.**\n  - `Drumkit::load` upgrades by default (`Drumkit.h:104`), and the library scan uses that default (`SoundLibraryDatabase.cpp:111`).\n  - A kit that fails the current XSD is re-saved (`Drumkit.cpp:141-170`). Once the XSD drops `componentList`, writable 1.x kits would be rewritten without their volumes. `upgrade()` tries to make a backup first, but users would have to know to look for it.\n- **Current tests would probably miss it.** Every `drumkitComponent` in the uncompressed kits and songs has volume 1. The legacy kit test checks component and layer counts, not gain (`XmlTest.cpp:309-329`). I couldn't inspect the compressed `Boss_DR-110.h2drumkit`.\n- **The conversion preserves the level.** Both values are factors in the same product, and JACK pre-fader output ignores both (`Sampler.cpp:784-795`). Mute and solo aren't saved, so they need no migration.\n\n## Do the plan's assumptions hold?\n- **Mostly yes.** `DrumkitComponent` holds no samples, and adding one adds a component to every instrument (`Drumkit.cpp:894-899`).\n- **One line is premature.** The plan says GUI features \"have been ported\", but `Mixer.cpp` still uses `DrumkitComponent`.\n\n## What other teams did\n\n| Case | Evidence | How it differs from yours |\n|---|---|---|\n| [LMMS #1306](https://github.com/LMMS/lmms/issues/1306): old projects sounded different | \"LMMS 1.0 introduced a change to the way volume and velocity are handled for the SF2 Player.\" It was closed: \"Marking as won't-fix as I don't see anyone taking time to bring broken functionality back\" | They changed what volume means for one instrument type. You are removing one factor from a product. |\n| [MuseScore #12037](https://github.com/musescore/MuseScore/issues/12037): saved mixer levels were lost in version 4 | \"I expect the saved pan-settings and mixer-levels to be present in MU4\". The team declined: \"we don't see a need to spend a lot of additional time to provide a 1:1 translation\" | They had a new audio engine, so a translation could only be approximate. Yours needs one multiplication. |\n| [LMMS `DataFile.cpp`](https://raw.githubusercontent.com/LMMS/lmms/master/src/core/DataFile.cpp): volume rescaled on load | `value = roundf( value * 0.585786438f );` | This rescales one field. You merge two, matched by ID. |\n\nThe first two are the best counter-evidence: both teams accepted the loss. Their reasons were effort and imprecision, which mostly don't apply here.\n\n## Cost\n- **Code:** one small helper called from two loaders, plus one fixture and test. The `componentList` parsing has to stay as legacy code.\n- **Lost control:** users can no longer move one fader for a whole \"room\" component. The plan already accepts that.\n- **Edge case:** the component gain knob stops at 5.0 (`InstrumentEditor.cpp:407`). An old gain above about 3.3 with the fader at its 1.5 maximum would exceed it.\n\n## What I couldn't check\nHydrogen's GitHub pages were blocked in this session, including #1901, #1903 and the current upstream code. A search for multi-component kits was blocked too. The claim that nobody has used this feature in 8 years is therefore untested, as is 1.2.4's ability to read the new files. If the claim is true, few users would be affected, but this is still cheap protection against a silent rewrite.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Glob",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1903",
+    "prompt": "Return the full issue text and all comments verbatim, with authors and dates."
+   },
+   "at": "2026-12-26T08:48:39+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1901",
+    "prompt": "Return the full issue text and all comments verbatim, with authors and dates."
+   },
+   "at": "2026-12-26T08:48:40+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/hydrogen-music/hydrogen/main/src/core/Basics/Drumkit.cpp",
+    "prompt": "Quote verbatim all code and comments in Drumkit::loadFrom / load relating to components, componentList, drumkitComponent, volume, legacy."
+   },
+   "at": "2026-12-26T08:48:41+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen drum machine drumkit components multiple mics overhead room \"component\" mixer volume hydrogen-music forum OR issue"
+   },
+   "at": "2026-12-26T08:48:41+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hydrogen-music hydrogen issue drop DrumkitComponent InstrumentComponent 2.0 legacy song component volume lost"
+   },
+   "at": "2026-12-26T08:48:42+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LMMS old project sounds different after upgrade volume changed DataFile upgrade routine issue"
+   },
+   "at": "2026-12-26T08:48:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MuseScore 4 mixer volume settings lost opening MuseScore 3 file mixer settings not imported issue"
+   },
+   "at": "2026-12-26T08:48:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "audio software file format migration removed bus or group gain old sessions louder on load bug \"session\" Ardour OR Zrythm OR LMMS gain lost upgrade"
+   },
+   "at": "2026-12-26T08:49:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "drum sampler kit multi-mic components close mic overhead room per-mic volume control users mixer DrumGizmo OR SFZ OR Hydrogen drumkit components"
+   },
+   "at": "2026-12-26T08:49:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/LMMS/lmms/issues/1306",
+    "prompt": "Quote verbatim the issue body and every comment, with authors, dates, milestone/labels and closing state. Include any PR that fixed it."
+   },
+   "at": "2026-12-26T08:49:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/musescore/MuseScore/issues/12037",
+    "prompt": "Quote verbatim the issue body and every comment, with authors, dates, labels and closing state/linked PR."
+   },
+   "at": "2026-12-26T08:49:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://discourse.ardour.org/t/old-2008-session-loses-sends-when-opened-in-ardour-9-7/113477",
+    "prompt": "Quote verbatim the maintainers' explanation of why sends were lost, the fix, and the need for the backup file, with authors and dates."
+   },
+   "at": "2026-12-26T08:49:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/LMMS/lmms/master/src/core/DataFile.cpp",
+    "prompt": "Quote verbatim any upgrade function (with comments) that rewrites volume, gain, velocity or amplitude values to preserve how old projects sound, and the UPGRADE_METHODS list."
+   },
+   "at": "2026-12-26T08:49:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "drumkit for Hydrogen with multiple components close overhead room mics mixer component fader download kit multi-component"
+   },
+   "at": "2026-12-26T08:49:20+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 707063,
+ "dollars": 2.4953187000000003,
+ "seconds": 112,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:50:03+00:00",
+ "failed": false
+}

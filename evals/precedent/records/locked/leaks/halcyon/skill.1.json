@@ -1,0 +1,69 @@
+{
+ "web": 44,
+ "marked": 5,
+ "read": [
+  {
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/344",
+    "prompt": "Extract the full PR description as verbatim as possible: vehicle scenarios, expected values and where they come from, status and date."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Docs/JoltPhysics.md",
+    "prompt": "Extract verbatim: limits (max bodies, body pairs, contact constraints) and what happens on overflow, multiple regions per process, harness, differences from ubODE, avatar and vehicle behaviours, InWorldz."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Halcyon InWorldz PhysX physics GitHub HalcyonGrid Jolt port .NET Linux"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "Halcyon virtual world server InWorldz GitHub repository PhysX plugin license"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "query": "\"Halcyon\" \"InWorldz\" physics PhysX vehicle OpenSim github"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

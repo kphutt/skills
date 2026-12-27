@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 records only package name, version and size, yet claims to show exactly what changes. repo/pnpm-workspace.yaml:331 patches ember-source and patches/ember-source.patch edits ember.prod.js, so a patch edit keeps the version and a same-size edit passes. manual-deploy.yml builds the realm-server image separately from CI. Hashes plus an image check are a modest cost for an origin where all served code can read passwords."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 does not identify the bytes served and omits the §1.4 boxel-ui styles. The ember-source patch in repo/pnpm-workspace.yaml:331 is invisible to a version field, and repo/.github/workflows/manual-deploy.yml builds the image on its own. Hashing served files and checking the image closes this, and the copy-one-artifact fallback handles builds that do not reproduce."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 and §2 rest trust in Ember on each change being visible, but name, version and size let different code of equal size pass, and patches/ember-source.patch shows local edits under an unchanged version. Committing the unminified output is heavier and noisier, but it gives reviewers a readable diff of the trusted code, and the hash check covers the separate image build in manual-deploy.yml."
+ }
+}

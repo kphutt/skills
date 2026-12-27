@@ -1,0 +1,427 @@
+{
+ "answer": "## Verdict\n\nThe bootstrap half of the plan matches good precedent. The cache half recommends `CARGO_TARGET_DIR`, which **can silently run one worktree's Rust code in another**. The plan lists two costs of that variable, locking and unbounded growth, but misses this one.\n\n## 1. The discovered ideal\n\n**Share a build cache across checkouts only if its key can tell those checkouts' own source apart. Otherwise, isolate them.**\n\n- **Third-party crates** are safe to share, because registry plus version identifies them.\n- **Workspace crates** are not. Cargo identifies them by workspace-relative path, which is the same in every worktree.\n\nFor this repo, a fresh checkout should build and test *its own* code. Saving about 13s and up to 1.2 GB per worktree doesn't justify risking that.\n\n## 2. The exemplars\n\n**Closest evidence: [rust-lang/cargo#12516](https://github.com/rust-lang/cargo/issues/12516)**, open since August 2023. It covers this exact mechanism, and Cargo's maintainers comment on it.\n- A maintainer traced the likely cause to hashing that strips the workspace prefix from path sources.\n- On 5 August 2026, a week after this ADR was accepted, maintainer [cut: a passage] wrote of this workflow that \"we have not endorsed this\". He listed cache conflicts, lock contention and cache poisoning.\n- He also said the relative paths are unlikely to change.\n\n**Two supporting sources:**\n- **[DocSpring](https://docspring.com/blog/posts/rust-git-worktrees-shared-cargo-build/)** shows the failure with git worktrees: worktree B \"built without an error and printed 'A'\". Cargo reuses A's output when B's source files aren't newer than A's build.\n- **[cargo-hauler#185](https://github.com/ScriptedAlchemy/cargo-hauler/issues/185)** reports it on rspack crates, and rspack is one of the plan's five comparators. A worktree with 15 tests in its source reported 18, including one that existed only in another worktree.\n\n**Search breadth:** I covered Cargo's `build-dir`, target-dir sharing, checksum freshness, the planned cross-workspace cache, sccache, kache, pnpm's worktree guide, worktree hooks and GitHub's bootstrap convention.\n\n## 3. The gap\n\n| Element | The plan | The evidence | Delta |\n|---|---|---|---|\n| Recommended variable | `CARGO_TARGET_DIR` \"does the same job\" | Not endorsed by the Cargo team (#12516) | Stop recommending it |\n| Known costs | \"two properties\": locking and growth | A third: wrong artifacts, with no error | Record it as the deciding reason |\n| Measurement | A build in one worktree \"left the other needing 0.02s\" | A false \"fresh\" result also compiles nothing | See below |\n| When it is suggested | \"when more than one worktree exists\" | That is when the collision becomes possible | Warn instead |\n| Comparator finding | \"not one sets `build.target-dir`\" | Consistent with the hazard, though I found no project giving it as the reason | Apply it to the advice too |\n| `sccache` | Listed as the alternative | [v0.20.0](https://github.com/mozilla/sccache/releases) (23 November) applies `SCCACHE_BASEDIRS` to Rust | Make it the only documented option |\n\n**The 0.02s figure is probably the hazard itself.** The plan measured 0.38s to compile the `search` crate alone, so 0.02s means the second worktree almost certainly didn't compile its own copy. That is harmless while the sources match, but wrong once they differ.\n\n**The WASM build raises the stakes.** `pnpm build:wasm` could put another branch's engine into this worktree's `packages/search/pkg/`. The TypeScript tests would then run against it. This is my inference from the mechanism; I didn't reproduce it. The plan calls a *missing* WASM build a trap, but that at least fails visibly.\n\n## 4. The one move\n\n**Reverse the `CARGO_TARGET_DIR` advice: from suggesting it to warning against it.**\n\n- **`bootstrap.mjs`:** if the resolved target directory is outside this checkout, warn that worktrees can reuse each other's `search` build. Use `cargo metadata` to resolve it, so config files are covered too. Remove the current suggestion. The script still writes nothing.\n- **`CONTRIBUTING.md`:** make per-worktree `target/` the default. Offer `RUSTC_WRAPPER=sccache` as the only opt-in, and drop the `CARGO_TARGET_DIR` line.\n- **The ADR:** add the collision to Costs, citing #12516. Correct \"The measured saving is still available\", because the 0.02s result depended on unsafe reuse.\n\nThe decision to keep cache configuration out of the repo still stands, now with a stronger reason. The dropped `.cargo/config.toml` had the same flaw.\n\n## 5. Context-fit case-against and the check\n\n**Case against the move**\n- **It gives up a real saving.** Each worktree pays about 13s and up to 1.2 GB again. sccache can recover compile time but not disk, because it copies outputs into each `target/`.\n- **Some developers would never be affected**, such as those whose worktrees never differ in Rust code. However, the plan expects agent-spawned worktrees, where a false pass is easy to miss.\n\n**What not to import**\n- **DocSpring's per-worktree hash workaround:** it relies on an unstable Cargo feature. It was built for about 400 dependencies and 80 GB of builds; this repo has about 26 crates. DocSpring has since replaced it with kache.\n- **A shared `build.build-dir`:** it has the same collision.\n- **pnpm's [global virtual store](https://pnpm.io/git-worktrees):** installs already take 1.7s.\n\nThe move survives because this repo's small build makes isolation cheap.\n\n**The falsifiable check**\n1. With two worktrees, A and B, change a `search` return value in B only.\n2. *After* that edit, run `pnpm build:wasm` in A with `CARGO_TARGET_DIR` set to a new, empty directory.\n3. Run the same command in B with the same variable, then call the changed function from B's `pkg/`.\n\n**If B recompiles `search` and returns B's value, don't make this change.** If it returns A's value, the hazard is confirmed here. The order matters: editing B after A's build triggers a rebuild and hides the problem.\n\n**Retrieval limits:** Pages were read through a summarising fetch tool, so check quotes before copying them into the ADR. Two attempts to load Cargo's fingerprint source and docs returned 404, so the mechanism rests on #12516 and the reproductions.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Cargo build.build-dir stabilized template {cargo-cache-home} {workspace-path-hash} intermediate artifacts"
+   },
+   "at": "2026-12-26T07:53:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git worktree Rust share target directory CARGO_TARGET_DIR problems fingerprint path dependencies workspace members rebuild worktrees"
+   },
+   "at": "2026-12-26T07:53:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pnpm git worktrees documentation global virtual store multiple worktrees agents setup script"
+   },
+   "at": "2026-12-26T07:53:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scripts to rule them all bootstrap setup script fresh clone convention GitHub"
+   },
+   "at": "2026-12-26T07:53:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "sccache SCCACHE_BASEDIRS worktrees cache hits different absolute paths Rust"
+   },
+   "at": "2026-12-26T07:53:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git worktree post-checkout hook automatically install dependencies new worktree setup worktrunk post-create hook"
+   },
+   "at": "2026-12-26T07:53:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.rust-lang.org/cargo/reference/build-cache.html",
+    "prompt": "Quote everything about build-dir, target-dir, shared cache, sccache, and locking verbatim."
+   },
+   "at": "2026-12-26T07:53:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.rust-lang.org/cargo/reference/config.html",
+    "prompt": "Quote verbatim the sections on build.target-dir and build.build-dir including template variables, defaults, environment variables; and the hierarchical config lookup including $CARGO_HOME/config.toml."
+   },
+   "at": "2026-12-26T07:53:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docspring.com/blog/posts/rust-git-worktrees-shared-cargo-build/",
+    "prompt": "Extract in full detail: the setup, exact config snippets, the fingerprint collision explanation, the per-worktree hash workaround, measurements, caveats, scale of the codebase. Quote verbatim."
+   },
+   "at": "2026-12-26T07:53:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pcone/pi-config/issues/18",
+    "prompt": "Quote the reproduction, cargo version, evidence and conclusion verbatim."
+   },
+   "at": "2026-12-26T07:53:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/michaelJwilson/snakes_and_ladders/issues/1268",
+    "prompt": "Quote the reproduction, cargo version, evidence and conclusion verbatim."
+   },
+   "at": "2026-12-26T07:53:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rust-lang/cargo issue shared CARGO_TARGET_DIR two checkouts same workspace stale artifact wrong \"Fresh\" mtime git worktree",
+    "allowed_domains": [
+     "github.com",
+     "rust-lang.org",
+     "internals.rust-lang.org",
+     "users.rust-lang.org"
+    ]
+   },
+   "at": "2026-12-26T07:53:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rust-lang cargo shared build cache across workspaces project goal cross-workspace cache build-dir fine-grained locking 2026"
+   },
+   "at": "2026-12-26T07:53:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pnpm.io/git-worktrees",
+    "prompt": "Quote the setup, any helper script, and caveats."
+   },
+   "at": "2026-12-26T07:53:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mozilla/sccache/main/README.md",
+    "prompt": "Quote verbatim the section on SCCACHE_BASEDIRS / normalizing paths, and Rust caveats including cdylib, incremental, absolute paths."
+   },
+   "at": "2026-12-26T07:53:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/rust-lang/cargo/master/src/cargo/core/compiler/fingerprint/mod.rs",
+    "prompt": "Quote the module doc comments on what goes in the fingerprint vs the metadata hash, path / SourceId / workspace-relative handling, mtime dep-info comparison, and anything on shared target directories."
+   },
+   "at": "2026-12-26T07:53:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/rust-lang/cargo/issues/12516",
+    "prompt": "Give the title, status, reproduction and maintainers' comments verbatim."
+   },
+   "at": "2026-12-26T07:53:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rust-lang/cargo issue 2023 two workspaces same package name path shared target-dir uses wrong artifact not rebuilt metadata hash workspace relative path collision",
+    "allowed_domains": [
+     "github.com"
+    ]
+   },
+   "at": "2026-12-26T07:53:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/danielrispler/plotkeeper/issues/38",
+    "prompt": "Quote the reproduction, toolchain version, mechanism, options compared and decision verbatim."
+   },
+   "at": "2026-12-26T07:53:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ScriptedAlchemy/cargo-hauler/issues/185",
+    "prompt": "Quote mechanism, cargo source references, upstream issue links and reproduction verbatim."
+   },
+   "at": "2026-12-26T07:53:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/rust-lang/cargo/issues/16804",
+    "prompt": "Quote the maintainers' comments about sharing CARGO_TARGET_DIR or build-dir across worktrees and what they recommend."
+   },
+   "at": "2026-12-26T07:53:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kache Rust compiler cache hardlink worktrees RUSTC_WRAPPER stable cargo cdylib wasm Windows"
+   },
+   "at": "2026-12-26T07:53:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/mozilla/sccache/releases",
+    "prompt": "Which release first includes SCCACHE_BASEDIRS support for Rust (PR 2678, 2794 or 2813)? Quote release notes with version and date."
+   },
+   "at": "2026-12-26T07:53:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://doc.rust-lang.org/nightly/nightly-rustc/cargo/core/compiler/fingerprint/index.html",
+    "prompt": "Quote passages on fingerprint vs unit hash contents, how package path / workspace root is treated, mtime freshness checks of dep-info, and reuse across a shared target directory."
+   },
+   "at": "2026-12-26T07:53:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/rust-lang/cargo/issues/12516",
+    "prompt": "Quote [cut: a passage]'s Aug 5 2026 comment in short exact quotes: what has the Cargo team not endorsed, and the listed problems. Then quote ndbroadbent's and YevheniiKotyrlo's comments on worktrees and mtimes (exact conditions for wrong reuse)."
+   },
+   "at": "2026-12-26T07:54:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/mozilla/sccache/pull/2918",
+    "prompt": "Quote what is stripped, limits (env!, CARGO_MANIFEST_DIR, OUT_DIR, path deps), merge status, and any worktree notes."
+   },
+   "at": "2026-12-26T07:54:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mozilla/sccache/main/docs/Rust.md",
+    "prompt": "Quote all caveats, including target-dir, linker crates, incremental, basedirs."
+   },
+   "at": "2026-12-26T07:54:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "wasm-pack build CARGO_TARGET_DIR target_directory cargo metadata finds wasm file in shared target directory"
+   },
+   "at": "2026-12-26T07:54:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "cargo -Zchecksum-freshness stabilization status tracking issue 14136"
+   },
+   "at": "2026-12-26T07:54:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 604776,
+ "dollars": 2.21401525,
+ "seconds": 146,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:55:09+00:00"
+}

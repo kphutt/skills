@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "The publish barrier addresses addon availability during installation. It can be implemented without changing header-based imports or how much of the addon loads."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Worker support addresses blocking synchronous calls. It can be implemented while retaining one module per header and loading the whole addon."
+ },
+ "skill": {
+  "found": false,
+  "reason": "The two-wave release addresses npm propagation delays and missing optional dependencies. It leaves header-based imports and whole-addon loading untouched."
+ }
+}

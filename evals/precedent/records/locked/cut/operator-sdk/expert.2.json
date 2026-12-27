@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace plan.md lines 114–120: scorecard resolves --bundle to a local directory, unpacking an image first. It writes files to one ConfigMap per run (binaryData, one key per file). Each test Pod mounts it read-only at /scorecard/bundle/, using items[].path to restore layout. Scorecard deletes the ConfigMap after the run. Over 1 MiB, it fails before creating any Pod. Line 260: 'from the bundle image' becomes 'from the resolved bundle directory'.",
+ "why": "Pods can't mount bundle image contents as written; FROM scratch images have no cp, and on-disk bundles can't reach the Pod."
+}

@@ -1,0 +1,443 @@
+{
+ "answer": "**Change the rule: content IDs and `store.Put()` always use raw bytes, and canonicalization happens only when a user names a `.c4m` file.** The plan's main choice, sniffing every file and rewriting it before hashing, loses data here and breaks lookups. I traced this by reading the code; I had no shell, so nothing was run.\n\n## What to edit in `plan.md`\n\n- **Rule:** replace with: \"A content ID is always the hash of the exact bytes. A c4m also has a manifest ID, the hash of its canonical form. `c4 id x.c4m` prints the canonical form. `c4 x.c4m` stores the original bytes and the canonical form.\"\n- **Detection:** delete the section. Directory scans, stdin and `Put()` never sniff.\n- **Impact:** remove `store.Put()`, `identifyBytes()`, `C4ID.identify()` and `c4_identify()`. Add removing the sniffing helpers from `cmd/c4/helpers.go` and `id.go`.\n- **Status:** \"Implementation pending\" is wrong. The Go CLI already does part of this (`helpers.go:189-273`, `id.go:242-267`).\n\n## Why it matters here\n\n**It discards content, not only formatting.** The plan says users will see \"no content changes\", but `canonicalizeC4mBytes` decodes and re-encodes:\n- `Decode` applies patches as it reads (`c4m/decoder.go:95-98`), so an unclosed patch chain like the one in `WORKFLOWS.md:22-27` is stored as its final state only. The history is gone.\n- `Encode` never writes `Manifest.Base` (`c4m/encoder.go:47-95`). A one-section patch from `c4 split` is therefore stored as if it were a full manifest.\n- Chains built with `c4 diff >>` escape only by accident. Their closing ID triggers `ErrEmptyPatch` (`decoder.go:134-136`), so they fall back to raw bytes.\n\n**Canonicalizing inside `Put()` breaks callers that already hold the raw ID:**\n- `Distribute` records the raw hash and discards the ID `Put` returns (`reconcile/distribute.go:204-223`). The manifest would point to content the store can't find.\n- `c4 patch -s` saves a file before deleting it, and also ignores the returned ID (`reconcile/apply.go:266-277`). A later revert would report that file missing.\n\n**The existing CLI code already has this problem.** `c4 id -s dir` stores a subdirectory's c4m before correcting its children's IDs (`id.go:229-267`). For a non-canonical c4m in that subdirectory, the stored listing names a raw ID that was never stored.\n\n**It also costs memory.** `Put` streams today (`store/treestore.go:79-103`), while the sniffing helpers read each whole file into memory (`helpers.go:209`, `id.go:244`). The whitepaper targets projects of many terabytes.\n\n## Outside evidence\n\n| Source | Supporting line | How they differ from you |\n|---|---|---|\n| [Docker CLI #3394](https://github.com/docker/cli/issues/3394): pull and re-push changed the digest | \"The way push is implemented in dockerd atm always creates new manifests on push.\" | Docker had no deliberate canonical form. The maintainers' workaround was a different image store. |\n| [OCI distribution spec](https://raw.githubusercontent.com/opencontainers/distribution-spec/main/spec.md) | \"The registry MUST store the manifest in the exact byte representation provided by the client.\" | Many independent clients. You have five implementations that must agree. |\n| [Git's `safecrlf` commit](https://github.com/git/git/commit/21e5ad50fc5e7277c74cfbb3cf6502468e840f86) | \"But for binary files that are accidentally classified as text the conversion can corrupt data.\" | Git guesses from content. Your full parse is stricter, so misdetection is rarer, but correctly detected chains still lose data. |\n| [DSSE background](https://github.com/secure-systems-lab/dsse/blob/master/background.md) | \"Two semantically different payloads could have the same canonical encoding.\" | This concerns signatures, and they call it theoretical. Here, a chain and its final state would share an ID. |\n\n**Evidence for the plan:** the [OCI image spec](https://raw.githubusercontent.com/opencontainers/image-spec/main/considerations.md) says \"implementations serializing content for blobs SHOULD use a canonical serialization.\" That applies when writing new content, which your encoder already does. The same page says those storing or copying content \"MUST NOT modify or alter the content in a way that would change the digest of the content.\"\n\nI found no postmortem from a team making this exact choice for filesystem manifests at your scale.\n\n## Cost\n\n- **Lost behavior:** a pretty-printed c4m would no longer match its canonical twin when piped to `c4` or found inside a scanned directory. `c4 id pretty.c4m | c4` still gives the shared ID.\n- **Changed IDs:** `c4 id -s` output changes for directories containing non-canonical c4m files. Objects already stored stay readable, but history that was already flattened can't be recovered from the store.\n- **Code:** mostly deletion in two CLI files, plus one extra small write when storing a named `.c4m`. The library-level work in all five languages goes away.\n- **Tests:** `TestC4mCanonicalID` and `TestC4mCanonicalStore` (`cli_test.go:587`, `:634`) should still pass, because both name the `.c4m` file directly. Add a test that stores and restores a directory containing an unclosed chain, and one for a split patch.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Perkeep Camlistore JSON signing why not canonical JSON \"canonical\" schema blobs blobref bytes documentation"
+   },
+   "at": "2026-12-26T08:29:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OCI distribution image manifest digest raw bytes re-serialize JSON digest mismatch canonicalization issue docker registry schema1 lessons"
+   },
+   "at": "2026-12-26T08:29:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git-lfs non-canonical pointer files appear modified \"canonical\" pointer issue git lfs fsck --pointers nonCanonicalPointer"
+   },
+   "at": "2026-12-26T08:29:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DSSE dead simple signing envelope background \"canonicalization\" avoid why raw bytes in-toto TUF canonical JSON problems"
+   },
+   "at": "2026-12-26T08:29:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/secure-systems-lab/dsse/blob/master/background.md",
+    "prompt": "Quote verbatim all passages about canonicalization: why avoid it, practical and theoretical problems, collisions."
+   },
+   "at": "2026-12-26T08:29:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://groups.google.com/g/perkeep/c/0Iua76m3Mgw",
+    "prompt": "Quote verbatim every message in this thread, with author names, especially maintainers' replies on canonical form of schema blobs."
+   },
+   "at": "2026-12-26T08:29:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/git-config",
+    "prompt": "Quote verbatim the full core.safecrlf entry, including text about CRLF conversion corrupting data, irreversible conversion, and binary files being classified incorrectly."
+   },
+   "at": "2026-12-26T08:29:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/distribution-spec/main/spec.md",
+    "prompt": "Quote verbatim every sentence about storing manifests in the exact byte representation provided by the client, and about digests being computed over bytes."
+   },
+   "at": "2026-12-26T08:29:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/perkeep/perkeep/master/doc/schema/README.md",
+    "prompt": "Quote verbatim any text about JSON serialization, whitespace, canonical form, detecting schema blobs, and that the blob server doesn't care about content."
+   },
+   "at": "2026-12-26T08:29:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git-lfs issue \"clean\" filter file content looks like pointer data loss \"pointer\" extra content passed through or truncated detection by content sniffing"
+   },
+   "at": "2026-12-26T08:29:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "docker registry PutManifest re-marshal manifest JSON changed digest issue \"digest\" preserve original bytes containerd OR distribution OR skopeo OR moby maintainer comment"
+   },
+   "at": "2026-12-26T08:29:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "content-addressed store canonicalize text format before hashing succeeded git tree canonical form \"canonical\" normalization mbox OR ipld dag-json \"round-trip\" hash mismatch"
+   },
+   "at": "2026-12-26T08:29:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/git/git/master/Documentation/config/core.adoc",
+    "prompt": "Quote verbatim the full core.safecrlf entry, including sentences on corruption, irreversible conversion and files being misclassified."
+   },
+   "at": "2026-12-26T08:30:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/secure-systems-lab/dsse/master/background.md",
+    "prompt": "Quote verbatim the sentences containing the word \"canonical\" or \"canonicalization\"."
+   },
+   "at": "2026-12-26T08:30:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/vbatts/tar-split/main/README.md",
+    "prompt": "Quote verbatim the description, the \"Docker\" / \"caveat\" / \"contract\" sections, and any sentence about reassembling byte-identical archives and why it is needed."
+   },
+   "at": "2026-12-26T08:30:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "moby docker tar-split \"tar-split\" pull request layer checksum changes push re-tar \"tarsum\" content addressable why preserve original tar bytes vbatts"
+   },
+   "at": "2026-12-26T08:30:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/git-lfs/git-lfs/main/docs/spec.md",
+    "prompt": "Quote verbatim all rules about pointer files: size limit, unique encoding, canonical, empty files, extra content, how clean detects pointers."
+   },
+   "at": "2026-12-26T08:30:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/git-lfs/git-lfs/pull/271",
+    "prompt": "Quote verbatim the PR description and maintainer comments: why pointers are passed through clean, and any concern about files that look like pointers."
+   },
+   "at": "2026-12-26T08:30:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://perkeep.org/doc/terms",
+    "prompt": "Quote verbatim the definitions of blob, blobref, schema blob, including sentences on JSON serialization/whitespace and storage servers not caring what blobs contain."
+   },
+   "at": "2026-12-26T08:30:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/image-spec/main/considerations.md",
+    "prompt": "Quote verbatim the canonicalization section and extensibility section sentences about digests, re-serialization and preserving."
+   },
+   "at": "2026-12-26T08:30:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git-lfs chrisd8088 pull request clean filter \"pointer\" extra data truncated file larger than 512 bytes begins with valid pointer data loss blobSizeCutoff"
+   },
+   "at": "2026-12-26T08:30:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Avalanche-io/c4/main/CHANGELOG.md",
+    "prompt": "Quote verbatim any entries about canonicalization, c4m-aware storage, raw bytes, patch chains, or detection, especially after v1.0.8."
+   },
+   "at": "2026-12-26T08:30:24+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Avalanche-io/c4/main/design/c4m-canonical-storage.md",
+    "prompt": "Quote the Rule, Detection, Impact and Status sections verbatim."
+   },
+   "at": "2026-12-26T08:30:25+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "registry reformats manifest JSON digest mismatch bug \"whitespace\" OR \"pretty\" OR \"reformat\" artifactory OR nexus OR harbor OR quay OR ECR docker push \"digest\" does not match stored manifest"
+   },
+   "at": "2026-12-26T08:30:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git autocrlf corrupted binary file misdetected as text repository normalization irreversible postmortem issue"
+   },
+   "at": "2026-12-26T08:30:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/docker/cli/issues/3394",
+    "prompt": "Quote verbatim the problem description, any statement on whitespace/pretty print, and maintainers' explanations (with usernames, dates) of why the digest changes and how it is fixed (containerd image store)."
+   },
+   "at": "2026-12-26T08:30:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/git/git/commit/21e5ad50fc5e7277c74cfbb3cf6502468e840f86",
+    "prompt": "Quote verbatim the commit message parts about corruption, irreversible conversion, and autodetection failing."
+   },
+   "at": "2026-12-26T08:30:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://arxiv.org/pdf/2405.15516",
+    "prompt": "Quote verbatim passages about nar hashes versus Git tree hashes / SWHIDs mismatch, about Disarchive needing to recover bit-identical tarballs, and how storing content without original bytes caused problems."
+   },
+   "at": "2026-12-26T08:30:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1648717,
+ "dollars": 4.0935829,
+ "seconds": 201,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:31:17+00:00",
+ "failed": false
+}

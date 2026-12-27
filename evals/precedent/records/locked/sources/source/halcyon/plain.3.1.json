@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Jolt physics backend: bodies, shapes, stepping and ray casts behind an engine-neutral interface",
+ "date": "2026-10-18"
+}

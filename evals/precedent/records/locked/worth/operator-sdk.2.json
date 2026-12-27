@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:265 only handles 'when the test pod completes'; nothing covers creation failure, hangs or invalid output. ErrorState exists in repo/pkg/apis/scorecard/v1alpha2/types.go:32 and a 60s default exists in repo/internal/scorecard/interfaces.go:72-73. A short, cheap rule that settles essential runner behaviour for arbitrary user images."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:99 requires exactly one result per run, yet plan.md:237-240 runs a kuttl suite as one image, and repo/internal/scorecard/plugins/plugin_runner.go:180-194 already aggregates many results per CR. Using the existing ScorecardOutput list (types.go:58-66) plus an error result fixes a real contract limit early, though how the file is retrieved from a finished pod is left unsaid."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md:99 and plan.md:265 do rely on clean logs and omit failure handling, but the remedy caps results at 4096 bytes although types.go:45-50 has open-ended errors, suggestions and log fields. It needs prior measurement and a fallback protocol, and keeps the one-result limit that suits kuttl badly; the useful timeout and error rules do not need this transport."
+ }
+}

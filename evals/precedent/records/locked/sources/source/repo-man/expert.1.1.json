@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Deprecated since version 8.5.0: CliRunner.isolated_filesystem() is deprecated and will be removed in Click 9.0.",
+ "date": ""
+}

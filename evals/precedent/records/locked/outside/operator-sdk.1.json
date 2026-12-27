@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:99,136–139,265 makes container logs the JSON transport without handling stray output, crashes or hangs. repo/internal/scorecard/plugins/olm_tests.go:482 appends suggestions per missing descriptor, so Kubernetes’ 4096-byte termination-message limit matters. Separating results from diagnostics and checking payload sizes before committing to that transport is worthwhile, especially with the proposed fallback."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:78–84,99,236–240 combines a single Kuttl suite entry with an exactly-one-result contract. repo/internal/scorecard/plugins/plugin_runner.go:181–193,452–453 collects results across resources and tests, and repo/pkg/apis/scorecard/v1alpha2/types.go already defines ScorecardOutput.Results. Supporting multiple results preserves that detail and accommodates suites. The exact concurrency of eight is not established by these files, and the plan would still need to specify how the runner retrieves the file."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:262–266 specifies only successful Pod creation and eventual completion, leaving stalled Pods and invalid output without a defined outcome. A configurable deadline and error result would prevent one test from blocking the run. repo/pkg/apis/scorecard/v1alpha2/types.go already defines ErrorState. The cited repo/internal/scorecard/plugins/resource_handler.go:50–51 actually uses a configurable CR-status timeout, although line 180 separately uses 60 seconds."
+ }
+}

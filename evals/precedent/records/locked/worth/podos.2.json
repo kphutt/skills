@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/apps/index.html:9 loads all code from jsDelivr without integrity, and repo/core/src/authentication/index.ts:12 holds the session, so the exposure is real. But plan.md already considered and rejected copying assets to Netlify, and for a community test app with pinned versions, guarding against a CDN compromise does not justify reversing the core decision."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md indeed does not say that URLs must be exact versions, but repo/.github/workflows/ci-cd.yml:180 already injects the exact release version into both URLs in repo/apps/index.html:9-10, and 'immutable web app' implies it. The rule would only document existing behaviour."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/apps/index.html:9-10 runs third-party-hosted code on the page that does the Solid login (repo/core/src/authentication/index.ts:23-42), so the risk is real, and repo/.github/workflows/ci-cd.yml:36-44 does save the build. But it reverses the choice explained in plan.md and adds per-app asset copying and version retention for a small gain on a test deployment."
+ }
+}

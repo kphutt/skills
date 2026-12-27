@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Reverse the `CARGO_TARGET_DIR` advice from suggesting to warning. `bootstrap.mjs`: warn if the target directory, resolved with `cargo metadata`, is outside this checkout. `CONTRIBUTING.md`: default to per-worktree `target/`, with `RUSTC_WRAPPER=sccache` the only opt-in. ADR: add the collision to Costs and correct the saving claim. Don't change if, with A built after B's `search` edit into a new shared directory, B recompiles and returns its own value.",
+ "why": "Sharing can silently run one worktree's Rust code in another: workspace crates are identified by relative path, the same in every worktree. Isolation costs about 13s and up to 1.2 GB per worktree. The WASM risk is inferred, not reproduced."
+}

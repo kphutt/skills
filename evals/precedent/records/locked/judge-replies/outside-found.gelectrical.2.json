@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":true,\"reason\":\"Explicitly identifies the omitted protective conductor resistance and proposes modelling conductors as resistive branches, even if the eventual decision is to document the approximation.\"},\"Y\":{\"found\":false,\"reason\":\"Changes where E-08 reads RA to address a disconnected protective conductor. It leaves the resistance calculation within metallic groups unchanged.\"},\"Z\":{\"found\":false,\"reason\":\"Changes which nodes E-08 checks and how missing electrodes are reported. It does not require accounting for conductor resistance between connected electrodes.\"}}"
+}

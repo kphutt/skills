@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "return T(extrema(x)...)",
+ "date": ""
+}

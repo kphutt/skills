@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have `start` write `pac = <AutoConfigURL>` instead of `server = <resolved host:port>` when Windows has an `AutoConfigURL`.",
+ "why": "px can look up the proxy itself, per request. A PAC URL is a valid static setting, px falls back to DIRECT when it is unreachable, and it reloads every 60 seconds. Reading AutoConfigURL needs no network, so start would no longer need the VPN."
+}

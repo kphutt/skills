@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Names TNA ordinal numbers but takes them as given; it asks for permanence, supersession and redirect rules, which could all be added without defining what the ordinal is, who issues it or how it is kept unique."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Targets identifiers changing when citations are late or corrected; it adds an opaque internal ID but keeps the citation URLs as planned, so the undefined ordinal fallback for uncited judgments would remain unnoticed."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets identity resting on editable citation metadata; it adds a TNA-owned internal ID but keeps citation URLs as public addresses and never addresses the undefined ordinal used when there is no citation."
+ }
+}

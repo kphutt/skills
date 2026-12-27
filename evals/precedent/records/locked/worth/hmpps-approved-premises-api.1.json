@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md makes each new field required on the submission endpoint and only 'hopes' that developers will coordinate the rollout. repo/src/main/resources/static/api.yml already lists the four SubmitApplication fields as required, so a live UI that omits a new one would have its submissions rejected. Expand, migrate, contract is a cheap change to the ADR that prevents this. The JsonLogic fallback is of limited use because 20230228143312__remove_json_logic_rules.sql drops the existing rule columns, but the advice only says to keep 'any' fallback."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md requires new fields but gives no release order. .github/workflows/generate-ui-types.yml triggers UI type generation only when api.yml changes on main, which pushes the API change out first, and .circleci/config.yml deploys this API separately from the UI. Going optional first, then required, avoids failed submissions at little cost. It also defines missing-value behaviour and leaves the four existing required fields in api.yml alone."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "ApplicationService.kt:317-318 does copy the flags from the request with no comparison to the saved data, and AssessmentService.kt:523 uses isPipeApplication to require the PIPE qualification. But checking type-of-ap.ap-type.type in the backend restores the form-structure coupling that plan.md sets out to remove, so form changes would again need backend changes. plan.md already relies on UI integration tests to catch mapping errors, so the duplicate check is not worth its upkeep or the risk of rejecting valid submissions."
+ }
+}

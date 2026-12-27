@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Documenting sccache as the only option still leaves tool-created worktrees without automatic cache setup."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Per-worktree targets prevent artifact collisions without addressing the common failure to enable caching."
+ },
+ "skill": {
+  "found": false,
+  "reason": "The bootstrap warning addresses target collisions, while explicitly retaining the opt-in cache setup that caused the flaw."
+ }
+}

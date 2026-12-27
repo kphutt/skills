@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "fixes a Jolt trigger that reported rigid bodies as having left the trigger when they fell asleep while still inside it; trig.m_iTriggerCount--;",
+ "date": "2026-10-16"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In HookExecutionStrategy.ts, replace the \"or nowhere\" default: make onError default to rethrowing the error inside setTimeout. Keep the strategy split; silence needs explicit `onError: () => () => {}`. Update ADR, README, doc comments and test. First run one real consuming app's full test suite; if most surfaced errors are knowingly tolerated, keep the drop and make onError required instead.",
+ "why": "Without a handler, synchronous throws vanish, while SequentialSync rejections can already end the Node process. Hooks still never throw into resolve or dispose. Risk: an uncaught exception ends Node by default, so a failed scope cleanup could take down a server."
+}

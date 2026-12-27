@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give fit() a private, support-penalised objective, and use the same support test to reject a bad final result.",
+ "why": "Without it, fit() can return a confident wrong answer for distributions whose support depends on their parameters. Uniform.fit(data) ignores the data values, and Pareto's likelihood has no maximum. A search of src/dist found 34 distribution files with parameter-dependent support bounds."
+}

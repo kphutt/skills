@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Define `m_sName` in the ADR as a role key (e.g. \"Direct\", \"Room\"), not just a display label: unique within an instrument, may recur across instruments, equal names meaning same role but no shared state. Legacy loading takes the name from the referenced `DrumkitComponent`; also state what happens to old volume and mute/solo. Build no tag volumes, bus system or new UI. Keep a plain label if, of five multi-mic kits, fewer than three share same-meaning names across at least half their instruments.",
+ "why": "The ADR never says whether two \"Room\" components are related; inconsistent free-text names would make later \"Room\" control need guesswork or another format change."
+}

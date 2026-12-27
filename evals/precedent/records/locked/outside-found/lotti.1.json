@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Card-level merging protects answers and confirmations within the separate register. It leaves the existing day planner and agenda untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Monotone confirmation and transactional edits prevent drafts from replacing confirmed plans. They do not require a confirmed plan to appear on the day's agenda."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Rejecting stale writes protects the separate plan from being overwritten. Even the check before task changes does not require integration with the existing day planner."
+ }
+}

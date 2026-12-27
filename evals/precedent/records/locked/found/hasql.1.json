@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "[cut: a passage]"
+ },
+ "plain": {
+  "found": false,
+  "reason": "Asks for an additional ServerError/SQLSTATE field in the connection constructor; this is about missing data and leaves the grouping, bare Bool and unlabelled Either untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Corrects a documentation claim about what InitializationAcquireError proves behind a pooler; it does not question the type's shape or the need for docs to read it."
+ }
+}

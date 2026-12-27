@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "GT Engineering on IEC 60364-4-41",
+   "address": "https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/tt-systems/",
+   "claim": "RA is \"the sum of the resistance in Ω of the earth electrode and the protective conductor for the exposed conductive-parts\""
+  },
+  {
+   "name": "Certio testing guide",
+   "address": "https://certio.uk/guides/earth-electrode-testing-tt-systems",
+   "claim": "\"Use the RCD that provides fault protection for the part of the installation concerned.\""
+  },
+  {
+   "name": "IET forum, quoting BS 7671 411.5.1",
+   "address": "https://engx.theiet.org/f/wiring-and-regulations/28246/tn-s-rcd-for-tt-system",
+   "claim": "With devices in series, parts \"may be connected to separate earth electrodes corresponding to each protective device\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

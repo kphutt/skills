@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "This SHOULD NOT reference any other images used to generate the contents of the image (e.g., multi-stage Dockerfile builds).",
+ "date": "2026 (only the GitHub footer copyright, © 2026 GitHub, Inc.; the spec has no publication date)"
+}

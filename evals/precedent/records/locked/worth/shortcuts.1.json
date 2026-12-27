@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/tools/proxy/px-proxy.ps1:501 does write a fixed server, and plan.md accepts that it can go stale. But plan.md says the host has been stable for years, and this fix adds pac/server branching, environment clearing and a timed trial while relying on a PAC fetch before the VPN is up, so the gain does not justify the risk."
+ },
+ "expert": {
+  "right": false,
+  "worth": false,
+  "reason": "plan.md and repo/docs/backlog/sc-067.md leave post-VPN authentication unverified, but nothing shows failed logins blocking px. Off VPN the upstream should be unreachable rather than rejecting logins. The advice admits the case is unconfirmed, UAT step 4 already tests recovery, and it adds a version check and lockout risk."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/tools/proxy/px-proxy.ps1:501 always pins server, and plan.md accepts failures when the proxy changes without considering px's own per-request lookup of Windows settings. Omitting server is a small change that could remove the manual rerun and help off VPN, with a clear test and a fallback to the pinned host."
+ }
+}

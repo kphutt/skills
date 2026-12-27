@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "July 2022 blog post",
+   "address": "blog/20220723-…md:58",
+   "claim": "commands sent over the same TCP connection let a server correlate queues"
+  },
+  {
+   "name": "Cwtch",
+   "address": "https://docs.cwtch.im/docs/profiles/introduction",
+   "claim": "gives each profile its own key pair and onion service, so separation is part of the network design."
+  },
+  {
+   "name": "Whonix",
+   "address": "https://www.whonix.org/wiki/Stream_Isolation",
+   "claim": "warns that activities sharing a Tor circuit can be linked. Tor can separate them by SOCKS credentials, so separate TCP connections alone aren't enough over Tor."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

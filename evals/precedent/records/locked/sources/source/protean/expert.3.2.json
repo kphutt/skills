@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if k in relationships: relationship_annotations[k] = v else: pydantic_annotations[k] = v",
+ "date": ""
+}

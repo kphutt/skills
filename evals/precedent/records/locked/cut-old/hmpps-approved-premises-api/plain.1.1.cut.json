@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have the backend compare submitted fields with the saved application and reject contradictions; the frontend still decides what to send.",
+ "why": "Nothing compares the two copies today: submitApplication checks the saved application.data against its schema and copies isPipeApplication from the request (ApplicationService.kt:303-318), so a frontend mapping bug or stale data could cause a mismatch. The ADR doesn't say what happens when they disagree. isPipeApplication decides whether the assessor needs the PIPE qualification (AssessmentService.kt:523); releaseType and targetLocation go into the domain event (ApplicationService.kt:385-392). Generated types catch a missing field but not false where the saved answer is \"pipe\"."
+}

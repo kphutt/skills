@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/CONTRIBUTING.md:69-73 and repo/scripts/bootstrap.mjs:79 recommend one shared CARGO_TARGET_DIR, and plan.md Costs lists only locking and growth. The search path crate has the same workspace-relative identity in each worktree, and mtime freshness can reuse another branch's build. Reversing the hint and adding a small warning is cheap against silently wrong WASM; isolation costs only about 13s plus disk."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md and repo/CONTRIBUTING.md:69-73 promote a shared target dir for worktrees on different branches, where the search crate (repo/packages/search/Cargo.toml) collides and can be wrongly judged fresh by mtime. The 0.02s evidence is only suggestive, but the hazard is real. Defaulting to a per-worktree target/ is a small doc and hint edit that avoids packaging another branch's code."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/CONTRIBUTING.md:69-81 presents the shared CARGO_TARGET_DIR as the main option and sccache as the alternative, with no mention of stale cross-worktree reuse of packages/search. The mechanism and the edit-B-then-build-A order are correct. Keeping only sccache is a simple edit that still caches the costly dependencies, as plan.md itself says, and removes a silent wrong-code trap."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Magic rollback runs only when `magic_rollback` is set and `boot` is not. ... With `boot` set, no confirmation hook runs, so no timed rollback happens.",
+ "date": ""
+}

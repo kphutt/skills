@@ -1,0 +1,140 @@
+{
+ "answer": "**Make E-08 check RA at the loads the RCD protects, not at the RCD itself.** ADR 0042 (`plan.md`) fixes how RA is calculated, but E-08 still reads it at the wrong place. The error the ADR set out to remove, using the source electrode across a TT cable without PE, therefore still gives a pass.\n\nI traced this in the code and the stored baseline, but didn't run anything.\n\n**Where it shows in your own test project (`cov_earthing`)**\n- The circuit is B4 (`r_grid` 50 Ω, at the source) → Q5 (300 mA RCCB) → Q6 → W5 (CPE *None*) → X4.\n- The ADR's table gives RA = 0 at X4, because its exposed parts reach no electrode.\n- E-08 matches the circuit breaker, and `_r_a` uses that breaker's first node (`earthingrules.py:277`, `earthing.py:229`). It gets B4's 50 Ω, so 50 × 0.3 = 15 V and it passes.\n- The stored baseline lists Q5 under *Passed* (`tests/baseline/cov_earthing/pf_bal/rules.json:705`).\n- The ADR says E-08 \"then reports RA not given\" in this situation, but also that no rules message changed. That second statement was the clue.\n\nThe unit test misses this because its electrode is on the source busbar and its cable keeps the default metallic return, so RA is the same at both ends (`test_earthing.py:244`).\n\n**What others do**\n- The [IEC 60364-4-41 text](https://dejaran.com/uploads/files/downloads/60364-4-41.pdf) and [BS 7671 guidance](https://tradecalculator.co.uk/reference/earth-electrode-resistance/) define RA by the exposed parts being protected, not by the RCD's position. I saw the IEC text only as search excerpts.\n- I couldn't confirm how Caneco, ETAP or ProDesign handle this.\n- Your own E-18 already does it correctly: it takes the worst RA over the check nodes of each line or load (`earthingrules.py:287`).\n\n**The change**\n1. Run E-08 and E-08_NV on TT loads that have an upstream RCD, as E-10 does. Use RA at the load's node and the smallest upstream IΔn, since one RCD tripping is enough.\n2. Add this to the Decision: \"RA is evaluated at the exposed parts protected, never at the protective device.\"\n3. Correct the Consequences: X4 moves from an E-08 pass to an \"RA not given\" warning. This is a rules result change, so it needs owner approval before B01.\n4. Add a test with a source electrode, a CPE *None* cable and a load, first without and then with a board electrode.\n\nRA can only be entered on a busbar, so a load fed directly by a cable needs a board busbar at its end to clear the warning.\n\n**Next after this:** the ADR quotes RA as electrode *plus* protective conductor, but the code counts only the electrodes. That hardly matters for RCDs, where the limit is about 167 Ω at 300 mA. It can decide E-18 with overcurrent devices: a 16 A MCB tripping at about 160 A allows only about 0.3 Ω, and 30 m of 2.5 mm² copper PE is already about 0.22 Ω.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IEC 60364-4-41 411.5.3 TT system RA \"sum of the resistance\" earth electrode and protective conductor exposed-conductive-parts RA x IΔn ≤ 50 V RA not known Zs"
+   },
+   "at": "2026-12-26T04:19:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "electrical design software TT system earth electrode resistance RA calculation protective conductor resistance included RCD check Simaris ETAP Caneco Trimble ProDesign"
+   },
+   "at": "2026-12-26T04:19:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dejaran.com/uploads/files/downloads/60364-4-41.pdf",
+    "prompt": "Quote verbatim clauses 411.5.1, 411.5.3 (including the definition of RA and all NOTES, especially about RA not known and Zs), and 411.6.2 and 411.6.4 b) with their definitions of RA. Also state the edition/year."
+   },
+   "at": "2026-12-26T04:19:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.electrical-installation.org/enwiki/TT_system_-_Principle",
+    "prompt": "How is RA defined and used? Quote. What about several electrodes, the PE conductor resistance, and separately earthed groups?"
+   },
+   "at": "2026-12-26T04:19:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Caneco BT OR \"Trimble ProDesign\" OR \"ETAP\" TT system calculation RA \"protective conductor\" resistance added to earth electrode touch voltage fault loop manual"
+   },
+   "at": "2026-12-26T04:19:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eboard.in.ua/en/iec/60364-4-41/411.5",
+    "prompt": "Quote the definition of RA, the RCD and overcurrent device conditions, and any notes about RA not known, Zs, or several protective devices / common electrode."
+   },
+   "at": "2026-12-26T04:20:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://en.alpi-software.com/sites/default/files/files/logiciels/manuels/ENG-ReferenceManual-CanecoBT-54-INT.pdf",
+    "prompt": "Quote everything about TT and IT systems: RA, RB, protective conductor resistance, interconnected exposed parts, indirect contact calculation."
+   },
+   "at": "2026-12-26T04:20:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 602205,
+ "dollars": 1.7948276999999997,
+ "seconds": 92,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:20:56+00:00",
+ "failed": false
+}

@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Targets the mypy plugin marking required constructor arguments as optional, so missing arguments go unreported. Acting on it leaves kind and required-ness stated twice and the annotation still ignored at runtime."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets Pydantic collecting annotations for ValueObject, HasMany, HasOne and Reference and breaking their descriptors. It is a different runtime failure, and the fix does not address annotation and field call disagreeing on ordinary fields."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Says Protean silently drops the written annotation and asks for a runtime comparison of type, container content and nullability against the FieldSpec, with a warning then an error on mismatch. That directly deals with the two copies disagreeing unnoticed at runtime."
+ }
+}

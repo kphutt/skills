@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":true,\"reason\":\"Explicitly identifies gameplay changes after RunFrame causing stale layout for one frame and moves validation to just before drawing.\"},\"Y\":{\"found\":true,\"reason\":\"Explicitly identifies the same update-order flaw and proposes pre-draw validation, even though it makes the change conditional on runtime evidence.\"},\"Z\":{\"found\":true,\"reason\":\"Explicitly identifies world and component changes missing the layout pass and adds pre-draw validation to catch them. Keeping the earlier pass does not undermine the fix.\"}}"
+}

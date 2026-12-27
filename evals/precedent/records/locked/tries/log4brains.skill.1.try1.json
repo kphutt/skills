@@ -1,0 +1,379 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**Principle:** A two-branch beta/stable model is a loop. Stable releases have to flow back into the development branch, because release tools work out the next version from the tags reachable in that branch's history. If the return path is missing, the betas get wrong version numbers.\n\n**Calibrated to this ADR:** `develop` to `stable` is a human-approved merge commit. `stable` back to `develop` is an automatic merge commit after every stable release, including hotfixes. A small volunteer team shouldn't have to remember the return step.\n\n## 2. The exemplars\n\nI ran 9 searches: semantic-release pre-releases, git-flow's retrospective, projects dropping `develop`, release-please vs Changesets, Next.js canary, promotion and back-merge problems, DORA, trunk-based release branches, and back-merge version errors. I then opened the main sources.\n\n- **Structure and failure mode (closest):** [semantic-release discussion #3471](https://github.com/semantic-release/semantic-release/discussions/3471).\n  - The asker has nearly this setup: stable `main`, plus `develop` as a beta channel.\n  - After v1.0.0 shipped, a `feat` on `develop` produced `v1.0.0-beta.4` instead of `v1.1.0-beta.1`.\n  - A maintainer replied: \"you need to, at minimum, merge the stable release from you default branch back into your develop branch.\"\n  - The [official pre-release recipe](https://semantic-release.org/recipes/release-workflow/pre-releases/) shows the same return merge.\n- **Automation:** [YaleSites PR #913](https://github.com/yalesites-org/component-library-twig/pull/913) has its release workflow merge `main` into `develop`. It tries a fast-forward, then a merge commit, then opens a PR on conflict. It merged on Dec 20, 2026, and its author says it still needs confirming on a real release, so it shows the design rather than a track record.\n- **Merge method:** [apimatic-cli PR #409](https://github.com/apimatic/apimatic-cli/pull/409) states: \"A release branch never takes a squash or a rebase.\"\n\n## 3. The gap\n\n| Element | What the sources show | What the ADR says | Delta |\n|---|---|---|---|\n| Beta channel | `beta` publishes to its own npm channel, separate from `@latest` | \"Automated beta releases from `develop`\" | None |\n| Promotion | Merge commit from beta to stable | Claims less overhead \"releasing stable versions\", with no mechanism | State the trigger, approver and merge method |\n| Return path | Stable merged back into `develop` | Not mentioned | **Main gap** |\n| Hotfixes | [git-flow](https://nvie.com/posts/a-successful-git-branching-model/) puts the fix in both branches | Not mentioned | Covered by the same return step |\n| Negative consequences | Drift is a known cost: [onion-lang](https://github.com/onion-lang/onion/pull/2306) found `main` 476 commits behind | Lists only the PR target change and the Conventional Commits learning curve | Add drift |\n\nThe ADR defers some detail to `CONTRIBUTING.md`. My fetches of that file and Discussion #108 were blocked, so the loop may already be documented there. If so, the move shrinks to a sentence and a link.\n\n## 4. The one move\n\n**Add a \"Release loop\" clause to the Decision Outcome, and automate its return step:**\n\n> - **Promote:** a Core Maintainer approves a `develop` to `stable` PR, merged with a merge commit, never squashed or rebased. This publishes the stable release.\n> - **Return:** after every stable release, including hotfixes made on `stable`, the release workflow merges `stable` into `develop` with a fast-forward or merge commit. On conflict it opens a PR.\n> - **Known cost:** two long-lived branches can drift. A failed return step blocks the next promotion.\n\n\"Core Maintainer\" is my reading of the ADR's \"Canary vs. Core Maintainers\" split, so adjust it if the roles differ.\n\nBuild the return as a short workflow step. The obvious plugin, [semantic-release-backmerge](https://github.com/saitho/semantic-release-backmerge), was archived in May 2025, and it defaults to rebasing.\n\n## 5. Context-fit case-against and the check\n\n**Against the move:**\n- **It may prop up the wrong model.** The same maintainer says a permanent `develop` channel \"_is not_ the intended use of the pre-release workflow\". Another [recommends GitHub flow](https://github.com/semantic-release/semantic-release/issues/1407).\n- **The ADR skips a real option.** It rejects GitHub Flow partly for \"manual testing and release\", but automation could fix that without a second branch.\n- **The return step adds upkeep.** It needs push rights to `develop`, and conflicts still need a person.\n- **The tool is an assumption.** The ADR names Conventional Commits but no release tool. The versioning evidence is specific to semantic-release.\n\n**Why it survives:** The ADR explicitly wants faster merges without breaking stable, plus an ongoing beta channel. Going single-branch has a cost there: [get-starknet](https://github.com/starknet-io/get-starknet/pull/343) retired `develop` and its npm `next` channel stopped updating. The loop is a small addition that keeps the chosen design working.\n\n**Falsifiable check:** In a scratch repo with the project's actual release tool, publish a stable release, skip the return merge, then merge one `feat:` into `develop`.\n- **If the next beta is numbered above the new stable version** (such as `1.1.0-beta.1` after `1.0.0`), the tool doesn't depend on the return merge. Don't import the automation; a one-line hotfix rule is enough.\n- **If it is numbered at or below stable, or the release errors,** the loop is required.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "semantic-release pre-release branches beta channel main branch workflow recipe npm dist-tag"
+   },
+   "at": "2026-12-26T03:43:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "[cut: a passage] git flow \"note of reflection\" continuous delivery GitHub flow instead of git-flow develop branch"
+   },
+   "at": "2026-12-26T03:43:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "open source project dropped develop branch moved to main only trunk releases canary npm maintainers decision"
+   },
+   "at": "2026-12-26T03:43:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "release-please release PR conventional commits prerelease vs changesets snapshot canary releases small open source npm package"
+   },
+   "at": "2026-12-26T03:43:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Next.js canary branch stable release process contributing \"canary\" branch pull requests npm dist-tag latest"
+   },
+   "at": "2026-12-26T03:43:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "develop to stable branch promotion merge commit not squash semantic-release back-merge divergence problem hotfix"
+   },
+   "at": "2026-12-26T03:43:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "trunk-based development branch for release long-lived develop branch DORA research evidence three or fewer active branches"
+   },
+   "at": "2026-12-26T03:43:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://semantic-release.org/recipes/release-workflow/pre-releases/",
+    "prompt": "Quote verbatim the steps: branches config, how beta is promoted to master, handling merge conflicts, back-merging, dist-tag channels, and commit graph examples."
+   },
+   "at": "2026-12-26T03:43:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nvie.com/posts/a-successful-git-branching-model/",
+    "prompt": "Quote verbatim the entire 'Note of reflection (March 5, 2020)', and the text on the hotfix branches being merged back into develop."
+   },
+   "at": "2026-12-26T03:43:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/starknet-io/get-starknet/pull/343",
+    "prompt": "Quote verbatim the rationale for retiring develop and releasing from master only, trade-offs, and merge status."
+   },
+   "at": "2026-12-26T03:43:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/onion-lang/onion/pull/2306",
+    "prompt": "Quote verbatim why develop is removed, how far main fell behind, and merge status."
+   },
+   "at": "2026-12-26T03:43:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/changesets/changesets/blob/main/docs/snapshot-releases.md",
+    "prompt": "Quote verbatim how snapshot releases work, tags, and warnings."
+   },
+   "at": "2026-12-26T03:43:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dora.dev/devops-capabilities/technical/trunk-based-development/",
+    "prompt": "Quote verbatim the findings on number of active branches, merging to trunk, and pitfalls."
+   },
+   "at": "2026-12-26T03:43:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/thomvaill/log4brains/discussions/108",
+    "prompt": "Summarise the maintainer's bottlenecks, the proposed branch model and any release process constraints, with quotes."
+   },
+   "at": "2026-12-26T03:43:33+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/thomvaill/log4brains/develop/CONTRIBUTING.md",
+    "prompt": "Quote verbatim everything on branches, develop, stable, canary/beta, releases, promotion, merge method, hotfixes and maintainer roles."
+   },
+   "at": "2026-12-26T03:43:34+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vercel/next.js/blob/canary/contributing/repository/release-channels-publishing.md",
+    "prompt": "Quote verbatim how canary and stable releases are triggered, from which branch, and approvals."
+   },
+   "at": "2026-12-26T03:43:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://semantic-release.org/foundation/workflow-configuration/",
+    "prompt": "Quote short verbatim passages on: pre-release branches, what happens when merging a pre-release branch into a release branch, merging release branch into pre-release branch, and requirements/limits."
+   },
+   "at": "2026-12-26T03:43:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/samyama-ai/samyama-graph/issues/1927",
+    "prompt": "Quote short passages on how dev and main drifted, manual back-merges, squash effects, and the proposed fix and status."
+   },
+   "at": "2026-12-26T03:43:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/yalesites-org/component-library-twig/pull/913",
+    "prompt": "Quote short passages on how main is merged back to develop after a release, the strategies tried, conflict handling, whether semantic-release is used, and merge status."
+   },
+   "at": "2026-12-26T03:43:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/apimatic/apimatic-cli/pull/409",
+    "prompt": "Quote short passages on dev to main promotion with merge commits, semantic-release commit analysis, squash warnings, hotfixes, beta channel, and merge status."
+   },
+   "at": "2026-12-26T03:43:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "trunkbaseddevelopment.com branch for release fix on trunk cherry-pick release branch release from trunk"
+   },
+   "at": "2026-12-26T03:43:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "semantic-release develop prerelease beta after stable release back-merge master into develop wrong version tag not reachable issue"
+   },
+   "at": "2026-12-26T03:43:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/semantic-release/semantic-release/discussions/3471",
+    "prompt": "Who is the asker and what is their branch setup? Quote short verbatim passages from maintainer travi about gitflow, long-lived develop/prerelease branches, merging back, and what is recommended instead."
+   },
+   "at": "2026-12-26T03:44:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/semantic-release/semantic-release/discussions/2164",
+    "prompt": "Quote the error, branch setup, cause and resolution."
+   },
+   "at": "2026-12-26T03:44:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/semantic-release/semantic-release/issues/1407",
+    "prompt": "Quote what maintainers say about back-merging to develop, and the plugin suggested."
+   },
+   "at": "2026-12-26T03:44:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/saitho/semantic-release-backmerge",
+    "prompt": "What does the plugin do, config options (backmergeStrategy, branches), limitations, protected branch notes, maintenance status and latest release?"
+   },
+   "at": "2026-12-26T03:44:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 456375,
+ "dollars": 1.5465866499999998,
+ "seconds": 116,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:44:54+00:00"
+}

@@ -1,0 +1,206 @@
+{
+ "answer": "**Change the decision rule so it asks whose data a UI renders, as well as who wrote its code.** As written, all first-party JS mounts into the hypervisor page. That puts skychat, which displays content from strangers, in the same page context as `/pty/{pk}`, a shell on the visor. Any script injection in chat could then open that shell as the logged-in operator.\n\n## Why this one matters most\nThe plan already isolates foreign sites because \"the iframe + `sandbox` *is the security boundary*\". Skychat also handles foreign input, but step 2 mounts it with no equivalent boundary.\n\n**There already appears to be a hole.** I found this by reading the code and haven't run an exploit:\n- `static/index.html:4701` puts `data.group_name` unescaped into a toast, and `showToast` assigns it to `innerHTML` (`:3569`).\n- The name is whatever the group's creator typed. `Manager.Create` only checks that it isn't empty (`pkg/skychat/group/manager.go:275`).\n- If someone makes you an admin of a group with HTML in its name, the next join request could run their script.\n\nMost other peer fields I checked are escaped, but only by hand. The file has 151 lines using `innerHTML`, `insertAdjacentHTML` or inline `onclick`. The Angular tab that step 2 replaces escapes message text automatically.\n\n## What others do\n- **Element** renders decrypted PDFs in a sandboxed iframe without `allow-same-origin`, so a malicious file [can't reach the session](https://github.com/element-hq/element-web/blob/develop/docs/usercontent.md).\n- **Open WebUI** had a [stored XSS through chat message embeds](https://github.com/open-webui/open-webui/security/advisories/GHSA-vjm7-m4xh-7wrc), with possible server code execution if an admin opened one.\n- **Angular** [escapes interpolated content](https://angular.dev/best-practices/security) and warns that direct DOM APIs don't protect you.\n- **Browsers** can now enforce this: [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/require-trusted-types-for) makes `innerHTML` reject plain strings, and has worked across current browsers since February 2026.\n\n## Text to add to the plan\nUnder \"Decision rule\":\n\n> **Mounting grants full hypervisor authority, including `/pty`.** A UI that renders peer-controlled data (messages, names, filenames, avatars) may mount only if it never builds HTML from strings. It must use `textContent`/DOM construction or an auto-escaping framework, enforced by a CI check. Until then it stays out of the host page. An unsandboxed same-origin iframe does not count as isolation.\n\nThen change the skychat row to **\"mount, gated on safe rendering\"**, and keep the Angular tab until the gate passes. Later, add Trusted Types in report-only mode, because enforcement covers the whole page and would also hit `browse.js` and tpviz.\n\nI'd choose this over sandboxing skychat, which relies on `localStorage`, cookies and the microphone. `mount()` already forces a rewrite of its DOM code, so this is the cheapest time to do it.\n\n## This also affects step 2\nThe standalone page can't simply replace the Angular tab:\n- **Paths:** it calls root paths such as `/sse` and `/group`, while the hypervisor serves skychat under `/api/visors/<pk>/skychat/proxy/`.\n- **Wasm visor:** it never uses the `skywireVisor` hooks that the Angular chat relies on there.\n\nStep 2 therefore needs a transport adapter passed in through `opts`.\n\nI haven't changed any files. Whatever you decide on the plan, fix the toast now by wrapping the group name in `this.escapeHtml(...)` at `:4701`. Do you want me to draft that fix and the plan edit?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "single-spa parcels mount unmount update lifecycle framework agnostic micro frontend contract"
+   },
+   "at": "2026-12-26T11:10:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana frontend sandbox plugins iframe vs same context isolation first-party plugin mount design"
+   },
+   "at": "2026-12-26T11:10:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "chat message XSS to RCE admin UI same origin untrusted messages isolate iframe sandbox Element Web usercontent"
+   },
+   "at": "2026-12-26T11:10:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Element Web matrix-react-sdk usercontent iframe sandbox encrypted attachments separate origin XSS why"
+   },
+   "at": "2026-12-26T11:10:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant ingress add-on iframe same origin frontend panel custom panel embed_iframe trust_external security"
+   },
+   "at": "2026-12-26T11:10:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/matrix-org/usercontent",
+    "prompt": "What does this project do, why does it render user content on a different origin, and what is its current status?"
+   },
+   "at": "2026-12-26T11:11:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.sentinelone.com/vulnerability-database/cve-2026-55850/",
+    "prompt": "Describe the vulnerability: vector, affected and fixed versions, what the attacker controls, impact, mitigations. Quote key lines."
+   },
+   "at": "2026-12-26T11:11:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/element-hq/element-web/blob/develop/docs/usercontent.md",
+    "prompt": "Quote how usercontent works: sandbox attribute, null origin, postMessage, and why."
+   },
+   "at": "2026-12-26T11:11:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "element-web usercontent README \"sandbox\" \"allow-downloads\" iframe null origin decrypt attachment blob apps/web/src/usercontent"
+   },
+   "at": "2026-12-26T11:11:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/require-trusted-types-for",
+    "prompt": "What does the directive do, which sinks does it cover, and what is the browser support/Baseline status?"
+   },
+   "at": "2026-12-26T11:11:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://angular.dev/best-practices/security",
+    "prompt": "Quote what it says about templates auto-escaping, direct use of DOM APIs, and enforcing Trusted Types (policy names, header)."
+   },
+   "at": "2026-12-26T11:11:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 797582,
+ "dollars": 2.5378647999999995,
+ "seconds": 150,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:12:29+00:00"
+}

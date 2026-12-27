@@ -1,0 +1,332 @@
+{
+ "answer": "**Recommendation: change the plan's output contract from one test result per Pod to one `ScorecardOutput` document per Pod, holding a list of results.** Running tests as Pods holds up, and I'd keep it.\n\n## What to edit\nIn `plan.md`, replace line 99's \"exactly one test\" rule and its sample, and update lines 136-141 and 153 to match. `repo/doc/proposals/scorecard-custom-tests-2.md` has the same text and needs the same edit. Suggested wording:\n\n> A test Pod prints one v1alpha2 `ScorecardOutput` JSON document, with `apiVersion` and `kind`, containing one or more `results`. It prints this on a single line, last, after all other logging has finished. Scorecard finds that line, ignores other log lines, and copies the config entry's labels onto every result. If the document is missing, unparseable or has no results, scorecard records one result with state `error`.\n\n## Why it matters here\n- **Story 5 conflicts with the current rule.** The plan promises kuttl results \"aggregated within scorecard results\" (`plan.md:80`), but configures one kuttl image entry for the whole suite (`plan.md:237-240`). Under line 99, all its cases collapse into one pass or fail.\n- **Built-in tests already return several results.** The runner loops over CRs and appends each CR's results (`plugin_runner.go:181-187`). A Pod reading several CRs from `alm-examples` couldn't report them separately.\n- **The needed type already exists.** `ScorecardOutput` has version metadata and `Results[]` (`types.go:58-67`), and `combinePluginOutput` already merges those lists (`scorecard_output.go:62-64`). The bare result in the plan has no version field, which is risky for images users build and pin themselves.\n- **Pod logs lose a separation the old contract relied on.** Plugins were documented as sending JSON to stdout and logs to stderr (`doc/test-framework/scorecard.md:173-175`). The plan reads the whole Pod log, so a stray stderr line could break parsing.\n- **Empty output would look like success.** The exit code is 1 only if some result isn't `pass` (`scorecard.go:103-109`), so zero results exits 0.\n\n## Outside evidence\n\n| Source | Supporting line | How they differ from us |\n|---|---|---|\n| [kuttl report package](https://pkg.go.dev/github.com/kudobuilder/kuttl/pkg/report) | \"Testsuite is a collection of Testcase\" | kuttl writes its own report format, so the kuttl image needs a small converter. |\n| [Sonobuoy results post](https://sonobuoy.io/simplified-results-reporting-with-sonobuoy/) | \"we can support plug-ins which create multiple junit outputs\" | It also runs test containers on Kubernetes, but a sidecar collects result files instead of reading logs. |\n| [Sonobuoy #1714](https://github.com/vmware-tanzu/sonobuoy/issues/1714) | \"sonobuoy then reported 9 tests instead of the 5 I expected\" | The cause was JUnit suites left empty by a post-processor. It shows empty results need an explicit rule. |\n| [Kubernetes KEP-3288](https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/3288-separate-stdout-from-stderr/README.md) | \"now kubelet always returns combined stdout and stderr logs\" | Same log API as ours. The [tracking issue](https://github.com/kubernetes/enhancements/issues/3288) reached alpha in 1.32, then closed as \"not planned\", so don't rely on split streams. |\n| [code-review-console #39](https://github.com/divmora/code-review-console/issues/39) | The marker \"does not keep stderr out of the text between the markers\" | This is a small project with one large JSON result. It's why the document should print after logging stops. |\n\n**Evidence against a bigger change:** [Tekton's TEP-0127](https://raw.githubusercontent.com/tektoncd/community/main/teps/0127-larger-results-via-sidecar-logs.md) chose logs for larger results because that \"does not require any external storage mechanism\". Tekton needed cluster-wide log access for its controller, while our CLI uses the user's own credentials. I wouldn't add a sidecar or shared volume.\n\n**Simpler option considered:** one config entry per kuttl case would keep the current rule. However, users would have to list every case twice, which breaks the plan's \"transparent for users\" goal (`plan.md:84`).\n\n## Cost\n- **Plan:** about 15 lines, with no new API type.\n- **Code:** a log-line finder, label copying, the error rule, a kuttl converter, and tests for multiple, empty and noisy output.\n- **Tradeoff:** `--selector` and `--list` work per config entry, not per kuttl case.\n\n## Do the plan's other assumptions hold?\n- **Proxy:** the plan is right that two tests use it (`basic_tests.go:143`, `olm_tests.go:282`).\n- **Existing CRs:** the spec, status, validation and descriptor tests fetch a live CR (for example `basic_tests.go:107`). Because scorecard will stop creating CRs, those tests need rewriting as well as repackaging.\n\n## Limits of this search\nA hook blocked my three searches on operator-sdk's own scorecard history, and I didn't try to get around it. This project's issues and later PRs are therefore unchecked, and the maintainers may already have discussed this. The quotes come from a page-extraction tool, so check the wording before citing them elsewhere.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard v1alpha3 TestStatus multiple results per test pod kuttl \"results\" list proposal PR"
+   },
+   "at": "2026-12-26T12:00:34+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom test pod log JSON parse error \"invalid character\" stdout logs test output issue"
+   },
+   "at": "2026-12-26T12:00:35+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard bundle configmap too large 1048576 bytes test pod bundle mount issue"
+   },
+   "at": "2026-12-26T12:00:35+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy plugin results done file /tmp/results why not pod logs junit multiple test results per plugin"
+   },
+   "at": "2026-12-26T12:00:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kuttl test report JSON JUnit multiple test cases output --report flag"
+   },
+   "at": "2026-12-26T12:00:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes read test result from pod logs JSON mixed stdout stderr parse failure termination message issue"
+   },
+   "at": "2026-12-26T12:00:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kudo.dev/blog/blog-2020-06-29-kuttl-v0.5.0.html",
+    "prompt": "Quote verbatim everything about test reports: format, --report flag, the sample output in full, and how multiple tests appear in one report."
+   },
+   "at": "2026-12-26T12:01:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/v0.56.0/plugins/",
+    "prompt": "Quote verbatim how a plugin container hands its results to Sonobuoy (done file, results dir, tar of multiple files), the result formats, and anything about logs/stdout."
+   },
+   "at": "2026-12-26T12:01:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/simplified-results-reporting-with-sonobuoy/",
+    "prompt": "Quote verbatim the passages on why results reporting was changed, what problem existed before, and how one plugin reports many test items."
+   },
+   "at": "2026-12-26T12:01:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/divmora/code-review-console/issues/39",
+    "prompt": "Quote verbatim the root cause, the proposed fix, and any resolution. How large is the project?"
+   },
+   "at": "2026-12-26T12:01:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/enhancements/issues/3288",
+    "prompt": "Quote verbatim the enhancement description about splitting stdout and stderr log streams, and list the alpha/beta/stable milestones and current status."
+   },
+   "at": "2026-12-26T12:01:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tekton task results termination message 4096 byte limit why move results to sidecar logs problems"
+   },
+   "at": "2026-12-26T12:01:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "helm test pod one result per pod limitation report multiple tests issue helm test logs junit"
+   },
+   "at": "2026-12-26T12:01:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/github.com/kudobuilder/kuttl/pkg/report",
+    "prompt": "Quote verbatim the Testsuites, Testsuite, Testcase, and Failure type definitions with doc comments."
+   },
+   "at": "2026-12-26T12:01:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference/configuration.md",
+    "prompt": "Quote verbatim the rows for reportFormat, reportName, reportGranularity, testDirs, parallel, timeout."
+   },
+   "at": "2026-12-26T12:01:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/pkg/report/report.go",
+    "prompt": "Quote verbatim the Testsuites/Testsuite/Testcase structs, and how/where the report is written (file vs stdout)."
+   },
+   "at": "2026-12-26T12:01:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/v0.56.0/results/",
+    "prompt": "Quote verbatim how results of one plugin with many tests are represented, and how status is aggregated."
+   },
+   "at": "2026-12-26T12:01:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/1714",
+    "prompt": "Quote verbatim the problem and any maintainer explanation of the wrong count."
+   },
+   "at": "2026-12-26T12:01:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/3288-separate-stdout-from-stderr/README.md",
+    "prompt": "Quote verbatim the Summary and Motivation, especially about kubectl logs / GetLogs returning combined stdout and stderr."
+   },
+   "at": "2026-12-26T12:01:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/tektoncd/community/main/teps/0127-larger-results-via-sidecar-logs.md",
+    "prompt": "Quote verbatim the problem, why container logs were chosen, the risks/limitations of parsing results from logs, and alternatives rejected."
+   },
+   "at": "2026-12-26T12:01:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/stackabletech/jig",
+    "prompt": "Quote verbatim what it says about kuttl reports, reportGranularity, and why they replaced kuttl."
+   },
+   "at": "2026-12-26T12:01:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 618222,
+ "dollars": 1.9241473999999998,
+ "seconds": 116,
+ "version": "2.1.353",
+ "at": "2026-12-26T12:02:14+00:00"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "we delete just enough pods to stay under the maxUnavailable limit; remainingUnavailable := maxUnavailable - numUnavailable; numUnavailable++",
+ "date": "Copyright 2017 (license header); no publication date on page"
+}

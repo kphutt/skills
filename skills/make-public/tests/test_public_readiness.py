@@ -135,7 +135,7 @@ class ReadinessTest(unittest.TestCase):
             self.assertNotIn("clean", ln)
             # One line per component, so a second "clean" line can't follow it.
             self.assertEqual(out.count(f"[{name}]"), 1, out)
-        self.assertIn("--id-pattern", self.line(out, "tracker ID scrub"))
+        self.assertIn("--id-prefix PREFIX", self.line(out, "tracker ID scrub"))
         self.assertIn("--words", self.line(out, "personal data and employer-name scrub"))
 
     def test_scrubs_that_need_no_input_still_run(self) -> None:
@@ -150,6 +150,27 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.line(out, "tracker ID scrub"), "[tracker ID scrub] clean")
         self.assertEqual(self.line(out, "personal data and employer-name scrub"),
                          "[personal data and employer-name scrub] clean")
+
+    def test_a_prefix_finds_its_ids_and_no_others(self) -> None:
+        [abc, team] = pr.id_patterns(["ABC", "t2_x"])
+        for text in ("ABC-12", "abc-12", "fix_abc-12", "abc-12_fix", "abc-12fix", "/Abc-12/",
+                     "%2FABC-12", "UTF-8 ABC-12"):
+            with self.subTest(text):
+                self.assertEqual(abc.search(text)[0].lower(), "abc-12")
+        for text in ("UTF-8", "xabc-9", "9abc-9", "abc-x", "abc", "abc12", "abcd-1", "t2_x-1"):
+            with self.subTest(text):
+                self.assertIsNone(abc.search(text))
+        self.assertTrue(team.search("T2_X-1"))
+
+    def test_each_prefix_and_pattern_is_searched_for(self) -> None:
+        self.commit("notes.md", "See abc-12, XYZ-3 and case 77. In UTF-8.\n")
+        _, out = self.run_script("--id-prefix", "ABC", "--id-prefix", "XYZ",
+                                 "--id-pattern", r"case \d+")
+        self.assertIn("3 finding(s)", self.line(out, "tracker ID scrub"))
+        for option in ("--id-prefix", "--id-pattern"):
+            with self.subTest(option):
+                _, out = self.run_script(option, "QQ")
+                self.assertEqual(self.line(out, "tracker ID scrub"), "[tracker ID scrub] clean")
 
     def test_a_term_in_history_is_a_finding(self) -> None:
         (self.repo / "notes.md").write_text("Built at Zanzibar Widgets.\n", encoding="utf-8")
@@ -207,7 +228,8 @@ class ReadinessTest(unittest.TestCase):
                 self.assertEqual(self.paths(page), [])
 
     def paths(self, line: str, *allowed: str) -> list[str]:
-        args = argparse.Namespace(allow_path=allowed, path_pattern=[], id_pattern=[], words=None)
+        args = argparse.Namespace(allow_path=allowed, path_pattern=[], id_prefix=[],
+                                  id_pattern=[], words=None)
         found: dict = {}
         pr.scan_text(line, "here", pr.Patterns(args, self.repo), found)
         return [match for _, match, _ in found]
@@ -443,7 +465,7 @@ class ReadinessTest(unittest.TestCase):
                             ("Tango x", True), ("tango x", False)):
             with self.subTest(text):
                 hits: dict = {}
-                args = mock.Mock(words=str(self.words), path_pattern=[], id_pattern=[],
+                args = mock.Mock(words=str(self.words), path_pattern=[], id_prefix=[], id_pattern=[],
                                  allow_path=[])
                 pr.scan_text(text, "here", pr.Patterns(args, self.repo), hits)
                 self.assertEqual(bool(hits), found)
@@ -452,11 +474,16 @@ class ReadinessTest(unittest.TestCase):
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
             (b"re:z{99999999999}\n", "line 1 of the --words file is not a valid regex"),
+            (b"re:" + b"(" * 5000 + b")" * 5000, "line 1 of the --words file is not a valid regex"),
             (b"re:(?a)(?u)x\n", "line 1 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),
             (b"Zanzibar \xff\n", "the --words file is not UTF-8"),
+            ("Zanzibar\n".encode("utf-16-le"), "the --words file is not UTF-8"),
+            ("\u0416\u0443\u043a".encode("utf-16-be"), "the --words file is not UTF-8"),
+            ("\u0e44\u0e17\u0e22".encode("utf-16-le"), "the --words file is not UTF-8"),
+            ("\u7f57\u6c49".encode("utf-16-be"), "the --words file is not UTF-8"),
             (None, "the --words file cannot be read"),
         ):
             with self.subTest(says):
@@ -481,13 +508,150 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(err.getvalue(), "--words must be outside the repository, "
                                          "so the list is never committed\n")
 
+    def stopped(self, *args: str) -> str:
+        """What the script says when it stops with 2 before the scan starts."""
+        err = io.StringIO()
+        with (contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped,
+              mock.patch.object(pr, "check_history", side_effect=AssertionError("scanned"))):
+            self.run_script(*args)
+        self.assertEqual(stopped.exception.code, 2)
+        return err.getvalue()
+
+    def test_a_pattern_that_is_not_a_regex_stops_the_run(self) -> None:
+        for option in ("--id-pattern", "--path-pattern"):
+            for bad in ("zanz(", "z{99999999999}", "(?a)(?u)x", "(" * 5000 + ")" * 5000):
+                with self.subTest(option=option, bad=bad):
+                    # A pattern can be private, so the message counts it and does not show it.
+                    self.assertEqual(self.stopped(option, "fine", option, bad),
+                                     f"{option} number 2 is not a valid regex\n")
+
+    def test_a_prefix_that_is_not_one_stops_the_run(self) -> None:
+        for bad in ("", "ABC-", "ABC-12", "A.C", "1AB", "_AB", " ABC", "ABC\n", "\u00c4BC"):
+            with self.subTest(bad):
+                # A prefix can be private, so the message counts it and does not show it.
+                self.assertEqual(
+                    self.stopped("--id-prefix", "XYZ", "--id-prefix", bad),
+                    "--id-prefix number 2 is not a prefix. Give the part before the hyphen, such "
+                    "as ABC for ABC-12, or use --id-pattern for an ID of another shape\n")
+
+    def test_a_repo_that_is_not_a_folder_stops_the_run(self) -> None:
+        for repo in (self.repo / "missing", self.repo / "notes.md"):
+            with self.subTest(repo.name):
+                self.assertEqual(self.stopped("--repo", str(repo)),
+                                 f"--repo is not a folder: {repo}\n")
+
+    def test_a_repo_folder_that_cannot_be_opened_is_not_a_finding(self) -> None:
+        err = io.StringIO()
+        with (contextlib.redirect_stderr(err),
+              mock.patch.object(pr.subprocess, "run", side_effect=PermissionError)):
+            code, out = self.run_script()
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(err.getvalue(), f"not a git repository that you can read: {self.repo}\n")
+
+    def test_a_repo_in_a_folder_that_cannot_be_read_stops_the_run(self) -> None:
+        repo = self.repo / "missing"
+        with mock.patch.object(pr.os, "stat", side_effect=PermissionError):
+            self.assertEqual(self.stopped("--repo", str(repo)),
+                             f"--repo is not a folder: {repo}\n")
+
+    def test_a_words_file_beside_the_scanned_subfolder_stops_the_run(self) -> None:
+        sub = self.repo / "docs"
+        sub.mkdir()
+        inside = self.repo / "terms.txt"
+        inside.write_text("Zanzibar\n", encoding="utf-8")
+        self.assertEqual(self.stopped("--repo", str(sub), "--words", str(inside)),
+                         "--words must be outside the repository, "
+                         "so the list is never committed\n")
+
+    def test_a_words_file_in_any_folder_of_the_repository_stops_the_run(self) -> None:
+        tree = self.repo.parent / "tree"
+        git(self.repo, "worktree", "add", "-q", str(tree))
+        for repo in (self.repo, self.repo / ".git", tree):
+            for inside in (self.repo / "terms.txt", self.repo / ".git" / "terms.txt",
+                           tree / "terms.txt"):
+                with self.subTest(repo=repo.name, inside=inside.parent.name):
+                    inside.write_text("Zanzibar\n", encoding="utf-8")
+                    self.assertEqual(self.stopped("--repo", str(repo), "--words", str(inside)),
+                                     "--words must be outside the repository, "
+                                     "so the list is never committed\n")
+
+    def test_a_words_file_in_a_repository_named_by_a_relative_path_stops_the_run(self) -> None:
+        bare = self.repo.parent / "bare.git"
+        git(self.repo, "clone", "-q", "--bare", ".", str(bare))
+        (bare / "terms.txt").write_text("Zanzibar\n", encoding="utf-8")
+        with contextlib.chdir(self.repo.parent):
+            self.assertIn("--words must be outside",
+                          self.stopped("--repo", "bare.git", "--words", "bare.git/terms.txt"))
+
+    def test_a_words_file_in_a_separate_git_folder_stops_the_run(self) -> None:
+        apart, work = self.repo.parent / "apart", self.repo.parent / "work"
+        git(self.repo, "clone", "-q", "--separate-git-dir", str(apart), ".", str(work))
+        for folder in (apart, work):
+            with self.subTest(folder.name):
+                inside = folder / "terms.txt"
+                inside.write_text("Zanzibar\n", encoding="utf-8")
+                self.assertIn("--words must be outside",
+                              self.stopped("--repo", str(work), "--words", str(inside)))
+
+    def test_a_words_file_in_a_submodule_stops_the_run(self) -> None:
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "a.md").write_text("fine\n", encoding="utf-8")
+        git(self.repo, "add", "docs/a.md")
+        git(self.repo, "commit", "-q", "-m", "docs")
+        outer = self.repo.parent / "outer"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        for folder in (outer / "sub", outer / ".git" / "modules" / "sub"):
+            with self.subTest(folder.parent.name):
+                inside = folder / "terms.txt"
+                inside.write_text("Zanzibar\n", encoding="utf-8")
+                self.assertIn("--words must be outside",
+                              self.stopped("--repo", str(outer / "sub" / "docs"),
+                                           "--words", str(inside)))
+
+    def test_a_words_file_in_a_submodule_with_a_linked_worktree_stops_the_run(self) -> None:
+        outer, linked = self.repo.parent / "outer", self.repo.parent / "linked"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        git(outer / "sub", "worktree", "add", "-q", str(linked))
+        inside = outer / "sub" / "terms.txt"
+        inside.write_text("Zanzibar\n", encoding="utf-8")
+        self.assertIn("--words must be outside",
+                      self.stopped("--repo", str(linked), "--words", str(inside)))
+
+    def test_a_worktree_whose_folder_is_gone_does_not_stop_the_scan(self) -> None:
+        linked = self.repo.parent / "linked"
+        git(self.repo, "worktree", "add", "-q", str(linked))
+        linked.rename(self.repo.parent / "moved")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("clean", self.line(out, "personal data and employer-name scrub"))
+
+    def test_a_words_file_outside_works_for_a_subfolder_and_a_bare_repository(self) -> None:
+        (self.repo / "docs").mkdir()
+        bare = self.repo.parent / "bare.git"
+        git(self.repo, "clone", "-q", "--bare", ".", str(bare))
+        for repo in (self.repo / "docs", bare):
+            with self.subTest(repo.name):
+                _, out = self.run_script("--repo", str(repo), "--words", str(self.words))
+                self.assertIn("clean", self.line(out, "personal data and employer-name scrub"))
+
+    def test_a_words_file_inside_a_bare_repository_stops_the_run(self) -> None:
+        bare = self.repo.parent / "bare.git"
+        git(self.repo, "clone", "-q", "--bare", ".", str(bare))
+        inside = bare / "terms.txt"
+        inside.write_text("Zanzibar\n", encoding="utf-8")
+        self.assertIn("--words must be outside",
+                      self.stopped("--repo", str(bare), "--words", str(inside)))
+
     def test_help_gives_the_words_format(self) -> None:
         out = io.StringIO()
         with mock.patch.object(sys, "argv", ["x", "--help"]), contextlib.redirect_stdout(out):
             with self.assertRaises(SystemExit):
                 pr.main()
         self.assertIn(" file of private terms, kept OUTSIDE the repo: one per line, or re: and a "
-                      "regex --id-pattern", " ".join(out.getvalue().split()))
+                      "regex --id-prefix PREFIX", " ".join(out.getvalue().split()))
 
     def found(self, *args: str) -> str:
         """The output of a run that must find the term."""

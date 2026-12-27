@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Wagtail will try to use the cache called “renditions”. If no such cache exists, it will fall back to using the default cache.",
+ "date": "August 1, 2023"
+}

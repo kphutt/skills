@@ -1,0 +1,242 @@
+{
+ "answer": "**Make the addons work in `worker_threads` before you publish them, and make that a check in `verify_node`.** The packaging design itself is sound: per-platform optional dependencies are the same approach sharp takes. The gap is in what gets installed.\n\n## Why this one\nAs planned, a slow GDAL, GEOS or curl call freezes the whole Node process, and users can't move it off the main thread:\n- **The calls are synchronous.** I found no async work path in `core/embind-napi` outside the vendored code.\n- **Workers are refused.** `core/embind-napi/cpp/src/node_api_module.cpp:97` throws \"worker_threads are not supported yet\" when a second environment starts the addon.\n- **The plan doesn't mention it.** ADR-0011 lists the limit, but ADR-0014 and the GDAL package's README don't. The planned checks wouldn't catch it either, as they run packages alone and together in one process, with no worker.\n\nComparable libraries all offer some way out:\n\n| Library | How slow work leaves the main thread |\n|---|---|\n| [gdal-async](https://github.com/mmomtchev/node-gdal-async) | Async I/O; no worker support yet |\n| [sharp](https://sharp.pixelplumbing.com/performance) | Runs on libuv's thread pool |\n| [better-sqlite3](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/threads.md) | Synchronous, but documents worker threads for slow queries |\n| crossbind, as planned | Only a separate process |\n\nYou already beat gdal-async on platforms: its README lists no musl or Linux arm64 prebuilds. For a server, though, it's still the safer choice today.\n\nI'd follow better-sqlite3. Workers keep your generated API unchanged, while async versions would need new bindings and rules for concurrent use of handles.\n\n## What to change\nThe vendored `node-api-jsi` already keeps its current runtime per thread. The shared state I found is in your own code:\n1. **Runtime state:** in Node builds, make `jsRuntime` and `runtimeCache` per thread (`core/embind-jsi/cpp/src/emscripten/bind.cpp:35` and `:151`). Keep React Native as it is unless you confirm its threading allows the change.\n2. **Startup:** replace the single-owner check with per-environment ownership. Then audit the remaining globals, the Rust adapter and the exit listener.\n3. **Release check:** for each family, run `check.mjs` in the main thread and two workers at once, then terminate one worker and confirm the others still work.\n4. **Docs:** state that native handles must not be shared between threads, and that each worker should open its own dataset.\n\nI read the code but didn't build or run anything, so treat the size of this change as unproven until you've tried it on zlib and GDAL.\n\n## Also fix before the first release\nThe \"First publication\" step is out of date. Since October 2, [npm expires a new trusted publisher after 48 hours](https://blog.github.com/changelog/2026-10-02-unvalidated-npm-trusted-publishing-configurations-now-expire/) unless a publish succeeds.\n\nIf the train slips past that, any of the 144 new packages still unpublished lose their trust. Your tooling would miss it, because both the bootstrap script and the release plan only check whether the name exists. Run the bootstrap only after a clean dry run, publish straight away, and add a way to recreate expired trust.\n\nI couldn't check npm to see whether these packages are already live. If they are, this only matters for future new names.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "sharp @img/sharp-libvips separate npm package LGPL dynamically linked prebuilt optionalDependencies os cpu libc"
+   },
+   "at": "2026-12-26T11:02:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "gdal-async npm prebuilt binaries async API event loop Node.js GDAL bindings node-pre-gyp platforms"
+   },
+   "at": "2026-12-26T11:02:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm trusted publishing first publish new package limitation bulk \"npm trust\" command configure many packages 2026"
+   },
+   "at": "2026-12-26T11:02:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hidekazu-konishi.com/entry/publishing_npm_and_pypi_packages_without_long_lived_tokens.html",
+    "prompt": "Quote exactly everything about: trusted publisher configurations expiring after 48 hours/2 days, npm stage publish for names that do not exist yet, first publish requirements, with dates and the official source links cited."
+   },
+   "at": "2026-12-26T11:02:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm trusted publisher configuration expires 48 hours unused successful publish GitHub changelog"
+   },
+   "at": "2026-12-26T11:02:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/trusted-publishers",
+    "prompt": "Quote all text about expiry of unused configurations, first publish / package must exist, staged publishing, and limits."
+   },
+   "at": "2026-12-26T11:02:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.blog/changelog/2026-10-02-unvalidated-npm-trusted-publishing-configurations-now-expire/",
+    "prompt": "Quote the full text of this changelog entry, including how pre-existing unused configurations are treated and stage publish for new packages."
+   },
+   "at": "2026-12-26T11:03:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://registry.npmjs.org/@crossbind%2fport-gdal-node",
+    "prompt": "Does this package exist? List dist-tags, versions, and time entries."
+   },
+   "at": "2026-12-26T11:03:08+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/commands/npm-trust",
+    "prompt": "Quote text on package must exist, bulk usage, 2FA skip, npm trust list and revoke, allow-publish, multiple configurations, and expiry/validated status in list output."
+   },
+   "at": "2026-12-26T11:03:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.github.com/changelog/2026-10-02-unvalidated-npm-trusted-publishing-configurations-now-expire/",
+    "prompt": "Quote the full text of this changelog entry, including how pre-existing unused configurations are treated and stage publish for new packages."
+   },
+   "at": "2026-12-26T11:03:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/mmomtchev/node-gdal-async",
+    "prompt": "Quote what the README says about async support, blocking the event loop, worker_threads, thread pool, concurrency/dataset locking, prebuilt binary platforms (arm64, musl), and bundled/shared GDAL."
+   },
+   "at": "2026-12-26T11:03:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nodejs.org/api/addons.html",
+    "prompt": "Quote the section on worker support and context-aware addons: what must an addon do to load in multiple environments?"
+   },
+   "at": "2026-12-26T11:03:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/WiseLibs/better-sqlite3/blob/master/docs/threads.md",
+    "prompt": "Quote what this says about using worker threads with the synchronous API and why."
+   },
+   "at": "2026-12-26T11:03:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sharp.pixelplumbing.com/performance",
+    "prompt": "Quote what this says about threads, libuv thread pool, and parallelism."
+   },
+   "at": "2026-12-26T11:03:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 645810,
+ "dollars": 1.7426464,
+ "seconds": 122,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:04:15+00:00"
+}

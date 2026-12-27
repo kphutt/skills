@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/server/runtime.go: HTTP Shutdown and jobs.Stop share one 15s context, and repo/internal/events/runtime.go has an independent 15s CloseTimeout, so River, stopped last, can get an expired context and have its jobs cancelled. plan.md fixes the order but no durations. Separate stage budgets are a small change that protects single-attempt builds, though builds longer than the soft stop would still be lost."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/internal/courseloader/loader.go: fail() saves with the cancelled context and discards the error, leaving the version building; claim() only accepts created. repo/internal/jobs/exercise_loader.go sets MaxAttempts 1, and no Go reaper exists. Giving River its own deadline and making interrupted builds recoverable fixes the root cause of builds lost on deploy. The River version requirement could not be verified (go.mod has v0.41.0)."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/server/runtime.go confirms the shared 15s context and an unbounded group.Wait(); repo/internal/jobs/exercise_loader.go confirms MaxAttempts 1. A fresh River deadline and bounded stages are cheap and fill a real gap in plan.md, and the advice rightly says to make builds recoverable instead if they outlast the budget."
+ }
+}

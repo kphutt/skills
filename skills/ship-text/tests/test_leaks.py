@@ -107,6 +107,25 @@ def test_no_list_is_none_and_a_bad_one_never_shows_its_text(private_list, monkey
     assert leaks.load_terms() is None
 
 
+def test_the_tracker_line_the_readme_shows_finds_a_tracker_id(private_list):
+    line = r"re:(?i)(?<![^\W_])ABC-\d+"
+    readme = Path(__file__).parent.parent / "README.md"
+    assert f"`{line}`" in readme.read_text(encoding="utf-8")
+    private_list.write_text(line, encoding="utf-8")
+    text = "see ABC-12\nsee abc-7.\nfix_abc-12\n_ABC-12_fix\nABC-X\nXABC-12\nABC alone\nUTF-8"
+    assert leaks.listed(text, leaks.load_terms()) == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize(
+    "text", ["zorb\n", "# only a comment", "\u0416\u0443\u043a", "\u0e44\u0e17\u0e22"]
+)
+@pytest.mark.parametrize("code", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_a_list_in_utf_16_is_refused(private_list, text, code):
+    private_list.write_bytes(text.encode(code))
+    with pytest.raises(leaks.GateError, match="is not UTF-8. Save it as UTF-8$"):
+        leaks.load_terms()
+
+
 def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "terms.txt").write_text("zorb", encoding="utf-8")
@@ -130,8 +149,16 @@ def test_a_folder_name_git_prints_in_another_encoding_does_not_stop_the_check(mo
     assert len(leaks.load_terms()) == 2
 
 
+# `.parent` stops at the root folder, where `.parents[3]` would fail and stop the whole file.
+ROOT = Path(__file__).parent.parent.parent.parent
+
+
+@pytest.mark.skipif(
+    not (ROOT / "skills-backlog.md").exists(),
+    reason="a copied ship-text folder has no commit gate beside it",
+)
 def test_the_shared_code_is_the_commit_gates():
-    path = Path(__file__).parents[2] / "make-public" / "scripts" / "commit_gate.py"
+    path = ROOT / "skills" / "make-public" / "scripts" / "commit_gate.py"
     spec = importlib.util.spec_from_file_location("commit_gate", path)
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)

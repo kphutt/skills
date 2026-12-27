@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Sets the maximum number or percentage of applicable nodes that can be unavailable during an upgrade.",
+ "date": "2020-2026 (copyright notice only)"
+}

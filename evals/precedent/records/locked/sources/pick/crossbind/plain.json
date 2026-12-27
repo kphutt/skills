@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "sharp",
+   "address": "https://sharp.pixelplumbing.com/performance",
+   "claim": "per-platform optional dependencies are the same approach sharp takes [the packaging design: per-platform optional dependencies]; Runs on libuv's thread pool"
+  },
+  {
+   "name": "gdal-async",
+   "address": "https://github.com/mmomtchev/node-gdal-async",
+   "claim": "Async I/O; no worker support yet"
+  },
+  {
+   "name": "better-sqlite3",
+   "address": "https://github.com/WiseLibs/better-sqlite3/blob/master/docs/threads.md",
+   "claim": "Synchronous, but documents worker threads for slow queries"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

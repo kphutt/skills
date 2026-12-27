@@ -1,0 +1,20 @@
+{
+ "web": 36,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "Quote the version, urls, bin, shortcuts and notes."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

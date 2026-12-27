@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "endpoints := getEndpoints(e.config)\n\te.config.Datastore.Endpoint = endpoints[0]",
+ "date": ""
+}

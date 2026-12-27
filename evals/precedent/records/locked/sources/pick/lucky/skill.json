@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "NAHJ PR #10",
+   "address": "https://github.com/ProfAlfailakawi/NAHJ/pull/10",
+   "claim": "Diagnosis. Same path (/app/node_modules/tsx/node_modules/esbuild), same error (Expected \"0.28.2\" but got \"0.25.12\"), same npm ci --omit=dev step. The cause was a second, top-level esbuild. It was fixed in the dependency tree."
+  },
+  {
+   "name": "Dockerfile reference",
+   "address": "https://docs.docker.com/reference/dockerfile/",
+   "claim": "\"Your build should work with any contents of the cache directory\""
+  },
+  {
+   "name": "npm-cache docs",
+   "address": "https://docs.npmjs.com/cli/v11/commands/npm-cache",
+   "claim": "cached data is \"fully verified for integrity on both insertion and extraction\", and clearing it should never be needed except to reclaim disk space"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

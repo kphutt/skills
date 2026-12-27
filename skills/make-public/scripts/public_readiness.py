@@ -9,7 +9,8 @@ signed tag that a merge commit keeps. It searches them for:
 
   email   an author, committer or tagger address that is not a GitHub noreply one
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
-  id      a match for a tracker ID pattern you pass with --id-pattern
+  id      a tracker ID, by the prefix you pass with --id-prefix, such as ABC
+          for ABC-12, or by a regex of your own with --id-pattern
   word    a term from a word list you keep outside the repository (--words)
 
 With --github OWNER/REPO it also scans pull request and issue titles, bodies,
@@ -36,13 +37,13 @@ every time.
 
 Exit codes: 0 nothing found, 1 something found, 2 a check could not run or
 was not requested. A check that did not run is never reported as clean: the
-tracker ID scrub needs --id-pattern, the personal data and employer-name scrub
-needs --words, and the two pull request checks need --github. A shallow clone
+tracker ID scrub needs --id-prefix or --id-pattern, the personal data and
+employer-name scrub needs --words, and the two pull request checks need --github. A shallow clone
 stops the run with 2, and a ref that leads to no commit makes it end with 2.
 
 Usage:
   python public_readiness.py --repo . --words ../private-terms.txt \\
-      --id-pattern '\\bABC-\\d+\\b' --github owner/repo
+      --id-prefix ABC --github owner/repo
 """
 
 from __future__ import annotations
@@ -97,9 +98,11 @@ WITHHELD = "a match (withheld, because a private term is beside it)"
 # None means it always runs.
 COMPONENTS = [
     ("private path scrub", "path", None),
-    ("tracker ID scrub", "id", "--id-pattern REGEX"),
+    ("tracker ID scrub", "id", "--id-prefix PREFIX"),
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
+# A mistake, a large repeat count, clashing flags, and brackets nested thousands deep.
+BAD_REGEX = (re.error, OverflowError, ValueError, RecursionError)
 NOT_REQUESTED = 3
 LACKING = 4
 LIMIT = 5000  # `gh` stops at the --limit it is given and does not say so
@@ -114,7 +117,7 @@ def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
         # Git's old grafts file can hide a commit, so git is told to read none.
         env = {**os.environ, "GIT_GRAFT_FILE": os.devnull}
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, env=env)
-    except FileNotFoundError:
+    except OSError:  # no such program, or a folder this user can't open
         return 127, ""
     # Not text=True, which turns a lone "\r" inside a line of a file into a new line.
     # A byte that is not UTF-8 is kept as a stand-in, for readings() to turn back.
@@ -170,21 +173,36 @@ def term_pattern(term: str) -> re.Pattern[str]:
     return re.compile(rf"(?={text}{end}){start}{text}", re.I)
 
 
+def repo_folders(repo: Path) -> list[Path]:
+    """The folders the repository is known to keep files in, however `repo` names it: a folder
+    inside it, its .git folder, a bare repository, or one of several worktrees."""
+    listed = run(["git", "worktree", "list", "--porcelain"], repo)[1].split("\n")
+    trees = [x.removeprefix("worktree ") for x in listed if x.startswith("worktree ")]
+    # For a submodule, or a repository whose git folder is kept apart, that list gives the git
+    # folder and not the folder its files are in, so git is asked for that one too.
+    asked = [repo, *map(Path, trees)]
+    tops = [run(["git", "rev-parse", "--show-toplevel"], x)[1].removesuffix("\n") for x in asked]
+    return [Path(x).resolve() for x in (*trees, *tops) if x]
+
+
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:
     """Each term's line number, the pattern that finds it and the one that hides it.
 
     The second also matches inside a longer word, so no output shows a term's text.
     """
     path = path.resolve()
-    if path.is_relative_to(repo.resolve()):
+    if any(path.is_relative_to(folder) for folder in repo_folders(repo)):
         stop("--words must be outside the repository, so the list is never committed")
     # No message echoes the path or a term: both are private.
     try:
         text = path.read_bytes().decode("utf-8-sig")
     except UnicodeDecodeError:
-        stop("the --words file is not UTF-8. Save it as UTF-8")
+        text = "\0"
     except OSError:
         stop("the --words file cannot be read")
+    # Without a byte order mark, UTF-16 can pass as UTF-8 with these characters between the letters.
+    if re.search(r"[\0-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]", text):
+        stop("the --words file is not UTF-8. Save it as UTF-8")
     words = []
     for number, line in enumerate(text.splitlines(), 1):
         term = unicodedata.normalize("NFC", line.strip())
@@ -194,7 +212,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         if term.startswith("re:"):
             try:
                 find = re.compile(term[3:])
-            except (re.error, OverflowError, ValueError):  # a large repeat count, clashing flags
+            except BAD_REGEX:
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
@@ -208,12 +226,41 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
     return words
 
 
+def option_patterns(option: str, given: list[str]) -> list[re.Pattern[str]]:
+    patterns = []
+    for number, text in enumerate(given, 1):
+        try:
+            patterns.append(re.compile(text))
+        except BAD_REGEX:
+            # The message does not echo the pattern, which can be private.
+            stop(f"{option} number {number} is not a valid regex")
+    return patterns
+
+
+def id_patterns(prefixes: list[str]) -> list[re.Pattern[str]]:
+    """Finds the IDs with each prefix, in any case. An ID can stand beside an underscore, as in the
+    branch name `fix_abc-12_dates`, and text can follow its number, but nothing longer ends in the
+    prefix: `xabc-9` is no `ABC` ID."""
+    patterns = []
+    for number, prefix in enumerate(prefixes, 1):
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", prefix):
+            stop(
+                f"--id-prefix number {number} is not a prefix. Give the part before the hyphen, "
+                "such as ABC for ABC-12, or use --id-pattern for an ID of another shape"
+            )
+        patterns.append(re.compile(rf"{START}{prefix}-[0-9]+", re.I))
+    return patterns
+
+
 class Patterns:
     """What to search for, and what the output must not show."""
 
     def __init__(self, args: argparse.Namespace, repo: Path) -> None:
-        self.shown = [("path", re.compile(p)) for p in DEFAULT_PATHS + args.path_pattern]
-        self.shown += [("id", re.compile(p)) for p in args.id_pattern]
+        paths = [re.compile(p) for p in DEFAULT_PATHS]
+        paths += option_patterns("--path-pattern", args.path_pattern)
+        self.shown = [("path", p) for p in paths]
+        ids = id_patterns(args.id_prefix) + option_patterns("--id-pattern", args.id_pattern)
+        self.shown += [("id", p) for p in ids]
         # Not an empty one, which would allow an empty match, found again and again.
         self.allowed = {plain_path(p) for p in args.allow_path} - {""}
         self.words = load_words(Path(args.words), repo) if args.words else []
@@ -661,10 +708,19 @@ def main() -> int:
         help="file of private terms, kept OUTSIDE the repo: one per line, or re: and a regex",
     )
     ap.add_argument(
+        "--id-prefix",
+        action="append",
+        default=[],
+        metavar="PREFIX",
+        help="the letters before the hyphen in a private tracker's IDs, such as ABC for ABC-12; "
+        "finds them in any case; repeat for several",
+    )
+    ap.add_argument(
         "--id-pattern",
         action="append",
         default=[],
-        help="regex for a private tracker ID; repeat for several",
+        metavar="REGEX",
+        help="regex for a private tracker ID of another shape; repeat for several",
     )
     ap.add_argument(
         "--path-pattern",
@@ -699,8 +755,10 @@ def main() -> int:
     args = ap.parse_args()
 
     repo = Path(args.repo)
+    if not os.path.isdir(repo):  # Path.is_dir() raises when a parent can't be read
+        stop(f"--repo is not a folder: {repo}")
     if run(["git", "rev-parse", "--git-dir"], repo)[0] != 0:
-        print(f"not a git repository: {repo}", file=sys.stderr)
+        print(f"not a git repository that you can read: {repo}", file=sys.stderr)
         return 2
     if run(["git", "rev-parse", "--is-shallow-repository"], repo)[1].strip() == "true":
         print("this clone is shallow. Run git fetch --unshallow, then scan again", file=sys.stderr)
@@ -709,7 +767,10 @@ def main() -> int:
 
     # A scrub counts as requested only when it has something to search for,
     # so a --words file holding only comments is not a pass either.
-    given = {"--id-pattern REGEX": bool(args.id_pattern), "--words FILE": bool(pats.words)}
+    given = {
+        "--id-prefix PREFIX": bool(args.id_prefix or args.id_pattern),
+        "--words FILE": bool(pats.words),
+    }
     allow = {e.lower() for e in args.allow_email}
     results = [("personal email scrub", *check_emails(repo, allow, pats), None)]
     read: list[str] = []

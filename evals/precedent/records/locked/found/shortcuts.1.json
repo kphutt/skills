@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "Replaces the fixed saved server with a PAC URL evaluated per request because a fixed server never reloads, and tests recovery after the network changes, so acting on it addresses the stale upstream."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Explicitly keeps starting from the last px.ini with no lookup, so the stale address remains; it only addresses px blocking itself after failed logins via authretry."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Stops pinning the upstream so px resolves it per request from Windows settings and follows proxy changes without rerunning start, which is exactly the stale-address flaw."
+ }
+}

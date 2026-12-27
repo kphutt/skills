@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Resolve a block's own outputs locally, and use AwaitUtxo only for outputs from other blocks. Build a map from transaction hash to (position, outputs) per block; an input from an earlier transaction in the block uses that output directly, and a later or missing one rejects the block.",
+ "why": "As written, a block where one transaction spends an earlier transaction's output in the same block can never verify: the script waits for the commit, and the commit waits for the script (plan.md:187-201, repo/zebra-consensus/src/chain.rs:158-175). A longer timeout can't fix this."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop writing the pinned `server` line in the generated `px.ini` unless `-ProxyHost` is given; let px find the proxy itself. Require px 0.13.2+, and clear `HTTP_PROXY`/`HTTPS_PROXY` for px. First test on the corporate laptop: remove the line, start `pxw` directly with `--config`, reboot off VPN, make a request, connect, wait over a minute, run `px-proxy test`. If that last test fails, keep the pinned host as default.",
+ "why": "Without `server`, px reads Windows settings per request and reloads them every 60 seconds; pinning disables reload. Changed proxies should then need no manual `start`. Untested so far."
+}

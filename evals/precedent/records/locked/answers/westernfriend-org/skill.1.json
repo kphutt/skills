@@ -1,0 +1,380 @@
+{
+ "answer": "**Verdict:** The backend choice has good precedent, so keep it. The gap is the 300-entry default. The ADR defers it as a future concern, but the closest precedents set capacity up front. In this app, overflow would evict the PayPal statuses first.\n\nI also read the repo's settings and cache callers, because the gap depends on what shares the table.\n\n## 1. The discovered ideal\n\n**Principle:** A database-backed cache pays off through capacity, not speed. Reads are slower than Redis, and the return is room to keep entries for their full lifetime. Capacity is therefore part of the decision, not a tuning detail.\n\n**Calibrated to this ADR:** Set an explicit entry limit above the combined live working set of everything sharing the table. A burst of cheap entries should never evict an expensive one. No new services are needed.\n\n## 2. The exemplars\n\n| Source | Why it was kept |\n|---|---|\n| [37signals, Solid Cache](https://dev.37signals.com/solid-cache/) | **Proves the structure.** Basecamp replaced Redis with a database cache. Reads were about 40% slower, but the cache was 6x larger. P95 request time fell from 375ms to 225ms, credited to \"just the effect of a bigger cache!\" |\n| [ARCsoft, University of Victoria](https://arcsoft.uvic.ca/log/2024-04-05-cache-performance-analysis/) | **Closest match in stack and scale.** A small team runs Django's database cache on PostgreSQL. With over 1,800 keys, they call `MAX_ENTRIES` \"required\" and set it to 10,000. Page load was about 2.6s, against 2.4s on Redis. |\n| [Wagtail performance docs](https://docs.wagtail.org/en/stable/advanced_topics/performance.html) | **Gives a sizing reference.** The example allots 1,000 entries to image renditions alone. The docs recommend Redis for the default cache. |\n\n**Search breadth:** I also looked at Django source and tickets, django-mysql, and Postgres-versus-Redis benchmarks. The queries covered:\n- `DatabaseCache` defaults and `COUNT(*)` cost\n- Solid Cache results and eviction\n- Postgres unlogged tables as a cache\n- Wagtail cache backends\n- `DatabaseCache` eviction order\n- `CULL_PROBABILITY` release notes\n\n## 3. The gap\n\n| Element | What the sources show | What the artifact does |\n|---|---|---|\n| **Capacity** | ARCsoft sets it explicitly, and Solid Cache's gain came from size. | It accepts \"a maximum of 300 entries\" and says to revisit later. `core/settings.py` sets no `OPTIONS`. |\n| **What fills the table** | [Wagtail 8.0](https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py) stores renditions in the default cache unless a `renditions` cache exists. | It mentions \"Wagtail's cache-backed features\" but doesn't count them. Each magazine cover uses four renditions, so an archive page of 8 issues can add 32 entries. |\n| **What gets evicted** | After purging expired rows, Django deletes the lowest third [by key order](https://raw.githubusercontent.com/django/django/stable/6.1.x/django/db/backends/base/operations.py), not by age or use. | It says only that \"Django culls entries\" and a workload \"may see more cache misses.\" |\n\n**Why this matters here:** `paypal_subscription_…` sorts before `sitemap:…` and `wagtail-rendition-…`. When live entries exceed 300, the 24-hour PayPal statuses go first, while 5-minute renditions survive.\n\nEach lost status forces a live PayPal call. In `paypal/subscriptions.py`, a failed call returns `False`, so a paying subscriber looks inactive if PayPal is unreachable at that moment.\n\nAbout ten distinct archive pages within five minutes could reach the limit, for example during a crawl. That is my estimate from the templates, not a measurement.\n\n## 4. The one move\n\n**Set `MAX_ENTRIES` explicitly, starting at 2,000, and record the reason in the ADR.**\n\n```python\n\"default\": {\n    \"BACKEND\": \"django.core.cache.backends.db.DatabaseCache\",\n    \"LOCATION\": CACHE_TABLE,\n    \"OPTIONS\": {\"MAX_ENTRIES\": 2000},\n},\n```\n\n- **Why 2,000:** It is a judgement call. It doubles Wagtail's 1,000-entry rendition example, leaving room for PayPal statuses and sitemaps.\n- **ADR, Decision:** State the limit and that it must exceed the live working set of all users of the table.\n- **ADR, Negative:** Replace the 300-entry sentence with the eviction rule: lowest keys go first, so PayPal statuses are lost before renditions.\n- **ADR, Future:** Change the trigger from \"more than the default 300-entry working set\" to live entries nearing the configured limit.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**Where the exemplars don't fit:**\n- **Scale:** Basecamp's gain came from a very large cache. This site shouldn't expect a similar speedup, so I'm importing the sizing principle, not the P95 result or Solid Cache's design.\n- **Write cost:** The lockfile pins Django 6.1.1, which runs `SELECT COUNT(*)` on [every cache write](https://raw.githubusercontent.com/django/django/stable/6.1.x/django/core/cache/backends/db.py). A larger table makes each count slower, and one uncached cover triggers four. [Django 6.2](https://docs.djangoproject.com/en/dev/topics/cache/) reduces the check to about 10% of writes by default.\n- **Lingering rows:** Expired rows that aren't read again stay until the limit is passed, so the table will tend to grow towards it. This and the write cost are why I suggest 2,000, not ARCsoft's 10,000.\n- **Edge caching:** Cloudflare may absorb enough anonymous traffic that the table never fills.\n\nThe move survives because the change is small and reversible, and it protects a subscriber-facing check.\n\n**The check:** Sample this through a peak-traffic or crawl period.\n\n```sql\nSELECT count(*) FROM wf_cache WHERE expires > now();\n```\n\n**Don't import the change if the live count never goes above 200.** A cull of live entries starts above 300 and leaves about 200, so a lower peak means the limit isn't being hit. In that case, just document the eviction order. A count that repeatedly moves between 200 and 300 suggests culling is already happening.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django DatabaseCache MAX_ENTRIES 300 default culling COUNT(*) performance PostgreSQL production"
+   },
+   "at": "2026-12-26T03:57:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Rails Solid Cache database-backed cache Basecamp HEY Redis replacement results max_size max_age FIFO"
+   },
+   "at": "2026-12-26T03:57:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PostgreSQL as cache instead of Redis unlogged table benchmark"
+   },
+   "at": "2026-12-26T03:57:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail cache backend recommendation Redis renditions cache database cache documentation performance"
+   },
+   "at": "2026-12-26T03:57:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.djangoproject.com/en/5.2/topics/cache/",
+    "prompt": "Quote verbatim everything about database caching, createcachetable, MAX_ENTRIES, CULL_FREQUENCY, TIMEOUT, expired entries culling, multiple databases/routers, and local-memory caching per-process caveats."
+   },
+   "at": "2026-12-26T03:57:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/main/django/core/cache/backends/db.py",
+    "prompt": "Quote verbatim the _base_set and _cull methods, including the COUNT(*) query, when culling happens, and the exception handling."
+   },
+   "at": "2026-12-26T03:57:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/main/django/core/management/commands/createcachetable.py",
+    "prompt": "Quote verbatim the create_table method, including the existing table check, transaction handling, and error handling."
+   },
+   "at": "2026-12-26T03:57:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/rails/solid_cache/main/README.md",
+    "prompt": "Quote verbatim the sections on configuration defaults, max_size, max_age, expiry, separate database, and why FIFO."
+   },
+   "at": "2026-12-26T03:57:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/main/django/core/cache/backends/db.py",
+    "prompt": "In _cull and __init__, how is the set of evicted keys chosen after expired rows are deleted? What does cache_key_culling_sql do, and is deletion by cache_key less-than comparison? How is _cull_probability set and what is its default? Short exact quotes for each."
+   },
+   "at": "2026-12-26T03:57:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/5.2.x/django/core/cache/backends/db.py",
+    "prompt": "Does this version have _cull_probability? When is SELECT COUNT(*) executed in _base_set? How does _cull choose which non-expired rows to delete (cache_key ordering)? Short exact quotes."
+   },
+   "at": "2026-12-26T03:57:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/main/django/db/backends/base/operations.py",
+    "prompt": "Quote the cache_key_culling_sql method: its docstring and returned SQL."
+   },
+   "at": "2026-12-26T03:57:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/main/wagtail/images/models.py",
+    "prompt": "How are renditions cached? Which cache backend is used if no 'renditions' cache is configured? Give short exact quotes around caches[\"renditions\"], InvalidCacheBackendError, default cache, cache.set, set_many."
+   },
+   "at": "2026-12-26T03:57:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.wagtail.org/en/stable/advanced_topics/performance.html",
+    "prompt": "Quote what the docs say about the default cache, the renditions cache and its MAX_ENTRIES/TIMEOUT, and template fragment caching."
+   },
+   "at": "2026-12-26T03:57:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dev.37signals.com/solid-cache/",
+    "prompt": "Quote production results, cache size, hit/miss rate, latency versus Redis, eviction choice (FIFO), and why disk/database was chosen, and whether a separate database was used."
+   },
+   "at": "2026-12-26T03:58:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://arcsoft.uvic.ca/log/2024-04-05-cache-performance-analysis/",
+    "prompt": "What application, stack, number of cache keys, MAX_ENTRIES and timeout settings, and results are reported? Why did they change MAX_ENTRIES? Compare database vs in-memory results. Short quotes."
+   },
+   "at": "2026-12-26T03:58:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://code.djangoproject.com/ticket/32785",
+    "prompt": "What is the status, resolution, fix version and discussion of culling cost? Short quotes."
+   },
+   "at": "2026-12-26T03:58:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django database cache backend cull evicts alphabetical cache_key order not LRU ticket"
+   },
+   "at": "2026-12-26T03:58:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/main/wagtail/images/models.py",
+    "prompt": "Quote the construct_cache_key method: exact key prefix string and join order of components. Is a timeout passed to cache_backend.set? When are entries deleted from the cache (purge)?"
+   },
+   "at": "2026-12-26T03:58:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/main/django/db/backends/postgresql/operations.py",
+    "prompt": "Does this file override cache_key_culling_sql? Answer yes or no, with quote if yes."
+   },
+   "at": "2026-12-26T03:58:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django release notes CULL_PROBABILITY database cache backend new option version"
+   },
+   "at": "2026-12-26T03:58:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.djangoproject.com/en/dev/topics/cache/",
+    "prompt": "Quote what is said about CULL_PROBABILITY and \"versionadded\"/\"New in Django\", and default KEY_FUNCTION key format."
+   },
+   "at": "2026-12-26T03:58:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://django-mysql.readthedocs.io/en/latest/cache.html",
+    "prompt": "Quote what is said about MAX_ENTRIES default, CULL_PROBABILITY, culling cost and why Django's default is different."
+   },
+   "at": "2026-12-26T03:58:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/6.1.x/django/core/cache/backends/db.py",
+    "prompt": "Is there a _cull_probability? In _base_set, is SELECT COUNT(*) unconditional before the num > self._max_entries check? In _cull, short exact quotes of the delete by cache_key."
+   },
+   "at": "2026-12-26T03:58:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+    "prompt": "Quote: the cache_backend property fallback when \"renditions\" cache is absent, and the cache key prefix in construct_cache_key, and the cache set calls with any timeout."
+   },
+   "at": "2026-12-26T03:58:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/6.1.x/django/db/backends/base/operations.py",
+    "prompt": "Quote the cache_key_culling_sql method's docstring and returned SQL."
+   },
+   "at": "2026-12-26T03:59:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 590053,
+ "dollars": 1.6108599000000001,
+ "seconds": 157,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:59:56+00:00",
+ "failed": false
+}

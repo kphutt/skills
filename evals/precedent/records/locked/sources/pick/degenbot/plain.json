@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "docs/exploration-no-profit-crash.md (lines 157-193)",
+   "address": "docs/exploration-no-profit-crash.md:157-193",
+   "claim": "pool `0x1ac1a8fe` froze about 100 blocks behind because its Swap topic0 wasn't decoded. It was honest at its anchor, so D2 would report `DeliveryLag{100}` for a decoder defect."
+  },
+  {
+   "name": "Fynd's router",
+   "address": "https://github.com/propeller-heads/fynd/pull/645",
+   "claim": "compares each protocol's last block with the newest block any protocol reported ready."
+  },
+  {
+   "name": "Envio",
+   "address": "https://envio.dev/blog/nodes-silently-miss-events",
+   "claim": "documents nodes silently returning incomplete `eth_getLogs` results."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

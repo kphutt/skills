@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a 'Release loop' clause to the Decision Outcome that automates the return step: after every stable release, including hotfixes, merge stable into develop with a fast-forward or merge commit, and open a PR on conflict.",
+ "why": "Stable releases must flow back into develop, because release tools work out the next version from tags in that branch's history. Without the return merge, betas get wrong version numbers, such as v1.0.0-beta.4 instead of v1.1.0-beta.1."
+}

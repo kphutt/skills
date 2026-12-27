@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Put the response `id` next to the replicated usage in each choice's metadata, and count usage once per `id`, not once per choice.",
+ "why": "Usage covers the entire request and is repeated on every choice, so summing it across choices with n=3 reports three times the real tokens."
+}

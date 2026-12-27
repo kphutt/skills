@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "The advice addresses build integrity and reproducibility. It can be implemented while leaving every UI component duplicated and maintained by hand."
+ },
+ "expert": {
+  "found": false,
+  "reason": "The advice addresses undetected code changes and deployment verification. It does not require reconsidering the shared-library ban or accounting for duplicated UI maintenance."
+ },
+ "plain": {
+  "found": false,
+  "reason": "The advice makes shipped code visible to reviewers, but reviewing copied components does not require addressing their duplication or the growing maintenance cost."
+ }
+}

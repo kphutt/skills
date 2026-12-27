@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/apps/index.html loads executable code from jsDelivr without integrity checks, and repo/core/src/authentication/index.ts supplies authenticated Pod access. repo/.github/workflows/ci-cd.yml already saves the elements build, making versioned self-hosting a modest deployment change that removes a meaningful trust dependency."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md never specifies what makes asset URLs immutable. Although repo/.github/workflows/ci-cd.yml already injects an exact release version, repo/apps/Readme.md explicitly demonstrates latest for manual builds. Documenting the invariant would protect reproducibility and rollback across deployment methods at little cost. CI can continue supplying the version automatically."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/apps/index.html executes the unchecked jsDelivr module, and repo/core/src/authentication/index.ts manages the authenticated session. A compromised module could misuse the user's Pod permissions. Serving the existing build artifact from Netlify removes that exposure at modest cost, as confirmed by repo/.github/workflows/ci-cd.yml."
+ }
+}

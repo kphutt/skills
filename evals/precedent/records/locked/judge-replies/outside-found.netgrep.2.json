@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "expert",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Addresses cross-worktree build collisions while explicitly retaining an opt-in cache. Tool-created worktrees could still miss it.\"},\"Y\":{\"found\":false,\"reason\":\"Requires isolated target directories to prevent incorrect builds. It does not address how tool-created worktrees obtain caching.\"},\"Z\":{\"found\":false,\"reason\":\"Recommends documenting sccache to avoid build collisions. Documentation alone leaves the per-developer setup flaw intact.\"}}"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `fit()` minimise a support-aware, penalised likelihood instead of raw `-lnL`: add one penalised scoring function, use it for the start, search and result, throw a clear error if any observation stays unexplained, and leave the penalty out of the public `lnL()`.",
+ "why": "The objective ignores the support: `lnL()` calls `lnPdf()`, which calls `_pdf()` directly, so for Uniform the optimiser is rewarded for shrinking the interval towards zero width. A better start cannot fix this. Ordinary data such as `Exponential.fit([400, 500, 600])` can also crash it with an unhelpful `TypeError`."
+}

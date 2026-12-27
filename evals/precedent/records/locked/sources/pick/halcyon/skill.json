@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Second Life's Havok 1 to Havok 4 move (2007–2008), reference regions on the old simulator",
+   "address": "https://wiki.secondlife.com/wiki/Havok4/Beta_Preview_Regions",
+   "claim": "Linden Lab kept reference regions on the old simulator \"for comparison with the Havok4 build\""
+  },
+  {
+   "name": "OpenSim-NGC/Tranquillity's Jolt physics module",
+   "address": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/blob/develop/Docs/JoltPhysics.md",
+   "claim": "The closest match by a wide margin: the same class of server, the same JoltPhysicsSharp binding, and scripted vehicles. Its default vehicle behaviour follows Halcyon."
+  },
+  {
+   "name": "OpenSim-Tranquillity PR #340",
+   "address": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/340",
+   "claim": "A merged console tool that runs vehicles, avatars, linksets, stacks and fast objects with no region and no viewer. It writes body state to CSV and checks it against recorded baselines."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

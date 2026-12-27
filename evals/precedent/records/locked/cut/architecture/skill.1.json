@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the target version in the base-image annotation, but use it only to look up one AppStudio-owned, version-controlled table mapping each OCP version to its baseRepository and digest-pinned opmImage. Run opm only from that entry; fail on a missing version or mismatched repository. Skip this if exactly one task resolves or runs opm, every supported version's documented base image passes the current trust check, and following the floating tag is intentional.",
+ "why": "The submitted pullspec is both version signal and binary address. The trust rule is only an example, and an exact match rejects 4.15's renamed ose-operator-registry-rhel9. Moving tags can change opm."
+}

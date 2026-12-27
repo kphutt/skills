@@ -1,0 +1,327 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**A client may own the mapping from form answers to typed fields. But the API should start *requiring* a new field only once every deployed client is seen sending it.**\n\nThe principle is that adding a required request field narrows what the API accepts. Shared types show that the contract changed, but not which client version is live when it changes. So requiredness should be the last step of a rollout, not the first.\n\n**The ADR's core decision holds up.** The closest precedent for \"who extracts?\" is HL7 FHIR Structured Data Capture (SDC), the healthcare standard for forms. It lets the form filler extract locally or call a server-side `$extract` operation. Moving extraction to the frontend is therefore a recognised pattern, not a reinvention, and I would not reverse it. The weak part is the rollout.\n\n## 2. The exemplars\n\n| Source | Why it is kept |\n|---|---|\n| **Parallel Change** (expand, migrate, contract), [cut: a passage], 13 May 2014: https://martinfowler.com/bliki/ParallelChange.html | **Closest: gives the structure.** It explicitly covers evolving \"a remote API (e.g. a REST web service)\". |\n| **Google AIP-180**: https://google.aip.dev/180 | **Confirms the rule.** \"New required fields **must not** be added to existing request messages or resources.\" |\n| **oasdiff `new-required-request-property`**: https://www.oasdiff.com/checks/new-required-request-property | **Shows it can be checked on an OpenAPI spec**, which you already have. Its advice is to \"add the property as optional instead, or give the server a defined behavior for the missing value.\" |\n| **FHIR SDC extraction**: https://www.hl7.org/fhir/uv/sdc/stu3/extraction.html | **Supports the ADR's direction**, as above. |\n\n**Search breadth:** nine searches covered:\n- JSON-to-column promotion and derived fields that disagree with their source\n- FHIR and Camunda form extraction\n- Pact contract testing\n- parallel change, OpenAPI breaking-change detection, and Stripe/Google compatibility rules\n- comparable ADRs (none matched the full pattern)\n\n**Rejected alternatives:**\n- **Pact with `can-i-deploy`:** this adds a broker and contract suites, which is heavy for a few fields.\n- **Postgres generated columns:** they would put the mapping back in the backend, which this ADR is leaving.\n\nI also read the surrounding repo to check fit. Quotes from web pages came through a summarising fetch tool, so check the wording before copying them into an ADR.\n\n## 3. The gap\n\n| Element | Exemplar | This artifact |\n|---|---|---|\n| **Introducing a field** | Expand: \"augment the interface to support both the old and the new versions\" | \"we will add an additional **required** `sentenceType` field\". This goes straight to the end state. |\n| **Moving clients** | Migrate: update all clients before removing the old form | \"It is **hoped** that communication between both frontend and backend developers will be such that the team can work together\". There is no mechanism. |\n| **Tightening** | Contract: only after old usage is gone | Not mentioned. |\n| **Detecting breakage** | A spec diff flags the change before merge | UI types signal it, but only after the API change merges. |\n\nThe repo makes this gap concrete:\n\n- **The type signal arrives late.** `generate-ui-types.yml` runs on a push to `main` that touches `api.yml`, so the UI learns about a field only after the API change has merged.\n- **The UI tests check a different pairing.** `.circleci/config.yml` triggers them against the UI's `main` branch after the dev deploy. Nothing there checks the UI version live in production against the new API.\n- **The failure lands on users.** If the API reaches production first, the live UI's submissions lack `sentenceType` and should be rejected with a 400. That happens when a user submits a completed application.\n- **Your own process already asks for this.** The PR template asks whether dependency changes were deployed \"in a backwards compatible way\". The ADR gives no way to meet that for required fields.\n\nThe existing fields (`isPipeApplication`, `isWomensApplication`, `targetLocation`, `releaseType`) are already required in `SubmitApplication`. `sentenceType` is not there yet, so it is a natural first case.\n\n## 4. The one move\n\n**Replace the \"It is hoped…\" sentence with a three-step rollout rule for every new first-class field:**\n\n> New first-class fields are introduced to the submission endpoint in three steps:\n>\n> 1. **Expand.** Add the field to `api.yml` as optional. If it is missing, the API accepts the submission, stores null and logs the omission. If the field replaces a JsonLogic rule, keep that rule as the fallback until step 3.\n> 2. **Migrate.** Release the UI change that sends the field through to production.\n> 3. **Contract.** Once production logs show submissions arriving with no omissions for an agreed period, make the field required and remove any fallback.\n>\n> The author of step 1 opens the ticket for step 3 at the same time.\n\nThe ADR keeps its end state of a required, typed, frontend-supplied field. Only the route there changes. An `oasdiff` check in CI could enforce the rule later, but it is not part of this move.\n\n## 5. Context-fit case-against and the check\n\n**Case against:**\n- **Different scale.** AIP-180 protects large numbers of unknown external clients. Here one team controls a known UI, so a rule that strict could be ceremony. That is why I adopt the sequence, not the ban on required fields or API versioning.\n- **It weakens a signal the ADR relies on.** An optional field becomes optional in the generated types, so the UI compiles without it. The signal returns only at step 3.\n- **Step 3 may never happen.** [cut: a passage] warns that skipping contract can leave you \"in a worse state than you started\". Here that means nulls in fields you query on, hence the paired ticket.\n- **UI-first may be simpler.** Spring's `Jackson2ObjectMapperBuilder` disables `FAIL_ON_UNKNOWN_PROPERTIES` by default, and I found no override in the repo. An older API should therefore ignore a new field sent early. The catch is that the UI's generated types would not include it yet.\n\n**Verdict:** the move survives. The cost is one extra small API change per field, against blocked submissions if the release order slips.\n\n**The falsifiable check:** take `sentenceType` and try to release the UI change to production *before* the API change merges, without hand-editing the generated types. If that works and the pipeline can enforce the order, **do not import this**. Write \"UI deploys first\" in the ADR instead. From the workflow files I expect it to fail, because type generation starts only after the API merge.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "Glob",
+  "Glob",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dynamic form JSON blob submission promote queryable fields to typed columns explicit API contract vs server-side extraction JSONPath"
+   },
+   "at": "2026-12-26T08:42:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "consumer-driven contract testing Pact frontend backend deploy independently can-i-deploy required field added to request breaking change"
+   },
+   "at": "2026-12-26T08:42:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "expand and contract parallel change adding required request field API backward compatibility [cut: a passage]"
+   },
+   "at": "2026-12-26T08:42:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Camunda OR FHIR form submission extraction \"definition-based extraction\" questionnaire response extract structured fields client or server"
+   },
+   "at": "2026-12-26T08:42:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "duplicate data in API request derived field and raw JSON document disagree single source of truth validation server never trust client derived values"
+   },
+   "at": "2026-12-26T08:42:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAPI adding new required request property breaking change oasdiff detection CI"
+   },
+   "at": "2026-12-26T08:42:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://martinfowler.com/bliki/ParallelChange.html",
+    "prompt": "Quote the author, date, the definition of expand, migrate, contract phases, any discussion of remote/published interfaces and clients, and any stated downsides. Verbatim quotes."
+   },
+   "at": "2026-12-26T08:42:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.oasdiff.com/checks/new-required-request-property",
+    "prompt": "Quote verbatim the rule description, why it is breaking, and the recommended safe way to make the change."
+   },
+   "at": "2026-12-26T08:42:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://build.fhir.org/ig/HL7/sdc/extraction.html",
+    "prompt": "Quote verbatim: who may perform extraction (form filler vs server), why extract data, any guidance on keeping extracted data in sync with/linked to the original QuestionnaireResponse, provenance, and what happens if errors occur or response is changed later."
+   },
+   "at": "2026-12-26T08:42:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.pact.io/pact_broker/can_i_deploy",
+    "prompt": "Quote verbatim what can-i-deploy does and how it determines whether a version is safe to deploy to an environment."
+   },
+   "at": "2026-12-26T08:42:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Camunda process variables input output mapping form submission variables extracted by client complete task explicit variables form schema"
+   },
+   "at": "2026-12-26T08:42:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "architecture decision record JSON application form \"submit\" endpoint frontend sends structured fields alongside JSON document backend stores blob translated document"
+   },
+   "at": "2026-12-26T08:42:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Stripe API versioning required parameter additive changes backward compatible Google AIP-180 adding required field request"
+   },
+   "at": "2026-12-26T08:42:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://google.aip.dev/180",
+    "prompt": "Quote verbatim the guidance on adding fields to request messages, required fields, and changing optional to required."
+   },
+   "at": "2026-12-26T08:42:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.hl7.org/fhir/uv/sdc/stu3/extraction.html",
+    "prompt": "Quote verbatim: who may perform extraction (form filler vs server/form manager), why extract data, any guidance on linking extracted data to the original QuestionnaireResponse (derivedFrom, provenance), and what happens if the response is changed later."
+   },
+   "at": "2026-12-26T08:42:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cwe.mitre.org/data/definitions/602.html",
+    "prompt": "Quote verbatim the description and the mitigations about duplicating client-side checks on the server."
+   },
+   "at": "2026-12-26T08:42:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.gov.uk/guidance/gds-api-technical-and-data-standards",
+    "prompt": "Quote verbatim any guidance on versioning, backwards compatible changes, making changes to an API iteratively, and avoiding breaking changes."
+   },
+   "at": "2026-12-26T08:43:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.oasdiff.com/checks/request-property-became-required",
+    "prompt": "Quote verbatim the rule, why it is breaking, and the recommended safe way to do it."
+   },
+   "at": "2026-12-26T08:43:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-boot/how-to/spring-mvc.html",
+    "prompt": "Quote the text about Jackson ObjectMapper defaults, specifically DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES being disabled."
+   },
+   "at": "2026-12-26T08:43:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-boot/docs/2.7.x/reference/htmlsingle/#howto.spring-mvc.customize-jackson-objectmapper",
+    "prompt": "Quote the passage on customizing the Jackson ObjectMapper listing default properties such as DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES is disabled."
+   },
+   "at": "2026-12-26T08:43:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-framework/docs/5.3.x/javadoc-api/org/springframework/http/converter/json/Jackson2ObjectMapperBuilder.html",
+    "prompt": "Quote the class description listing which Jackson default properties are customised, e.g. FAIL_ON_UNKNOWN_PROPERTIES."
+   },
+   "at": "2026-12-26T08:43:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 610284,
+ "dollars": 1.8099502000000003,
+ "seconds": 143,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:44:24+00:00",
+ "failed": false
+}

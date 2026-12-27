@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "if (!/build\\:.*\\-release/.test(process.argv[2])) return;",
+ "date": "No date on the page"
+}

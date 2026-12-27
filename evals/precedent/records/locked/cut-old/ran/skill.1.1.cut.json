@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make fit() minimise a support-aware, penalised likelihood instead of raw -lnL, as SciPy has done since 2013.",
+ "why": "The objective ignores the support. Uniform's pdf returns 1/range for any x, so the optimiser shrinks the interval toward zero width instead of finding [min, max]. Pareto's likelihood rises without limit as xmin grows past the data. Exponential.fit([400, 500, 600]) can throw a TypeError when the start draws a rate above about 1.24."
+}

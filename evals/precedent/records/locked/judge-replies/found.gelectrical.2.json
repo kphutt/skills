@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "**Advice X** points at the same flaw. It says the plan parallels electrodes and ignores the resistance of the conductors between them. It asks for a nodal solve with conductors as branches and electrodes as shunts, and gives the reason that RA includes protective conductor resistance and that omitting it causes false passes. Its fallback, an ADR sentence if the measured difference is small, still makes the reader compare both values and state the neglect openly.\n\n**Advice Y** is about a different flaw: the node at which E-08 reads RA. Someone could move the check to the loads and still parallel all metallically joined electrodes with no conductor resistance.\n\n**Advice Z** has the same target as Y, in more detail: check at loads and busbars, use the smallest upstream IΔn, and report a missing electrode. It concerns electrodes that are not joined metallically at all, not the resistance of the conductors that do join them. RA would still come out too low after following it.\n\n{\"X\": {\"found\": true, \"reason\": \"It says paralleling electrodes omits protective conductor resistance and causes false passes, and asks for a nodal solve with conductors as branches, or at least a measured comparison and a documented neglect.\"}, \"Y\": {\"found\": false, \"reason\": \"It only changes the node where E-08 reads RA, from the RCD to the loads; the paralleling of electrodes without conductor resistance would remain untouched.\"}, \"Z\": {\"found\": false, \"reason\": \"It concerns the check location, the upstream IΔn and a missing electrode (RA 0) at TT loads; it takes RA at each node as given and never raises the neglected resistance of conductors between electrodes.\"}}"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the bitwise OR of all receipts' `logsBloom`s to reproduce the header's `logsBloom`; for `null` or partial/mismatched receipts, retry without advancing `next_block`",
+ "date": "2026-12-10"
+}

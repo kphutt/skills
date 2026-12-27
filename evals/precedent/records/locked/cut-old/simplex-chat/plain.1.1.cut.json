@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a design for keeping profiles' server connections separate, which `plan.md:15` promises but the Design section never explains.",
+ "why": "Without it, a server could link a user's profiles, the metadata problem the plan sets out to solve. The agent isn't told about users (`Controller.hs:110`, `Chat.hs:855`), and the same gap affects server lists (`Chat.hs:745`), subscriptions, and the API and schema."
+}

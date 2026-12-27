@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Turn on boot counting fleet-wide: set boot.loader.systemd-boot.bootCounting.enable = true in repo\\features\\nixos\\boot\\default.nix, which all three hosts import through profiles\\base.nix. Tries default to 3.",
+ "why": "deploy-rs magicRollback covers only the live switch, not the next boot. Lockfile updates regularly bring new kernels, which can pass confirmation and then fail at a later reboot. Boot counting falls back to an older generation."
+}

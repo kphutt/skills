@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Unix commands like `sha256sum` or `sha1sum` will produce hashes for single files that match this.",
+ "date": ""
+}

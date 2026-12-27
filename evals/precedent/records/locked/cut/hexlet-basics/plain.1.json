@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give shutdown a total 40s budget, split: HTTP drain then Close 10s; Watermill CloseTimeout 5s; River soft stop (SoftStopTimeout) 15s; River unwind after cancellation 5s; resource close and telemetry flush 5s. River's Stop context: 20s. The deployment grace period must exceed preStop + 40s.",
+ "why": "ADR-0009 fixes stop order, not durations, so River, the last component to stop, can get no drain time. HTTP and River share one 15s deadline, and Watermill's 15s CloseTimeout ignores it. Once that deadline is spent, River's stop context is expired and running jobs are hard-cancelled, losing course builds."
+}

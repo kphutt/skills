@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Canonicalize only where a caller declares c4m, by a .c4m filename or explicit flag, and move this out of store.Put() and identifyBytes(); byte-level calls stay raw, and declared c4m that fails to parse returns an error.",
+ "why": "Sniffing content inside the put path can match non-c4m files, rewriting the only stored copy, and five parsers disagreeing on validity would split identities silently. Declaration plus a raw path avoids both."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make async hooks awaitable, and add a `disposeAsync()` that uses this.",
+ "why": "Nobody can tell when async cleanup has finished. `execute(): void` (lines 71–84) departs from the others. `OnDisposeModule` starts hooks and ignores their outcome (`onScopeDisposed.ts:20-24`), and `Container.dispose()` clears providers and instances immediately (`Container.ts:179-205`). Nine assertions across two hook spec files poll with `vi.waitFor`."
+}

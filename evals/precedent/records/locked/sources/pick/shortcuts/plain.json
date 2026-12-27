@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "px wproxy.py (current source)",
+   "address": "https://github.com/genotrance/px/blob/master/px/wproxy.py",
+   "claim": "in PAC mode, the current source asks Windows again for every request. If the PAC can't be downloaded, px uses the manual proxy if one is set, and otherwise connects directly."
+  },
+  {
+   "name": "px configuration docs",
+   "address": "https://github.com/genotrance/px/blob/master/docs/configuration.md",
+   "claim": "with no `server` set, px reads the proxy from Internet Options."
+  },
+  {
+   "name": "px PR #291",
+   "address": "https://github.com/genotrance/px/pull/291",
+   "claim": "fixed px ignoring the setup script when \"Automatically detect settings\" is on. It [PR #291] came after this ADR [the user's ADR about pinning the upstream proxy] and is in 0.13.2 (2026-11-18)"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

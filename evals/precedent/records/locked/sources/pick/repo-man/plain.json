@@ -1,0 +1,16 @@
+{
+ "sources": [
+  {
+   "name": "Click: Testing",
+   "address": "https://click.palletsprojects.com/en/stable/testing/",
+   "claim": "deprecate `isolated_filesystem()`, with removal planned for Click 9.0. They [Click's testing docs] recommend temporary directories with absolute paths, without changing the working directory. repo-man's hardcoded relative config path can't be tested that way."
+  },
+  {
+   "name": "HERMES ADR 10",
+   "address": "https://docs.software-metadata.pub/en/latest/adr/0010-use-click-for-CLI-commands.html",
+   "claim": "also picked Click [the same choice the user's ADR makes]. It [HERMES's ADR] compares argparse, Click and Typer, and records downsides, while yours [the user's repo-man ADR] lists only benefits."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

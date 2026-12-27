@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Django culling query (django/db/backends/base/operations.py, 6.1.1)",
+   "address": "https://raw.githubusercontent.com/django/django/6.1.1/django/db/backends/base/operations.py",
+   "claim": "After clearing expired rows, Django deletes by key order, not age. Its culling query is `SELECT {cache_key} FROM %s ORDER BY {cache_key} LIMIT 1 OFFSET %%s`, and rows below that key go."
+  },
+  {
+   "name": "Wagtail 5.1 release notes",
+   "address": "https://docs.wagtail.org/en/7.1/releases/5.1.html",
+   "claim": "If no such cache exists, it will fall back to using the default cache."
+  },
+  {
+   "name": "Django base cache backend (django/core/cache/backends/base.py, 6.1.1)",
+   "address": "https://raw.githubusercontent.com/django/django/6.1.1/django/core/cache/backends/base.py",
+   "claim": "Renditions use Django's 300-second default timeout."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

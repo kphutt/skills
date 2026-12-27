@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "anywidget front-end module spec (AFM)",
+   "address": "https://anywidget.dev/en/afm/",
+   "claim": "`render` receives `el` and a `signal` \"the host MUST abort when the view is removed\". The spec adds that \"New code SHOULD prefer `signal` over a returned callback\""
+  },
+  {
+   "name": "Kibana app_mount.ts",
+   "address": "https://github.com/elastic/kibana/blob/8.14/packages/core/application/core-application-browser/src/app_mount.ts",
+   "claim": "Its [Kibana's] contract is nearly yours: `mount(params)` gets an `element` and returns an unmount function"
+  },
+  {
+   "name": "Kibana RFC 0004",
+   "address": "https://github.com/elastic/kibana/blob/7.17/rfcs/text/0004_application_service_mounting.md",
+   "claim": "Its [Kibana's] RFC warned that a single-page Kibana \"may lead to problems if applications do not clean themselves up properly when unmounted\""
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "On submission, have the backend compare the submitted fields with the saved application data, starting with `isPipeApplication` and `type-of-ap.ap-type.type`, and reject the submission with a field validation error if they contradict each other. Keep sending the fields from the frontend. If the answer is not at the expected path, accept and log a warning.",
+ "why": "Each fact now exists in two places and nothing compares them. `submitApplication` copies `isPipeApplication` straight from the request (`ApplicationService.kt:303-318`), so a frontend mapping bug or stale data could cause a mismatch. A wrong value affects whether the assessor needs the PIPE qualification (`AssessmentService.kt:523`)."
+}

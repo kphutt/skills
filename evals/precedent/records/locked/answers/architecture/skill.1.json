@@ -1,0 +1,459 @@
+{
+ "answer": "# Precedent: ADR 26, Specifying OCP targets for File-based Catalogs\n\n**Verdict:** one move, small. Keep the decision to carry the target version in the base image. Add an AppStudio-owned table that maps each OCP version to its trusted `opm` image, and use the annotation only as the lookup key.\n\n## 1. The discovered ideal\n\n**Problem framed.** A multi-tenant build system receives catalog images from users. It must (a) learn which OCP version each one targets, and (b) run a matching `opm` in a trusted control plane, without running the submitter's binary and without new Kubernetes objects.\n\n**Principle.** The artifact says *which version*, and the platform says *which binary*. Submitted metadata only selects a row in a table the platform maintains. It never serves as the address of something to execute.\n\n**Calibrated to this ADR's bar:**\n- The base-image annotation remains the only place the target is declared.\n- One shared table resolves the version to an accepted base repository and an `opm` image pinned by digest.\n- A version missing from the table is a hard failure.\n\n## 2. The exemplar and citations\n\n**Primary: IIB (`release-engineering/iib`)**, the index builder this ADR already cites.\n- **Relevance:** it solves the same sub-problem, choosing the right `opm` or binary image for a catalog's OCP version.\n- **Credibility:** it is a working service, not a proposal. A [January 2021 build log](https://github.com/cilium/cilium-olm/issues/18) shows it handling v4.5 and v4.6 indexes, each with its own versioned `ose-operator-registry` image, before this ADR was written.\n\nWhat it does:\n- **Configured mapping:** `IIB_BINARY_IMAGE_CONFIG` maps distribution scope, then OCP version, to a binary image pullspec. `iib_ocp_opm_mapping` maps OCP version to `opm` version ([README](https://github.com/release-engineering/iib)).\n- **Hard failure:** if the request names no binary image and the config has no match, it raises `IIBError`, \"IIB does not have a configured binary_image for…\" ([utils.py](https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/utils.py)).\n- **Digest resolution:** the add step uses `binary_image_resolved`, not the tag ([build.py](https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/build.py)).\n\n**Supporting: Red Hat's OpenShift docs source**, kept because it shows the base repository name is not stable:\n- [4.12](https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.12/modules/olm-creating-fb-catalog-image.adoc) uses `openshift4/ose-operator-registry`.\n- [4.15](https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.15/modules/olm-creating-fb-catalog-image.adoc) uses `openshift4/ose-operator-registry-rhel9`.\n\n**Considered and not chosen:**\n- **[`com.redhat.openshift.versions`](https://docs.redhat.com/en/documentation/red_hat_software_certification/2026/plan-operator_requirements):** targets bundles across version ranges. An FBC here targets one version.\n- **[Buildpacks distro labels](https://github.com/buildpacks/spec/blob/main/platform.md):** a dedicated version label would add a second source of truth that could drift from `FROM`.\n- **[`crane rebase`](https://github.com/google/go-containerregistry/blob/main/cmd/crane/rebase.md):** confirms that using `base.name` with `base.digest` is established practice, but it doesn't address tool selection.\n- **[SLSA provenance](https://slsa.dev/spec/draft/build-provenance):** relevant to annotation integrity, but a larger change than this decision needs.\n\n**Search breadth.** I covered OpenShift version labels, OCI base annotations, SLSA and base-image policy, buildpacks, IIB, Buildah annotation behaviour, `opm generate dockerfile`, and version-matched tool selection.\n\n**Search limits:**\n- Four searches were refused: three on Konflux (the project AppStudio became) and one on operator-pipelines. So was a fetch of the published ADR. I can't say whether this ADR was later superseded or already implements the move.\n- The OCP docs pages on docs.redhat.com returned 403, so I used the docs' GitHub source instead.\n- IIB code citations are to today's `main`, not its June 2023 state.\n\n## 3. The gap\n\n| Element | IIB | This ADR | Delta |\n|---|---|---|---|\n| Version signal | Label `com.redhat.index.delivery.version` | \"pulled from the image tag on the `org.opencontainers.image.base.name` annotation\" | None needed. The ADR's single source is simpler. |\n| Choosing `opm` | Operator-owned table keyed by version | \"determine the base image and use the binary from that container if it is trusted\" | The submitted pullspec is both the version signal and the address of the binary. |\n| Trust rule | The configured entry is the trusted value | \"for example, if it is an image from the `…/ose-operator-registry` repository\" | It is only an example, so each task may encode its own. An exact match on it rejects the documented 4.15 image. |\n| Unknown version | Error when no binary image is configured | \"fail if the base image isn't trusted\" | An unsupported tag in a trusted repository has no defined outcome. |\n| Pinning | Resolved to a digest for the add step | Sample output shows `base.digest`, but the decision never uses it | The `opm` that runs can change when the tag moves. |\n\n**Related edge case.** With `FROM repo:v4.12@sha256:…`, one project reports that [podman reads only the digest and never checks the tag](https://github.com/Cairn-Linux/cairn/pull/333). A tag could then say v4.12 over different content. This is a single third-party report, so test it against your Buildah version.\n\n## 4. The one move\n\n**Replace \"use the binary from the annotated base image if trusted\" with a lookup in one AppStudio-owned table.** Suggested ADR text:\n\n> Tasks MUST derive the target OCP version from `org.opencontainers.image.base.name` and look it up in the shared OCP target map. The annotated repository MUST match the entry's `baseRepository`. Tasks MUST run `opm` only from the entry's `opmImage`, never from the annotated pullspec. A missing version or mismatched repository MUST fail the task.\n\n```yaml\nv4.12:\n  baseRepository: registry.redhat.io/openshift4/ose-operator-registry\n  opmImage: registry.redhat.io/openshift4/ose-operator-registry@sha256:<digest>\nv4.15:\n  baseRepository: registry.redhat.io/openshift4/ose-operator-registry-rhel9\n  opmImage: registry.redhat.io/openshift4/ose-operator-registry-rhel9@sha256:<digest>\n```\n\nA version-controlled file shipped with the pipeline tasks is enough. That preserves the \"no additional kubernetes objects\" consequence and strengthens the first one, about not executing untrusted binaries.\n\n**Do not copy IIB's lenient paths.** It falls back to `v4.5` when the version label is missing. Its `opm` selection also [keeps the current version](https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/opm_operations.py) when the mapping has no match. Either could validate a catalog with the wrong `opm` without anyone noticing.\n\n## 5. Context-fit case against, and the check\n\n**The case against importing it:**\n- **Different job.** IIB needs a table because it builds indexes and must supply a binary image. An FBC component already names its base, so the table partly repeats what the image says.\n- **Ongoing cost.** Someone must add a row for each OCP release and refresh digests. IIB pays this too: a [December 2026 PR](https://github.com/release-engineering/iib/pull/1443) added `opm` binaries for 4.23 and 5.0–5.2. A late row blocks valid builds.\n- **Modest security gain.** If only Red Hat can publish to the trusted repository, the existing check already blocks arbitrary binaries. The main gains are consistency, reproducibility and explicit version support.\n\n**Why it survives.** The ADR already needs a trusted list, but leaves it as an example. The repository rename means that list must vary by version anyway. The move puts it in one place and adds a digest. It does not import IIB's service, request API or distribution scopes.\n\n**The falsifiable check.** Count the AppStudio tasks that resolve or run `opm` for FBC components, and run the current trust check against the documented base image for every supported OCP version.\n- **Don't import** if exactly one task does this, every supported version passes, and following the floating tag is intentional. The table would then be upkeep with no benefit.\n- **Import** if two or more tasks carry their own trust rule, or any supported version's documented base image is rejected.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "com.redhat.openshift.versions label operator bundle index image target OpenShift version certification"
+   },
+   "at": "2026-12-26T10:39:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "org.opencontainers.image.base.name annotation OCI image spec base.digest mutable tag semantics"
+   },
+   "at": "2026-12-26T10:39:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Konflux file-based catalog FBC target OCP version base image validate-fbc task ose-operator-registry-rhel9 allowed base images"
+   },
+   "at": "2026-12-26T10:40:00+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SLSA provenance resolvedDependencies base image digest verify trusted base image policy instead of annotation Enterprise Contract base_image_registries"
+   },
+   "at": "2026-12-26T10:40:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "buildpacks io.buildpacks.base.distro.name label run image target distro version metadata compatibility validation"
+   },
+   "at": "2026-12-26T10:40:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IIB iib image builder binary_image distribution_scope ocp version label com.redhat.index.delivery.version"
+   },
+   "at": "2026-12-26T10:40:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/README.md",
+    "prompt": "Quote verbatim everything about iib_binary_image_config, binary_image, distribution_scope, ocp_version, com.redhat.index.delivery.version, iib_index_image_output_registry, opm version selection (iib_ocp_opm_mapping, iib_default_opm)."
+   },
+   "at": "2026-12-26T10:40:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/utils.py",
+    "prompt": "Quote verbatim the code that reads com.redhat.index.delivery.version, resolves binary_image from binary_image_config, and any default if the label is missing, and digest resolution of the binary image (get_resolved_image)."
+   },
+   "at": "2026-12-26T10:40:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/image-spec/main/annotations.md",
+    "prompt": "Quote verbatim all text on org.opencontainers.image.base.digest and org.opencontainers.image.base.name, including SHOULD rules."
+   },
+   "at": "2026-12-26T10:40:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://konflux-ci.dev/architecture/ADR/0026-specifying-ocp-targets-for-fbc.html",
+    "prompt": "Quote status, any superseded-by notes, and the decision text."
+   },
+   "at": "2026-12-26T10:40:19+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "konflux-ci build-definitions validate-fbc task org.opencontainers.image.base.name ocp version opm binary allowed base images"
+   },
+   "at": "2026-12-26T10:40:19+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Konflux docs building file-based catalog OLM operator base image ose-operator-registry OpenShift version parent image FBC fragment"
+   },
+   "at": "2026-12-26T10:40:20+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "konflux release-service-catalog get-ocp-version task FBC fragment base image name annotation skopeo"
+   },
+   "at": "2026-12-26T10:40:20+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/utils.py",
+    "prompt": "Quote verbatim the full bodies of get_binary_image_from_config, RequestConfig.binary_image, and the part of prepare_request_for_build that resolves the binary image. What happens (exception type and message) when no config entry matches the ocp_version/distribution_scope?"
+   },
+   "at": "2026-12-26T10:40:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/opm_operations.py",
+    "prompt": "Quote verbatim the Opm class: set_opm_version, get_opm_version_number, _get_opm_version / iib_ocp_opm_mapping handling, including the fallback if the OCP version is missing from the mapping."
+   },
+   "at": "2026-12-26T10:40:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/build.py",
+    "prompt": "Quote verbatim lines that call _add_label_to_index with com.redhat.index.delivery.version, and lines calling Opm.set_opm_version, and lines that write or use binary_image in the Dockerfile or build args."
+   },
+   "at": "2026-12-26T10:40:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "buildah commit org.opencontainers.image.base.name annotation FROM tag and digest multi-stage scratch base name value issue"
+   },
+   "at": "2026-12-26T10:40:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenShift 4.15 file-based catalog base image ose-operator-registry-rhel9 \"opm generate dockerfile\" binary-image -i registry.redhat.io/openshift4"
+   },
+   "at": "2026-12-26T10:40:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-framework operator-pipelines FBC catalog per OCP version opm validate parent index config ocp version mapping"
+   },
+   "at": "2026-12-26T10:40:52+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "kubernetes release channel tool version selection skew policy pin validator binary by target version allowlist digest trusted task image pattern"
+   },
+   "at": "2026-12-26T10:40:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/google/go-containerregistry/main/cmd/crane/rebase.md",
+    "prompt": "Quote verbatim how crane uses base.name and base.digest annotations and any caveats about trusting them."
+   },
+   "at": "2026-12-26T10:40:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.redhat.com/en/documentation/openshift_container_platform/4.15/html/operators/administrator-tasks",
+    "prompt": "Quote every line containing ose-operator-registry, with context about matching the OCP version tag / base image selection."
+   },
+   "at": "2026-12-26T10:41:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.redhat.com/en/documentation/openshift_container_platform/4.14/html/operators/administrator-tasks",
+    "prompt": "Quote every line containing ose-operator-registry, with context."
+   },
+   "at": "2026-12-26T10:41:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.redhat.com/en/documentation/openshift_container_platform/4.12/html/operators/administrator-tasks",
+    "prompt": "Quote every line containing ose-operator-registry, with context."
+   },
+   "at": "2026-12-26T10:41:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Cairn-Linux/cairn/pull/333",
+    "prompt": "Quote what it says about podman ignoring the tag when a digest is present."
+   },
+   "at": "2026-12-26T10:41:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/release-engineering/iib/main/iib/workers/tasks/build.py",
+    "prompt": "In handle_add_request, in what order are prepare_request_for_build, Opm.set_opm_version and the opm calls run? Is binary_image_resolved (digest) used? Quote relevant short lines."
+   },
+   "at": "2026-12-26T10:41:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "release-engineering iib iib_ocp_opm_mapping multiple opm versions release notes set_opm_version"
+   },
+   "at": "2026-12-26T10:41:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cilium/cilium-olm/issues/18",
+    "prompt": "Quote log lines on binary_image, com.redhat.index.delivery.version, resolved digests, and dates."
+   },
+   "at": "2026-12-26T10:41:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.15/modules/olm-creating-fb-catalog-image.adoc",
+    "prompt": "Quote verbatim every line containing registry-image or ose-operator-registry and any conditional ifdef around it."
+   },
+   "at": "2026-12-26T10:41:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.15/_attributes/common-attributes.adoc",
+    "prompt": "Quote every line mentioning ose-operator-registry or registry-image."
+   },
+   "at": "2026-12-26T10:41:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.12/modules/olm-creating-fb-catalog-image.adoc",
+    "prompt": "Quote verbatim every line containing registry-image or ose-operator-registry."
+   },
+   "at": "2026-12-26T10:41:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/release-engineering/iib/pull/1443",
+    "prompt": "Quote the OCP to OPM version mapping and explanation; state PR date and merge status."
+   },
+   "at": "2026-12-26T10:41:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 659421,
+ "dollars": 2.3441644499999996,
+ "seconds": 162,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:42:26+00:00",
+ "failed": false
+}

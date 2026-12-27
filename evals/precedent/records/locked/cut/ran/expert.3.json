@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision 2 of plan.md and ADR-0012, replace minimising -lnL with a private penalised objective: sum -log(pdf(x)) over finite terms, add 100 * log(Number.MAX_VALUE) per non-finite term, return Infinity for invalid parameters, and make fit() throw if any observation is still penalised.",
+ "why": "lnPdf calls _pdf, not the support-checking pdf (repo/src/dist/_distribution.js:635), so fit() can return confident nonsense for distributions whose bounds are parameters, such as Uniform (repo/src/dist/uniform.js:50) and Pareto (repo/src/dist/pareto.js:44)."
+}

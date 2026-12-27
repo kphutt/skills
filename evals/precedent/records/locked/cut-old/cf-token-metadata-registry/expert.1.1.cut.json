@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make `Cip68FTDatumParser` reject a datum whose `decimals` key exists but isn't an integer from 0 to 255: log a WARN and return `Optional.empty()` from `parse`. An absent `decimals` stays valid.",
+ "why": "The plan says a bad datum can't make decimals disappear, but the parser drops only the field, validation still passes, and the bad row wins at the higher slot. A token with `decimals: 6` then loses its 6 unless it has CIP-26 decimals."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Each profile is associated with a different key pair which launches a different onion service.",
+ "date": ""
+}

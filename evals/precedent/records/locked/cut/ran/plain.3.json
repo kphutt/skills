@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the likelihood support-aware: `lnPdf()` uses `pdf()`; `lnL()` returns `-Infinity` early if any observation has zero density (changing only `lnPdf()` gives `NaN` and crashes `fit()`). Inside `fit()`, add a finite penalty (about 1e5) per non-finite log-density; throw if any remain at the optimum. Uniform and Pareto override `_fitInit` with sample min/max estimates, since the penalty can't rescue bad starts. Test parameter recovery for both with data outside `(0, 5)`.",
+ "why": "`lnPdf()` calls `_pdf()` directly, skipping the support check (`repo/src/dist/_distribution.js:635`), so `fit()` can silently return parameters making the data impossible. Traced in code, not run."
+}

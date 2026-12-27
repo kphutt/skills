@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "`release.yml` published every version with `latest`, so a beta would have become `latest`.",
+ "date": "2026-10-28"
+}

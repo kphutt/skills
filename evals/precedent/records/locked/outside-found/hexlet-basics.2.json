@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Per-stage shutdown budgets protect River jobs but leave HTTP startup, failure propagation, and worker scaling coupled."
+ },
+ "expert": {
+  "found": false,
+  "reason": "An independent River shutdown deadline and recoverable builds address job loss without requiring independent HTTP and worker lifecycles or scaling."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Splitting the shutdown budget prevents River from losing drain time but leaves shared startup, failure propagation, and replica counts unchanged."
+ }
+}

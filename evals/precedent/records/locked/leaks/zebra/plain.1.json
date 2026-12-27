@@ -1,0 +1,19 @@
+{
+ "web": 8,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "query": "Bitcoin parallel block validation UTXO lookup outputs created in same block Zebra OR btcd OR \"Bitcoin Core\" OR libbitcoin prevout fetch intra-block spends"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

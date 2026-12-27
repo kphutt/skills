@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/lib/features/daily_os_next/services/evening_plan_service.dart: save() puts the stored row's current clock on the page's whole stale snapshot, and evening_plan_controller.dart never re-reads the row, so an open page can silently erase a plan confirmed on another device. A compare-before-write, repeated before task changes, is a contained fix for real data loss."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/lib/features/agents/sync/agent_concurrent_resolver.dart: it has no eveningPlan override, so a later offline draft beats a confirmed plan on updatedAt; evening_plan_service.dart save() also lets a stale page overwrite one as its successor. Y closes both paths, and the ranking fits the resolver's existing terminal-state rules, so the effort is justified."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "The lost confirmation is real per plan.md decision 1 and agent_concurrent_resolver.dart, but evening_plan_controller.dart _edit already blocks taps while a model answer is pending, so the voice-erases-taps claim is mostly guarded. Per-card settledAt stamps and a custom merge are too heavy for a short session with interdependent cards, when a simple confirmed-wins rule or stale check would do."
+ }
+}

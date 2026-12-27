@@ -64,7 +64,7 @@ A cap is a signal to rewrite, never to trim words until the count passes. A cut 
 - **PROSE-18.** Review comments are casual, peer to peer. Commits, pull request bodies, release notes and tickets are plain and neutral. Casual never means vague. Why: a review is a conversation, and a commit is a permanent record. Taste.
 - **PROSE-19.** At most one compliment, specific and true. Why: stacked praise reads as a template. Taste.
 - **PROSE-20.** Take back your own wrong advice plainly, once, and say it was yours. Example: "I suggested X, but that won't work." Why: otherwise it reads as criticism of the contributor. Taste.
-- **PROSE-21.** No deadlines or timelines, such as "within two days" or "by" a date. Why: a date in a contributor's thread reads as pressure. Countable (`Deadlines`).
+- **PROSE-21.** No deadlines or timelines, such as "within two days" or "by" a date. Why: a date in a contributor's thread reads as pressure. Keep a real date the reader must act by, such as the end of support in a release note. The lint can't tell the two apart, so keep its finding and say why. Countable (`Deadlines`).
 - **PROSE-36.** Own a defect plainly, with no apology and no spin. Why: the reader should finish sure that you know what broke. Taste.
 - **PROSE-37.** Never accuse a contributor of using AI or ask whether they did. Check their claims the same as anyone's. Taste.
 

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Resolve outputs created earlier in the same block from the block itself before calling AwaitUtxo; call AwaitUtxo only for outputs from other blocks.",
+ "why": "Transaction B spending an output of transaction A in the same block sends AwaitUtxo(A:0), which resolves only when CommitBlock runs. The RFC sends CommitBlock only after script verification, so the request times out and a valid block fails. No timeout value fixes this."
+}

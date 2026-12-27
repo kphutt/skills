@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a rule that every selected test ends in a result. Scorecard records state: error and moves on if the Pod can't be created, the 60s deadline passes (overridable with a timeout field on the DSL entry), or the log isn't a valid ScorecardTestResult. Place it after plan.md:266.",
+ "why": "The plan only covers the case \"when the test pod completes\" (plan.md:265). A mistyped tag, private registry or unschedulable Pod never completes, so the runner would wait forever. The current code already bounds waits at 60s (resource_handler.go:50-51), and error is already a v1alpha2 state (types.go:32)."
+}

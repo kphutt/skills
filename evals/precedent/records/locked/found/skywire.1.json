@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Concerns injecting fetch/subscribe so bundles work in the wasm-visor, with tpviz as the example; following it still allows a duplicate skychat bundle."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Moves skychat from mount to a sandboxed iframe, but for security against untrusted peer content; it never says the existing Angular component is already reused via ?embed=1 or that a second version would drift, and it could be followed by iframing the standalone vanilla UI."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns AbortSignal-based teardown of listeners, timers, sockets and WebGL in the mount contract; it does not question building skychat as a second implementation."
+ }
+}

@@ -1,0 +1,133 @@
+{
+ "answer": "**Make async hooks awaitable, and add a `disposeAsync()` that uses this.** Right now nobody can tell when async cleanup has finished. The other choices in the ADR hold up, but `execute(): void` (lines 71–84) is where it departs from the other containers I checked.\n\n## Why this one\nThe ADR tells callers to read the state that instances publish. That can work for construction, but not for disposal:\n\n- `OnDisposeModule` starts the hooks and ignores the outcome (`onScopeDisposed.ts:20-24`).\n- `Container.dispose()` then immediately clears its providers and instances (`Container.ts:179-205`).\n- Afterwards the container can't even list the instances you would need to check.\n\nSo with the ADR's own `ParallelAsync` disposal example, a shutdown handler can exit while a database pool is still draining. The tests show the same gap: nine assertions across the two hook spec files poll with `vi.waitFor`.\n\n## What others do\n\n| Project | Async cleanup |\n|---|---|\n| [Awilix](https://github.com/jeffijoe/awilix/blob/master/src/container.ts) | `dispose()` returns `Promise<void>`. It runs concurrently or serially, lets every disposer finish, then throws one `AggregateError`. |\n| [tsyringe](https://github.com/microsoft/tsyringe/blob/master/src/dependency-container.ts) | `async dispose()` awaits all the disposables. |\n| [InversifyJS](https://inversify.io/docs/api/container/) | Deactivation handlers can return promises, and there is a separate `unbindAsync()`. |\n| [.NET DI](https://github.com/dotnet/extensions/pull/1005) | Has a separate async disposal path. Sync disposal of an async-only service throws. |\n| [JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/AsyncDisposableStack/disposeAsync) | `AsyncDisposableStack.disposeAsync()` returns a promise. |\n\n## Suggested text\nReplace \"`execute` returns nothing\" with:\n\n> ### `execute` returns when-settled, not whether-failed\n>\n> `execute(): Promise<void>`. Hooks still start eagerly, and sync hooks still finish before `execute` returns. The promise resolves once every started hook has settled. It never rejects: failures go to `onError`, so ignoring the promise is safe.\n>\n> `ScopeHook` may return a promise, and `OnDisposeModule` returns one covering all its instances. `IContainer` gains `disposeAsync(): Promise<void>`, which waits for those hooks before clearing the scope. `dispose(): void` is unchanged and does not wait.\n\nThis also answers the ADR's objection to `void | Promise<void>`, because the return type is always the same. Keeping `dispose()` as it is means existing callers, including the React adapter's effect cleanup, don't have to change.\n\n## What the code needs\n**Wait for every hook, even after a failure.** `ParallelAsync.ts:18` and `runAtOnce` use `Promise.all`, which settles on the first rejection. From reading the code (I haven't run it), that already causes two bugs:\n- If two parallel hooks reject, `onError` only sees the first.\n- If one member throws synchronously after another has gone async, the async one is abandoned. If it later rejects, that becomes an unhandled rejection.\n\nUse `Promise.allSettled`, catch sync throws per hook chain, and report each failure.\n\n**Decide the order across instances.** `SequentialAsync` only orders members within one instance, and different instances still clean up concurrently. Awaitable `execute` makes serial disposal possible, so the ADR should say which behaviour it promises.\n\nSince 0014 is already accepted and implemented, I'd record this as ADR 0015 with a note in 0014, as you did for 0013.\n\n**Separate correction:** line 142 says failures are silent without `onError`. Under `SequentialSync`, a rejected promise is actually unhandled, which terminates modern Node by default.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Awilix container.dispose() returns promise async disposer; InversifyJS onDeactivation async unbindAsync container lifecycle"
+   },
+   "at": "2026-12-26T05:14:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tsyringe container.dispose() async Disposable returns Promise await all disposables"
+   },
+   "at": "2026-12-26T05:14:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TC39 explicit resource management AsyncDisposableStack disposeAsync SuppressedError error aggregation reverse order"
+   },
+   "at": "2026-12-26T05:14:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": ".NET ServiceProvider DisposeAsync IAsyncDisposable only synchronous Dispose throws InvalidOperationException \"only implements IAsyncDisposable\""
+   },
+   "at": "2026-12-26T05:14:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jeffijoe/awilix/master/src/container.ts",
+    "prompt": "Quote verbatim the full dispose() function implementation and its doc comments: return type, how promises are awaited, DisposalMode, error aggregation, and when the cache is cleared."
+   },
+   "at": "2026-12-26T05:14:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/microsoft/tsyringe/master/src/dependency-container.ts",
+    "prompt": "Quote verbatim the dispose() method implementation."
+   },
+   "at": "2026-12-26T05:14:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://inversify.io/docs/api/container/",
+    "prompt": "Quote what the docs say about get vs getAsync, unbind vs unbindAsync, unbindAll, onActivation and onDeactivation with async handlers."
+   },
+   "at": "2026-12-26T05:14:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 234759,
+ "dollars": 1.1551615000000002,
+ "seconds": 79,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:15:11+00:00",
+ "failed": false
+}

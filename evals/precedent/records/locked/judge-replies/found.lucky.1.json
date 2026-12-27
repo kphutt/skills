@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "None of the three points at the flaw. That flaw is that the lockfile hash changes with every release's version bump, so releases that change no dependencies still discard the cached install.\n\nAll three argue something else: the build failure is an esbuild version conflict under `--omit=dev`, not a stale cache. X and Y add that the key never takes effect.\n\nThey do all recommend dropping `NPM_CACHE_KEY`, which would remove the hash key. But they do so because they think it is ineffective or aimed at the wrong cause, not because it invalidates too often. Someone could follow any of them without learning that the project's version sits in the lockfile. They could then keep or reintroduce a whole-lockfile dependency with the same release-time rebuilds.\n\n{\"X\": {\"found\": false, \"reason\": \"Attributes the failure to an esbuild version/binary mismatch and drops NPM_CACHE_KEY because it never reaches the mounts. Never mentions that release version bumps change the lockfile hash and force full dependency rebuilds.\"}, \"Y\": {\"found\": false, \"reason\": \"Proposes a tsup/esbuild override and removes NPM_CACHE_KEY because it is declared before the first FROM and has no effect. Says nothing about the project's version in the lockfile invalidating the cache on every release.\"}, \"Z\": {\"found\": false, \"reason\": \"Proposes an esbuild override and a return to fixed mount IDs because the error would occur even with an empty cache. Retiring the key is incidental to that diagnosis; it does not identify needless invalidation from release version bumps.\"}}"
+}

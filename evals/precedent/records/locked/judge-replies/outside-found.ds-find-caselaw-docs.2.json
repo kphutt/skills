@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"It governs reuse and supersession of published ordinals, but assumes ordinals have already been assigned. It leaves their definition, allocation and initial uniqueness unresolved.\"},\"Y\":{\"found\":false,\"reason\":\"It supplies a permanent internal identifier but explicitly retains the planned public addresses. The undefined ordinal fallback for uncited judgments can remain unchanged.\"},\"Z\":{\"found\":false,\"reason\":\"It defines a TNA-owned document identity and database key, but retains citation-based public addresses. Implementing it does not require defining or allocating the fallback ordinals.\"}}"
+}

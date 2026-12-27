@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only fixes the deploy-rs user setting so activation and rollback target the system profile on a reached host; nothing about hosts unreachable at push time or unreported non-convergence."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Fixes the same user setting and asks for a real deploy and rollback drill on one reachable host; acting on it would not require dealing with offline hosts missing pushes or the loss of comin's pull."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Adds boot counting for bad kernels at reboot plus the user fix; addresses failures after a change arrives, not machines that never receive the change or the lack of reporting."
+ }
+}

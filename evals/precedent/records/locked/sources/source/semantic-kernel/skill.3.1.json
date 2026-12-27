@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "strict clients like LangChain.js count usage twice. | The streamed usage chunk carries a fake empty choice. | mateo-berri merged 17 commits",
+ "date": "2026-05-24 (issue opened); 2026-10-17 (PR opened)"
+}

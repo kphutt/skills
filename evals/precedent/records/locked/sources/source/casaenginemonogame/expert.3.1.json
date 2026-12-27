@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "we should no longer change any elements, or submit input or other events until after the call to Context::Render().",
+ "date": ""
+}

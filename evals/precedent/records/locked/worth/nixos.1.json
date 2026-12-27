@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/system/home-manager/homelab/entertainment/sonarr.nix:22-27 (radarr.nix:26-27 has the same HDD pattern) binds library and downloads as separate volumes, so hardlinks fail with EXDEV and imports copy, contradicting plan.md:42-43. A single mount per drive fixes the plan's stated goal; the /tv-hdd misnaming for Radarr is trivial, and the HDD layout is cheap to change while new."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "sonarr.nix:26-27 and radarr.nix:26-27 use two HDD bind mounts, so the hardlink/atomic-move claim in plan.md:42-43 is false in the containers. One shared .homelab mount plus a matching path at qbittorrent.nix:33 is a few-line change that keeps the existing host layout and avoids duplicate copies while seeding."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:58-67 admits containers fail to start and boot can wait up to 1 min with the enclosure off; profile/server/storage.nix:51-60 and nixos/homelab/storage.nix:36-38 confirm the automount and tmpfiles rules, and sonarr.nix:26-27 confirms the split mounts. The redesign is more complex and unproven, but it keeps SSD media available despite a known-flaky drive, is trialled on one app, and falls back to the valuable single-mount fix."
+ }
+}

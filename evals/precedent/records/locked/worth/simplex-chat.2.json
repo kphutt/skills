@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 promises separate transport connections per profile, but the Design has no mechanism for it; repo/src/Simplex/Chat.hs:145 builds one shared smpAgent with a single server list and network config. Agent-level user keying is needed to meet the stated privacy goal and is costly to add later."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "In repo/src/Simplex/Chat.hs, AddContact (851), Connect (859) and CreateMyAddress (878) use withUser and carry no user (Controller.hs:224,230), so with APISetActiveUser they could run under the wrong profile. plan.md only raises this for notifications and calls; a UserId with a mismatch error is a cheap guard against exposing the wrong identity."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:15 promises isolation while plan.md:33 subscribes all users through the single smpAgent created at repo/src/Simplex/Chat.hs:145, with no design for separation. Making agent-level isolation block that step prevents irreversible linking of profiles by servers, and it includes a fallback and a check of the agent source."
+ }
+}

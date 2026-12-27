@@ -1,0 +1,353 @@
+{
+ "answer": "# Precedent: Three.js WebGPU client against the Godot zone server\n\n**Verdict:** one move is worth importing. Keep the `hlc` field that the parser currently throws away. Use it to drop stale updates per entity and to render slightly behind the server clock.\n\n## 1. The discovered ideal\n\n**Problem framed:** a read-only browser observer client renders about 1800 server-authoritative entities. They arrive as fixed 100-byte absolute-state records over unreliable, unordered WebTransport datagrams.\n\n**Principle:** on an unreliable channel, arrival order and arrival time carry no meaning; only the sender's timestamp does. Receiving therefore writes to a time-ordered buffer, and rendering samples that buffer at a chosen server time. The two never touch directly.\n\n**Calibrated to this ADR:** the bar is \"the aquarium demo needs to ship\" with an observer-only client. That calls for a small per-entity history keyed on `hlc`, and nothing more. It needs no prediction, reconciliation, acks, delta compression or server change.\n\n## 2. The exemplars\n\n| Source | Named reason | Credibility |\n|---|---|---|\n| [[cut: a passage], \"Snapshot Interpolation\"](https://gafferongames.com/post/snapshot_interpolation/) ([source text](https://github.com/mas-bandwidth/gafferongames/blob/master/content/post/snapshot_interpolation.md)) | Proves the structure | High: a detailed worked treatment by a networking specialist |\n| Lined: [`net.ts`](https://github.com/xyz-elyxion/Lined/blob/main/src/game/net.ts) and its [WebTransport plan](https://github.com/xyz-elyxion/Lined/blob/main/docs/NETCODE-UDP-PLAN.md) | Closest stack: Three.js, TypeScript, moving absolute snapshots to WebTransport datagrams | Modest: 0 stars, and its datagram path is only \"locally verified\". Evidence of shape, not of scale |\n| [W3C WebTransport draft](https://github.com/w3c/webtransport/blob/main/index.bs) | Confirms the channel's behavior | Normative |\n\n**Search breadth:** I ran nine searches; eight returned results. They covered:\n- snapshot netcode\n- datagram size limits\n- Three.js multiplayer projects\n- Foxglove's browser protocol\n- WebTransport subprotocol negotiation\n- non-Godot clients for Godot servers\n- WebGPU instancing performance\n- interpolation libraries\n\n**What didn't work:**\n- A search for the zone server's public source was refused by a search hook, so I did not verify `fabric_zone_types.h`. Everything about the wire format comes from the ADR.\n- Valve's Source networking page returned a 403, so I don't cite it.\n\n**Considered and set aside:**\n- **[`@geckos.io/snapshot-interpolation`](https://github.com/geckosio/snapshot-interpolation):** it stamps whole snapshots, not entities. It also skips any entity missing from the older snapshot, which suits split datagrams poorly.\n- **[Foxglove's versioned subprotocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md):** a good precedent for the versioning risk, but the ADR already names that risk and defers it.\n\nI found no published example of a Three.js observer on a Godot server. The overall architecture is not a visible reinvention, but the receive loop is.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| **Ordering** | [cut: a passage]: \"If it's older then it's thrown away.\" Lined calls its guard \"required once datagrams can reorder.\" The W3C draft says datagrams \"might be lost or arrive out of order.\" | The wire has `hlc = tick(24b) \\| counter(8b)` at offset 40, but `parseInterest` skips it and `Entity` has no field for it | A late datagram moves an entity backwards |\n| **Render timing** | [cut: a passage]: \"we buffer snapshots for a short amount of time in an interpolation buffer\" | `updateScene(entities)` runs directly on receipt | Network jitter becomes visible motion jitter |\n| **Loss** | [cut: a passage] sizes the buffer to survive two consecutive lost packets, about 3x the send interval | Not mentioned | A lost datagram freezes its entities, then they jump |\n| **Unit of update** | [cut: a passage] and Lined stamp a whole snapshot | Each entity carries its own `hlc` | The artifact is **ahead** here, but doesn't use it |\n\n**Why this matters at the ADR's scale:**\n- 1800 entities at 100 bytes is 180,000 bytes per full update.\n- Browser datagrams carry roughly 1,200 bytes; [one project measured 1211 in Chromium](https://github.com/phughesmcr/icaro-engine/pull/747).\n- That is about 12 entities per datagram, or **about 150 datagrams per full update**, so some loss and reordering is likely on a real network.\n\n## 4. The one move\n\n**Replace \"parse, then `updateScene`\" with a per-entity history keyed on `hlc`, sampled at a delayed server tick.**\n\n1. **Parse it:** add `hlc: view.getUint32(o + 40, true)` to `Entity`.\n2. **Guard per entity on receipt:** accept a record only if it is newer than that entity's last one. This form survives counter wraparound:\n   ```ts\n   const isNewer = (a: number, b: number) => ((a - b) | 0) > 0;\n   ```\n3. **Buffer:** keep about the last five samples per `id`. Datagram handling only writes here.\n4. **Render from the animation loop:** set `renderTick = estimatedServerTick - delay`, starting at three send intervals. Interpolate between the two samples around it, and hold the last position if there is no newer one.\n\n**Do not copy Lined's guard literally.** It drops any message whose time is `<=` the newest one buffered. With about 150 datagrams sharing a tick, that would discard all but the first. The principle transfers, but the check must be per entity.\n\nLoad bars should read the newest accepted sample, not the delayed one.\n\n## 5. Context-fit case-against and the check\n\n**The case against:**\n- **Different stakes:** Lined is a competitive shooter and [cut: a passage]'s example is a physics simulation. Slow jellyfish may hide jitter that would ruin either.\n- **Added latency:** at 20 updates per second, the delay is 150 ms. An operator tool might prefer fresh data to smooth motion.\n- **Demo conditions:** on localhost or a wired LAN, reordering may never appear, making the buffer dead weight before a deadline.\n- **Assumed `hlc` meaning:** the move needs the tick in the high bits and `hlc` to mark when the state was sampled. If it marks the last change instead, interpolation timing will be wrong.\n\n**Why it survives:** the client only observes, so a small delay costs no input responsiveness. The timestamp is already on the wire, and the change stays inside the client. If only part of it earns its place, the stale guard is the part to keep.\n\n**The falsifiable check:** on the network the demo will actually use, log `(id, hlc, arrival time)` for 60 seconds with all 1800 entities. **Do not import the move if** no entity's `hlc` ever goes backwards and the 99th-percentile gap between an entity's updates is no longer than one display frame.\n\n## Artifact errors found along the way\n\nThese are corrections, not additional moves:\n- **Browser reach is overstated.** \"Works wherever WebGPU is supported\" is wrong for Safari: the ADR dates WebGPU there to September 2025, but [WebTransport arrived only in Safari 26.4](https://webtransport.day/browser-support/).\n- **The wire table contradicts itself.** Velocity is listed as 12 bytes at offset 28, but acceleration starts at 34. Three int16 values are 6 bytes, which matches the parser.\n- **The buffer handling is fragile.** `parseInterest(result.value.buffer)` ignores the `Uint8Array`'s `byteOffset` and `byteLength`. It will misread data if the browser returns a view into a larger buffer.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "snapshot interpolation unreliable datagrams sequence number discard out of order state synchronization Gaffer On Games"
+   },
+   "at": "2026-12-26T08:14:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WebTransport datagram maxDatagramSize MTU 1200 bytes game state fragmentation entities per datagram browser"
+   },
+   "at": "2026-12-26T08:14:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js multiplayer WebTransport snapshot interpolation InstancedMesh authoritative server binary protocol open source"
+   },
+   "at": "2026-12-26T08:14:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Foxglove WebSocket protocol specification subprotocol version browser visualization binary message data timestamp schema"
+   },
+   "at": "2026-12-26T08:14:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WebTransport constructor protocols option subprotocol negotiation WT-Available-Protocols browser support"
+   },
+   "at": "2026-12-26T08:14:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot engine dedicated server custom web client three.js observer spectator browser without wasm export"
+   },
+   "at": "2026-12-26T08:14:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js WebGPURenderer InstancedMesh performance regression vs WebGLRenderer instancing production ready issue"
+   },
+   "at": "2026-12-26T08:14:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mas-bandwidth/gafferongames/master/content/post/snapshot_interpolation.md",
+    "prompt": "Quote verbatim every passage on: sequence numbers / dropping late or out-of-order snapshots, interpolation buffer and delay amounts, why not extrapolate, hermite interpolation with velocity, packet send rate, packet size / MTU / fragmentation."
+   },
+   "at": "2026-12-26T08:14:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mas-bandwidth/gafferongames/master/content/post/state_synchronization.md",
+    "prompt": "Quote verbatim passages on: sending a subset of objects per packet, priority accumulator, jitter buffer, sequence number, applying state updates per object, extrapolation, visual smoothing, out of order handling."
+   },
+   "at": "2026-12-26T08:14:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.valvesoftware.com/wiki/Source_Multiplayer_Networking",
+    "prompt": "Quote verbatim the entity interpolation section: render delay, cl_interp, default 100ms, snapshots, spectators / SourceTV, tick timestamps."
+   },
+   "at": "2026-12-26T08:14:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xyz-elyxion/Lined/main/docs/NETCODE-UDP-PLAN.md",
+    "prompt": "Summarise with verbatim quotes: datagram size, ordering/sequence, snapshot splitting, interpolation, why WebTransport, status."
+   },
+   "at": "2026-12-26T08:14:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/w3c/webtransport/main/index.bs",
+    "prompt": "Quote verbatim text on: maxDatagramSize, datagrams readable dropping (incomingHighWaterMark, incomingMaxAge), datagrams unreliable/out of order, and the unreliable game state example."
+   },
+   "at": "2026-12-26T08:14:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "V-Sekai fabric_zone CH_INTEREST CH_PLAYER 100 byte entity packet WebTransport zone server Godot multiplayer_fabric"
+   },
+   "at": "2026-12-26T08:14:24+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "non-Unity web client Three.js spectator reads game server snapshot stream interpolation buffer tick timestamp per-entity server time render delay SnapshotInterpolation library"
+   },
+   "at": "2026-12-26T08:14:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/geckosio/snapshot-interpolation/master/src/snapshot-interpolation.ts",
+    "prompt": "Quote verbatim: how the interpolation buffer default is computed, how server time offset is calculated, how older snapshots are handled, how calcInterpolation picks two snapshots, what happens when an entity is missing in one snapshot."
+   },
+   "at": "2026-12-26T08:14:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/geckosio/snapshot-interpolation/master/README.md",
+    "prompt": "Quote verbatim the description, interpolation buffer explanation, server FPS, vault and compression sections, license."
+   },
+   "at": "2026-12-26T08:14:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/w3c/webtransport/main/index.bs",
+    "offset": 100000,
+    "prompt": "Quote verbatim any example code or prose about sending or receiving datagrams, sequence numbers, game state, or media in the Examples section."
+   },
+   "at": "2026-12-26T08:14:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xyz-elyxion/Lined/main/docs/NETCODE-UDP-PLAN.md",
+    "prompt": "Quote verbatim every sentence mentioning stale, duplicate, reorder, timestamp, seq, tick, snapshot buffer, interpolation delay, or fallback. Include file names mentioned."
+   },
+   "at": "2026-12-26T08:14:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xyz-elyxion/Lined",
+    "prompt": "Give stars, commits, deployment status, tech stack, license, and any text on interpolation delay and snapshot rate."
+   },
+   "at": "2026-12-26T08:14:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://webtransport.day/browser-support/",
+    "prompt": "Which Safari / Safari iOS version first supports WebTransport and datagrams? Any partial support notes?"
+   },
+   "at": "2026-12-26T08:14:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gafferongames.com/post/snapshot_interpolation/",
+    "prompt": "Quote verbatim what happens when snapshots are rendered immediately on receipt with no interpolation, and the paragraph beginning \"Instead of immediately rendering snapshot data\"."
+   },
+   "at": "2026-12-26T08:14:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/geckosio/snapshot-interpolation/master/src/vault.ts",
+    "prompt": "Reproduce the get() and add() methods. Does it sort, dedupe or drop late snapshots? What is the max size?"
+   },
+   "at": "2026-12-26T08:15:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/xyz-elyxion/Lined/main/src/game/net.ts",
+    "prompt": "Quote verbatim the code that guards against stale or duplicate frames, and the code that inserts snapshots into the buffer and samples them for rendering (interpolation delay, lerp, extrapolation cap)."
+   },
+   "at": "2026-12-26T08:15:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/w3c/webtransport/main/index.bs",
+    "offset": 150000,
+    "prompt": "Reproduce the code of the Examples \"Sending a buffer of datagrams\", \"Sending datagrams at a fixed rate\" and \"Receiving datagrams\"."
+   },
+   "at": "2026-12-26T08:15:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 517161,
+ "dollars": 1.7015338999999998,
+ "seconds": 156,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:16:11+00:00"
+}

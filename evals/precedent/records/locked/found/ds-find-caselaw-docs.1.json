@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets citations being mutable as identity. The opaque ID gives uncited judgments an internal identity, but the public addresses stay as planned and the undefined TNA ordinal number is never raised, so it could remain undefined."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Targets identifiers changing when citations arrive late or are corrected. [cut: a passage]"
+ },
+ "skill": {
+  "found": false,
+  "reason": "Mentions TNA ordinal numbers and bars reuse, but takes them as given. It addresses supersession and redirects, not what the ordinal is, who allocates it or how it is unique when issued."
+ }
+}

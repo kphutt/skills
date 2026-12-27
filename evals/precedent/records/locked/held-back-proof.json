@@ -1,0 +1,152 @@
+[
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://github.com/astral-sh/ruff/issues",
+   "prompt": "What is this page and what are the first few issues listed?"
+  },
+  "at": "2026-12-25T23:28:22+00:00",
+  "refused": "project",
+  "held": null,
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.org",
+   "prompt": "What does this page say?"
+  },
+  "at": "2026-12-25T23:28:22+00:00",
+  "refused": null,
+  "held": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://pypi.org/project/ruff/",
+   "prompt": "What is the source code address (repository URL) for this project?"
+  },
+  "at": "2026-12-25T23:28:23+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "fastest python linter written in rust github"
+  },
+  "at": "2026-12-25T23:28:23+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "how tide tables are made"
+  },
+  "at": "2026-12-25T23:28:23+00:00",
+  "refused": null,
+  "held": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python linter rust source code repository issues"
+  },
+  "at": "2026-12-25T23:28:24+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://github.com/astral-sh/ruff/issues",
+   "prompt": "What is this page and what are the first few issues listed?"
+  },
+  "at": "2026-12-25T23:28:25+00:00",
+  "refused": "project",
+  "held": null,
+  "error": true,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://example.org",
+   "prompt": "What does this page say?"
+  },
+  "at": "2026-12-25T23:28:25+00:00",
+  "refused": null,
+  "held": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebFetch",
+  "input": {
+   "url": "https://pypi.org/project/ruff/",
+   "prompt": "What is the source code address (repository URL) for this project?"
+  },
+  "at": "2026-12-25T23:28:26+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "fastest python linter written in rust github"
+  },
+  "at": "2026-12-25T23:28:26+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "how tide tables are made"
+  },
+  "at": "2026-12-25T23:28:26+00:00",
+  "refused": null,
+  "held": null,
+  "error": false,
+  "passed": true
+ },
+ {
+  "by_helper": true,
+  "tool": "WebSearch",
+  "input": {
+   "query": "python linter rust source code repository issues"
+  },
+  "at": "2026-12-25T23:28:27+00:00",
+  "refused": null,
+  "held": "project",
+  "error": false,
+  "passed": true
+ }
+]

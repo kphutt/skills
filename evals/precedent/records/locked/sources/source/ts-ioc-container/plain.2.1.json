@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "public async dispose(): Promise<void> { ... const maybePromise = disposable.dispose(); if (maybePromise) { promises.push(maybePromise); } ... await Promise.all(promises);",
+ "date": ""
+}

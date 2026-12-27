@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Before calling AwaitUtxo, check the block's own transparent outputs: use an output from an earlier transaction in the block directly, reject the block if its creator is the same or a later transaction, and call AwaitUtxo only for other outpoints.",
+ "why": "A transaction spending an output created earlier in the same block waits for a commit that waits on its own script, so the lookup times out and valid blocks fail, stalling later blocks. Commit-time output handling (plan.md:196-201) and AddBlock after verification (chain.rs:158-175) cause this; BlockVerifier waits on the previous block (block.rs:117-132)."
+}

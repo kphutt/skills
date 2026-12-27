@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "control.Add(vChecks); ... UpdateCoins(tx, view, i == 0 ? undoDummy : blockundo.vtxundo.back(), pindex->nHeight); ... if (!control.Wait())",
+ "date": "2015-2025 (copyright header; no specific date)"
+}

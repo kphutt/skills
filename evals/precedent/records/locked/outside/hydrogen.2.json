@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md promises compatibility without specifying volume migration. repo/src/core/Basics/DrumkitComponent.cpp persists volume, and repo/src/core/Sampler/Sampler.cpp multiplies it into gain. Both Drumkit.cpp and Legacy.cpp read componentList. Specifying migration prevents audible changes and permanent loss on resave. Unity for unmatched IDs is a new fallback, since negative IDs currently use the first component."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/core/Sampler/Sampler.cpp confirms the 2.5x error, and repo/src/core/Basics/Drumkit.h and Song.h already declare format version 2. The XML and song fixtures checked contain only Main at unity volume, making the proposed rendering test especially valuable. Preserving names and gain justifies the change even though future shared controls are speculative."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md leaves name semantics unspecified, but explicitly separates instrument editing from hypothetical song-level mixer controls and reports eight years without observed use. repo/src/core/Basics/DrumkitComponent.cpp persists name and volume but neither mute nor solo. Preserving names and volume is useful, but the proposed role-key constraint and arbitrary five-kit threshold lack enough evidence to justify making them part of this decision."
+ }
+}

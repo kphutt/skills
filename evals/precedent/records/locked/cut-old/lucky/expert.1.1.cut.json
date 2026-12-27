@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the NPM_CACHE_KEY decision with an npm override in package.json that pins esbuild to 0.27.3 in the existing overrides block.",
+ "why": "The cache key never reaches the build stages, since an ARG declared above the first FROM is not inherited, and a lockfile change already invalidates both install layers. The real failure is in the lockfile: tsx's esbuild 0.28.0 is marked devOptional while its @esbuild/linux-x64 binary is marked dev, so npm ci --omit=dev drops the binary and the install script finds the top-level 0.27.3 copy."
+}

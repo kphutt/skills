@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "you can modify layout in your event handler, which means that layout will be computed once more before rendering",
+ "date": "2026-05-27"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "KEP-3288 (separate stdout from stderr)",
+   "address": "https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/3288-separate-stdout-from-stderr",
+   "claim": "the kubelet \"always returns combined stdout and stderr logs\""
+  },
+  {
+   "name": "Sonobuoy",
+   "address": "https://sonobuoy.io/docs/v0.52.0/plugins/",
+   "claim": "\"If the plugin fails to launch correctly or does not report results within the timeout period, an error is recorded.\" A plugin writes a results file, then signals completion by writing that file's name to a `done` file. It is the closest match by purpose: a cluster test runner with custom container plugins."
+  },
+  {
+   "name": "Tekton",
+   "address": "https://github.com/tektoncd/pipeline/blob/main/docs/developers/results-lifecycle.md",
+   "claim": "Steps write results to files, and an entrypoint wrapper copies them to the container's termination message. The controller then reads `pod.State.Terminated.Message`."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

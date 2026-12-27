@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "cmd/apps/skychat/commands/static/index.html:3569 and 4701 do put a raw group name into innerHTML, and mounting would run that in the hypervisor origin. But the same file escapes message text, file names and peer names almost everywhere else, so escaping the toast is the cheap fix. An opaque sandbox would break its heavy localStorage use and complicate same-origin API/SSE and mic access, undoing the plan's goal for skychat."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "pkg/tpviz/ui/src/local-visor.ts:353-377 always reconnects on close, and events.ts, globe.ts and flow-animation.ts add global listeners and intervals with no teardown, so the hazard is real. But plan.md already requires unmount() for teardown and calls it on Angular destroy. An AbortSignal is only another way to do the same cleanup, which must be written either way."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "pkg/tpviz/ui/src/utils.ts:90 and api.ts:44 use global fetch on /api/transports, while skywire-http-backend.ts routes /api to the wasm core only through HttpClient, and pkg/wasmhv/router.go:81-116 has no such route and returns 404. The current network-visualizer.component.ts works in both modes, so the pilot would regress the wasm-visor. [cut: a passage]"
+ }
+}

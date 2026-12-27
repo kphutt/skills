@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "\"builds small random projects from a seed\" … \"serves the packages on loopback\" … \"With `--control` (plain npm on both sides), 45 of 45 projects were identical\"",
+ "date": "2026-12-22"
+}

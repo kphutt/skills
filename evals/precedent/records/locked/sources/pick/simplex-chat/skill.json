@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Delta Chat / chatmail core",
+   "address": "https://github.com/chatmail/core/blob/main/deltachat-jsonrpc/src/api.rs",
+   "claim": "Commands are tagged too: `send_msg`, `accept_incoming_call`, `end_call` and `set_config` all take `account_id`. An unknown id returns an error"
+  },
+  {
+   "name": "TDLib",
+   "address": "https://github.com/tdlib/td/blob/master/td/telegram/td_json_client.h",
+   "claim": "shows the same shape [identity carried on both commands and events, as in Delta Chat core] independently. Requests are sent to a client id, and every response or update carries `@client_id`."
+  },
+  {
+   "name": "Chatter issue #360",
+   "address": "https://github.com/derLesh/Chatter/issues/360",
+   "claim": "shows the failure [sending as the wrong account after a profile switch] is real. This small client checked the account, waited to send, and could then send as another account after a switch. The fix passes the expected account down to the send and sends nothing on a mismatch."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

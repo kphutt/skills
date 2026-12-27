@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The registry MUST store the manifest in the exact byte representation provided by the client.",
+ "date": ""
+}

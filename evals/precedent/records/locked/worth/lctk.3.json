@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md makes ReviewSession own preview bytes, bounded eviction and object-URL lifetime and admits these need explicit lifecycle tests. review_server.py serves previews at unversioned URLs with no cache headers, and main.js already juggles object URLs and serials. Versioned immutable URLs with an atomic revision check remove much of that code and prevent bytes being stored under the wrong revision, at small server cost and with a sensible fallback condition. The gain is moderate since cloud buffers stay in memory."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "main.py:1693-1703 puts pair_source.status_line() (cumulative message counters in pair_source.py) and stillness text in the state, so an ETag over all of it rarely gives 304 during capture. But plan.md already accepts 200s when live status changes, and its separate capture/scene/evidence revisions prevent redundant rendering. Splitting the endpoint saves only a small JSON body, adds a second polled request path, and removes existing fields the plan promises to keep."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "detection_buffer.py:400-403 deep-copies every retained pair, placement and outcome on each snapshot(), and main.py calls it under state_lock in state, scene, preview and cloud. plan.md still takes that snapshot under the lock before consulting its projection cache, so the growing cost remains on every poll, even for a 304. main.py:701-722 replaces the buffer on changed intrinsics and its revision restarts at 0, while the plan changes the epoch only when the node review session starts, so keys can collide. The fix is contained and measured first."
+ }
+}

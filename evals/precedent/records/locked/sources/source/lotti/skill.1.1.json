@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "per-field last-writer-wins... re-sends only its own fields whose latest write is newer than every remote write of that field",
+ "date": "2026-10-01"
+}

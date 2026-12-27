@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "link(2) man page",
+   "address": "https://man7.org/linux/man-pages/man2/link.2.html",
+   "claim": "says \"link() does not work across different mounts, even if the same filesystem is mounted on both.\" This applies to Podman too. [\"This\" refers to the link() cross-mount limitation.]"
+  },
+  {
+   "name": "Sonarr FAQ",
+   "address": "https://wiki.servarr.com/sonarr/faq",
+   "claim": "\"If the hard link creation fails or your setup does not support hard links then it will fall back and copy the file.\""
+  },
+  {
+   "name": "Radarr issue #4139",
+   "address": "https://github.com/Radarr/Radarr/issues/4139",
+   "claim": "An import from `/completed` to `/media/Movies` failed with `EXDEV`. The reply was \"Hardlinks work fine but they cannot work across different docker mounts.\" That was Docker on Debian with an old Radarr version."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

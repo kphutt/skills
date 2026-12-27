@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Their value is always derived from the source column. ... If you UPDATE the JSONB `data`, the generated columns recompute automatically.",
+ "date": "2026-05-11"
+}

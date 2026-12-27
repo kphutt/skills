@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "px PR #276",
+   "address": "https://github.com/genotrance/px/pull/276",
+   "claim": "\"the block lasts until Px is restarted.\" Reproduced with squid and Digest auth, not Kerberos."
+  },
+  {
+   "name": "px config parser (px/config.py)",
+   "address": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+   "claim": "px's current config parser silently ignores keys it doesn't know, so an older px would probably accept `authretry` and do nothing."
+  },
+  {
+   "name": "px #250",
+   "address": "https://github.com/genotrance/px/issues/250",
+   "claim": "Maintainer: \"If Px encounters any libcurl errors during the auth step - for example timeouts - then the proxy is marked as failed.\" Logs show SSPI, as you use, but no VPN is mentioned. Closed as fixed in 0.10.3."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

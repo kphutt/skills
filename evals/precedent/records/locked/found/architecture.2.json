@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Keeps the version in the base-image annotation and only changes how opm is resolved and trusted; never touches the one-version-per-image limit or the duplicate per-version catalogs and builds."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Moves the version to a label and allows scratch, but still requires every component to declare one target version; its reasons are trust coupling, scratch images and the 4.15 rename, not duplicated work across versions."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Requires a single vMAJOR.MINOR label that matches the base tag, which reinforces one version per image; its concern is accidental target changes from base image bumps, not the cost of separate copies per version."
+ }
+}

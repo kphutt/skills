@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "discord.ts PR #79",
+   "address": "https://github.com/discord-ts-dev/discord.ts/pull/79",
+   "claim": "\"A provider whose init hook failed would have booted looking healthy.\" They [discord.ts] now collect and report failures."
+  },
+  {
+   "name": "InversifyJS 6.0.2 source",
+   "address": "https://raw.githubusercontent.com/inversify/InversifyJS/v6.0.2/src/resolution/instantiation.ts",
+   "claim": "Post-construct errors are rethrown: \"throw new Error(POST_CONSTRUCT_ERROR(constr.name, e.message));\""
+  },
+  {
+   "name": "Spring DisposableBean",
+   "address": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/beans/factory/DisposableBean.html",
+   "claim": "On dispose: \"Exceptions will get logged but not rethrown to allow other beans to release their resources as well.\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

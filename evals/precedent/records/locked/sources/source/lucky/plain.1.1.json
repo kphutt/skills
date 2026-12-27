@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": false,
+ "words": "npm ci --omit=dev fails on this branch and on main because the esbuild installer finds a different binary version.",
+ "date": "2026-10-30"
+}

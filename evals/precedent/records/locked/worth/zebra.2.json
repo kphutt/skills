@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 answers AwaitUtxo only from stored state or at CommitBlock, and repo/zebra-consensus/src/chain.rs:158-175 sends AddBlock only after verification finishes. A same-block spend therefore deadlocks until timeout, and the plan never covers it. A per-block output map with an order check is a cheap fix for a flaw that rejects valid blocks."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:145-158 and 187-201 give no way to resolve an output created in the block being verified, and plan.md:51-54 puts the spend check at commit, after scripts. repo/zebra-consensus/src/chain.rs:158-175 confirms verify-then-commit. Valid blocks would time out, so looking in the block first is a small and essential correction."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:196-201 releases new outputs only at commit, and repo/zebra-consensus/src/chain.rs:158-175 commits only after verification, so same-block spends wait on themselves. repo/zebra-consensus/src/block.rs:117-132 shows child blocks wait for the previous block, so the failure stalls later blocks. The fix is concrete, handles transaction order correctly, and is well worth adding."
+ }
+}

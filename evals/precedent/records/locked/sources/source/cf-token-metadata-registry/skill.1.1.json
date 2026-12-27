@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": false,
+ "words": "details: \"Details about the last failed update attempt.\" last_update_attempt: \"Time of the latest failed update attempt.\" failed_configuration (optional config, no version_info)",
+ "date": ""
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Click testing docs",
+   "address": "https://click.palletsprojects.com/en/stable/testing/",
+   "claim": "Avoid `isolated_filesystem()`, which is deprecated: \"will be removed in Click 9.0.\""
+  },
+  {
+   "name": "Click #1262",
+   "address": "https://github.com/pallets/click/issues/1262",
+   "claim": "Someone hit the same problem: the reporter couldn't patch a `click.Choice(all_services)` list because decorators run on import. A maintainer replied, \"Click isn't really designed for that.\" The reporter ended up mocking `Choice.convert`. Their list was a Python variable, while ours comes from a file in the current directory."
+  },
+  {
+   "name": "Click #928",
+   "address": "https://github.com/pallets/click/issues/928",
+   "claim": "Click has no built-in lazy version: it proposed `click.Choice(lambda ctx: ...)` in 2018 and is still open. That request also wanted choices based on other options, which we don't need."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

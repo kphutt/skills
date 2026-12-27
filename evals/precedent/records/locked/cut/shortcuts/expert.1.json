@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep logon start from the last `px.ini`, no lookup, but require px 0.13.1 or newer (checked explicitly) and set `authretry = 60`. If the domain locks accounts quickly, keep 600.",
+ "why": "Failed logins while the VPN connects can block px until someone restarts it, the manual `start` this ADR should remove. Older px probably ignores `authretry` silently. A blocked px can try one login per minute, risking lockout. This exact case is unconfirmed, and the installed version is unrecorded; if already 0.13.1 or newer, the change only cuts recovery from 10 minutes to 1."
+}

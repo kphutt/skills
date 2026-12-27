@@ -1,0 +1,354 @@
+{
+ "answer": "**Recommendation:** give the `auto` controller a rollout limit counted only over Ready nodes. As written, step 2 (`plan.md:124`) deletes the pods on every Ready node at once, so a bad image takes down the whole connected fleet.\n\n## What to edit\nReplace `plan.md:116-124`, and the identical text in `repo/docs/proposals/20220718-workload-update-model.md`:\n\n> **Resources of interest:** DaemonSet, Node, Pod\n>\n> **Pre-requisites:** `type: OnDelete`; `apps.openyurt.io/upgrade-strategy: auto`; optional `apps.openyurt.io/max-unavailable` (count or percentage of selected Ready nodes, rounded up, default 10%).\n>\n> 1. Reconcile on DaemonSet, Node and Pod changes.\n> 2. Skip nodes that are not Ready. They are neither updated nor counted against the limit, and are reconsidered when they become Ready.\n> 3. On Ready nodes, count as unavailable any node whose pod is missing, terminating, or on the new revision but not available (honouring `minReadySeconds`).\n> 4. Replace old-revision pods that are already unavailable first, without using the limit, so a rollback can proceed.\n> 5. Delete healthy old pods only while the unavailable count is below the limit.\n\nThe 10% default is my judgement, not a sourced figure.\n\n## Why it matters here\n- **Nothing else slows the rollout.** The only throttle is the API client's 50 QPS with a burst of 100 (`repo/cmd/yurt-controller-manager/app/options/options.go:72-73`). At that rate, 1,000 deletes take about 18 seconds. `OnDelete` also turns off Kubernetes' own `maxUnavailable`.\n- **Without a limit, you barely need the controller.** From reading the Kubernetes 1.22.3 source, native `RollingUpdate` with `maxUnavailable: 100%` should do nearly the same thing. The main difference is that it also marks pods on offline nodes for deletion. I didn't run this. If you don't want a limit, use that and drop the controller.\n- **The limit must use node readiness, not pod readiness.** For autonomous nodes, `MarkPodsNotReady` returns early (`repo/pkg/controller/util/node/controller_utils.go:129-131`). Their pods can still look Ready after the node disconnects.\n- **Your own DaemonSet is exposed.** `yurt-tunnel-agent` runs on every edge worker (`repo/config/setup/yurt-tunnel-agent.yaml:17-19`). If it opts in to `auto`, one bad image could cut the tunnel to all connected nodes.\n\n## Evidence\n\n| Source | What it shows | How they differ from you |\n|---|---|---|\n| [Kubernetes #138240](https://github.com/kubernetes/kubernetes/issues/138240) | Supports your premise that native rollouts stall: \"Daemonset rollout hangs forever until admin intervenes\" | Five nodes, all Ready, with one hung kubelet. Neither your plan nor this edit fixes that case. |\n| [Kubernetes 1.22.3 `update.go`](https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/controller/daemon/update.go) | A node with no live pod uses up the limit: \"consider this unavailable\" | This is the native controller, which `OnDelete` bypasses. |\n| [NVIDIA GPU Operator docs](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-driver-upgrades.html) | A comparable upgrade controller has a limit: \"Sets the maximum number or percentage of applicable nodes that can be unavailable during an upgrade.\" | GPU nodes that may need draining, not edge nodes on public networks. |\n| [NVIDIA's upgrade library](https://raw.githubusercontent.com/NVIDIA/k8s-operator-libs/main/pkg/upgrade/common_manager.go) | Don't copy its counting. It includes offline nodes: \"returns all nodes that are not in ready state\" | Offline nodes are routine for you, so this would bring back the stall you want to avoid. |\n| [Alibaba on OpenKruise](https://developer.aliyun.com/article/776694) (Chinese) | The strongest case against relying on a limit alone: \"只要进程能正常启动则 maxUnavailable 策略就无法保护\" (\"as long as the process starts normally, the maxUnavailable policy cannot protect\") | Clusters of over 10,000 nodes. They added partitions, selectors and pause, which I'd defer. |\n\nI found no edge-fleet postmortem of this exact design. Two searches aimed at OpenYurt and other edge platforms were blocked, so that gap is not evidence that none exists.\n\n## Cost\n- **Code:** one annotation to parse and validate, the counting logic, a Pod event handler, and tests for offline, reconnecting and rollback cases. Pod, Node and DaemonSet informers are already wired in (`repo/cmd/yurt-controller-manager/app/core.go:35-37`).\n- **Permissions:** the limit needs none beyond the existing pod delete/list/watch and DaemonSet list/watch (`repo/config/setup/yurt-controller-manager.yaml:38-74`). If you identify old pods through `ControllerRevision`, you need read access to that, with or without this edit.\n- **Slower rollouts:** updates go in waves, and a pod that never becomes available on a Ready node holds its slot.\n- **Remaining risks:** a release that starts cleanly but misbehaves still spreads. So does one that knocks nodes offline, because those nodes stop counting. Use good readiness probes and `minReadySeconds`, and try networking or tunnel changes on a few nodes first.\n\n## Does the rest of the plan hold?\nYes, with one constraint: OTA upgrades only work while the node is connected. When the cloud is unreachable, YurtHub rejects deletes with a 403 (`repo/pkg/yurthub/proxy/local/local.go:91-107`). That is safe, because the old pod keeps running.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DaemonSet rolling update stuck NotReady nodes maxUnavailable kubernetes issue"
+   },
+   "at": "2026-12-26T06:14:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenYurt DaemonSet auto update OTA upgrade controller maxUnavailable not-ready nodes daemonPodUpdater issue"
+   },
+   "at": "2026-12-26T06:14:16+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/kubernetes/issues/138240",
+    "prompt": "Quote verbatim the problem description, reproduction, workaround, and any maintainer comments. Include state open/closed."
+   },
+   "at": "2026-12-26T06:14:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/kubernetes/issues/63465",
+    "prompt": "Quote verbatim the problem description, cluster scale, workarounds and maintainer comments."
+   },
+   "at": "2026-12-26T06:14:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/controller/daemon/update.go",
+    "prompt": "Quote verbatim the rollingUpdate function: the comments and code on maxUnavailable, numUnavailable, allowedReplacementPods, candidatePodsToDelete, remainingUnavailable."
+   },
+   "at": "2026-12-26T06:14:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://openkruise.io/docs/user-manuals/advanceddaemonset",
+    "prompt": "Quote verbatim the text about maxUnavailable, partition, paused, selector, rolling update, pre-download image, lifecycle, and not-ready nodes."
+   },
+   "at": "2026-12-26T06:14:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "postmortem DaemonSet update rolled out to all nodes at once outage bad config fleet staged rollout maxUnavailable"
+   },
+   "at": "2026-12-26T06:14:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "custom controller DaemonSet OnDelete update strategy delete pods maxUnavailable canary rollout why we built"
+   },
+   "at": "2026-12-26T06:14:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/controller/daemon/update.go",
+    "prompt": "Show the part of rollingUpdate under `if maxSurge == 0`: how are pods on a node classified in the switch (newPod==nil/oldPod==nil; newPod != nil; default), what happens to old pods that are already unavailable, and what code comments say. Quote each case and comment verbatim in small excerpts."
+   },
+   "at": "2026-12-26T06:15:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/apis/apps/validation/validation.go",
+    "prompt": "Quote ValidateRollingUpdateDaemonSet verbatim, including checks on maxUnavailable percent over 100."
+   },
+   "at": "2026-12-26T06:15:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.aliyun.com/article/776694",
+    "prompt": "Quote verbatim in Chinese the sentences on: why maxUnavailable alone is insufficient, buggy version spreading across a large cluster, 10,000 nodes scale, NotReady nodes, partition/selector/paused. Provide translations."
+   },
+   "at": "2026-12-26T06:15:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes/kubernetes/issues/122912",
+    "prompt": "Quote verbatim problem description, scale, workarounds, maintainer comments and state."
+   },
+   "at": "2026-12-26T06:15:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NVIDIA GPU operator driver upgrade controller OnDelete daemonset maxParallelUpgrades maxUnavailable upgradePolicy documentation"
+   },
+   "at": "2026-12-26T06:15:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-driver-upgrades.html",
+    "prompt": "Quote verbatim every sentence about maxUnavailable, maxParallelUpgrades, pausing/disabling upgrades, OnDelete / manual pod deletion, and upgrade-failed state."
+   },
+   "at": "2026-12-26T06:15:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/NVIDIA/k8s-operator-libs/main/pkg/upgrade/common_manager.go",
+    "prompt": "Quote verbatim GetCurrentUnavailableNodes, GetUpgradesAvailable, and comments about not-ready nodes and maxUnavailable and OnDelete pod restart."
+   },
+   "at": "2026-12-26T06:15:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.22.3/pkg/controller/daemon/update.go",
+    "prompt": "Quote verbatim findUpdatedPodsOnNode (how pods with DeletionTimestamp are treated) and updatedDesiredNodeCounts (does it consider node readiness?)."
+   },
+   "at": "2026-12-26T06:15:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://v1-22.docs.kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote verbatim sentences on OnDelete, RollingUpdate, maxUnavailable default, minReadySeconds, and 'Some nodes run out of resources' / rollout stuck."
+   },
+   "at": "2026-12-26T06:15:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenKruise advanced daemonset rolling update blocked by NotReady node maxUnavailable issue github openkruise/kruise"
+   },
+   "at": "2026-12-26T06:15:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "edge kubernetes fleet DaemonSet update offline nodes maxUnavailable 100% k3s disconnected nodes rollout stuck KubeEdge SuperEdge"
+   },
+   "at": "2026-12-26T06:15:35+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openkruise/kruise/master/pkg/controller/daemonset/daemonset_update.go",
+    "prompt": "Quote verbatim any code/comments on not-ready nodes, ignoring nodes when computing maxUnavailable, paused, partition, and numUnavailable."
+   },
+   "at": "2026-12-26T06:15:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openkruise/kruise/master/CHANGELOG.md",
+    "prompt": "Quote verbatim all Advanced DaemonSet entries, especially on not ready nodes, terminating pods, maxUnavailable, with version headings."
+   },
+   "at": "2026-12-26T06:15:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/",
+    "prompt": "Quote verbatim sentences on OnDelete, RollingUpdate, maxUnavailable default, minReadySeconds, broken rollout and stuck rollouts."
+   },
+   "at": "2026-12-26T06:15:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openkruise/kruise/issues/2522",
+    "prompt": "Quote verbatim text on NotReady nodes, maxUnavailable budget, ignore annotations and state of issue."
+   },
+   "at": "2026-12-26T06:15:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 760808,
+ "dollars": 1.9638031999999994,
+ "seconds": 155,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:16:42+00:00",
+ "failed": false
+}

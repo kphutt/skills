@@ -1,0 +1,45 @@
+{
+ "skill": "precedent",
+ "project": "kphutt/skills",
+ "commit": "5b8a58fa77e020bf56308d7242845c37e720d7e6",
+ "files": {
+  "skills/precedent/SKILL.md": "skills/precedent/SKILL.md",
+  "skills/precedent/agents/precedent.md": "agents/precedent.md"
+ },
+ "ask": "/sut:precedent plan.md",
+ "helper": "sut:precedent",
+ "version": "2.1.353",
+ "skills": [
+  "deep-research",
+  "dataviz",
+  "update-config",
+  "verify",
+  "debug",
+  "code-review",
+  "simplify",
+  "batch",
+  "fewer-permission-prompts",
+  "doctor",
+  "loop",
+  "schedule",
+  "claude-api",
+  "workflow-authoring",
+  "run",
+  "run-skill-generator",
+  "plugin-authoring"
+ ],
+ "agents": [
+  "claude",
+  "Explore",
+  "general-purpose",
+  "Plan",
+  "statusline-setup"
+ ],
+ "adds": [
+  "sut:precedent"
+ ],
+ "cases": {
+  "flawed": 34,
+  "fine": 20
+ }
+}

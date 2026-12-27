@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "River v0.41.0, your version",
+   "address": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+   "claim": "without `SoftStopTimeout`, \"cancelling the start context is equivalent to StopAndCancel\". Its executor discards a failed job when `jobRow.Attempt >= jobRow.MaxAttempts` (https://raw.githubusercontent.com/riverqueue/river/v0.41.0/internal/jobexecutor/job_executor.go)."
+  },
+  {
+   "name": "River PR #1290, in 0.44.0",
+   "address": "https://github.com/riverqueue/river/pull/1290",
+   "claim": "after this change [River PR #1290], \"The soft timeout cancellation doesn't count and the jobs get a chance to be retried immediately.\""
+  },
+  {
+   "name": "River issue #1625, reported on 0.51.3",
+   "address": "https://github.com/riverqueue/river/issues/1625",
+   "claim": "cancelling the `Start` context still means \"a job on its last attempt is discarded\". However, \"With `SoftStopTimeout` set the work context is detached, so it isn't affected.\" This is a user report, and I saw no maintainer reply."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

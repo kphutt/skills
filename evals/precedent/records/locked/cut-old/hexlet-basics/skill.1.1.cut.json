@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a per-stage shutdown budget to the ADR and make `shutdown()` follow it, giving each stage its own deadline and its own action on expiry.",
+ "why": "The ADR sets a deadline only for HTTP. The code shares one 15s context between `http.Shutdown` and `jobs.Stop`, so a slow HTTP drain can use up River's whole stop budget. River then cancels running `exercise_loader` builds, which leaves versions stuck in `building`."
+}

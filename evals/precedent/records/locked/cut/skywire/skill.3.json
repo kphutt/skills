@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep mounting over iframes, but make a host-owned AbortSignal a required input to mount(), replacing MountHandle, and gate the tpviz pilot on it: open and close 20 times, including mid-load, and run two copies while closing one; resources must return to baseline. If the current unmount() passes that same gate with teardown in one short function, keep MountHandle and adopt only the test.",
+ "why": "Mounting loses the cleanup browsers do free, and unmount() is barely specified, so streams, sockets, timers and WebGL contexts may leak. The signal doesn't close these itself; abort listeners must. It costs least before five UIs implement the contract."
+}

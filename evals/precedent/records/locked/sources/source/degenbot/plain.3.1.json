@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "A node with a corrupted receipts database does not usually return an error. It returns fewer logs.",
+ "date": "No date on the page (it mentions an incident on 4 September 2026, so it was likely published after that)"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Lerna 5.5.2 docs and source (publish docs, version docs, version source, publish source)",
+   "address": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/README.md",
+   "claim": "I checked your config against the Lerna 5.5.2 docs and source (your locked version), but didn't run a release: build.yml:254 sets no dist-tag, so Lerna uses `latest`."
+  },
+  {
+   "name": "Tradeshift Elements",
+   "address": "https://github.com/Tradeshift/elements/pull/855",
+   "claim": "found the same problem [a prerelease published by the Lerna pipeline without a dist-tag going to `latest`] in its own Lerna pipeline: \"a beta would have become `latest`\". It fixed this with `--pre-dist-tag`, `--preid beta` and `--conventional-graduate`."
+  },
+  {
+   "name": "TinaCMS",
+   "address": "https://tina.io/docs/contributing/releasing",
+   "claim": "documented a similar multi-branch flow, with explicit commands for prerelease and graduation. That page [the TinaCMS releasing page] says it is now out of date."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

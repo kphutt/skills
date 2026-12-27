@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "link(2) man page",
+   "address": "https://man7.org/linux/man-pages/man2/link.2.html",
+   "claim": "says it \"does not work across different mounts, even if the same filesystem is mounted on both\""
+  },
+  {
+   "name": "TRaSH Guides",
+   "address": "https://trash-guides.info/File-and-Folder-Structure/How-to-set-up/Docker/",
+   "claim": "both warn against separate `/tv`, `/movies` and `/downloads` mounts. They [TRaSH Guides and the Servarr wiki] recommend one shared root."
+  },
+  {
+   "name": "Servarr wiki",
+   "address": "https://wiki.servarr.com/docker-guide",
+   "claim": "both warn against separate `/tv`, `/movies` and `/downloads` mounts. They [TRaSH Guides and the Servarr wiki] recommend one shared root."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

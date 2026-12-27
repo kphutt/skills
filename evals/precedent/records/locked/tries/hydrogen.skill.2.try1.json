@@ -1,0 +1,392 @@
+{
+ "answer": "# Precedent verdict: import one principle, keep the decision\n\nMature formats support dropping `DrumkitComponent`. They also show that kit-wide control over \"all the room mics\" can survive as a **shared label** on per-instrument groups. The plan has the field for this (`m_sName`) but never says what the name means.\n\n## 1. The discovered ideal\n\n**Problem framed:** a drum sampler models multi-mic or multi-source sample sets per instrument. Each instrument must be able to differ, without losing the kit-wide idea of a mic role such as \"room\". The project already accepts a format break at 2.0 and has no aux mixer.\n\n**Principle:** *Own structure locally, and correlate it globally by label.* Mature formats don't need a kit-level parent that forces every instrument into the same shape. Each sample or group carries a role tag, and any kit-wide control selects by that tag.\n\n**Calibrated standard:** each instrument owns its own list of `InstrumentComponent`s. A component's name is a documented role key that can match across instruments. No kit-level object is needed for the name to be valid, and adding, removing or renaming a component in one instrument never touches another.\n\n## 2. The exemplars\n\n**Primary: DecentSampler sample tags.** This is the closest match because it solves the plan's own \"slider for the overall mix of the room\" case without a mandatory kit-level component.\n- The guide calls tagging \"the best way to implement mic-level knobs\". It tags samples (`tags=\"note,mic1\"`) and binds one control to that tag (`level=\"tag\" identifier=\"mic1\"`). [Mic-level knobs guide](https://decentsampler-developers-guide.readthedocs.io/en/stable/topic-how-to-control-parameters-using-tags.html)\n- A kit-level `<tags>` entry is optional: it is \"not actually necessary to include a `<tags>` element for every tag you use\". It exists only to add details such as an initial `volume`. [Tags element](https://decentsampler-developers-guide.readthedocs.io/en/stable/the-tags-element.html)\n\n**Supporting: SFZ, for uneven mic sets.** Its tutorial uses close and overhead mics on a hi-hat, but overhead and room mics on a cymbal. Separate groups per mic let a mapping omit one \"without breaking anything\". [Cymbal muting](https://sfzformat.com/tutorials/cymbal_muting/)\n\n**Considered and rejected: DrumGizmo.** It declares channels at kit level and connects each instrument through `channelmap`. [File formats](https://drumgizmo.org/wiki/doku.php?id=documentation:file_formats) It suits kits built around output routing, and it would bring back the kit-level registry this plan removes.\n\n**Search breadth:** ten searches covered DrumGizmo, SFZ, DecentSampler, Ableton Drum Rack, Superior Drummer 3, Kontakt, format migration and open-source multi-mic samplers.\n- I found no strong precedent for the migration itself.\n- Superior Drummer's manual page needed a login.\n- One search and both of the plan's linked issues were blocked, so I take the plan's account of those bugs as given.\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Ownership | Tags sit on samples or groups | \"decoupling `InstrumentComponent`\" into `Instrument` > `InstrumentComponent` > `InstrumentLayer` | None; the plan matches |\n| Uneven sets | SFZ mic sets differ by instrument | Rejects \"each instrument has to have the same amount\" | None; the plan matches |\n| Meaning of the name | A tag is a selector that works across groups | \"will get a `m_sName` member\" | **Role key or free display text? Not stated** |\n| Kit-wide control | One control per tag; kit-level entry optional | Calls it \"a `Mixer` thing that should rather be stored on song-level\" | **Nothing says how a later mixer would find the components** |\n| Old kits | No precedent found | \"backward and forward compatibility\" | **Doesn't say whether old component names carry over** |\n\n## 4. The one move\n\n**Define `m_sName` as a cross-instrument role key, and write that into the decision record before the 2.0 format freezes.** Suggested text for Consequences:\n\n> `InstrumentComponent::m_sName` identifies a component's role (e.g. \"Close\", \"Room\"). Components in different instruments with an identical name share that role. This is a correlation only: there is no kit-level registry, names need not appear in every instrument, and editing one instrument never alters another. On import of older kits, each `DrumkitComponent` name is copied to the `InstrumentComponent`s that referenced it. A future song-level mixer selects components by this name.\n\n- **Why this move:** it needs no new class or UI. It keeps information that is hard to recover once kits are saved with arbitrary or blank names. It also gives the deferred mixer something to select by.\n- **What to leave out:** don't build the tag mixer, bindings or a `<tags>` block now.\n- **Acceptance test:** load an old kit with \"Main\" and \"Room\" components, then save and reload it. Every instrument that used \"Room\" should still have it. Deleting it from the snare should leave the kick unchanged.\n\n**Related question:** the plan also doesn't say what happens to a non-default `DrumkitComponent` volume or mute on import. I found no precedent to cite, but it could change how old kits sound, so check it in the same test.\n\n## 5. Context-fit case-against and falsifiable check\n\n**Case against:**\n- **Different users:** DecentSampler serves library authors who write tags deliberately. Here users type names in a GUI, so \"Room\", \"room\" and \"Room mic\" would silently fail to match.\n- **Little demand:** the author saw no sign of use in \"all those 8 years\". A role key could be speculative design for a mixer that never arrives.\n- **Hidden coupling:** if renaming ever spreads across instruments, it recreates the \"totally weird and unexpected\" behaviour being removed.\n\n**Why it survives:** the import is a naming rule and a name copy, not a subsystem. The text rules out propagation, and name mismatches cost nothing until a mixer exists. It fails if it grows into a registry, or if autocomplete or validation becomes a requirement.\n\n**The check that says don't import:** scan the available multi-component `drumkit.xml` files, including older kits. Count those where the same non-default component name is used with samples in at least two instruments. **If the count is zero, don't import the role-key rule.** Treat `m_sName` as a plain display label and ship the plan as written.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DrumGizmo drumkit XML file format channels instruments channelmap multi-mic main attribute documentation"
+   },
+   "at": "2026-12-26T08:51:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SFZ format multi-mic drum kit close overhead room mic group output opcode CC gain mixing tutorial"
+   },
+   "at": "2026-12-26T08:51:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DecentSampler format group tags volume mic levels \"tags\" buses XML developer guide"
+   },
+   "at": "2026-12-26T08:51:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ableton Live Drum Rack return chains sends stored in rack pad chains manual"
+   },
+   "at": "2026-12-26T08:51:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Superior Drummer 3 manual mixer mic channels bleed instrument close ambient microphones per instrument assign output"
+   },
+   "at": "2026-12-26T08:51:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "sampler file format migration dropping shared group volume bake gain into layers backward compatibility drum kit components"
+   },
+   "at": "2026-12-26T08:51:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/stable/the-tags-element.html",
+    "prompt": "Quote verbatim the full description of the <tags> element, all attributes with defaults, and any XML example."
+   },
+   "at": "2026-12-26T08:51:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.decentsamples.com/docs/format-documentation.html",
+    "prompt": "Quote verbatim Appendix D or any section about mic-level knobs/volume using tags, including XML examples, and how tags on groups/samples combine with group volume. Also what happens with multiple tags."
+   },
+   "at": "2026-12-26T08:51:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://drumgizmo.org/wiki/doku.php?id=documentation:file_formats",
+    "prompt": "Quote verbatim the drumkit.xml structure: channels, instruments, channelmap, main attribute, XML examples; state whether instruments may map differing subsets of channels, and any defaults for missing ones."
+   },
+   "at": "2026-12-26T08:52:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sfzformat.com/tutorials/volume/",
+    "prompt": "Quote verbatim the section and sample code on microphone (close/far) level control by CC and how volumes multiply across hierarchy."
+   },
+   "at": "2026-12-26T08:52:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1903",
+    "prompt": "Summarise the issue and quote the key statements about components."
+   },
+   "at": "2026-12-26T08:52:01+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1901",
+    "prompt": "Summarise the issue and quote the key statements about components."
+   },
+   "at": "2026-12-26T08:52:02+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "drum sampler multi-layer kits room mic component mixer volume all instruments how used GSCW kit components close overhead room"
+   },
+   "at": "2026-12-26T08:52:03+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kontakt group tags microphone positions groups volume by mic \"group\" naming mixer bus all instruments drum library architecture"
+   },
+   "at": "2026-12-26T08:52:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/stable/the-groups-element.html",
+    "prompt": "Quote what is said about the tags attribute on groups and samples, group volume, and mic levels, including XML examples."
+   },
+   "at": "2026-12-26T08:52:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/latest/appendix-b-the-binding-element.html",
+    "prompt": "Quote everything about TAG_VOLUME, TAG_ENABLED, level=\"tag\", groupTags, sampleTags, and mic levels, with examples."
+   },
+   "at": "2026-12-26T08:52:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DecentSampler \"mic1\" tags TAG_VOLUME mic level knobs example samples groups developers guide appendix"
+   },
+   "at": "2026-12-26T08:52:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/sfzinstruments/DrumGizmo.DRSKit/",
+    "prompt": "Quote what the README says about mic positions, mixing controls, and whether each instrument has the same mics."
+   },
+   "at": "2026-12-26T08:52:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sfzformat.com/tutorials/cymbal_muting/",
+    "prompt": "Quote passages about multiple mics, overhead-only mappings, and any differences in mic sets between instruments."
+   },
+   "at": "2026-12-26T08:52:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/stable/",
+    "prompt": "List all links with URLs, especially the page for Appendix D or \"How to control parameters using tags (Example: Mic-level Knobs)\"."
+   },
+   "at": "2026-12-26T08:52:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/_/downloads/en/1.11.1/pdf/",
+    "prompt": "Quote the section \"How to control parameters using tags (Example: Mic-level Knobs)\" in full including XML."
+   },
+   "at": "2026-12-26T08:52:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.toontrack.com/manual/superior-drummer-3/5/5-1-mixer-tab-header-bar/5-1-6-mixer-properties",
+    "prompt": "Quote what is said about mixer channels representing microphones and how instruments feed them."
+   },
+   "at": "2026-12-26T08:52:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/stable/topic-how-to-control-parameters-using-tags.html",
+    "prompt": "Quote the full section including XML examples, about mic-level knobs with tags, and how sample and group tags are combined, and why tags are preferred over group indexes."
+   },
+   "at": "2026-12-26T08:52:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://decentsampler-developers-guide.readthedocs.io/en/stable/topic-how-to-use-buses-and-auxiliary-outputs.html",
+    "prompt": "Quote what buses are for, mic routing, and how groups route to buses; are buses optional?"
+   },
+   "at": "2026-12-26T08:52:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "drum sampler multi-microphone kit velocity layers \"room\" \"overhead\" separate components per instrument global mic volume open source sampler design discussion"
+   },
+   "at": "2026-12-26T08:52:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bokk3/Drumblend",
+    "prompt": "Quote what the README says about per-pad mic blend, layers, and any global mic mixer or buses, and project maturity/status."
+   },
+   "at": "2026-12-26T08:53:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/therecluse26/flam-drum-machine",
+    "prompt": "Quote what the README says about mic channels, the kit YAML, mixer control per channel, and project maturity/status."
+   },
+   "at": "2026-12-26T08:53:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 638419,
+ "dollars": 1.8036765499999996,
+ "seconds": 152,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:53:56+00:00"
+}

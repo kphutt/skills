@@ -10,6 +10,8 @@ Install [Vale](https://vale.sh/docs/install) 3.26.0 or later and put it on your 
 python scripts/lint.py path/to/draft.md
 ```
 
+On a Mac or a Linux system with no `python` command, use `python3` instead.
+
 Each finding gives the line, the playbook rule and what to change. The exit code is 0 when the text is clean, 1 when there are findings, and 2 when the text could not be checked. Two options change what it reads:
 
 - `--commit-msg` reads each file as a commit message, and leaves out git's own notes and the diff that `git commit -v` adds.
@@ -27,7 +29,26 @@ Use the script, not Vale itself. Vale alone reads some code blocks as text, and 
 2. Add a case to its `tests:` list: one text the rule must flag, or one it must leave alone.
 3. From this folder, run `vale test --coverage styles/ShipText`. It must exit 0.
 
-To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on.
+To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of `.vale.ini` in this folder. Its name starts with a dot, so some tools hide it. This kit's own tests expect every rule to be on. They need [pytest](https://docs.pytest.org/): from the `ship-text` folder, run `python -m pytest tests`.
+
+### See what the tests miss
+
+[universalmutator](https://github.com/agroce/universalmutator) breaks a rule file in many small ways, and then runs the tests on each broken copy. A break that no test notices shows a part of the rule that no test covers. One rule takes several minutes.
+
+Work in a copy of the `ship-text` folder, because the last command keeps changing the rule file. Put the numbers of the lines to break in `lines.txt`, one per line, such as those of the patterns under `tokens:`. Then run these from the copy, here for `Leaks`:
+
+```sh
+mkdir breaks
+uvx --from universalmutator==1.14.1 mutate vale/styles/ShipText/Leaks.yml none --noCheck --mutateInStrings --lines lines.txt --mutantDir breaks
+cp vale/styles/ShipText/Leaks.yml breaks/Leaks.mutant.unbroken.yml
+uvx --from universalmutator==1.14.1 --with pytest==9.2.0 analyze_mutants vale/styles/ShipText/Leaks.yml "cd vale && vale test styles/ShipText/Leaks.yml && cd .. && python -m pytest -q -x -k Leaks tests/test_lint.py" --mutantDir breaks --timeout 600
+```
+
+It lists the breaks that no test noticed in `notkilled.txt`, each by the name of its file in `breaks`. Keep the long `--timeout`: a test run that is cut off counts as a break that was noticed.
+
+`Leaks.mutant.unbroken.yml` is the rule as it was, so it must be in that list. If it isn't, the tests can't pass on this machine, and the other results mean nothing.
+
+For another rule, change `Leaks` everywhere, also after `-k`, which picks the tests with that word in their name. Tests with other names can cover the rule too. So before you add a case, copy `notkilled.txt` to `missed.txt`, and run the last command again without `-k Leaks` and with `--fromFile missed.txt`.
 
 ## Credit
 

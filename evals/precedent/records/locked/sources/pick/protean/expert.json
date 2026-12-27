@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Pydantic 2.13.4",
+   "address": "",
+   "claim": "I traced this by reading Protean and Pydantic 2.13.4 (your locked version); I had no way to run code here. [this = that the typed-annotation form passes mypy but breaks at runtime for ValueObject, HasMany, HasOne and Reference]"
+  },
+  {
+   "name": "SQLModel docs",
+   "address": "https://sqlmodel.tiangolo.com/tutorial/relationship-attributes/define-relationships-attributes/",
+   "claim": "Its docs declare `heroes: list[\"Hero\"] = Relationship(back_populates=\"team\")` and say \"These new attributes are not the same as fields.\" [Its = SQLModel's; These new attributes = relationship attributes]"
+  },
+  {
+   "name": "SQLModel main.py",
+   "address": "https://raw.githubusercontent.com/fastapi/sqlmodel/main/sqlmodel/main.py",
+   "claim": "Its metaclass splits them out with `if k in relationships:` and passes Pydantic only the rest. [Its = SQLModel's; them = relationship attributes; the rest = the remaining, non-relationship attributes]"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

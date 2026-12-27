@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "deploy-rs README",
+   "address": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/README.md",
+   "claim": "The README says the path is `/nix/var/nix/profiles/system` only \"if `user` is `root` and profile name is `system`\". For `tom` it is a per-user or home-state path."
+  },
+  {
+   "name": "deploy-rs src/cli.rs",
+   "address": "https://raw.githubusercontent.com/serokell/deploy-rs/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/cli.rs",
+   "claim": "With matching users, `interactiveSudo` falls back to plain sudo: `deploy_defs.sudo.unwrap_or(\"sudo\".to_string())`. You may therefore see no permission error."
+  },
+  {
+   "name": "nixpkgs systemd-boot-builder.py",
+   "address": "https://raw.githubusercontent.com/NixOS/nixpkgs/nixos-unstable/nixos/modules/system/boot/loader/systemd-boot/systemd-boot-builder.py",
+   "claim": "With no match, it writes \"No generation matched the requested default config; fall back to\" the newest entry it knows. That would be your old config."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

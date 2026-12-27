@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "builds small random projects from a seed … installs about 300 public projects with plain npm and with npm-reflink every night",
+ "date": "2026-12-22"
+}

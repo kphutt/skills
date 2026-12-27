@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "IETF draft on OAuth in browser apps",
+   "address": "https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps",
+   "claim": "\"the malicious JavaScript code has the same privileges as the legitimate application code.\" General guidance, not an incident. It [the IETF draft] lists \"Limiting or avoiding the loading of unchecked third-party resources\" as a mitigation."
+  },
+  {
+   "name": "Stencil v2.19.1 source (client-patch-browser.ts)",
+   "address": "https://raw.githubusercontent.com/ionic-team/stencil/v2.19.1/src/client/client-patch-browser.ts",
+   "claim": "Its [Stencil's] v2.19.1 source finds them [the components loaded on demand] relative to the entry file: `new URL('.', importMeta).href`"
+  },
+  {
+   "name": "jsDelivr postmortem",
+   "address": "https://www.jsdelivr.com/blog/jsdelivr-may-outage-postmortem/",
+   "claim": "\"The outage lasted for more than 5 hours.\" It [the outage] was regional: Africa, Asia, and parts of Europe and Latin America. Your page has no fallback, so affected users would get a blank app."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

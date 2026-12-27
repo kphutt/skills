@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop building the permanent identifier from the citation. Give each judgment an opaque ID at ingest, never changed or reused, and use that under the id prefix. Keep the citation URLs as planned, as the readable public address.",
+ "why": "Work URIs are called the canonical identifier but are built from the same court, year and number as the page address. If a citation arrives late or a citation, court or date is corrected, the identifier changes, stored references break, and an old ID can point at a different judgment. The plan has no rule for either case."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep mount-over-iframe, but replace the same-origin `/api/...` rule with a host-injected transport: `mount(root, { fetch, openStream?, assetBase })`; bundles never call global `fetch`, `WebSocket` or `EventSource`, or assume a root path. Add `/transports`, `/uptimes` and `/services` to the wasm core, have `hv serve` serve the bundle, and delete the Angular visualizer only after the mounted view shows nodes and edges in both hosts.",
+ "why": "As written, the pilot would blank that tab in the served wasm-visor: it has no `/api` server, tpviz's raw `fetch` bypasses Angular's routing, and failed `/api/transports` is fatal to the graph. Natively, some calls miss. Code was read, not run."
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "SciPy",
+   "address": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+   "claim": "has the closest design: a generic optimizer plus a `_fitstart` hook. It [SciPy] removes out-of-support points from the sum and adds a large finite penalty for each. Its [SciPy's] docs [https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html] also warn that the result may not be globally optimal."
+  },
+  {
+   "name": "Distributions.jl",
+   "address": "https://raw.githubusercontent.com/JuliaStats/Distributions.jl/master/src/univariate/continuous/uniform.jl",
+   "claim": "uses exact estimators for these cases [distributions whose support depends on their parameters]: Uniform takes the sample min and max, and Pareto [https://raw.githubusercontent.com/JuliaStats/Distributions.jl/master/src/univariate/continuous/pareto.jl] takes the sample min as its scale."
+  },
+  {
+   "name": "fitdistrplus (R)",
+   "address": "https://cloud.r-project.org/web/packages/fitdistrplus/fitdistrplus.pdf",
+   "claim": "reports convergence codes, so failed fits are visible."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

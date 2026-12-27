@@ -1,0 +1,351 @@
+{
+ "answer": "**Change the plan so a block's own outputs are resolved locally, and `AwaitUtxo` is only used for outputs from other blocks.** As written, any block where one transaction spends an earlier transaction's output in the same block can never verify.\n\n## Why it fails here\n- The plan releases waiters only through sled, in-memory storage, or `check_block` inside `CommitBlock` (`plan.md:187-201`).\n- `ChainVerifier` awaits the block verifier first and only then sends `AddBlock` (`repo/zebra-consensus/src/chain.rs:158-175`).\n- So the script waits for the commit, and the commit waits for the script.\n- A longer timeout, the plan's open question (`plan.md:229`), can't fix this. The verifier error restarts sync (`repo/zebrad/src/commands/start/sync.rs:113-116`), and the retry hits the same block again.\n- Checkpointed blocks skip the block verifier (`chain.rs:163-169`), so syncing that range won't expose the problem.\n\n## The edit\nAdd this after `plan.md:94`:\n\n> Before requesting UTXOs, the block verifier builds a map from transaction hash to (position, outputs) for the block. For each input of transaction `i`:\n> - If the outpoint's transaction is at position `j < i`, use that output directly.\n> - If `j >= i`, or the output index doesn't exist, reject the block.\n> - Otherwise, send `AwaitUtxo`.\n>\n> Commit-time checks still enforce unspentness, including double spends within the block.\n\nAlso:\n- Limit `plan.md:73-75` to outputs from *other* blocks.\n- Add three tests: parent before child, child before parent, and a missing output index.\n\n**Cost:** one map and one hash per transaction for each block, plus passing the map to the script verifier. The state API doesn't change. The added risk is the ordering rule, which is why the edit states it.\n\n## Evidence\n\n| Source | Supporting line | How it differs from Zebra |\n|---|---|---|\n| [btcd](https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go) | \"some of the inputs in this block could be referencing other transactions earlier in this block which are not yet in the chain\" | It looks up coins during block processing, so a miss doesn't wait on a future commit. |\n| [Bitcoin Core #31132](https://github.com/bitcoin/bitcoin/pull/31132) | \"Inputs spending outputs of an earlier transaction in the same block won't be in the cache or the db.\" | It parallelises fetches within one block, and a miss only wastes time. This PR was closed, and the work [merged as #35295](https://github.com/bitcoin/bitcoin/pull/35295). I didn't confirm the filter's final form. |\n| [zcashd](https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp) | `UpdateCoins(tx, view, …)` runs inside the per-transaction loop | It is serial, so later transactions see earlier outputs. Zebra must accept the same blocks. |\n| [utreexod #460](https://github.com/utreexo/utreexod/pull/460) | \"CSNs accepted blocks that spent an output before the transaction that created it.\" | These are compact Bitcoin nodes. It shows why a map without positions is unsafe. |\n| [librustzcash #3177](https://github.com/zcash/librustzcash/issues/3177) | \"a later transaction in the same block spends that output\" | This is a wallet bug reproduced with a constructed block, not a measure of mainnet frequency. |\n\n## Does the code match the plan?\nMostly not yet. These are prerequisites for the plan:\n- **No UTXO set:** sled only has `height_map` and `by_hash` (`repo/zebra-state/src/on_disk.rs:49-50`).\n- **Writes are asynchronous:** the plan needs synchronous writes (`plan.md:133`), but `AddBlock` inserts inside the returned future (`on_disk.rs:129-132`). Left that way, a lookup can miss a block being committed and never wake.\n- **Script verifier is a stub:** `repo/zebra-consensus/src/script.rs:20-22`. This makes the interface cheap to change now.\n- **Smaller gaps:** the request is called `AddBlock`, not `CommitBlock`, and `OutPoint` doesn't derive `Hash` (`repo/zebra-chain/src/transparent.rs:43`), which the plan's `HashMap` needs.\n\n## What I couldn't check\n- Zebra's published RFC and current source were blocked here, so I can't say how its maintainers handled this.\n- I found no reliable figure for how often Zcash blocks contain these spends. The case for the change doesn't depend on it, because one such block above the checkpoints stops sync.\n\nThe rest of the `AwaitUtxo` design can stay. I found no evidence against using it for outputs from other blocks.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra ZcashFoundation AwaitUtxo same block transparent output spend script verification hang deadlock known_utxos"
+   },
+   "at": "2026-12-26T09:28:05+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra RFC asynchronous script verification PendingUtxos broadcast channel instead of oneshot multiple waiters same OutPoint"
+   },
+   "at": "2026-12-26T09:28:05+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra zcash AwaitUtxo same block outputs"
+   },
+   "at": "2026-12-26T09:28:19+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "bitcoin node parallel block validation spend output created in same block UTXO lookup"
+   },
+   "at": "2026-12-26T09:28:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://zebra.zfnd.org/dev/rfcs/0004-asynchronous-script-verification.html",
+    "prompt": "Quote verbatim every passage about outputs created in the same block, known_utxos, new_outputs, deadlock, timeouts, and the PendingUtxos channel type (oneshot vs broadcast)."
+   },
+   "at": "2026-12-26T09:28:20+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ZcashFoundation/zebra/main/zebra-consensus/src/transaction.rs",
+    "prompt": "Quote verbatim all lines and doc comments mentioning known_utxos, AwaitUtxo, UTXO_LOOKUP_TIMEOUT, same block."
+   },
+   "at": "2026-12-26T09:28:21+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ZcashFoundation/zebra/main/zebra-state/src/service/pending_utxos.rs",
+    "prompt": "Reproduce the file's struct definition and queue/respond/check_against/prune functions verbatim with comments."
+   },
+   "at": "2026-12-26T09:28:22+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/utreexo/utreexod/pull/460",
+    "prompt": "Quote verbatim the PR description: what the bug was, what up-front loading of same-block outputs did, and the fix. State whether merged and dates."
+   },
+   "at": "2026-12-26T09:28:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/31132",
+    "prompt": "Quote verbatim all passages about parallel input fetching, how inputs spending outputs created in the same block are handled/filtered/skipped, benchmarks, and whether merged."
+   },
+   "at": "2026-12-26T09:28:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+    "prompt": "Quote verbatim the fetchInputUtxos function with all its comments, especially about transactions that reference outputs of earlier transactions in the same block."
+   },
+   "at": "2026-12-26T09:28:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Bitcoin Core parallel input prevout fetching PR skip inputs created in same block"
+   },
+   "at": "2026-12-26T09:28:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "out of order parallel block verification node waits for missing prevout UTXO timeout intra-block dependency issue rust"
+   },
+   "at": "2026-12-26T09:28:35+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tokio oneshot HashMap insert overwrites sender duplicate request waiter dropped RecvError coalesce requests broadcast"
+   },
+   "at": "2026-12-26T09:28:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/35295",
+    "prompt": "Quote verbatim the description and any commit messages about inputs spending outputs created in the same block, how skipped inputs are resolved, and merge status/date."
+   },
+   "at": "2026-12-26T09:28:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+    "prompt": "Reproduce the short findInputsToFetch function body, with its in-block handling (txInFlight, AddTxOuts) and comments."
+   },
+   "at": "2026-12-26T09:28:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "percentage of bitcoin transaction outputs spent in the same block they were created statistics"
+   },
+   "at": "2026-12-26T09:28:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zcash transparent transaction chained unconfirmed spends same block zcashd ConnectBlock UpdateCoins"
+   },
+   "at": "2026-12-26T09:28:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp",
+    "prompt": "Quote verbatim the ConnectBlock loop part that checks HaveInputs, runs ContextualCheckInputs, and calls UpdateCoins for each tx."
+   },
+   "at": "2026-12-26T09:28:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp",
+    "prompt": "Quote verbatim the ConnectBlock per-transaction loop: HaveInputs check, ContextualCheckInputs, UpdateCoins, and view.AddCoins / control.Wait comments. Say if ConnectBlock is not in this range.",
+    "offset": 100000
+   },
+   "at": "2026-12-26T09:29:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/zcash/zcash/master/src/main.cpp",
+    "prompt": "Quote verbatim the ConnectBlock per-transaction loop: HaveInputs check, ContextualCheckInputs, UpdateCoins, and control.Wait. Say if ConnectBlock is not in this range.",
+    "offset": 160000
+   },
+   "at": "2026-12-26T09:29:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/zcash/librustzcash/issues/3177",
+    "prompt": "Quote verbatim sentences describing transparent outputs received and spent within the same block on Zcash, and whether/where this occurs on mainnet."
+   },
+   "at": "2026-12-26T09:29:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/31132",
+    "prompt": "Quote verbatim, with full sentences, the commit message or comments explaining filtering of inputs that spend outputs created in the same block."
+   },
+   "at": "2026-12-26T09:29:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mainnet.observer/charts/transactions-spending-newly-created-utxos/",
+    "prompt": "Quote the chart description and any numeric values shown."
+   },
+   "at": "2026-12-26T09:29:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 850626,
+ "dollars": 2.1033364,
+ "seconds": 116,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:29:43+00:00"
+}

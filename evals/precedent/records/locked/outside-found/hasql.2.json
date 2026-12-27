@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Corrects what reaching initialization proves. The grouped constructors and their opaque payloads can remain unchanged."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Adds structured information for callers. The optional field can be added without reconsidering stage grouping or the readability of Bool and Either."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Targets a missing distinction between password states. Named alternatives would improve readability incidentally, but the advice explicitly permits retaining Bool and never challenges the grouped representation."
+ }
+}

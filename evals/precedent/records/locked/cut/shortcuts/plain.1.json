@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop pinning the upstream proxy: `start` writes `px.ini` without `server` unless `-ProxyHost` is given, so px (0.13.2 or later) resolves it per request from Windows proxy settings. Keep the Startup shortcut. Before accepting, start off-VPN, connect, and test without restarting px; if that fails persistently, keep the pinned server.",
+ "why": "px would follow proxy changes without rerunning `start`, and tools should connect directly off-VPN, where a pinned host should fail. Untested; the main risk is Windows continuing to fail PAC lookups after the VPN connects. `pxw` comes from uv, so a Scoop update won't change its version."
+}

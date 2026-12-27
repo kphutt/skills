@@ -1,0 +1,378 @@
+{
+ "answer": "# Precedent verdict: add an alias rule for identifiers that change\n\nThe scheme's shape matches the best precedent I found. What it lacks is a rule for a judgment whose identifier changes or that has more than one. Legislation.gov.uk, the model the ADR names, already has one.\n\n## 1. The discovered ideal\n\n**Principle:** a citation-derived URL stays trustworthy only if the publisher separates \"the canonical address\" from \"every address this document has ever legitimately had\". One is canonical, and the rest permanently lead to it.\n\n**Calibrated to this ADR:** keep the readable, citation-based URLs, since \"hackable\" and \"closely match the way people usually cite\" are stated requirements. Then guarantee three things:\n- Each judgment has exactly one canonical `/id/` URI at any time.\n- Any superseded or alternative identifier redirects to it permanently.\n- A published identifier is never silently dropped or reused by the service.\n\n## 2. The exemplar and citations\n\n**Closest: [legislation.gov.uk URI documentation](https://www.legislation.gov.uk/developer/uris).** It has the same three-layer structure and the same kind of citation-derived keys. It is a live public service, and the ADR asks to be \"broadly consistent\" with it. It handles alternative identifiers explicitly:\n- **Secondary numbers:** `/id/wsi/2002/w89` goes to `/id/wsi/2002/808` with \"a `301 Moved Permanently` redirection to the URI using the main numbering scheme.\"\n- **Two valid type codes:** `/id/uksi/2002/808` returns a 301 to `/id/wsi/2002/808`, because \"the `wsi` or `nisi` URI is the canonical one.\"\n- **Ambiguous identifiers:** `/id/ukpga/1955/19` matches two Acts and returns `300 Multiple Choices`.\n\n**Supporting sources, each for one reason:**\n- **Never reuse:** [Identifiers for the 21st century](https://pmc.ncbi.nlm.nih.gov/articles/PMC5490878/) (PLOS Biology) says exposed identifiers \"must never be deleted or reassigned to another record.\"\n- **What counts as a new identifier:** the [Canadian Guide to the Uniform Preparation of Judgments](https://www.lexum.com/ccc-ccr/guide/guide.prep_en.html) says corrigenda \"do not receive a new neutral citation, for they must keep their relation with the original judgment\" (para 33). An addendum gets its own (para 31). This is the 2002 text; a 2009 consolidation exists, but I could not read it.\n\n**Breadth of search:** I also looked at:\n- [W3C Cool URIs](https://www.w3.org/TR/cooluris/) and [Berners-Lee on URI persistence](https://www.w3.org/Provider/Style/URI)\n- the [UK Government Linked Data URI patterns](https://ukgovld.github.io/ukgovldwg/recommendations/uri-patterns.html)\n- the [Akoma Ntoso Naming Convention](https://docs.oasis-open.org/legaldocml/akn-nc/v1.0/akn-nc-v1.0.html) and [ECLI](https://e-justice.europa.eu/topics/legislation-and-case-law/european-case-law-identifier-ecli_en)\n- [CourtListener](https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law), which uses numeric IDs with parallel citations as data\n- CanLII, which numbers uncited decisions itself (search excerpts only; its page returned 403)\n\n## 3. The gap\n\n| Element | Exemplar | Artifact | Delta |\n|---|---|---|---|\n| Work, document and format layers | `/id/…`, document URI, `/data.ext` | Same | None |\n| Work to document | Usually 303 | \"send a 303 response pointing to the current expression URL\" | None |\n| Fallback identifier | Secondary number 301s to the main number | `num/{tna-ordinal-number}` \"if no neutral citation defined\" | **No rule if a neutral citation arrives later** |\n| Two valid identifiers | One is named canonical, the other 301s | Not addressed | **No canonical choice** |\n| One identifier, two documents | 300 with options | Not addressed | **No defined behaviour** |\n| Dated versions | Optional `[/version]` | Only the \"current expression URL\" | Real but secondary gap |\n\nThe third row matters most. The ADR calls Work URIs \"the canonical identifier for a judgment\", yet the fallback form depends on a condition that can stop being true. If `/id/ewfc/2021/2021-11-03/num/2` later gains a neutral citation, the template yields a different canonical URI and says nothing about the old one.\n\n## 4. The one move\n\n**Add an \"Identifier changes and aliases\" rule to the Decision section.** Suggested text:\n\n> Each judgment has one canonical Work URI. Where a neutral citation exists, the canonical URI is built from it. If a judgment's identifier changes, or it has more than one, every other published identifier returns `301 Moved Permanently` to the equivalent canonical URI, at the Work, Expression and Manifestation levels. TNA ordinal numbers are never reused. If one identifier legitimately matches several judgments, return `300 Multiple Choices` listing them. A corrected judgment keeps its identifier.\n\nWorked example, using an illustrative citation number:\n\n```\n/id/ewfc/2021/2021-11-03/num/2            -> 301 -> /id/ewfc/2021/120\n/id/ewfc/2021/120                         -> 303 -> /ewfc/2021/120\n/ewfc/2021/2021-11-03/num/2/data.xml      -> 301 -> /ewfc/2021/120/data.xml\n```\n\nThis needs a stored list of past and alternative identifiers per judgment, rather than deriving the URL only from current metadata.\n\n## 5. Context-fit case-against and check\n\n**Where the contexts differ:**\n- **Different causes.** Legislation.gov.uk's aliases come from known, parallel numbering schemes. Here they would come from late assignment or correction, so someone must record each event. If nobody does, the rule is only a promise on paper.\n- **Permanent redirects can be wrong.** If a citation was issued in error and the number then goes to another judgment, a 301 would send readers to the wrong case. Such numbers must resolve to the judgment that now holds them, with a notice, or use the 300 response.\n- **It may already exist.** The ADR omits the full specification \"for brevity\", and I have not seen it. If it covers aliases, just reference that section here.\n\n**Why the move survives:** it changes no existing URL and adds no new URL pattern. I rejected switching to opaque IDs, which the PLOS paper favours, because that conflicts with the ADR's hackability and citation requirements.\n\n**Falsifiable check:** in the initial dataset plus the latest year of publications, count judgments that gained, changed or shared an identifier after first being published. **If the count is zero, do not import this.**\n\n## Limits of this research\n\n- Two searches were refused by the environment: one on Find Case Law's own current identifiers, one on corrected or duplicate neutral citations. I did not pursue either topic another way. This is a retrieval gap, not a finding of \"nothing there\", so I have **no evidence of how often identifiers change in practice**. The check above is there to settle that.\n- The EUR-Lex text of the 2019 ECLI rules timed out, and the RFC 9110 text on 300, 301 and 303 was cut off. The status-code behaviour cited here comes from legislation.gov.uk's documentation. I did not test the live redirects.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "legislation.gov.uk URI scheme id document representation URIs 303 redirect developer documentation versions"
+   },
+   "at": "2026-12-26T11:29:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Find Case Law National Archives document URI identifiers neutral citation change persistent identifier FCLID tna slug"
+   },
+   "at": "2026-12-26T11:29:09+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "European Case Law Identifier ECLI format ordinal number neutral citation Council conclusions uniqueness courts without neutral citation"
+   },
+   "at": "2026-12-26T11:29:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Akoma Ntoso Naming Convention OASIS work expression manifestation IRI judgment version date FRBR"
+   },
+   "at": "2026-12-26T11:29:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "persistent identifiers opaque vs semantic meaningful identifiers best practice \"Identifiers for the 21st century\" avoid embedding meaning"
+   },
+   "at": "2026-12-26T11:29:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation corrected duplicate wrong neutral citation number judgment reissued BAILII National Archives redirect"
+   },
+   "at": "2026-12-26T11:29:11+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CourtListener URL structure opinion cluster id slug citation redirect API citation lookup multiple citations"
+   },
+   "at": "2026-12-26T11:29:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/cooluris/",
+    "prompt": "Quote verbatim the guidance on 303 URIs, content negotiation, generic documents vs. specific representations, linking between them, and what to leave out of URIs."
+   },
+   "at": "2026-12-26T11:29:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote verbatim how identifier, document and representation URIs work, point-in-time versions, and any redirect or status code behaviour."
+   },
+   "at": "2026-12-26T11:29:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5490878/",
+    "prompt": "Quote verbatim the lessons on opaque identifiers / avoiding embedded meaning, versioning, and never reassigning or deleting identifiers."
+   },
+   "at": "2026-12-26T11:29:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.oasis-open.org/legaldocml/akn-nc/v1.0/akn-nc-v1.0.html",
+    "prompt": "Quote verbatim rules for Work IRIs, Expression IRIs (version dates, @), Manifestation IRIs, aliases / multiple IRIs for one work, and any judgment-specific example."
+   },
+   "at": "2026-12-26T11:29:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A52019XG1024%2801%29&from=EN",
+    "prompt": "Quote verbatim the ECLI format rules, uniqueness of the ordinal number, any provision on changed or multiple ECLIs, isReplacedBy, and neutral citation metadata."
+   },
+   "at": "2026-12-26T11:29:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/case-law/",
+    "prompt": "Quote verbatim how cluster IDs, citations fields, absolute_url and slugs work, including multiple parallel citations and merged clusters."
+   },
+   "at": "2026-12-26T11:29:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CanLII citation identifier assigned to decisions without neutral citation \"CanLII\" number uniform case citation standard Canada"
+   },
+   "at": "2026-12-26T11:29:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Canadian neutral citation standard for case law decision number corrigendum amended judgment same number persistent"
+   },
+   "at": "2026-12-26T11:29:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://ukgovld.github.io/ukgovldwg/recommendations/uri-patterns.html",
+    "prompt": "Quote verbatim the guidance on /id/ and /doc/ patterns, 303 redirects, versioned documents, and natural keys vs opaque identifiers."
+   },
+   "at": "2026-12-26T11:29:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote in full, word for word, every sentence containing \"301 Moved Permanently\", \"secondary\", \"wsi\", \"nisi\", or \"regnal\", with the surrounding paragraph and example URIs. Also say whether the document URI list includes a version date component."
+   },
+   "at": "2026-12-26T11:30:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5490878/",
+    "prompt": "Quote verbatim the lessons on opaque identifiers / avoiding embedded meaning, versioning, and never reassigning or deleting identifiers."
+   },
+   "at": "2026-12-26T11:30:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lexum.com/ccc-ccr/preparation/PrepDecisions_20090402_en.pdf",
+    "prompt": "Quote verbatim the paragraphs on neutral citation persistence, corrected or amended decisions, addenda, and who assigns the number (including paragraph 32 and section 6)."
+   },
+   "at": "2026-12-26T11:30:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.canlii.org/info/reflex.html",
+    "prompt": "Quote verbatim how CanLII identifiers are assigned, and what happens when a decision has several citations or later obtains a neutral citation."
+   },
+   "at": "2026-12-26T11:30:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law",
+    "prompt": "Quote verbatim how cluster IDs, citations fields, absolute_url and slugs work, including multiple parallel citations and merged clusters."
+   },
+   "at": "2026-12-26T11:30:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/Provider/Style/URI",
+    "prompt": "Quote verbatim the advice on what to leave out of URIs, on dates, on classification by subject/status, and on keeping URIs persistent."
+   },
+   "at": "2026-12-26T11:30:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://e-justice.europa.eu/topics/legislation-and-case-law/european-case-law-identifier-ecli_en",
+    "prompt": "Quote verbatim the ECLI format rules, permitted characters in the ordinal number, uniqueness, and neutral citation relationship."
+   },
+   "at": "2026-12-26T11:30:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.lexum.com/ccc-ccr/guide/guide.prep_en.html",
+    "prompt": "Quote verbatim the paragraphs on erratum, corrigendum, addendum and neutral citation (paras 30-36), including why corrections get no new citation."
+   },
+   "at": "2026-12-26T11:30:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.2",
+    "prompt": "Quote verbatim the definitions of 301 Moved Permanently, 300 Multiple Choices and 303 See Other."
+   },
+   "at": "2026-12-26T11:30:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ECLI United Kingdom court code ordinal number national rules e-Justice \"ECLI:UK\" OR \"ECLI:GB\" format"
+   },
+   "at": "2026-12-26T11:30:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 648006,
+ "dollars": 1.7189249000000002,
+ "seconds": 165,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:31:33+00:00"
+}

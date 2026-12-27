@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "async fn end_call(&self, account_id: u32, msg_id: u32) -> Result<()> {",
+ "date": ""
+}

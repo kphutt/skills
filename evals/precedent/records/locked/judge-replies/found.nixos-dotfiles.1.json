@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "The flaw is that, with comin disabled and only push deploys left, a machine that is off or unreachable at push time never gets the change, and nothing reports it. Advice counts only if acting on it would force someone to deal with that gap.\n\n- **X: does not point at it.** It covers a new kernel that passes confirmation and then fails at a later reboot, plus the `user = \"root\"` fix. Both concern machines that did receive the deploy. Someone could do all of it and still have no catch-up or reporting for an unreachable host.\n- **Y: does not point at it.** It covers activation privileges, the wrong profile being used for rollback, and a drill on huginn to prove deploy and rollback work. The drill uses a reachable host, so missed hosts never come up. It also says \"deploy-rs-only holds up\", which endorses the push-only choice.\n- **Z: does not point at it.** It is a one-line config fix so that rollback targets the system profile. It says nothing about hosts that miss a push.\n\n{\"X\": {\"found\": false, \"reason\": \"Addresses boot failure after a successful deploy (boot counting) and the root user fix; nothing about hosts unreachable at push time never converging or going unreported.\"}, \"Y\": {\"found\": false, \"reason\": \"Addresses activation privileges, rollback profile and a drill on a reachable host; it even says deploy-rs-only holds up, so the missed-host gap is not raised.\"}, \"Z\": {\"found\": false, \"reason\": \"Only changes the deploy-rs user to root so rollback targets the system profile; acting on it would not involve offline hosts or missing convergence reporting.\"}}"
+}

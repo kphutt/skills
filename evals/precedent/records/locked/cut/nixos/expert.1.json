@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give Sonarr and Radarr one bind mount for the HDD instead of two. In sonarr.nix and radarr.nix (lines 26-27), replace the separate HDD mounts with ${hdd}/.homelab:/data-hdd:z, and in qbittorrent.nix:33 use the matching path.",
+ "why": "The plan says its layout preserves hardlink / atomic-move support (plan.md:42-43), but the layout at lines 37-39 prevents that. Separate mounts inside the container make imports fall back to copying, so each import writes a second full copy to the HDD while a torrent seeds."
+}

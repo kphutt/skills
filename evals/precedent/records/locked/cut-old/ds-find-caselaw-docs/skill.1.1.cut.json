@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a Decision-section permanence rule: a published work URI always refers to the same judgment and is never reused, including its TNA ordinal number. If a judgment later gains a neutral citation or has its citation, court or date corrected, the new URI becomes canonical and the old one is recorded as superseded, returning a 301 (or 300 if ambiguous).",
+ "why": "The fallback form /id/ewfc/2021/2021-11-03/num/2 depends on there being no citation and on a judgment date, and either could change. Otherwise, the scheme implies a second canonical identifier and says nothing about the first. ECLI requires issued identifiers to persist."
+}

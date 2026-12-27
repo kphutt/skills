@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Strings, bytes, or floats will be coerced to integers if possible; otherwise an exception will be raised.",
+ "date": ""
+}

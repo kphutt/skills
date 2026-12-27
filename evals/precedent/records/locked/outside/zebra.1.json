@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 makes new outputs available at commit, while repo/zebra-consensus/src/chain.rs:158-175 awaits verification before adding the block. A valid same-block spend would time out, and repo/zebra-consensus/src/block.rs:117-132 shows why descendants would stall. Local resolution with transaction-order checks fixes a consensus-critical failure."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md requires script verification to await UTXOs and checks new outputs only during CommitBlock. repo/zebra-consensus/src/chain.rs:158-175 confirms that verification precedes state insertion. Resolving earlier same-block outputs locally breaks this circular dependency and prevents valid blocks from failing regardless of timeout length."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 and repo/zebra-consensus/src/chain.rs:158-175 establish the circular dependency. repo/zebra-chain/src/block.rs stores ordered transactions, and repo/zebra-chain/src/transparent.rs identifies outputs by transaction hash and index. [cut: a passage]"
+ }
+}

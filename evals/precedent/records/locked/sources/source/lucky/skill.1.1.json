@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "failing path was `/app/node_modules/tsx/node_modules/esbuild`; nested esbuild@0.28.2 vs top-level esbuild@0.25.12, also listed under `dependencies`",
+ "date": "2026-09-17"
+}

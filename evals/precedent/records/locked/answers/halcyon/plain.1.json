@@ -1,0 +1,298 @@
+{
+ "answer": "**The one change I'd make is to base the port on the Jolt module that OpenSim-NGC/Tranquillity has already merged, instead of translating the 560 PhysX calls from scratch.** Your engine choice holds up, but the ADR compares engines and never asks whether someone has already done this port. Nothing in the repo mentions Tranquillity.\n\n## What already exists\nTranquillity is another OpenSimulator descendant. It merged its Jolt work on 2026-10-20, three weeks before your ADR's date.\n\n- **Same stack:** it uses JoltPhysicsSharp and `JoltPhysics.Native`, on Windows x64 and Linux x64 ([#338](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/338)).\n- **Separable backend:** bodies, shapes, stepping and ray casts sit behind an engine-neutral `IPhysicsBackend` ([#334](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/334)).\n- **Your vehicle model:** this is the area you expect most complaints about. Its default is `VehicleBehaviour = InWorldz`, and the [vehicle library](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Source/OpenSim.Region.PhysicsModules.Jolt.Vehicles) includes `HalcyonVehicleLaws.cs`. It reaches the engine only through a small `IVehicleBody` interface.\n- **Regression tests:** a harness runs vehicles, avatars, stacks and fast objects with no region or viewer, and checks them against recorded baselines ([#340](https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/340)).\n\n## It exposes a crash your spike wouldn't catch\n- **Cause:** stock joltc shares one scratch allocator across all physics systems in a process, and it isn't thread-safe. Overlapping updates can abort the process.\n- **Why it affects you:** Halcyon loads multiple regions per process (`LoadRegionsPlugin.cs:113`), and each scene starts its own heartbeat thread (`PhysxScene.cs:325`). The ADR says that threading stays.\n- **Fix:** Tranquillity makes regions take turns on one job pool.\n- **Related bug:** creating or destroying systems concurrently could also crash. The maintainer says that is fixed in JoltPhysicsSharp 2.30.0, but you evaluated 2.23 ([#153](https://github.com/amerkoleci/JoltPhysicsSharp/issues/153)).\n\n## Suggested text for the Decision section\n> The port starts from OpenSim-NGC/Tranquillity's Jolt backend, vehicle library and scenario harness. Halcyon keeps its own `PhysicsScene`, command queue and script-facing behaviour, and adapts them to `IPhysicsBackend` and `IVehicleBody`. All regions in a process share one gated job pool. We use JoltPhysicsSharp 2.30.0 or later. Before committing, a trial must pass: two regions stepping concurrently, one linkset, one avatar on a moving prim, and one vehicle compared with Halcyon's `VehicleDynamics.cs`. If it fails, we port directly and record why.\n\n## What to check in the trial\n- **Licence:** the two source files I checked are MPL 2.0, while Halcyon is BSD. MPL applies per file, so you can combine them, but copied files stay MPL.\n- **Type mismatch:** their code uses `OpenMetaverse` types and yours uses LibreMetaverse 3's immutable structs, so expect adaptation work.\n- **Vehicle fidelity:** I found no evidence that their vehicles were compared with Halcyon on PhysX. Their baselines catch regressions in their own code, so they don't show a match with the old feel. You still need the viewer testing you planned.\n\nI couldn't open the second half of their Jolt guide or `VehicleController.cs`, so read both before you commit. I haven't run their code or edited `plan.md`.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSimulator Jolt Physics engine region module replace ubODE BulletSim"
+   },
+   "at": "2026-12-26T04:50:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jolt Physics migration from PhysX lessons learned differences friction ghost collisions character vehicles game port"
+   },
+   "at": "2026-12-26T04:50:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JoltPhysicsSharp issues contact listener callback multithreaded GC crash CharacterVirtual HeightField double precision"
+   },
+   "at": "2026-12-26T04:50:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/338",
+    "prompt": "Quote in detail: merge status/date, design choices, avatar controller approach (CharacterVirtual vs dynamic body), vehicles, threading, contacts, friction, known limitations, differences from ubODE, bugs found, binding used."
+   },
+   "at": "2026-12-26T04:51:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/334",
+    "prompt": "Quote in detail: merge status/date, which C#/native binding is used and why (JoltPhysicsSharp? joltc? custom shim?), interface design, determinism, limitations, bugs found, tests."
+   },
+   "at": "2026-12-26T04:51:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/340",
+    "prompt": "Quote in detail: how the harness works, what scenarios, how baselines are recorded and compared, tolerances, per-platform differences, comparison against other engines (ubODE), what bugs it caught, merge status/date."
+   },
+   "at": "2026-12-26T04:51:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/342",
+    "prompt": "Quote in detail: scenarios covered for avatars, riders, moved platforms; what went wrong and was fixed; the avatar controller design; merge status/date."
+   },
+   "at": "2026-12-26T04:51:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Docs/JoltPhysics.md",
+    "prompt": "Return all details on platforms, settings, avatars, vehicles, limitations, differences from ubODE, native library."
+   },
+   "at": "2026-12-26T04:51:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Docs/JoltPhysics.md",
+    "offset": 100000,
+    "prompt": "Return all details on: vehicles (InWorldz/Halcyon behaviour, how verified), avatar character type (CharacterVirtual or other), capacity limits, job pools / temp allocator crash, regions per process, differences from Halcyon/PhysX, known gaps, licences and provenance."
+   },
+   "at": "2026-12-26T04:51:32+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Source",
+    "prompt": "List all directories, especially anything with Jolt, Physics or Vehicle in the name."
+   },
+   "at": "2026-12-26T04:51:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenSim-Tranquillity Jolt vehicle library InWorldz Halcyon VehicleDynamics port IVehicleBody pull request JohnLegionH"
+   },
+   "at": "2026-12-26T04:51:33+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "joltc JPH_PhysicsSystem_Update shared TempAllocator multiple physics systems threads \"Freeing in the wrong order\" amerkoleci"
+   },
+   "at": "2026-12-26T04:51:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/LICENSE.txt",
+    "prompt": "What licence is this? Quote it."
+   },
+   "at": "2026-12-26T04:51:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Source/OpenSim.Region.PhysicsModules.Jolt.Vehicles",
+    "prompt": "List all files and any README text, provenance, licence, or commit messages shown."
+   },
+   "at": "2026-12-26T04:51:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/tree/develop/Source/OpenSim.Region.PhysicsModules.Jolt",
+    "prompt": "List all files (especially character/avatar, contacts, linkset, terrain) and any README text."
+   },
+   "at": "2026-12-26T04:51:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/amerkoleci/JoltPhysicsSharp/issues/153",
+    "prompt": "Quote the issue: versions affected, crash conditions, Update vs Update2, TempAllocator, CharacterVirtual, maintainer reply, status and dates."
+   },
+   "at": "2026-12-26T04:51:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Source/OpenSim.Region.PhysicsModules.Jolt.Vehicles/VehicleController.cs",
+    "prompt": "Quote the licence header and all comments about provenance (Halcyon, InWorldz, PhysX), step rate and differences."
+   },
+   "at": "2026-12-26T04:52:05+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Source/OpenSim.Region.PhysicsModules.Jolt.Vehicles/IVehicleBody.cs",
+    "prompt": "Quote the licence header and list every interface member with comments and dependencies (usings)."
+   },
+   "at": "2026-12-26T04:52:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Source/OpenSim.Region.PhysicsModules.Jolt/JoltCharacter.cs",
+    "prompt": "Is the avatar a CharacterVirtual, Jolt Character or dynamic body? Quote class comments explaining why, licence header, and how pushing, steps, slopes, and moving platforms are handled."
+   },
+   "at": "2026-12-26T04:52:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 737214,
+ "dollars": 1.6703176999999996,
+ "seconds": 117,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:52:39+00:00",
+ "failed": false
+}

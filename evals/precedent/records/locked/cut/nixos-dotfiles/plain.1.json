@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In flake.nix:69-71 set the deploy-rs system profile to user = \"root\", keeping sshUser = \"tom\" and interactiveSudo = true. Update Decision 2 in plan.md and docs/adr/0001-fleet-deploy-rs.md: unproven until huginn completes a real deploy advancing /nix/var/nix/profiles/system and a deliberately unconfirmed deploy that magicRollback reverts. Have console access for the drill.",
+ "why": "From reading code, not deploying: user and sshUser are both tom, so sudo is never used, activation runs unprivileged, and rollback acts on a per-user profile, not system generations. deploy-rs-only holds up, but its safety story rests on a broken path; current checks only match strings."
+}

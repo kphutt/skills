@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the logon start, but have `start` write `pac = <AutoConfigURL>` instead of `server = <host:port>` when Windows has an AutoConfigURL; otherwise, and for `-ProxyHost`, keep `server`. Write only one, protect `pac`, clear proxy variables around Start-Process. Trial first off VPN on port 3129; don't adopt if the first request hangs over about 5 seconds, or, 60 seconds after VPN connects, the second doesn't succeed through the same upstream host.",
+ "why": "px looks up the proxy per request and recovers once the network appears; a fixed `server` never reloads. Risks: hangs, untrusted PAC, DIRECT traffic needing policy approval. px wasn't run."
+}

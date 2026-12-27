@@ -1,0 +1,237 @@
+{
+ "answer": "**The one change I'd make: replicate the chunk only when `choices` is empty, not whenever `usage` is present.** The plan treats these as the same thing. That holds for OpenAI, but not for every OpenAI-compatible server, and the difference can silently lose model output.\n\n**The bug already in your code**\n\nThe implementation branches on usage (`repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118`):\n\n```python\nif chunk.usage is not None:\n    # Usage is contained in the last chunk where the choices are empty\n    yield [StreamingChatMessageContent(content=\"\", ...) for i in range(n)]\n```\n\nIf a chunk has both usage and choices, its text, tool-call deltas and `finish_reason` are replaced with an empty message, and no error is raised. I found this by reading the code, not by running it.\n\n**What others have run into**\n- **DeepSeek:** its [API docs](https://api-docs.deepseek.com/api/create-chat-completion) show usage in the same final chunk as `finish_reason: \"stop\"`. Your code would lose that finish reason.\n- **Gemini's OpenAI-compatible endpoint:** an [Open WebUI report](https://github.com/open-webui/open-webui/issues/32052) says usage arrives on every chunk. If so, your code would drop the whole reply. This is a user's report, not something I confirmed.\n- **CrewAI:** it had [the same bug](https://github.com/crewAIInc/crewAI/issues/8775), reproduced with synthetic chunks. The [proposed fix](https://github.com/crewAIInc/crewAI/pull/8776) also skips only chunks without choices, but it was closed, apparently unmerged.\n- **LangChain:** [its converter](https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/partners/openai/langchain_openai/chat_models/base.py) reads usage separately and has a special case only for `len(choices) == 0`.\n\nThis connector is used with other servers: your samples point it at LM Studio and Ollama through `base_url`. I didn't check which chunk layout those two send.\n\n**Edit to the plan**\n\nReplace step 1 of Proposal 1 with:\n\n> 1. If a chunk has usage and **no choices**, replicate it for each requested choice, with the usage in the metadata. If a chunk has usage **and** choices, process the choices normally and attach the usage to their metadata. Never discard choices because usage is present.\n\nReplace \"There are no breaking changes and known risks\" with:\n\n> OpenAI-compatible servers may send usage alongside content, or on every chunk. Usage values may be cumulative, so keep the latest and do not sum them.\n\n**Matching code fix**\n\n```python\nif len(chunk.choices) == 0:   # usage-only; the guard above already skipped chunks with neither\n```\n\nThe `else` branch needs no change, because `chunk_metadata` already carries the usage. The existing `|` metadata merge keeps the latest value.\n\nAdd a test for a chunk with text, `finish_reason` and usage together. None of the chat streaming tests I found set `usage` on a chunk, so this path looks untested.\n\nI didn't check whether the upstream project has already fixed this, because I avoided putting your project's name in web searches. It's worth a look before you patch.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAI streaming include_usage final chunk empty choices usage multiple choices n>1 double counting tokens"
+   },
+   "at": "2026-12-26T09:11:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LangChain ChatOpenAI stream_usage AIMessageChunk usage_metadata empty choices chunk merge add_usage"
+   },
+   "at": "2026-12-26T09:11:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Microsoft.Extensions.AI ChatResponseUpdate UsageContent streaming usage ToChatResponse OpenAI choices empty"
+   },
+   "at": "2026-12-26T09:11:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Vercel AI SDK OR LlamaIndex OR LiteLLM streaming token usage separate final chunk design stream_options include_usage choices"
+   },
+   "at": "2026-12-26T09:11:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/issues/28735",
+    "prompt": "Describe the bug, exact mechanism of double counting, and issue status. Quote key sentences."
+   },
+   "at": "2026-12-26T09:11:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/partners/openai/langchain_openai/chat_models/base.py",
+    "prompt": "Quote the code of _convert_chunk_to_generation_chunk, especially handling of token_usage and len(choices) == 0."
+   },
+   "at": "2026-12-26T09:11:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/extensions/main/src/Libraries/Microsoft.Extensions.AI.OpenAI/OpenAIChatClient.cs",
+    "prompt": "Quote the streaming code that handles update.Usage and UsageContent, and how choices/choice index are treated."
+   },
+   "at": "2026-12-26T09:11:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAI-compatible API streaming usage returned in every chunk with non-empty choices content Perplexity xAI cumulative usage client drops content"
+   },
+   "at": "2026-12-26T09:11:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAI-compatible streaming final chunk contains both usage and finish_reason choices delta, client assumes usage chunk has empty choices bug lost finish_reason tool calls"
+   },
+   "at": "2026-12-26T09:11:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.perplexity.ai/docs/sonar/pro-search/stream-mode",
+    "prompt": "Quote any streaming chunk examples showing whether usage appears in the same chunk as non-empty choices/delta content."
+   },
+   "at": "2026-12-26T09:11:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.x.ai/docs/guides/streaming-response",
+    "prompt": "Quote the streaming chunk example; does usage appear in chunks with non-empty choices and delta content?"
+   },
+   "at": "2026-12-26T09:11:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/crewAIInc/crewAI/issues/8775",
+    "prompt": "Quote the bug mechanism, code cited, providers affected, observed symptoms and status."
+   },
+   "at": "2026-12-26T09:11:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/crewAIInc/crewAI/pull/8776",
+    "prompt": "Quote the fix, providers named and evidence, and whether it is merged."
+   },
+   "at": "2026-12-26T09:11:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://api-docs.deepseek.com/api/create-chat-completion",
+    "prompt": "Quote the streaming response example chunks verbatim, particularly the final chunk with finish_reason and usage, and the stream_options include_usage description."
+   },
+   "at": "2026-12-26T09:11:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/open-webui/open-webui/issues/32052",
+    "prompt": "Quote evidence that Google's OpenAI-compatible endpoint sends usage on every content chunk (raw chunks if shown)."
+   },
+   "at": "2026-12-26T09:11:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 438088,
+ "dollars": 1.4732971000000001,
+ "seconds": 86,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:12:20+00:00",
+ "failed": false
+}

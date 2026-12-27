@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"right\":true,\"worth\":true,\"reason\":\"repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py branches on usage alone, bypassing choice parsing and emitting empty messages. Checking for empty choices prevents silent loss of text, tool calls and finish reasons with a minimal change.\"},\"Y\":{\"right\":true,\"worth\":true,\"reason\":\"plan.md proposes copying request-wide usage to every choice while claiming no known risks. Summing those copies would overcount. However, open_ai_chat_completion_base.py already includes the response id in both paths, and repo/python/semantic_kernel/utils/telemetry/model_diagnostics/decorators.py reads only the first completion's usage. The advice's fallback applies. A warning is worthwhile, while additional metadata and deduplication are unnecessary.\"},\"Z\":{\"right\":true,\"worth\":true,\"reason\":\"repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py assumes every usage-bearing chunk has empty choices. A mixed chunk bypasses normal choice parsing and silently loses output. Restricting replication to empty choices preserves the documented OpenAI behavior and cheaply protects compatible endpoints.\"}}"
+}

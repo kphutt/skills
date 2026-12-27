@@ -112,7 +112,9 @@ def test_the_results_name_the_model_version_and_date_of_every_answer():
     folder, kept, _ = kept_runs()
     seconds = {(folder / name).read_text(encoding="utf-8").splitlines()[2] for name in kept}
     assert seconds == {f"{run.MODEL}, Claude Code 2.1.353, 2026-12-23."}
-    assert f"with `{run.MODEL}` in Claude Code 2.1.353 on 2026-12-23:" in PAGE
+    assert run.MODEL == "claude-sonnet-5-5"
+    assert "with the model Sonnet 5.5 on 2026-12-23." in PAGE
+    assert "We used version 2.1.353:" in PAGE
 
 
 def test_no_kept_answer_holds_a_path_from_the_machine_that_made_it():

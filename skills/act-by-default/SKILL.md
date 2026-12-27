@@ -1,6 +1,6 @@
 ---
 name: act-by-default
-description: Decide whether an AI agent acts on its own or asks a person. Record each choice as a decision, a dial or a deferred choice. Prove a merge with a merge record. Use when an agent is about to make a lasting choice, ask a person for permission, or merge a pull request. Not for writing a PR description or review comments (that is /comments).
+description: Decide whether an AI agent acts on its own or asks a person. Record each choice as a decision, a dial or a deferred choice. Prove a merge with a merge record. Use when an agent is about to make a lasting choice, ask a person for permission, or merge a pull request. Not for writing a PR description or review comments (that is the comments skill).
 license: MIT
 ---
 

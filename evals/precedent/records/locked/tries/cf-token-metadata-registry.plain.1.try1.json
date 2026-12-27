@@ -1,0 +1,389 @@
+{
+ "answer": "**The one change: keep serving the last valid datum, but have the API say when that datum is no longer the current one.** Fallback is a reasonable choice, but at the moment it's silent. Only someone reading the ADR would know a value is outdated, not a wallet reading the response.\n\n## Why this matters most\n- **Nothing in the response shows it.** Each property carries only a value and `CIP_68` as its source. `FungibleTokenMetadata` has no slot or status, so `show_cips_details=true` doesn't help either.\n- **Old data can override current data, which the ADR doesn't mention.** The default priority is `CIP_68,CIP_26` (`application.properties:64`), and `Metadata.merge` keeps the first non-null value. A leftover CIP-68 `decimals` or `ticker` therefore beats a currently maintained CIP-26 entry.\n- **It isn't rare.** Your preprod check found 8 of 75 tokens in this state.\n\n## What others do\n- **CIP-68:** [the spec](https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md) says to find the output the reference NFT is locked in and read its datum. I found no guidance on missing or invalid datums, so this policy is yours to define and disclose.\n- **Blockfrost, missing datum:** [its query](https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_asset_utxo_datum.sql) takes the latest datum across the NFT's outputs, without checking whether they're spent. In effect it also keeps the old datum, which supports your decision.\n- **Blockfrost, invalid datum:** [it falls back to CIP-25](https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/routes/assets/asset/index.ts) instead of an older CIP-68 datum. Your design differs here, so it needs the signal more.\n\n## It's cheaper than the ADR suggests\nThe ADR says tracking the current output needs tombstone rows or a new table. But `CustomUtxoStorage` already saves every reference NFT output, whatever its datum, and records when those outputs are spent. You can probably derive the status from that, including for burned NFTs, which the ADR doesn't cover. Check the yaci-store schema and query cost first, as I didn't.\n\n## Suggested text for the Decision section\n> - When the served datum is not from the reference NFT's current output, the V2 response says so by default, not only with `show_cips_details`:\n>   `\"cip68_status\": {\"current\": false, \"reason\": \"NO_DATUM\", \"datum_slot\": 123}`\n> - `reason` is `NO_DATUM`, `REJECTED_DATUM` or `REFERENCE_NFT_BURNED`.\n> - Status is computed from the stored UTXO set, so a rollback corrects it. Stored metadata is never cleared.\n> - Query priority is unchanged: a retained CIP-68 value still takes precedence over CIP-26.\n\nAlso replace \"No tombstone rows or 'metadata removed' state are needed\" and add the CIP-26 override to the Negative section. Regression tests could then check for the flag instead of excusing every Koios mismatch.\n\n## Decision for you\nShould an outdated CIP-68 value still beat a current CIP-26 one? I'd ship the flag first, then use it to count how many mainnet tokens have both before changing the priority.\n\n**Limits:** web search and the registry's GitHub pages were blocked, so I couldn't check for existing issues on this. I confirmed that Koios has a `cip68_metadata` field, but not how it handles these cases. I haven't changed any files.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+    "prompt": "Quote verbatim everything about: how to retrieve/look up metadata from the reference NFT, burning the reference NFT or revoking metadata, what to do when datum is invalid/missing, inline datum vs datum hash, metadata types (name, bytes, chunked lists), versions, and the 333 FT schema required fields."
+   },
+   "at": "2026-12-26T07:59:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CIP-68 reference NFT burned or invalid datum indexer metadata fallback previous datum Blockfrost onchain_metadata Koios cip68_metadata"
+   },
+   "at": "2026-12-26T07:59:42+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "cardano-foundation cf-token-metadata-registry CIP-68 last valid datum reference NFT issue"
+   },
+   "at": "2026-12-26T07:59:43+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/openapi/master/src/schemas/assets/asset.yaml",
+    "prompt": "Quote verbatim everything about onchain_metadata, onchain_metadata_standard, onchain_metadata_extra, and CIP68 validity behaviour."
+   },
+   "at": "2026-12-26T08:00:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/utils/cip68.ts",
+    "prompt": "Show the code verbatim: how the reference NFT datum is retrieved and validated, and what happens for invalid or missing datum."
+   },
+   "at": "2026-12-26T08:00:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-community/koios-artifacts/main/files/grest/rpc/assets/asset_info.sql",
+    "prompt": "Quote verbatim the SQL that computes cip68_metadata, including joins on datum, tx_out, consumed_by, and asset_info_cache."
+   },
+   "at": "2026-12-26T08:00:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cardano-foundation/cf-token-metadata-registry/issues?q=cip-68",
+    "prompt": "List every issue/PR title and number about CIP-68 datum, reference NFT, burn, stale metadata."
+   },
+   "at": "2026-12-26T08:00:04+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-community/koios-artifacts/main/files/grest/rpc/02_indexes/asset_info_cache.sql",
+    "prompt": "Quote verbatim any SQL about cip68, reference NFT, datum, or 000643b0."
+   },
+   "at": "2026-12-26T08:00:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-community/koios-artifacts/main/specs/results/koiosapi-mainnet.yaml",
+    "prompt": "Quote every field and description mentioning cip68_metadata."
+   },
+   "at": "2026-12-26T08:00:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/blockfrost-backend-ryo/tree/master/src",
+    "prompt": "List all files and directories, especially anything related to assets, metadata, or CIP68."
+   },
+   "at": "2026-12-26T08:00:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cardano-foundation/cf-token-metadata-registry",
+    "prompt": "Summarise CIP-68 behaviour, V2 API response shape, and any mention of last valid datum, staleness, or ADRs."
+   },
+   "at": "2026-12-26T08:00:17+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.gomaestro.org/cardano/blockchain-indexer-api/assets/asset-information",
+    "prompt": "Quote everything on cip68_metadata: fields, whether the datum is current, null behaviour."
+   },
+   "at": "2026-12-26T08:00:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-community/koios-artifacts/main/specs/results/koiosapi-mainnet.yaml",
+    "offset": 200000,
+    "prompt": "Quote verbatim every field and description mentioning cip68_metadata or CIP 68."
+   },
+   "at": "2026-12-26T08:00:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/blockfrost-backend-ryo/tree/master/src/utils",
+    "prompt": "List every filename, especially asset, metadata, cip68 and token files."
+   },
+   "at": "2026-12-26T08:00:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/blockfrost-backend-ryo/tree/master/src/sql/assets",
+    "prompt": "List every filename in this directory."
+   },
+   "at": "2026-12-26T08:00:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/CHANGELOG.md",
+    "prompt": "Quote verbatim every entry mentioning CIP68, CIP-68, reference NFT, datum, or onchain_metadata, with version and date."
+   },
+   "at": "2026-12-26T08:00:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9111.txt",
+    "prompt": "Quote section 4.2.4 Serving Stale Responses and the Age header section 5.1."
+   },
+   "at": "2026-12-26T08:00:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_asset_utxo_datum.sql",
+    "prompt": "Return the entire SQL file verbatim."
+   },
+   "at": "2026-12-26T08:00:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/routes/assets/asset.ts",
+    "prompt": "Return verbatim all code handling CIP68, reference NFT, datum, and fallback to onchain mint metadata."
+   },
+   "at": "2026-12-26T08:00:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/openapi/master/src/functions/metadata.ts",
+    "prompt": "Return verbatim the code for getMetadataFromOutputDatum, chunk/array-of-bytes conversion, and validation of CIP68 333 metadata."
+   },
+   "at": "2026-12-26T08:00:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/blockfrost-backend-ryo/tree/master/src/routes/assets",
+    "prompt": "List every file and folder name."
+   },
+   "at": "2026-12-26T08:00:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blockfrost/openapi/tree/master/src",
+    "prompt": "List every file and folder name."
+   },
+   "at": "2026-12-26T08:00:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/routes/assets/asset/index.ts",
+    "prompt": "Return verbatim all code handling CIP68, reference NFT, datum, and fallback to onchain mint metadata."
+   },
+   "at": "2026-12-26T08:00:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/openapi/master/src/schemas/assets/asset.yaml",
+    "prompt": "List all top-level properties of the asset response, and say whether any indicates the slot, tx, or age of the onchain metadata."
+   },
+   "at": "2026-12-26T08:00:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/bloxbean/yaci-store/main/stores/utxo/src/main/resources/db/store/postgresql/V0_1_1__utxo_store_init.sql",
+    "prompt": "Return verbatim the address_utxo and tx_input table definitions."
+   },
+   "at": "2026-12-26T08:01:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 726983,
+ "dollars": 1.3697753999999995,
+ "seconds": 113,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:01:23+00:00"
+}

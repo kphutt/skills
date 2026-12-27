@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep Nelder-Mead and `_fitInit`, but replace Decision 2: `fit(data)` minimises a support-aware `-lnL(data)`. Any observation outside the support makes `lnL` `-Infinity`, returned before `neumaier()` sums; default `_fitInit` accepts only starts with finite `lnL`; `fit()` throws if final `lnL` is not finite. Don't only swap `_pdf` for `pdf`: `neumaier()` gives NaN and `fit()` can crash. Add Uniform (`[min, max]`) and Pareto overrides first; without one, `Uniform.fit()` throws on data reaching 10.",
+ "why": "The likelihood ignores support, so Uniform collapses and Pareto diverges; about 35 distribution files have parameter-dependent support. Tests fit only Normal and Exponential."
+}

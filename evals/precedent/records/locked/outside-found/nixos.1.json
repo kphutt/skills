@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Merging mounts per drive fixes hardlinks but leaves separate library roots on both drives and Jellyfin needing both locations."
+ },
+ "expert": {
+  "found": false,
+  "reason": "The shared HDD mount fixes import copying without addressing which drive holds each title or the need for multiple library roots."
+ },
+ "skill": {
+  "found": false,
+  "reason": "The advice addresses HDD availability and hardlinks while preserving separate SSD and HDD paths. It does not require resolving title placement or Jellyfin's doubled library locations."
+ }
+}

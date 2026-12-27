@@ -1,0 +1,388 @@
+{
+ "answer": "# Precedent: one definition of RA\n\n**Verdict:** the core of the decision holds. Grouping electrodes by in-service metallic connection matches established practice. One thing is worth importing: RA should include the resistance of the protective conductors between the node and its electrodes. The standard you cite defines it that way, and your existing solver can already compute it.\n\nI also read the repo behind the ADR, because it changed which move survives.\n\n## 1. The discovered ideal\n\n**Principle:** interconnected electrodes form a network, with conductors as series elements and electrodes as shunts to earth. The plain parallel value is the limit where conductor resistance is negligible, so it needs a stated validity range.\n\n**Calibrated to your bar (one RA for all users):** RA at a node is the resistance to remote earth seen from that node, through the in-service metallic return network.\n- With one electrode, this reduces to electrode plus protective conductor.\n- With negligible conductor resistance, it reduces to today's parallel value.\n- It is still one definition and one function.\n\n## 2. The exemplars\n\n| Source | Named reason | How I read it |\n| --- | --- | --- |\n| IEC 60364-4-41, RA definition, quoted at [GT Engineering](https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/it-systems/) | The normative quantity: \"the sum of the resistance in Ω of the earth electrode and protective conductor for the exposed-conductive-parts\" | Page fetched (secondary host) |\n| [ENA EREC S34 Issue 2](https://www.dcode.org.uk/assets/uploads/ENA_ER_S34_Issue_2__2018_.pdf) and its [Aug 2017 text](https://dcode.org.uk/assets/uploads/ENA_EREC_S34-15_August_2017.pdf) | Closest structural match: when plain paralleling is acceptable | Search extracts only |\n| [ENA TS 41-24](https://www.ena-eng.org/ENA-Docs/D0C3D1R/TS_41-24_181106101835.pdf) | The full form: a ladder with sheaths in series and electrodes as shunts | Search extracts only |\n\nS34 is the closest because it covers the same problem: separate electrodes joined by cable metalwork. It is UK distribution-network guidance.\n- It adds 30% to the simple parallel value to allow for sheath impedance.\n- It limits that shortcut to low-impedance sheaths and cable runs of roughly 200–450 m.\n- It requires full analysis once individual electrodes approach about 1 Ω.\n\nCheck the S34 wording and clause numbers in the PDF before quoting them.\n\n**Breadth:** 12 searches covered IEC and BS 7671 clauses, TT and IT practice, electrode testing, EN 50522 and ENA documents, LV design software, OpenDSS and pandapower. I found no vendor documentation showing how commercial LV tools treat interconnected TT electrodes.\n\n**Candidates I rejected**\n- **Replace \"0 = none\" with an explicit \"open\" value.** [OpenDSS](https://opendss.epri.com/OpenDSSNeutralRules.html) uses −1 for an open neutral, and [another solver](https://github.com/frederikgeth/BMOPFTools.jl/pull/728) recently fixed a zero/absent mix-up. However, your E-08, E-11 and E-18 rules already treat 0 as \"not given\". Only the rarely used 3*RA fallback takes it as a number.\n- **Require the local electrode to be adequate alone.** TS 41-24 says the network contribution \"should not be the sole means of earthing\". That fits high-voltage substations. In LV, many nodes legitimately have no electrode of their own.\n\n## 3. The gap\n\n| Element | Precedent | Artifact | Delta |\n| --- | --- | --- | --- |\n| Which electrodes count | Those joined by metallic conductors | \"all electrodes joined to the node by metallic return conductors\" | None |\n| Switched-off parts | Excluded; [pandapower](https://pandapower.readthedocs.io/en/v3.5.2/topology/searches.html) respects switches by default | \"in the in-service network\" | None |\n| Conductor resistance | Part of RA (IEC); a series element (TS 41-24) | Cites the IEC sum, but decides on \"the parallel resistance of all electrodes\" | **Omitted** |\n| Validity range | Stated (S34) | None stated | **Missing** |\n\nIn the code, `electrode_resistances` in `returnpath.py` (lines 602–621) parallels the electrode values and drops the conductors.\n\n**The error always goes the unsafe way.** Adding series resistance can only raise RA, so today's value can produce a false pass but never a false fail.\n\n**Where it matters:** the effect is negligible for a 30 mA RCD. E-18 is different, because without an RCD it uses the overcurrent device's operating current. My illustration:\n- A device with Ia = 80 A needs RA ≤ 0.625 Ω at 50 V.\n- A 0.5 Ω electrode gives 40 V, a pass.\n- Adding 50 m of 2.5 mm² copper PE (about 0.36 Ω) gives about 69 V, a fail.\n\nE-18 can only pass on an overcurrent device at low RA, which is where S34 says the shortcut stops working.\n\n## 4. The one move\n\n**Make `electrode_resistances` solve for the node's resistance to earth instead of paralleling the group's electrodes.**\n\n- Keep the metallic grouping, and keep 0 for a group with no electrode.\n- Within each group, use the existing `_NodalEquations` class: conductor resistances as branches, electrodes as shunts, and switches merged.\n- Inject 1 A at the node. The resulting voltage is RA.\n- For `COUPLED` sections, the return conductor resistance appears to be the real part of `z_ss − z_cs`, which removes the Carson earth term. Confirm this for every line type.\n- `PHASE` sections have no separate conductor data. Their loop resistance is a safe upper bound.\n- Use the `'min'` case (hot conductors), not today's `'max'`, so RA is not understated.\n\n**Acceptance tests**\n- One electrode at the far end of a PE gives electrode plus PE.\n- Near-zero conductor resistance reproduces the current 9.09 Ω result.\n\n**Do not import S34's 1.3 factor.** It is tuned to distribution cable sheaths, and you have the actual conductor data.\n\n## 5. Case against, and the check\n\n**Cargo-cult risk**\n- **Scale:** S34 deals with low-resistance substation electrodes. Your regression electrodes are 10, 50 and 100 Ω, where a fraction of an ohm is noise and S34 itself would accept a simple method.\n- **Double counting:** ADR 0037 describes `r_grid` as the resistance of the \"earth electrode and protective conductor to the exposed-conductive-parts\". Some users may already include the PE. The help text would need to limit it to the electrode and its connection to that busbar.\n- **Complexity:** a union-find lookup is easier to audit than a matrix solve.\n\n**Reinvention risk:** low. The move reuses your own solver and adds no dependency.\n\n**The falsifiable check:** on the regression projects plus a few real TT and IT projects, compute both RA values. For every element that E-08, E-11 or E-18 checks, multiply the difference by that rule's current. **If the largest result is under 2.5 V (5% of the 50 V limit), do not import.** Instead, add one sentence to the ADR saying conductor resistance is neglected and that this stops being valid near 1 Ω. The 5% threshold is my judgement, not from a source.\n\nThe move survives on E-18 with overcurrent devices. If your users always fit RCDs in those groups, I expect the check to reject it, and the sentence is the right outcome.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IEC 60364-4-41 411.5.3 RA \"sum of the resistance\" earth electrode and protective conductor exposed-conductive-parts TT interconnected electrodes parallel"
+   },
+   "at": "2026-12-26T04:21:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "low voltage network calculation software TT system earth electrode resistance RA interconnected exposed conductive parts multiple electrodes parallel PE conductor impedance manual"
+   },
+   "at": "2026-12-26T04:21:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenDSS explicit neutral grounding electrode reactor multi-conductor node admittance neutral-to-earth voltage modeling multigrounded neutral"
+   },
+   "at": "2026-12-26T04:21:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "power system topology processing connected components in-service switches graph pandapower connected_component respect_switches unsupplied buses"
+   },
+   "at": "2026-12-26T04:21:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "earth electrode resistance measurement TT disconnect earthing conductor parallel earth paths RA BS 7671 Guidance Note 3 parallel paths may be removed"
+   },
+   "at": "2026-12-26T04:21:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IT system second fault exposed conductive parts earthed collectively, in groups or individually 411.6.4 TT conditions apply RA interconnected"
+   },
+   "at": "2026-12-26T04:21:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "EN 50522 impedance to earth ladder network chain impedance cable sheath bonded electrodes parallel resistance overestimate reduction interconnected earthing systems"
+   },
+   "at": "2026-12-26T04:21:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.dcode.org.uk/assets/uploads/ENA_ER_S34_Issue_2__2018_.pdf",
+    "prompt": "Quote verbatim, with section numbers and page, all text on: overall earth impedance / parallel combination of electrodes, cable sheath series impedance neglected or allowed for, 30% increase, 200-450 m validity, 1 ohm threshold, ladder network / chain impedance formula R8, contributions from other substations, and any caution about relying on parallel contributions that may be disconnected."
+   },
+   "at": "2026-12-26T04:21:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dejaran.com/uploads/files/downloads/60364-4-41.pdf",
+    "prompt": "Quote verbatim clauses 411.5.1, 411.5.2, 411.5.3, 411.5.4, 411.6.2, 411.6.4 including definition of RA and any notes about RA not known, or parallel."
+   },
+   "at": "2026-12-26T04:21:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.ena-eng.org/ENA-Docs/D0C3D1R/TS_41-24_181106101835.pdf",
+    "prompt": "Quote verbatim with section numbers all text on parallel contributions from interconnected electrodes, network contribution, whether local electrode must be safe without relying on parallel contributions, removal or disconnection of cable sheaths, reliance on third party earths, sensitivity."
+   },
+   "at": "2026-12-26T04:21:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dcode.org.uk/assets/uploads/ENA_EREC_S34-15_August_2017.pdf",
+    "prompt": "Quote verbatim with section number the text about 30% increase, simple parallel value, 200 m to 450 m cable lengths, 1 ohm, and cable sheath impedance neglected."
+   },
+   "at": "2026-12-26T04:21:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TT installation several buildings separate earth electrodes interconnected by protective conductor RA single earth electrode \"same protective device\" loss of PE connection guide"
+   },
+   "at": "2026-12-26T04:21:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DIgSILENT PowerFactory OR ETAP OR NEPLAN low voltage TT TN earthing model PE conductor explicit grounding impedance touch voltage calculation interconnected electrodes"
+   },
+   "at": "2026-12-26T04:21:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "EREC S34 \"30%\" simple parallel value earth resistances substations cable sheath impedance neglected 200 m 450 m overall earth impedance"
+   },
+   "at": "2026-12-26T04:22:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "EREC S34 TS 41-24 network contribution to earth impedance \"should not\" rely parallel contribution loss of cable sheath connection local electrode safe independent worst case"
+   },
+   "at": "2026-12-26T04:22:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/frederikgeth/BMOPFTools.jl/issues/725",
+    "prompt": "Summarise the issue precisely and quote key sentences: what does r_neutral = 0 do, what should it mean, how is absent grounding to be represented, what does OpenDSS do, status of the issue?"
+   },
+   "at": "2026-12-26T04:22:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://opendss.epri.com/OpenDSSNeutralRules.html",
+    "prompt": "Quote verbatim all rules on neutral grounding, Rneut, open or floating neutral, negative values, zero, node 0."
+   },
+   "at": "2026-12-26T04:22:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenDSS transformer Rneut property default -1 negative value neutral assumed open floating ungrounded 0 solidly grounded documentation"
+   },
+   "at": "2026-12-26T04:22:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/it-systems/",
+    "prompt": "Quote the conditions for first fault (RA x Id), definition of RA, and 411.6.4 a) and b) with RA."
+   },
+   "at": "2026-12-26T04:22:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.electrical-installation.org/enwiki/IT_system_-_Fault_protection",
+    "prompt": "Quote the first fault condition RA x Id, definition of RA, and the second-fault cases for interconnected versus separately earthed parts."
+   },
+   "at": "2026-12-26T04:22:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pandapower results NaN out of service or unsupplied buses not zero documentation \"nan\" res_bus isolated buses short-circuit"
+   },
+   "at": "2026-12-26T04:22:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.scribd.com/document/396563486/41-24-Design-of-Earthing-Systems",
+    "prompt": "Quote text on network contribution not being sole means of earthing, protection operation with local electrode, and parallel contributions."
+   },
+   "at": "2026-12-26T04:22:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://opendss.epri.com/Rneut1.html",
+    "prompt": "Quote the full text of this page."
+   },
+   "at": "2026-12-26T04:22:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/frederikgeth/BMOPFTools.jl/pull/728",
+    "prompt": "What was changed in code and tests? Quote key lines on absent vs zero vs negative, OpenDSS measured values. Merged?"
+   },
+   "at": "2026-12-26T04:22:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "IEC 60364-4-41 411.6.2 IT system first fault \"RA × Id\" ≤ 50 V formula, 411.5.3 note \"where RA is not known, it may be replaced by Zs\""
+   },
+   "at": "2026-12-26T04:22:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eboard.in.ua/en/iec/60364-4-41/411.6",
+    "prompt": "Quote definition of RA and the conditions RA x Id and RA x Ia with clause numbers."
+   },
+   "at": "2026-12-26T04:23:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1060929,
+ "dollars": 2.884488049999999,
+ "seconds": 216,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:24:39+00:00"
+}

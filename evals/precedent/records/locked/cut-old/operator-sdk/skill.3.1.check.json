@@ -1,0 +1,8 @@
+{
+ "same": false,
+ "problem": "it leaves out something that changes the advice; it is less usable than the answer itself; it still shows a web link, or says the idea came from outside the project",
+ "added": false,
+ "lost": true,
+ "usable": false,
+ "source_left": true
+}

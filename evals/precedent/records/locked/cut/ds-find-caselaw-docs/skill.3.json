@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the URL scheme, but add an \"Identifier lifecycle\" rule to the Decision section: work URIs are never reassigned; each judgment has one primary URI, based on its neutral citation where one exists; if a citation is gained or changed, earlier URIs return 301 to the new equivalents; URIs matching several judgments return 300 listing candidates. First check the full specification: if it already defines what happens to a `/num/` URI when a citation arrives later, don't add this; link to that section instead.",
+ "why": "The fallback creates a second \"canonical\" URI when a citation arrives later, and nothing says what happens to the first."
+}

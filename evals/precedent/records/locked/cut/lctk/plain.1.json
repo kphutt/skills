@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Remove live status from `/api/state`; poll a new `GET /api/live` every 500 ms that returns only `session_epoch`, `state_revision`, `scene_revision`, `sync` and `stillness`, with `Cache-Control: no-store`, and with `state_revision` covering every `/api/state` field except `sync` and `stillness`.",
+ "why": "`state_revision` covers `sync`, the live counter string from `pair_source.status_line()` (main.py:1693), and the stillness text, so it changes on nearly every poll during capture. The planned `ETag`/`304` on `/api/state` would almost never fire, and the test fake (test_assisted_mode.py:281) returns a constant string, which hides this."
+}

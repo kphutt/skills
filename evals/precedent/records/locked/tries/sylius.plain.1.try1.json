@@ -1,0 +1,158 @@
+{
+ "answer": "**The change to make: specify what replaces the flag. Show each language's name in that language, not a country code.**\n\nThe plan decides what to remove, but only says in passing that the UI will rely \"solely on language names\". It never says which names, in which language, or how regional variants look. The code has filled that gap badly.\n\n**What the code does now**\n- **The switcher shows country codes.** `repo/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig:2-7` prints the region whenever a locale has one. From reading the template:\n\n  | Locale | Shown now | Proposed |\n  |---|---|---|\n  | `en_US` | US | English (United States) |\n  | `es_US` | US | español (Estados Unidos) |\n  | `fr_CH` | CH | français (Suisse) |\n  | `de_CH` | CH | Deutsch (Schweiz) |\n\n  This is the plan's own objection to flags, in text form. Two languages from the same country can't be told apart.\n- **One language flag is still there.** `repo/src/Sylius/Bundle/ShopBundle/templates/checkout/complete/content/header/locale.html.twig:8` still draws one next to the order's locale, despite \"Remove Flags Entirely\".\n\n**What others do**\n- [W3C on selection lists](https://www.w3.org/International/questions/qa-navigation-select) says to put each option in its target language, for example \"français\" rather than \"French\".\n- [W3C on language links](https://www.w3.org/International/questions/qa-link-lang) says \"Flags represent countries, not languages\", which supports your decision.\n- [The US Web Design System](https://designsystem.digital.gov/components/language-selector/) wraps language links in a `span` with a `lang` attribute.\n- [SimpleLocalize](https://simplelocalize.io/blog/posts/flags-as-language-in-language-selector/) also recommends names in their native script. It is a localization vendor, so I give it less weight.\n\n**Suggested text for Decision Outcome**\n\n> Each language is labelled with its own name, in its own language and script, including the region where the locale has one (e.g. \"français (Suisse)\"). Labels carry a matching `lang` attribute. Country codes and flags are never used to identify a language. Flags may still be used for actual countries, such as in addresses.\n\nThe last sentence matters because the admin panel legitimately uses flags for countries and customer addresses.\n\n**The code change is small**\n\nThe existing `sylius_locale_name` filter already accepts a display language, so the macro body could become:\n\n```twig\n<span lang=\"{{ code|replace({'_': '-'}) }}\">{{ code|sylius_locale_name(code) }}</span>\n```\n\nThen remove the flag and its import from the checkout template. The Behat page object for the switcher reads locale codes from `data-test-*` attributes, not the visible label, so those selectors should keep working.\n\nThe cost is longer labels in the top bar, so check it on mobile.\n\nI haven't edited or run anything. I also couldn't reach the upstream Sylius repository, so check whether a later release has already changed this. Do you want me to update the plan and both templates?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "language selector best practices no flags native language names autonym W3C internationalization"
+   },
+   "at": "2026-12-26T03:23:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sylius remove flags locale switcher languages flags ADR pull request 2.0"
+   },
+   "at": "2026-12-26T03:23:23+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.flagsarenotlanguages.com/blog/why-flags-do-not-represent-language/",
+    "prompt": "What does this recommend instead of flags for language selectors? Quote the key recommendations."
+   },
+   "at": "2026-12-26T03:23:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-link-lang",
+    "prompt": "Quote the guidance on flags, on showing language names in the native language/script, and on lang/hreflang attributes."
+   },
+   "at": "2026-12-26T03:23:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/International/questions/qa-navigation-select",
+    "prompt": "Quote guidance on how to label language options in selectors: native names, flags, lang attributes, translated names."
+   },
+   "at": "2026-12-26T03:23:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://designsystem.digital.gov/components/language-selector/",
+    "prompt": "Quote guidance on flags, native language names, lang attributes, and accessibility."
+   },
+   "at": "2026-12-26T03:23:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Sylius/Sylius/2.1/src/Sylius/Bundle/ShopBundle/templates/shared/macro/locales.html.twig",
+    "prompt": "Return the full file contents verbatim."
+   },
+   "at": "2026-12-26T03:23:57+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/Sylius/Sylius/2.1/src/Sylius/Bundle/ShopBundle/templates/checkout/complete/content/header/locale.html.twig",
+    "prompt": "Return the full file contents verbatim."
+   },
+   "at": "2026-12-26T03:23:58+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://simplelocalize.io/blog/posts/flags-as-language-in-language-selector/",
+    "prompt": "What real products/sites are cited as examples of language selectors without flags, and what do they show instead? Quote."
+   },
+   "at": "2026-12-26T03:23:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 174871,
+ "dollars": 0.5622265,
+ "seconds": 63,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:24:18+00:00"
+}

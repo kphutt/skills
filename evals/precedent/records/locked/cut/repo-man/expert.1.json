@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep Click, but stop reading repo-man.cfg at import time: replace the click.Choice decorator on cli.py line 110 with a validate_repo_type option callback that checks choices at run time, and update plan.md and its ADR copy.",
+ "why": "The plan promises click.Choice validation and CliRunner testing, but the decorator reads repo-man.cfg on import, freezing the choices. Tests would reject valid flavors. Nothing catches this today: the only test checks imports, and fail_under is 0. Normal use isn't broken, since each run re-reads the config."
+}

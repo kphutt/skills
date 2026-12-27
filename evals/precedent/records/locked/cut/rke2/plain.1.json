@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make RKE2 exit with an error, before changing any static pods, when `--datastore-endpoint` is set but etcd data exists under `server/db/etcd`. Name the directory and flag. Do not migrate data; to switch deliberately, operators must first move the etcd directory aside. Check in `setup()`, before `removeDisabledPods`, and test that `etcd.yaml` is untouched.",
+ "why": "With an endpoint set, RKE2 never registers the etcd driver, so existing data goes undetected, then removes etcd. A restart would move the server to a probably empty external database, appearing to lose cluster state without explanation. This comes from reading code, not running it; current RKE2 may have fixed it."
+}

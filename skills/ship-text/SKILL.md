@@ -8,7 +8,7 @@ metadata:
 
 Review one draft, revise it, and show the author the result. Never post, commit or push it.
 
-You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. There is no way to skip the lint or the reader.
+You need Python 3.10 or later, [Vale](https://vale.sh/docs/install) 3.26.0 or later on PATH, and a way to start a helper agent with a fresh context, one that sees none of this conversation. If one is missing, stop and say which. If `python` is not found, try `python3` before you call it missing, and use it in every command below. There is no way to skip the lint or the reader.
 
 Leave good text alone. Text that is true, and that its reader understands, stays as it is. A review that changes nothing is a good result.
 
@@ -36,7 +36,7 @@ If the author keeps a file of names that must never go out, the environment vari
 5. Fix every lint finding except these, which you keep and report with the reason: a `PRIVATE` one the author said is meant to be public, one that step 4 rules out on live or approved text, a `Counts` finding in a doc, a `Bold` finding in a doc where the bold helps a reader scan, and a fix that would drop a fact the reader needs.
 6. Write the revision to a new file in the run folder. Change only what a finding touches, and nothing inside a code fence.
 
-Stop when a round exits 0, when you applied nothing and every lint finding left is one you keep, or after round 3. Otherwise run the next round on the revision.
+Stop after the first round that turned up no wrong claim and no real misread, or after round 3. Otherwise run the next round on the revision. A wrong claim is a `claim` or `B-` finding you applied, and a real misread is a `first-read` or `flow` finding you applied. A lint fix or a plainer word alone doesn't need another round. Reread every change you make after the last round, since no helper will review it.
 
 A draft gets three rounds in all, however many run folders it has had. If `prepare` says the draft already had its rounds, stop and tell the author. Don't reword the draft, or move or delete a run folder, to get another round. Only the author can decide on more, and then the new run folder goes in a different parent folder.
 

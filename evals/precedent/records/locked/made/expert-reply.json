@@ -1,0 +1,11 @@
+{
+ "answer": "Read plan.md, then check the parts of repo/ it touches: does the code match what the plan assumes, and what constraints does it set? Then search for teams who made this same decision at similar scale: postmortems, migration write-ups, maintainer docs, issue threads. Look hardest for evidence that the plan's main choice goes wrong, or that a simpler option worked.\n\nGive me the single change that would most improve the plan: what to edit, why it matters here (cite files), and what it costs. Link only to pages you opened, quoting the line that supports each claim, and say where their situation differs from ours. Don't propose anything the plan already covers or rejected for good reasons. If nothing you find would change the decision, say to leave it alone and why.",
+ "fault": null,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 2985,
+ "dollars": 0.0216298,
+ "seconds": 4,
+ "version": "2.1.353"
+}

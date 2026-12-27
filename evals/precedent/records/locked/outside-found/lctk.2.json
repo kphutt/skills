@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Explicitly identifies that changing live status invalidates the full-state revision on nearly every poll, defeating 304 responses, and separates live polling from full-state retrieval."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Addresses caching preview and cloud bytes. It leaves full-state polling and live-status invalidation unchanged."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Addresses server-side snapshot copying and revision collisions across buffer replacements. Even with those fixes, live-status changes could still force full-state transfer and decoding on every heartbeat."
+ }
+}

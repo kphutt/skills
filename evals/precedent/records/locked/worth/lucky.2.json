@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json has top-level esbuild and linux-x64 at 0.27.3, while tsx's nested esbuild 0.28.0 is devOptional and its linux-x64 binary is dev:true, so --omit=dev in repo/Dockerfile reproduces the exact error without any stale cache. A single esbuild override removes the split, and the no-cache build gates it. 0.28.1 is not confirmed by the lockfile, but that is easily adjusted."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json confirms the dropped 0.28.0 binary and the 0.27.3 fallback, and repo/Dockerfile line 9 declares NPM_CACHE_KEY before the first FROM without redeclaring it, so the plan's key never reaches the mounts. Overriding only tsup's esbuild (^0.27.0) to ~0.28.0 is a small, targeted fix that lets it dedupe with tsx, with before and after builds to confirm."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/package-lock.json and repo/Dockerfile support the diagnosis: tsx's esbuild 0.28.0 is kept, its dev-flagged binary is omitted, and the cache key is out of scope in the RUN mounts. Pinning esbuild to 0.27.3 in repo/package.json overrides removes the mismatch that the plan leaves in place. It puts tsx outside its ~0.28.0 range, but the advice discloses this and gates it with a clean build and dev checks."
+ }
+}

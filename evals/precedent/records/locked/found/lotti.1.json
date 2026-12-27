@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Addresses merge granularity and lost confirmations within the new register; keeps the separate per-day record and never mentions the existing day plan or agenda."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Addresses confirmed-versus-draft ranking and stale edits within the new record; following it leaves the duplicate plan and the empty agenda untouched."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Addresses stale-page overwrites through a compare-before-write check; does not notice that the day already has a plan or that confirming puts nothing on the agenda."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "worktree's new tests did not run until the edited files were touched; target-dir.sh falls back to each checkout's own target/",
+ "date": "2026-10-30"
+}

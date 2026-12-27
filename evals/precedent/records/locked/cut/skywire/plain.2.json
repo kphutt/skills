@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have the host pass each UI its data connection through mount(), instead of each bundle calling fixed /api/... URLs.",
+ "why": "Line 95 says same-origin endpoints work identically standalone, in a tab, and in a WinBox window, but the code does not match. tpviz loads /api/transports, uptimes, services, ip-groups, local-visor and dmsg/servers (pkg/tpviz/ui/src/api.ts:44-59), but the wasm router only offers /network-view and /network/transports (pkg/wasmhv/router.go:81-116). Everything else returns 404, and tpviz throws, so the graph won't load in the wasm-visor."
+}

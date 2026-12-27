@@ -1,0 +1,364 @@
+{
+ "answer": "# Precedent verdict: change `mount()` so the host owns the lifetime\n\nThe mount-over-iframe rule is sound and has good precedent. The gap is teardown: today the iframe or page does the cleanup, and the plan replaces that with a bare `unmount()`. I checked this against your repo, and the pilot bundle has almost no teardown code.\n\n## 1. The discovered ideal\n\n**Principle:** removing a document boundary also removes free cleanup. A page reload or iframe removal destroys every timer, socket and listener. An in-page mount has to replace that explicitly.\n\n**Calibrated to this plan:** the host passes a cancellation signal into `mount()`. Every resource that outlives a function call is tied to that signal. A UI counts as mountable only once mount, abort and remount return the page to baseline.\n\n## 2. The exemplars\n\nI ran 10 searches covering single-spa, Kibana, JupyterLab/Lumino, [cut: a passage]'s micro-frontends article, Home Assistant panels, Angular zones, iframe sandboxing, anywidget and WebGL context leaks. Two sources compose the ideal.\n\n**Kibana: closest migration, proves the problem**\n- It moved from reloading the page between apps to mounting them in one page. Its contract is nearly yours: `mount(params)` gets an `element` and returns an unmount function ([app_mount.ts](https://github.com/elastic/kibana/blob/8.14/packages/core/application/core-application-browser/src/app_mount.ts)).\n- Its RFC warned that a single-page Kibana \"may lead to problems if applications do not clean themselves up properly when unmounted\" ([RFC 0004](https://github.com/elastic/kibana/blob/7.17/rfcs/text/0004_application_service_mounting.md)).\n- The switch did expose behavior that had relied on reloads, such as page titles ([PR #63443](https://github.com/elastic/kibana/pull/63443)).\n- Its testing guide tells authors to test unmount for subscriptions, polling and WebSockets ([unit tests guide](https://www.elastic.co/docs/extend/kibana/testing/unit-tests)).\n\n**anywidget's front-end module spec (AFM): closest contract, supplies the technique**\n- It has the same goal as yours: one vanilla JS module rendered into an element by many hosts.\n- `render` receives `el` and a `signal` \"the host MUST abort when the view is removed\". The spec adds that \"New code SHOULD prefer `signal` over a returned callback\" ([AFM spec](https://anywidget.dev/en/afm/)).\n- NiceGUI, one of its hosts, didn't run these cleanups. Timers and listeners kept running for deleted elements until a fix merged in November 2026 ([PR #6462](https://github.com/zauberzeug/nicegui/pull/6462)).\n\n## 3. The gap\n\n| Element | Exemplar | Plan and current code |\n|---|---|---|\n| Who ends the lifetime | The host aborts a signal (AFM) | The plan \"returns a handle with `unmount()` for teardown\". Each bundle must remember everything it started. |\n| Global listeners | Removed on abort ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener)) | tpviz's source has no `removeEventListener` calls, yet it adds listeners to `document` and `window` (`events.ts:79,87`, `flow-animation.ts:195`). |\n| Timers | Polling is tested on unmount (Kibana) | tpviz starts a 500 ms interval and discards its ID (`flow-animation.ts:191`). |\n| Sockets | Open connections are tested on unmount (Kibana) | tpviz's `ws.onclose` always schedules a reconnect (`local-visor.ts:353-357`). **An `unmount()` that only calls `ws.close()` would reopen the socket.** |\n| WebGL | Removing the canvas doesn't free the context ([xterm.js #6068](https://github.com/xtermjs/xterm.js/issues/6068)) | `disposeGlobe()` exists but is never called, and it doesn't force context release (`globe.ts:1486`). |\n| When teardown fires | When the host removes the view (AFM) | The plan says \"`unmount()` on destroy\". The terminal deliberately lives in `NodeComponent` so its session survives tab switches (`terminal.component.ts`). A wrapper in the routed tab would end that session. |\n\n**Skychat has a user-visible version of this.** An unsaved 20-second interval tells the server that a notification-capable UI is attached (`index.html:3519`). If `unmount()` closes the message stream but misses that interval, the server keeps withholding OS notifications and the user gets none.\n\n**Separate blocker for step 2:** standalone skychat calls root paths such as `/sse` and `/voice/incoming`. The Angular tab goes through `/api/visors/<pk>/skychat/proxy/`. The plan's claim that the bundle \"works identically\" in both places needs a base URL passed in `opts`.\n\n## 4. The one move\n\n**Make a host-owned `AbortSignal` a required part of the contract before the pilot starts.** It replaces `MountHandle`:\n\n```ts\nmount(root: HTMLElement, ctx: { signal: AbortSignal; opts?: Record<string, unknown> }): void | Promise<void>;\n```\n\n- **Listeners:** pass `{ signal }` to every `addEventListener` call.\n- **Timers, animation frames, sockets, `EventSource` and WebGL:** register a cleanup on `abort`.\n- **Reconnects and async steps:** check `signal.aborted` before continuing. This fixes the tpviz socket loop.\n- **Hosts:** the Angular wrapper aborts when the owning component is destroyed, and WinBox aborts in `onclose`. For the terminal, the owner is `NodeComponent`, not the tab.\n- **Standalone page:** pass a signal that never aborts.\n\nThen add one gate to \"Delete the vis-network component once at parity\": **parity includes passing the remount check below.** The Angular component you would delete already cleans up after itself in `ngOnDestroy`, so without this gate the pilot would be a regression.\n\n## 5. Context-fit case-against and the check\n\n**Why this could be cargo-culting**\n- Kibana coordinates many plugin teams, and AFM serves third-party authors. You have a handful of first-party bundles, where a careful `unmount()` could be enough.\n- A signal doesn't clean up by itself. Timers and WebGL still need explicit code.\n- It doesn't fix shared state. tpviz keeps module-level state and looks elements up by document-wide ID, so a tab and a WinBox window can't both show it yet. Limit the pilot to one live instance.\n- If the host mounted each UI once and only hid it, teardown would hardly matter. The plan specifies unmounting, though.\n\n**What not to import:** AFM's model, widget registry and hot-reload rules, or Kibana's scoped history and app service.\n\n**Why it survives:** it changes one parameter, adds no dependency, and targets failures already visible in the pilot's code.\n\n**The falsifiable check:** build the tpviz pilot with the plan's plain `unmount()`. Mount and unmount it 20 times, then wait longer than the maximum reconnect delay. Count open WebSockets, active intervals, `document`/`window` listeners and WebGL contexts. **If all four return to baseline, don't import the signal.** From the code, I expect sockets to fail first.\n\n**Files checked**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\pkg\\tpviz\\ui\\src\\events.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\pkg\\tpviz\\ui\\src\\flow-animation.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\pkg\\tpviz\\ui\\src\\local-visor.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\pkg\\tpviz\\ui\\src\\globe.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\cmd\\apps\\skychat\\commands\\static\\index.html`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\static\\skywire-manager-src\\src\\app\\components\\pages\\node\\skychat\\skychat.component.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\static\\skywire-manager-src\\src\\app\\components\\pages\\node\\terminal\\terminal.component.ts`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-tCefhf\\home\\cwd\\repo\\static\\skywire-manager-src\\src\\app\\components\\pages\\network-visualizer\\network-visualizer.component.ts`\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "single-spa parcels mountParcel lifecycle bootstrap mount update unmount framework agnostic promise"
+   },
+   "at": "2026-12-26T10:24:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana or Kibana core application mount(params) element returns unmount function embed plugin UI"
+   },
+   "at": "2026-12-26T10:24:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JupyterLab Lumino widget lifecycle onAfterAttach onResize onAfterShow dispose hidden tab xterm terminal three.js"
+   },
+   "at": "2026-12-26T10:24:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "micro frontends iframe vs mount function web components run-time integration via JavaScript renderBrowse containerId unmount"
+   },
+   "at": "2026-12-26T10:24:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant custom panel embed_iframe trust_external web component hass property panel"
+   },
+   "at": "2026-12-26T10:24:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Angular host third-party vanilla JS widget ngOnDestroy runOutsideAngular zone.js three.js requestAnimationFrame change detection"
+   },
+   "at": "2026-12-26T10:24:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "iframe sandbox allow-scripts allow-same-origin same origin removes sandbox security boundary MDN warning"
+   },
+   "at": "2026-12-26T10:24:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "anywidget front-end module AFM render initialize cleanup function AbortSignal specification"
+   },
+   "at": "2026-12-26T10:24:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://anywidget.dev/en/afm/",
+    "prompt": "Quote verbatim the sections on lifecycle, render props, signal, cleanup, hot module replacement, host responsibilities and why AFM exists (portability across hosts)."
+   },
+   "at": "2026-12-26T10:24:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/8.14/packages/core/application/core-application-browser/src/app_mount.ts",
+    "prompt": "Quote verbatim the type definitions AppMount, AppUnmount, AppMountParameters and their doc comments (element, history, appBasePath, theme$, onAppLeave)."
+   },
+   "at": "2026-12-26T10:24:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.elastic.co/docs/extend/kibana/testing/unit-tests",
+    "prompt": "Quote verbatim everything about testing application mount/unmount, cleanup, leaks, subscriptions, polling, websockets, and page refreshes between applications."
+   },
+   "at": "2026-12-26T10:24:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/7.9/src/core/MIGRATION.md",
+    "prompt": "Quote verbatim passages about full page refresh between applications, single page app navigation, applications needing to clean up / unmount, memory leaks, and global CSS/styles isolation."
+   },
+   "at": "2026-12-26T10:24:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jupyterlab/jupyterlab/main/packages/terminal/src/widget.ts",
+    "prompt": "Quote verbatim the dispose, onAfterAttach, onAfterShow, onResize, onFitRequest and _resizeTerminal methods, including any isVisible / isDisposed guards."
+   },
+   "at": "2026-12-26T10:24:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://martinfowler.com/articles/micro-frontends.html",
+    "prompt": "Quote verbatim the 'Run-time integration via iframes' and 'Run-time integration via JavaScript' sections, plus any unmount and standalone-mode text."
+   },
+   "at": "2026-12-26T10:24:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://angular.dev/best-practices/zone-pollution",
+    "prompt": "Quote verbatim the guidance on third-party libraries, requestAnimationFrame, runOutsideAngular and the Plotly example."
+   },
+   "at": "2026-12-26T10:24:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kibana platform migration \"full page refresh\" between applications apps must clean up after unmount new platform single page application"
+   },
+   "at": "2026-12-26T10:24:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "removing iframe to in-page mount memory leak WebGL \"Too many active WebGL contexts\" single page app dispose renderer forceContextLoss unmount"
+   },
+   "at": "2026-12-26T10:24:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/7.17/rfcs/text/0004_application_service_mounting.md",
+    "prompt": "Quote verbatim the mount/unmount contract, async mount handling, legacy full-page refresh text, and the entire Drawbacks and Alternatives sections (especially cleanup / leaving things behind on unmount, iframes)."
+   },
+   "at": "2026-12-26T10:25:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/elastic/kibana/pull/63443",
+    "prompt": "What bugs, leftovers, cleanup, or state problems were caused by apps no longer getting a full page reload between them? Quote short passages verbatim."
+   },
+   "at": "2026-12-26T10:25:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xtermjs/xterm.js/issues/6068",
+    "prompt": "What is the issue, its status, version affected, and the fix or workaround? Quote briefly."
+   },
+   "at": "2026-12-26T10:25:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/zauberzeug/nicegui/pull/6462",
+    "prompt": "What failed when the host did not run AFM cleanups? How does it handle deletion during a pending async hook? Status of PR? Quote briefly."
+   },
+   "at": "2026-12-26T10:25:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/elastic/kibana/7.17/rfcs/text/0004_application_service_mounting.md",
+    "prompt": "Give the exact full sentence in Drawbacks that contains \"clean themselves up properly when unmounted\"."
+   },
+   "at": "2026-12-26T10:26:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener",
+    "prompt": "Quote the description of the `signal` option."
+   },
+   "at": "2026-12-26T10:26:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 758317,
+ "dollars": 2.3460418999999995,
+ "seconds": 195,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:27:07+00:00",
+ "failed": false
+}

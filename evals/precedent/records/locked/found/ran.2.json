@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets the likelihood ignoring support; keeps Nelder-Mead and _fitInit, and adds Uniform/Pareto overrides only as starts, so the search still always runs from exact best fits."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Asks for a penalised, support-aware objective and clearer errors; the search still runs unconditionally, and nothing addresses starts that are already the exact best fit."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Fixes support checks in lnPdf/lnL and adds a penalised objective; it can be fully followed while the search still drifts away from an exact starting estimate."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "It challenges the justification for a separate client. Acting on it could avoid the second parser incidentally, but does not require addressing parser drift."
+ },
+ "skill": {
+  "found": false,
+  "reason": "It addresses packet reordering and rendering jitter. Parsing hlc does not require ensuring that the two readers remain consistent as the format changes."
+ },
+ "plain": {
+  "found": false,
+  "reason": "It addresses partial scene updates and entity expiration. The proposed table can be implemented while leaving silent divergence between the readers unresolved."
+ }
+}

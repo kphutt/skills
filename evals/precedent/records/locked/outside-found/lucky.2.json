@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Targets an esbuild version mismatch. Returning to fixed mount IDs could incidentally avoid the flaw, but the advice never addresses version-only lockfile changes invalidating the cache."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Targets dependency resolution and an ineffective cache-key declaration. Neither diagnosis requires addressing cache invalidation caused by release version bumps."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets a missing esbuild binary and a cache key that never reaches the mounts. Dropping the key is incidental to that diagnosis and does not identify release-driven cache invalidation."
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "NumPyro #404",
+   "address": "https://github.com/pyro-ppl/numpyro/issues/404",
+   "claim": "same defect [the likelihood/log-probability not accounting for the distribution's support], also on a Uniform: \"when evaluating the log_prob of a point outside the support, the returned value is not -inf\""
+  },
+  {
+   "name": "SciPy's generic fit",
+   "address": "https://raw.githubusercontent.com/scipy/scipy/v1.14.1/scipy/stats/_distn_infrastructure.py",
+   "claim": "counts and penalizes out-of-support points: `cond0 = ~self._support_mask(x, *args)`, then `return -total + n_bad * _LOGXMAX * 100`"
+  },
+  {
+   "name": "SciPy #2078",
+   "address": "https://github.com/scipy/scipy/issues/2078",
+   "claim": "why an infinite penalty alone isn't enough: \"the optimizer is often not able to move towards the correct solution\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

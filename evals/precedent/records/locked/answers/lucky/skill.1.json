@@ -1,0 +1,507 @@
+{
+ "answer": "# Precedent: BuildKit npm cache key ADR\n\n**Bottom line:** the lockfile-hash key should not stay as the fix, because the failure doesn't look like a cache problem. The evidence points to npm dropping one platform binary under `--omit=dev`. The closest precedent hit the same error in the same step and fixed the dependency tree, not the cache.\n\nI read the repo beside the plan (`[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-04l5H3\\home\\cwd\\repo`) but did not run a build. The root cause is therefore strongly supported but not reproduced.\n\n## 1. The discovered ideal\n\n**Principle:** a package cache should only affect speed, never correctness. If an install fails, fix the dependency tree that `npm ci` resolves, not the cache's name.\n\n- **Docker:** \"Your build should work with any contents of the cache directory\" ([Dockerfile reference](https://docs.docker.com/reference/dockerfile/)).\n- **npm:** cached data is \"fully verified for integrity on both insertion and extraction\", and clearing it should never be needed except to reclaim disk space ([npm-cache docs](https://docs.npmjs.com/cli/v11/commands/npm-cache)).\n\n**Calibrated to this repo:** `npm ci --omit=dev` must pass from an empty cache, with one esbuild version in the tree. The cache mount keeps a stable ID.\n\n## 2. The exemplars\n\n| Source | Why it was kept |\n|---|---|\n| [NAHJ PR #10](https://github.com/ProfAlfailakawi/NAHJ/pull/10) (merged) | **Diagnosis.** Same path (`/app/node_modules/tsx/node_modules/esbuild`), same error (`Expected \"0.28.2\" but got \"0.25.12\"`), same `npm ci --omit=dev` step. The cause was a second, top-level esbuild. It was fixed in the dependency tree. |\n| [contrastkit PR #2](https://github.com/ult666666/contrastkit/pull/2) (merged) | **Technique.** It overrides tsup 8.5.1's esbuild to `^0.28.1`. That is the same tsup version as here, and its build output was byte-identical. |\n| npm source: [`shouldOmit`](https://raw.githubusercontent.com/npm/cli/latest/workspaces/arborist/lib/node.js) and the [10.9.4 equivalent](https://raw.githubusercontent.com/npm/cli/v10.9.4/workspaces/arborist/lib/arborist/reify.js) | **Mechanism.** `dev` packages are dropped under `--omit=dev`. `devOptional` packages are dropped only if `optional` is omitted too. |\n\nNAHJ and contrastkit are small projects, so their credibility comes from the close match and the primary sources behind them.\n\n**Search breadth:** I covered esbuild, npm, Docker and BuildKit docs or source, cache-mount guides, and similar failures in other repos. No source recommended putting a lockfile hash in a mount `id`.\n\n## 3. The gap\n\n| ADR claim | Evidence | Delta |\n|---|---|---|\n| \"the stale binary surfaced through either the BuildKit mount cache or the GHA layer cache\" | `package-lock.json` pins **both** versions: top-level 0.27.3 (via tsup) and 0.28.0 under tsx. | 0.27.3 is a current, locked version, not a stale one. |\n| Root cause is the cache | Nested `tsx/node_modules/esbuild` is `devOptional`, so it is kept. Its `@esbuild/linux-x64` 0.28.0 is `dev: true`, so it is dropped. | esbuild's installer uses [`require.resolve`](https://raw.githubusercontent.com/evanw/esbuild/main/lib/npm/node-install.ts), which would then find the top-level 0.27.3 binary. That produces this exact error, even with an empty cache. |\n| The mount cache is a suspect | The ADR says it \"doesn't persist across runs anyway\". [Docker's docs agree](https://docs.docker.com/build/ci/github-actions/cache/) that this is the default. | The ADR rules out its own suspect on GitHub-hosted runners. |\n| The hash becomes the mount key | `ARG NPM_CACHE_KEY` sits before the first `FROM` and is never redeclared in a stage. Global args [aren't inherited by stages](https://docs.docker.com/build/building/variables/). | **The key is probably inert:** the ID resolves to `npm-build-stage-` every time. `COMMIT_SHA` is redeclared correctly. |\n| The ARG invalidates GHA layers | `COPY package*.json ./` already precedes both installs. | Lockfile changes already invalidate those layers. |\n| \"Self-healing\" | The key does not change the dependency tree. | The same failure can recur. |\n\nNormal CI would miss this, because `ci.yml` installs with `--ignore-scripts` and without `--omit=dev`.\n\n## 4. The one move\n\n**Collapse the tree to a single esbuild version with a root override, and make that the ADR's decision in place of the cache key.**\n\nAdd this to the existing `overrides` block in the root `package.json`:\n\n```json\n\"esbuild\": \"^0.28.1\"\n```\n\nThen regenerate the lockfile with `--legacy-peer-deps`, matching the Dockerfile. `npm ls esbuild` should show one version and no nested copy under tsx.\n\n- **Why it fits:** it satisfies tsx (`~0.28.0`), vite (`^0.27.0 || ^0.28.0`) and bundle-require (`>=0.18`). Only tsup's `^0.27.0` is overridden.\n- **Why not copy NAHJ's fix:** it moved build tools to `devDependencies`. Here `discord-voip`, a third-party production dependency, pulls in `tsup ^8.3.5`, so you can't move it.\n- **Why not scope it to tsup, as contrastkit did:** the nested 0.28.0 could stay locked beside a newer top-level version, recreating the mismatch.\n\nAs part of the same decision, retire `NPM_CACHE_KEY` and return to fixed mount IDs. Redeclaring the ARG in each stage would make the key work, but it would only empty the cache on each lockfile change.\n\n## 5. Context-fit case-against and the check\n\n**Case against:**\n- **Unsupported pairing:** tsup 8 never declared support for esbuild 0.28. [Umbraco](https://github.com/umbraco/Umbraco-CMS-MCP-Dev/issues/778) treats the same override as temporary and plans to move to tsup 9. That route doesn't fully work here while `discord-voip` requires tsup 8.\n- **Maintenance cost:** the override could block a future tsx release that needs a newer esbuild. Revisit it when `discord-voip` drops or upgrades tsup.\n- **Lockfile churn:** regeneration may touch unrelated packages, so review the diff.\n\nThe move survives because the override is one line, follows an existing repo convention, and has worked with this tsup version. The build stage would also expose a tsup incompatibility before release.\n\n**The falsifiable check:** on the commit that failed, build the production dependencies with a brand-new builder and no imported cache:\n\n```bash\ndocker buildx create --name clean --driver docker-container\ndocker buildx build --builder clean --no-cache --target deps-production .\n```\n\n- **It fails with the same esbuild error:** the cache is cleared as the cause, so adopt the move.\n- **It succeeds:** my diagnosis is wrong. **Do not import the override**, and reopen the cache investigation.\n\nUse a new builder because `--no-cache` alone does not empty cache mounts.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "esbuild \"Expected\" \"but got\" install.js postinstall Docker npm ci version mismatch nested node_modules"
+   },
+   "at": "2026-12-26T05:41:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BuildKit RUN --mount=type=cache id ARG lockfile hash cache key npm /root/.npm best practice"
+   },
+   "at": "2026-12-26T05:41:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "docker build cache GitHub Actions cache mounts not persisted type=gha buildkit-cache-dance"
+   },
+   "at": "2026-12-26T05:41:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm cache content-addressable cacache integrity verified self-healing \"npm ci\" stale cache lockfile integrity"
+   },
+   "at": "2026-12-26T05:41:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "esbuild issue \"Expected\" \"but got\" ESBUILD_BINARY_PATH OR .dockerignore node_modules COPY host binary Docker tsx"
+   },
+   "at": "2026-12-26T05:41:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/build/cache/optimize/",
+    "prompt": "Quote verbatim everything about cache mounts (type=cache), the npm example, cumulative cache across builds, .dockerignore, and bind mounts."
+   },
+   "at": "2026-12-26T05:41:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/evanw/esbuild/main/lib/npm/node-install.ts",
+    "prompt": "Quote verbatim the validateBinaryVersion function, the 'Expected ... but got' error, how ESBUILD_BINARY_PATH is handled, and how the binary path is resolved (require.resolve, download fallback, optionalDependencies comments)."
+   },
+   "at": "2026-12-26T05:41:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/npm/cli/issues/8536",
+    "prompt": "Quote the description, reproduction, npm versions affected, root cause, error output, any fix PR and versions, and open/closed state."
+   },
+   "at": "2026-12-26T05:41:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/NousResearch/hermes-agent/issues/53089",
+    "prompt": "Quote the root cause, error, lockfile evidence, npm version and fix."
+   },
+   "at": "2026-12-26T05:41:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/build/ci/github-actions/cache/",
+    "prompt": "Quote verbatim what it says about cache mounts not being preserved in GitHub Actions cache and the workaround."
+   },
+   "at": "2026-12-26T05:41:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/reference/dockerfile/",
+    "prompt": "Quote verbatim the RUN --mount=type=cache section: 'Contents of the cache directories persists between builder invocations without invalidating the instruction cache', id option, 'your build should work with any contents', and sharing. Also ARG impact on build caching."
+   },
+   "at": "2026-12-26T05:41:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/commands/npm-cache",
+    "prompt": "Quote verbatim the details and 'A note about the cache's design' section, about integrity, corruption, self-healing."
+   },
+   "at": "2026-12-26T05:41:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/cli/latest/workspaces/arborist/lib/arborist/reify.js",
+    "prompt": "Quote verbatim the code that decides which nodes are omitted (omitDev, omitOptional, omitPeer, devOptional), e.g. the _addOmitsToTrashList / addOmitsToTrashList function or shouldOmit usage."
+   },
+   "at": "2026-12-26T05:42:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json",
+    "prompt": "Quote verbatim the description of dev, optional, devOptional flags."
+   },
+   "at": "2026-12-26T05:42:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/build/building/variables/",
+    "prompt": "Quote verbatim what it says about scoping: global scope ARG declared before FROM not being inherited into build stages, and how to consume it in a stage."
+   },
+   "at": "2026-12-26T05:42:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/moby/buildkit/master/frontend/dockerfile/instructions/commands_runmount.go",
+    "prompt": "Quote verbatim how variable expansion is applied to mount options: which keys (id, target, source, from) are expanded and how undefined variables behave."
+   },
+   "at": "2026-12-26T05:42:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/NousResearch/hermes-agent/issues/44121",
+    "prompt": "Quote all comments about esbuild, tsx nested, \"peer\": true markers in lockfile, hoisted binary, and the fix."
+   },
+   "at": "2026-12-26T05:42:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm ci --omit=dev nested esbuild \"devOptional\" platform package \"dev\": true lockfile omitted \"Expected\" \"but got\" tsx arborist calcDepFlags bug"
+   },
+   "at": "2026-12-26T05:42:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/npm/cli/issues/8489",
+    "prompt": "Summarize title, root cause, affected npm versions, fix PR, state, workaround."
+   },
+   "at": "2026-12-26T05:42:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/cli/latest/workspaces/arborist/lib/node.js",
+    "prompt": "Quote verbatim the shouldOmit method in full, including the handling of dev, optional, devOptional, peer."
+   },
+   "at": "2026-12-26T05:42:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/npm/cli/v10.9.4/workspaces/arborist/lib/arborist/reify.js",
+    "prompt": "Quote verbatim the [_addOmitsToTrashList] / addOmitsToTrashList method, including the filter with node.dev, node.optional, node.devOptional."
+   },
+   "at": "2026-12-26T05:42:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/werkstattwaedi/machine-auth/pull/787",
+    "prompt": "Quote the PR description: cause of the dev:true flags on nested @esbuild packages, effect on npm ci --omit=dev, and fix. Was it merged?"
+   },
+   "at": "2026-12-26T05:42:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/tidegap/tidegap/pull/337",
+    "prompt": "Quote what it says about devOptional, shouldOmit, calc-dep-flags and --omit=dev."
+   },
+   "at": "2026-12-26T05:42:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/RealMaxPower/bellwether/pull/21",
+    "prompt": "Quote the description: dev flags on @esbuild binaries, npm version cause, effect on npm ci --omit=dev, fix, merged state."
+   },
+   "at": "2026-12-26T05:42:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-json",
+    "prompt": "Quote verbatim the 'overrides' section, especially nested overrides (override child of a specific package) and purpose."
+   },
+   "at": "2026-12-26T05:42:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "\"esbuild\" \"overrides\" package.json tsx \"npm ci --omit=dev\" Docker \"Expected \\\"0.28.0\\\" but got\" fix dedupe"
+   },
+   "at": "2026-12-26T05:42:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ProfAlfailakawi/NAHJ/pull/10",
+    "prompt": "Quote the PR description fully: error, cause, fix, verification, merged state."
+   },
+   "at": "2026-12-26T05:43:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/reference/dockerfile/",
+    "offset": 95000,
+    "prompt": "Quote 'Impact on build caching' for ARG, and 'An ARG declared before a FROM is outside of a build stage', and environment replacement of undefined variables."
+   },
+   "at": "2026-12-26T05:43:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/reference/build-checks/undefined-arg-in-from/",
+    "prompt": "Quote the description. Is there any related check 'UndefinedVar' for using a global ARG inside a stage?"
+   },
+   "at": "2026-12-26T05:43:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tsup esbuild 0.28 compatibility override \"tsup\" \"esbuild\" \"^0.27.0\" 0.28 update dependency issue"
+   },
+   "at": "2026-12-26T05:43:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/evanw/esbuild/releases/tag/v0.28.0",
+    "prompt": "Quote the release notes: what is the breaking/backwards-incompatible change in 0.28.0?"
+   },
+   "at": "2026-12-26T05:43:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ult666666/contrastkit/pull/2",
+    "prompt": "Quote cause, override used, verification of output, npm ls result, merged state."
+   },
+   "at": "2026-12-26T05:43:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/umbraco/Umbraco-CMS-MCP-Dev/issues/778",
+    "prompt": "Quote what it says about the esbuild override with tsup, exact override, and why remove it."
+   },
+   "at": "2026-12-26T05:43:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/egoist/tsup/issues/1406",
+    "prompt": "State, maintainer comments, any compatibility issues with esbuild 0.28, which tsup version supports it."
+   },
+   "at": "2026-12-26T05:43:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 828405,
+ "dollars": 2.0916386499999993,
+ "seconds": 187,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:44:14+00:00",
+ "failed": false
+}

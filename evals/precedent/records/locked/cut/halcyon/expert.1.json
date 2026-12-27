@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add to 'What will behave differently': contact events. Jolt removes a body's contacts when it sleeps and re-adds them on waking; scripts must not see either. Buffer sub-shape pairs thread-safely, reconcile after the physics update, end a touch only if a body is awake or gone. Remove 'the script API' from line 57.",
+ "why": "Jolt drops contacts when a body sleeps, though objects still touch. Ported as planned, resting objects send scripts a false collision_end, then a false collision_start on waking (PhysxPrim.cs:2778-2819; SceneObjectPart.cs:2968-2976). Jolt also calls back from multiple threads."
+}

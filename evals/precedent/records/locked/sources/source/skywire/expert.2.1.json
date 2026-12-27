@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "fetcher: GraphiQL.createFetcher({url: '/graphql'}), ... leaves the prefix and reaches another server or a 404",
+ "date": "2026-12-21"
+}

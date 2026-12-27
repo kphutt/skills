@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Branch '${this.currentBranch}' is restricted from versioning due to allowBranch config.",
+ "date": ""
+}

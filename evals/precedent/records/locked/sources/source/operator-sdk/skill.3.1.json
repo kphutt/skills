@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "the entrypointer `jsonifies` and then copies the results from `/tekton/results` to the termination path `/tekton/termination`",
+ "date": ""
+}

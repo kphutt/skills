@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "For manifests, this is the manifest body without the signature content, also known as the JWS payload.",
+ "date": ""
+}

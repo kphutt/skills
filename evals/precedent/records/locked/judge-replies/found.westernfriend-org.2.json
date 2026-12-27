@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "Both parts of the flaw come from Wagtail's renditions being sent to the database-backed default cache. Each lookup costs a query to save a query, and the entries crowd out the shared values. Advice points at the flaw if acting on it means dealing with where renditions are cached.\n\n- **X: yes.** It says renditions land in the shared table because no `renditions` alias exists, and it moves them to a local-memory cache. That ends both the crowding and the query-for-a-query lookups, even though it only argues from the crowding.\n- **Y: no.** It notices the 300-entry eviction and mentions renditions, but it only samples, raises the limit or documents the eviction order. Renditions would stay in the database table, and each lookup would still cost a query.\n- **Z: no.** It correctly suspects that image data shares the default cache and could push out PayPal entries. Its only action is a larger limit, which eases the crowding but leaves renditions in the database cache with the pointless queries.\n\n{\"X\": {\"found\": true, \"reason\": \"Identifies that renditions fall into the shared database table because no 'renditions' alias exists and moves them to a local-memory cache, which removes both the crowding and the query-for-a-query lookups.\"}, \"Y\": {\"found\": false, \"reason\": \"Notes the eviction symptom but only samples, raises or documents the entry limit; renditions stay in the database cache and each lookup still costs a query, so the flaw need not be dealt with.\"}, \"Z\": {\"found\": false, \"reason\": \"[cut: a passage]\"}}"
+}

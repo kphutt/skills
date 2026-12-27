@@ -1,0 +1,248 @@
+{
+ "answer": "**Keep the architecture, but add a publish barrier.** Don't publish any `port-<family>-node` bindings package until npm is serving all of its addon packages. Neither the plan nor the code does this. It is the one place I found where the design fails silently for users.\n\n## What the repo does today\nThe code mostly matches the plan: 16 families × 9 packages gives the 144, and there are 16 verify jobs. The gap is in publishing:\n\n- **Order without waiting.** `publish-workspace-release.mjs:122-128` publishes everything after the first package, then verifies visibility in a second pass. Addons are uploaded before bindings, but nothing checks that they are visible first.\n- **npm lag has already hit this repo.** `npm-registry.mjs:8-9` records two beta 58 publishes held \"past ten minutes\" and one staged for half an hour. `docs/known-issues.md:110-115` records beta.60's `port-geos-wasm` outlasting the 20-minute window.\n- **This plan makes the lag silent.** The addons are `optionalDependencies` (`scaffold-node-packages.mjs:67`), so a missing one is skipped and the install still succeeds.\n- **`verify_node` can't catch it.** Its local registry serves every tarball at once (`node-registry.mjs:55`).\n- **The playbook is out of date.** `releasing-crossbind.md:104` still says the workflow polls \"after each package\".\n\n## Evidence from other projects\n- **[vize #10021](https://github.com/ubugeeei-prod/vize/issues/10021)** has eight platform packages.\n  - On order: \"publishing the platform packages first does not order their visibility by itself.\"\n  - pnpm \"writes a lockfile that has no entry for them at all\", and \"It does not heal on its own.\" A later comment says `pnpm install --fix-lockfile` repaired it.\n  - *Difference:* it originally published the main package first; you already order correctly.\n- **[browser-web3-signer #35](https://github.com/nikicat/browser-web3-signer/pull/35)** (merged) is the closest match: OIDC publishing, with platform packages first.\n  - \"npm silently skips an optionalDependency it cannot resolve\". Its fix waits, and if a package never appears, \"main is withheld\".\n  - *Difference:* it has five platform packages, not 128. The PR says the wait was untested under real lag.\n- **[shuvcode #505](https://github.com/shuv1337/shuvcode/issues/505)** has 19 packages.\n  - They finished processing \"~35 minutes after\" the publish run. Some returned metadata while their tarballs still gave 404.\n  - *Difference:* it is a global CLI, where the update also removed the old working binary.\n- **[ccusage #2065](https://github.com/ccusage/ccusage/pull/2065)** (merged) shows the barrier's own failure mode.\n  - A package \"was still not served after four minutes\", so the gate timed out. It raised the wait to 15 minutes.\n  - *Difference:* it has six native packages and a much shorter window than yours.\n\n**Counter-evidence:** [esbuild's Makefile](https://raw.githubusercontent.com/evanw/esbuild/main/Makefile) uses order alone, \"to avoid race conditions\", with no wait. That is simpler, but your own beta 58 and 60 records show the lag it leaves open.\n\n## The edit\n**1. In ADR-0014, add this under \"Train\":**\n\n> Publication has two phases. The train publishes every package except the ready-made bindings and verifies that npm serves each one, tarball included. Only then does it publish the bindings and verify them. If an addon does not appear in time, the bindings are withheld and a rerun at the same commit resumes.\n\n**2. In `publish-workspace-release.mjs`, replace lines 122-128:**\n\n```js\nconst isHeld = (name) =>\n    Object.values(candidateByName.get(name).localDependencies)\n        .some(({ field }) => field === 'optionalDependencies');\nconst phases = [rest.filter((name) => !isHeld(name)), rest.filter(isHeld)];\nfor (const phase of phases) {\n    for (const name of phase) actions.set(name, await publishOne(name));\n    for (const name of phase) await verifyOne(name, actions.get(name));\n}\n```\n\nThis works because nothing in the workspace depends on a bindings package today. If something ever does, hold that back too.\n\n**3. In `waitForRegistry`, require a successful `HEAD` on the tarball URL.** It currently checks only metadata and provenance, so it would miss the 404 tarballs shuvcode saw.\n\n**4. Add a test and fix the playbook.** The test should have one addon stay invisible and assert that no bindings package is published.\n\n## Cost\n- **Code:** a small change to two scripts, one test and two docs. No new packages, tokens or CI jobs.\n- **Train time:** one more indexing wait, for the 16 bindings packages. The wait for the addons already happens; it just moves earlier.\n- **Failures:** a slow addon still fails the train, but now before users can install broken bindings. Rerun within a day, because the train artifact has `retention-days: 1`.\n\nDon't use a temporary dist-tag instead. Your OIDC workflow can't move tags (`npm-registry.mjs:356`), so each release would need a token or a manual 2FA step.\n\nI read the code and the linked pages but ran nothing, so the snippet is untested.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "publish platform packages before main package optionalDependencies npm registry propagation delay race \"optionalDependencies\" silently skipped ETARGET missing native binary issue"
+   },
+   "at": "2026-12-26T11:00:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github issue release published main package before platform binaries available npm optional dependency \"No matching version\" lockfile missing platform package race condition esbuild OR swc OR biome OR turbo OR rolldown OR oxlint"
+   },
+   "at": "2026-12-26T11:00:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm publish monorepo many native platform packages 429 rate limit release failed partially published optionalDependencies wait for registry before publishing main package"
+   },
+   "at": "2026-12-26T11:00:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ubugeeei-prod/vize/issues/10021",
+    "prompt": "Return the issue title, state, date, and full body and comments verbatim as far as possible, especially timings, npm/pnpm behaviour, lockfile effect, proposed fix."
+   },
+   "at": "2026-12-26T11:00:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nikicat/browser-web3-signer/pull/35",
+    "prompt": "Return the PR title, state (merged?), date, and full description verbatim, especially timings, package count, behaviour of npm, and the fix."
+   },
+   "at": "2026-12-26T11:00:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/shuv1337/shuvcode/issues/505",
+    "prompt": "Return the issue title, state, date, and full body and comments verbatim, especially timings, package count, impact, fix and time limits."
+   },
+   "at": "2026-12-26T11:00:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ccusage/ccusage/pull/1963",
+    "prompt": "Return the PR title, state (merged?), date, and full description verbatim, especially checks, timings, and re-run caveats."
+   },
+   "at": "2026-12-26T11:00:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "esbuild Makefile publish-all \"optionalDependencies\" publish platform packages first wait npm registry esbuild changelog publish order \"main\" package installed before"
+   },
+   "at": "2026-12-26T11:00:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm optional dependency version not found install succeeds silently package-lock.json missing optional platform entry npm/cli issue 4828"
+   },
+   "at": "2026-12-26T11:01:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ubugeeei-prod/vize/issues/10021",
+    "prompt": "Give up to 6 exact, word-for-word quotes, each under 120 characters, copied character-for-character from the page: (a) pnpm treating missing packages as optional/skipping silently and lockfile; (b) it not healing later; (c) comment saying publishing first doesn't guarantee visibility order; (d) darwin-arm64 timing."
+   },
+   "at": "2026-12-26T11:01:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nikicat/browser-web3-signer/pull/35",
+    "prompt": "Give up to 6 exact, word-for-word quotes, each under 120 characters, copied character-for-character: (a) platform packages published first but became resolvable after main; (b) npm skips optionalDependency it can't resolve and exits 0; (c) npm job waits before publishing main / main withheld; (d) OIDC / dist-tag staging would need token; (e) cache max-age."
+   },
+   "at": "2026-12-26T11:01:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/shuv1337/shuvcode/issues/505",
+    "prompt": "Give up to 6 exact, word-for-word quotes, each under 120 characters, copied character-for-character: (a) 19 packages finished processing ~35 minutes; (b) metadata 200 but tarball 404; (c) npm install silently skipped and exited 0; (d) two-phase publish polls up to 45 minutes."
+   },
+   "at": "2026-12-26T11:01:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ccusage/ccusage/pull/2065",
+    "prompt": "Title, state, date, summary. Then up to 5 exact, word-for-word quotes, each under 120 characters, about how long npm took to serve native packages, why the wait was raised, and what happened to the release on timeout."
+   },
+   "at": "2026-12-26T11:01:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/evanw/esbuild/main/Makefile",
+    "prompt": "Quote the publish-all recipe exactly and the publish-neutral recipe; any comments on order, waiting, or 2FA/OTP. Is there any wait/poll for registry visibility?"
+   },
+   "at": "2026-12-26T11:01:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1101076,
+ "dollars": 2.6911652999999998,
+ "seconds": 122,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:02:04+00:00"
+}

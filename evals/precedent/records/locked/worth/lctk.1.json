@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "detection_buffer.py:400 deep-copies all retained pairs on every snapshot, and main.py state/scene/preview/cloud call it under state_lock; plan.md still snapshots before using its cache, so the main cost stays. Replaced buffers restart at revision 0 (main.py:722) while the epoch changes only at session start. Measuring first keeps the effort in proportion."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md commits to a preview byte map, eviction and object-URL lifecycle with dedicated tests; review_server.py:163 sends no cache policy and main.js:33 refetches a blob on each selection. Versioned immutable URLs give the same quick revisits with less custom code, and a fallback is stated."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "pair_source.py:189 status_line includes running counters, so the state ETag rarely matches during live data, and the fake in test_assisted_mode.py:280 is constant. But plan.md already accepts 200s on live changes and uses dirty rendering; removing fields breaks its compatibility rule and adds an endpoint to save a small JSON body."
+ }
+}

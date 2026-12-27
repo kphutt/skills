@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md D2 defines DeliveryLag as stale at the solve block but honest at its own anchor, and repo/docs/exploration-no-profit-crash.md shows the undecoded PancakeSwap pool was exactly that. repo/docs/exploration-live-debug-session.md confirms 37/17/4 blocks and the 56.7s/62.5s stalls; block_pump.rs shows assert_ws_block_complete filters on RELEVANT_TOPICS and is gated by an env var run_bot.sh does not set. One unfiltered eth_getLogs plus the existing pump_complete_cutoff() in bot_core/mod.rs separates the causes cheaply on a path that is already stopping."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "solver_state_verifier.rs sees only scalar state and update_block, so it cannot tell why a pool diverged, and by plan.md D2 the PancakeSwap freeze in repo/docs/exploration-no-profit-crash.md would read as about 100 blocks of DeliveryLag. Log evidence and an Inconclusive result would stop confident wrong labels while keeping never-heal. The per-pool log record adds cost, but the extraction is deferred, so fixing the definitions now is worthwhile."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/docs/exploration-no-profit-crash.md confirms pool 0x1ac1a8fe froze about 100 blocks behind from an undecoded Swap topic0 while honest at its anchor, which matches plan.md D2's DeliveryLag wording. block_pump.rs computes stale_by as block minus update_block, which is time since the last applied event, not delivery lag. Defining classes by pool logs and pump position is a small edit that fixes the ADR's main promise of naming the root cause."
+ }
+}

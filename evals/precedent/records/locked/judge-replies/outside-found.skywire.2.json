@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"It addresses resource cleanup. The plan could adopt AbortSignal while retaining both chat implementations.\"},\"Y\":{\"found\":false,\"reason\":\"It challenges mounting skychat on security grounds, but a sandboxed iframe could still load the separate plain web implementation. Following the advice would not require reusing the existing Angular component or resolving the duplication.\"},\"Z\":{\"found\":false,\"reason\":\"It addresses backend routing in the wasm visor. Injecting transport functions would leave the duplicate chat implementations intact.\"}}"
+}

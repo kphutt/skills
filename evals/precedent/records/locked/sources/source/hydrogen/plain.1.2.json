@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The channelmap node connects the instrument channels to the DAW output channels. The \"in\" and \"out\" names DO NOT have to be the same.",
+ "date": "2019/03/17 16:27 (last modified)"
+}

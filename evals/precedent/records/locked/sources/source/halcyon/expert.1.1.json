@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "as soon as a body goes to sleep the contacts between that body and all other bodies will receive an OnContactRemoved callback",
+ "date": ""
+}

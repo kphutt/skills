@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "37signals, Solid Cache",
+   "address": "https://dev.37signals.com/solid-cache/",
+   "claim": "Proves the structure. Basecamp replaced Redis with a database cache. Reads were about 40% slower, but the cache was 6x larger. P95 request time fell from 375ms to 225ms, credited to \"just the effect of a bigger cache!\""
+  },
+  {
+   "name": "ARCsoft, University of Victoria",
+   "address": "https://arcsoft.uvic.ca/log/2024-04-05-cache-performance-analysis/",
+   "claim": "Closest match in stack and scale. A small team runs Django's database cache on PostgreSQL. With over 1,800 keys, they call `MAX_ENTRIES` \"required\" and set it to 10,000. Page load was about 2.6s, against 2.4s on Redis."
+  },
+  {
+   "name": "Wagtail performance docs",
+   "address": "https://docs.wagtail.org/en/stable/advanced_topics/performance.html",
+   "claim": "Gives a sizing reference. The example allots 1,000 entries to image renditions alone. The docs recommend Redis for the default cache."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

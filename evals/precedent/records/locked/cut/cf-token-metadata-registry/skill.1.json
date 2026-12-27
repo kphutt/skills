@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep serving the last valid datum, but record when a later reference NFT output has no datum or a rejected one, and expose it in the V2 response as an optional `superseded` field with slot and reason (`NO_DATUM` or `REJECTED_DATUM`). First ask one wallet and one explorer using the V2 API whether they would change their display; if both say no, keep the ADR as is and have the regression suite classify mismatches from chain data.",
+ "why": "A superseded datum can be served indefinitely, and readers cannot tell it from a current one."
+}

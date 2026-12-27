@@ -1,0 +1,311 @@
+{
+ "answer": "**Verdict:** Keep the architecture. Ordered start, readiness gates and staged reverse stop already match the best precedent I found. The one thing worth importing is Erlang/OTP's rule that **each stage has its own stop deadline and its own escalation**. The ADR only specifies this for HTTP. The code in the workspace shows the omission is a real defect, because a slow HTTP drain can use up River's entire stop budget.\n\n## 1. The discovered ideal\n\n*Order decides who stops first. A budget per stage decides whether the later stages get to stop gracefully at all.*\n\nFor this server:\n- Every stage has a named deadline that an earlier stage cannot spend.\n- Every stage has a named action for when its deadline expires.\n- The deadlines, plus cleanup, add up to less than the platform's kill timeout.\n\n## 2. The exemplars\n\n**Closest: [Erlang/OTP supervisor principles](https://www.erlang.org/doc/system/sup_princ.html).** It solves the same problem: ordered start, reverse stop, and children that may not cooperate. It is also a long-established supervision design.\n- Children are terminated \"in reverse start order **according to the respective shutdown specifications**\", so the deadline belongs to each child.\n- An integer timeout asks the child to stop, then terminates it unconditionally. Workers default to 5000 ms.\n\n**Supporting: [River v0.41.0 `client.go`](https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go)**, the version pinned in your `go.mod`. It shows how this principle works for your longest-running actor:\n- `Stop` returns the context's error if its context expires, and does not cancel running jobs.\n- With `SoftStopTimeout` unset, cancelling the context passed to `Start` cancels running jobs.\n\n**Search breadth:** I ran eight searches. They covered controller-runtime, errgroup staging, River, Watermill, Grafana dskit, Uber Fx, OTP and Kubernetes shutdown budgets. I also read the `oklog/run` README.\n- [controller-runtime](https://github.com/kubernetes-sigs/controller-runtime/blob/v0.24.1/pkg/manager/internal.go) independently supports your hand-written ordered start and stop.\n- [`oklog/run`](https://github.com/oklog/run) starts its actors concurrently, which supports your reason for rejecting it.\n\n## 3. The gap\n\n| Element | Exemplar | ADR | Code today |\n|---|---|---|---|\n| Stop order | Reverse of start | Same | Matches |\n| HTTP | Own deadline, then force | \"using `Close` as a fallback\" | Matches, 15s |\n| Watermill | Own deadline | \"close Watermill\", no bound | Separate 15s `CloseTimeout` |\n| River | Own deadline, then force | \"stop River\", no bound or fallback | **Shares HTTP's 15s context**, then falls back to `cancelProcess()` |\n| Last resort | Unconditional kill | Not mentioned | `group.Wait()` waits on `jobs.Stopped()` with **no limit** |\n| Total | n/a | Not mentioned | Up to 15 + 15 + 15s (cleanup), before any unbounded River wait |\n\n**How it fails:**\n1. `shutdown()` in `runtime.go` creates one 15s context and passes it to both `http.Shutdown` and `jobs.Stop`. `WriteTimeout` is 30s, so one slow request can use all 15 seconds.\n2. River then receives an expired context, returns an error at once, and `cancelProcess()` cancels its running jobs.\n3. `exercise_loader` has `MaxAttempts: 1`, so the build is not retried.\n4. `Loader.fail` writes the failure state with the cancelled context. By its own comment, that leaves the version in `building` \"for the reaper\".\n5. I found no reaper in the Go code, only the legacy Ruby job and a mention in ADR-0004. `claim` only accepts `created`, so that version stays stuck.\n\n**The total is also tight.** Kubernetes [defaults to 30 seconds](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/) before SIGKILL. The legacy chart uses 45s, part of which goes to `preStop` sleeps. I found no deployment config for the new server.\n\n## 4. The one move\n\n**Add a per-stage shutdown budget to the ADR, and make `shutdown()` follow it.** The numbers below are illustrative and assume a 45s grace period with no `preStop` sleep:\n\n| Stage | Budget | On expiry |\n|---|---|---|\n| HTTP drain | 10s | `Close()` |\n| Watermill close | 5s | Log and continue |\n| River soft stop | 12s, **own fresh context** | `cancelProcess()` cancels running jobs |\n| River hard stop | 3s | Stop waiting, go to cleanup, exit non-zero |\n| Resources and telemetry | 5s | Exit |\n| **Total** | **35s** | Must stay below the grace period |\n\n- **Re-fit for Go:** OTP can kill a child process, but Go cannot kill a goroutine. The last escalation therefore has to be exiting the process after an attempted telemetry flush. `run` needs a way to return without waiting on `group.Wait()` forever.\n- **Trap:** Don't just set River's `SoftStopTimeout`. In v0.41.0 it detaches job contexts from the `Start` context, so `cancelProcess()` would no longer cancel jobs immediately. If you adopt it, escalate through `StopAndCancel` instead.\n\n## 5. Context-fit case-against and the falsifiable check\n\n**The case against:**\n- **Good Go systems share one budget.** controller-runtime uses a single graceful-shutdown timeout, and [Fx's `StopTimeout`](https://pkg.go.dev/go.uber.org/fx) covers \"the total time that all OnStop hooks have to complete\". Per-stage budgets are not universal practice.\n- **OTP's context is different.** It manages large trees of restartable processes. You have three actors and no restarts, so importing restart strategies or a generic supervisor would be cargo-culting.\n- **Fixed slices can waste time.** A quick HTTP drain doesn't automatically give its spare seconds to River.\n\n**Why it survives:** The move imports only the deadline rule: a few constants, a fresh context and a bounded final wait. Your last stage also holds single-attempt work, so running out of budget there costs more than a retry.\n\n**The check:** In `river_job`, measure `finalized_at - attempted_at` for completed `exercise_loader` jobs. **If most builds take longer than the longest River budget your grace period allows, don't import this.** A separate budget would only delay the same cancellation, and the effort should go into making interrupted builds recoverable.\n\nTo confirm the defect first, add a test where the fake `Shutdown` blocks until its context expires and the fake `Stop` records `ctx.Err()`. From reading the code, it should record `DeadlineExceeded`; I have not run it.\n\n**Relevant files:**\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\cmd\\server\\runtime.go`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\cmd\\server\\main.go`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\internal\\events\\runtime.go`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\internal\\jobs\\exercise_loader.go`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\internal\\courseloader\\loader.go`\n- `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-1AHaTx\\home\\cwd\\repo\\docs\\adr\\0009-process-lifecycle-via-errgroup.md`\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "controller-runtime manager runnables group ordered start readiness ordered stop engageStopProcedure gracefulShutdownTimeout"
+   },
+   "at": "2026-12-26T10:42:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Go errgroup staged graceful shutdown ordering multiple long-lived services readiness reverse order"
+   },
+   "at": "2026-12-26T10:42:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "River Go job queue graceful shutdown Stop StopAndCancel context timeout hard stop signal"
+   },
+   "at": "2026-12-26T10:42:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Watermill message router Running() channel Close CloseTimeout graceful shutdown HTTP server start after router running"
+   },
+   "at": "2026-12-26T10:42:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "grafana dskit services manager modules dependency ordered start stop Go service model"
+   },
+   "at": "2026-12-26T10:42:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "uber fx lifecycle OnStart OnStop reverse order StopTimeout shutdown timeout rollback partial start"
+   },
+   "at": "2026-12-26T10:42:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Erlang OTP supervisor shutdown timeout child spec reverse start order brutal_kill design principles"
+   },
+   "at": "2026-12-26T10:42:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Go graceful shutdown Kubernetes terminationGracePeriodSeconds readiness probe fail before http.Server Shutdown shutdown budget per stage"
+   },
+   "at": "2026-12-26T10:42:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.erlang.org/doc/system/sup_princ.html",
+    "prompt": "Quote verbatim: the passages on the 'shutdown' key of child specs (brutal_kill, integer timeout, infinity, defaults, warnings) and the passages on start order, stop order, and what happens if a child fails to start."
+   },
+   "at": "2026-12-26T10:43:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/docs/graceful-shutdown",
+    "prompt": "Quote verbatim everything on SoftStopTimeout, Stop, StopAndCancel, start context cancellation, what happens to jobs when the process is killed, and any version requirement or realistic shutdown procedure."
+   },
+   "at": "2026-12-26T10:43:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://riverqueue.com/blog/a-better-client-stop",
+    "prompt": "Quote verbatim the problem with the older stop approach, how SoftStopTimeout behaves with context cancellation and with Stop, version, and publication date."
+   },
+   "at": "2026-12-26T10:43:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ThreeDotsLabs/watermill/issues/697",
+    "prompt": "Is the issue open or closed? Quote the exact trigger conditions, reproduction, version affected, and any fix PR."
+   },
+   "at": "2026-12-26T10:43:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ThreeDotsLabs/watermill/master/message/router.go",
+    "prompt": "Quote verbatim CloseTimeout config and default, Run(), Running(), Close(), waitForHandlers, and how context cancellation of Run's ctx affects close."
+   },
+   "at": "2026-12-26T10:43:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/controller-runtime/v0.24.1/pkg/manager/internal.go",
+    "prompt": "Quote verbatim the Start function's ordered runnable start sequence and the whole engageStopProcedure function, including comments about timeouts, shutdownCtx and stop order."
+   },
+   "at": "2026-12-26T10:43:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/oklog/run",
+    "prompt": "Quote what run.Group does, interrupt semantics, order of interrupts, and comparisons with errgroup."
+   },
+   "at": "2026-12-26T10:43:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "prompt": "Quote the pod termination section: default grace period, SIGKILL on expiry, how endpoints change readiness for terminating pods."
+   },
+   "at": "2026-12-26T10:43:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "offset": 100000,
+    "prompt": "Quote verbatim the default grace period and SIGKILL-on-expiry statements from the pod termination section."
+   },
+   "at": "2026-12-26T10:43:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/github.com/riverqueue/river@v0.41.0",
+    "prompt": "Quote verbatim docs for Config.SoftStopTimeout, Client.Start, Client.Stop, Client.StopAndCancel, Client.Stopped."
+   },
+   "at": "2026-12-26T10:43:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+    "prompt": "Quote the SoftStopTimeout field doc comment, and the code in Start and Stop which handles start context cancellation, workCtx/workCancel, and what Stop does when its ctx is already expired."
+   },
+   "at": "2026-12-26T10:43:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/go.uber.org/fx",
+    "prompt": "Quote verbatim StopTimeout docs and Lifecycle docs on whether the timeout is shared across all hooks and rollback on failed start."
+   },
+   "at": "2026-12-26T10:44:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 692468,
+ "dollars": 1.8767803,
+ "seconds": 152,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:45:05+00:00"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "validate CIP25 on-chain metadata if CIP68 metadata are not present (or not valid)",
+ "date": ""
+}

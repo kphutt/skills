@@ -1,0 +1,498 @@
+{
+ "answer": "**Recommendation:** keep the plan's main choice (start at logon from the last `px.ini`, no lookup). Add a minimum px version and an explicit auth retry interval. Without them, a few failed logins while the VPN is coming up can block px until someone restarts it, which is the manual `start` this ADR is meant to remove.\n\n## Does the code match the plan?\nYes, the decision is already implemented:\n- **Registration:** `start` registers the entry only after launching px (`repo/tools/proxy/px-proxy.ps1:606-613`).\n- **Removal:** only the `stop` action and `remove` delete the entry (`:676`, `:726-731`).\n\nThe gap is ADR Consequence 2, which assumes px will authenticate once the VPN is up. That was never verified, and reboot steps 2–4 of the UAT are still unchecked (`repo/docs/backlog/sc-067.md:56-58`).\n\n## Why it matters here\n- **The px version is uncontrolled.** `install` skips when any px exists (`px-proxy.ps1:529`). The author's `pxw` is a uv tool install, not the Scoop app (`sc-067.md:32`).\n- **Failed logins are plausible here.** This proxy offers only Negotiate and Basic (`sc-042.md:27-28`), and an NTLM fallback \"keeps getting `407`\" (`sc-040.md:85`).\n- **The UAT can pass and miss this.** Step 4 sends its first request after the VPN is up. SC-042 records an earlier UAT that passed while bypassing the real path (`sc-042.md:37`).\n\n## The edit\n1. **ADR, Decision:** add \"The logon start requires px 0.13.1 or newer. `px.ini` sets `authretry = 60`, so px recovers from early authentication failures without a restart.\"\n2. **`Get-PxDefaultSetting` (`px-proxy.ps1:349`):** add `authretry = '60'`. Update the `px-user.ini` template, the runbook table and the test at `px-proxy.Tests.ps1:323` to match.\n3. **SC-067 UAT:**\n   - Before step 1, check the version with `uv tool list` and upgrade if it is older.\n   - Between steps 2 and 3, send at least three requests through px with the VPN down.\n   - If step 4 fails, wait 60 seconds and retry. Recovery points to the block; continued failure points to authentication itself, which should reopen the ADR.\n\nThe version check has to be explicit. px's current [config parser](https://raw.githubusercontent.com/genotrance/px/master/px/config.py) silently ignores keys it doesn't know, so an older px would probably accept `authretry` and do nothing.\n\n## Evidence\n\n| Source | Supporting line | How they differ from you |\n|---|---|---|\n| [px #250](https://github.com/genotrance/px/issues/250), maintainer | \"If Px encounters any libcurl errors during the auth step - for example timeouts - then the proxy is marked as failed.\" | Logs show SSPI, as you use, but no VPN is mentioned. Closed as fixed in 0.10.3. |\n| [px PR #276](https://github.com/genotrance/px/pull/276) | \"the block lasts until Px is restarted.\" | Reproduced with squid and Digest auth, not Kerberos. |\n| [px #258](https://github.com/genotrance/px/issues/258) | A ticket added after px started was ignored until restart (my paraphrase). | Linux with an empty ticket cache. The later fix is tied to px's `--kerberos` mode, which is for Linux and macOS. |\n| [px usage docs](https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md) | \"When an upstream proxy rejects three requests in a row with 407 (Proxy Authentication Required),\" px blocks it. | Describes current px; older versions may block sooner. |\n| [px 0.13.1](https://github.com/genotrance/px/releases/tag/v0.13.1) | \"`--authretry` now defaults to `600` seconds so a blocked upstream proxy recovers without a restart\" | Same product. The default still allows up to 10 minutes of failures. |\n\nAvoid 0.13.0: 0.13.1 fixed its bug where \"NTLM/Negotiate upstream proxies no longer block after interrupted CONNECT handshakes\".\n\n**Evidence for the plan:** Microsoft describes your logon order as working. \"When the user connects to the VPN and then tries to access a network resource that relies on Kerberos tickets\", the domain controller authenticates the user and issues the ticket ([Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-client/group-policy/group-membership-changes-not-updating-over-some-vpn-connections)). That article is about stale group membership, not proxies.\n\n**Simpler option:** px has its own `pxw --install`, but it wouldn't fix this block, so it's no reason to replace the shortcut.\n\n## Cost\n- One config default, small doc and test edits, possibly a px upgrade, and one extra check in a reboot test you already have to do.\n- **Lockout risk:** a blocked px can make one login attempt per minute while requests keep arriving. The PR #276 maintainer warns about \"proxies that lock accounts after a few bad attempts\". If your domain locks accounts quickly, keep 600 and accept the slower recovery.\n\n## What I couldn't confirm\n- I found no report of this exact case: Windows, px started at logon, VPN connected afterwards. The link to your setup is my inference.\n- In current px, an unreachable proxy alone doesn't count toward the block; only real 407 responses do. The risk is therefore the period while the VPN is connecting, or an old px version.\n- The repo doesn't record which px version is installed. If it is already 0.13.1 or newer, the permanent block is gone, and this change only cuts recovery from 10 minutes to 1.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/mcurl.py",
+    "prompt": "Quote verbatim all code dealing with \"failed\" (proxies that failed auth), 407 handling, and when the failed list is cleared."
+   },
+   "at": "2026-12-26T05:51:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy issue VPN connect after px started 407 authentication failed restart px required"
+   },
+   "at": "2026-12-26T05:51:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "px proxy genotrance \"previously failed\" proxy authentication skip until restart github issue Kerberos VPN laptop startup"
+   },
+   "at": "2026-12-26T05:51:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/258",
+    "prompt": "Reproduce the issue and all comments verbatim, with version numbers, OS, authors and dates."
+   },
+   "at": "2026-12-26T05:51:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases",
+    "prompt": "For each release list version, date and quote verbatim every line on: failed proxies, authretry, 407 blocking, VPN, Kerberos, SSPI, proxyreload, install/autostart, workdir, log, regressions."
+   },
+   "at": "2026-12-26T05:51:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/291",
+    "prompt": "Quote verbatim the PR description and comments, status, date, author."
+   },
+   "at": "2026-12-26T05:51:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/README.md",
+    "prompt": "Quote verbatim everything about authretry, failed authentication, 407, account lockout, --install, startup, workdir, log location, server list/unreachable, direct fallback, VPN."
+   },
+   "at": "2026-12-26T05:51:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "Return the full manifest verbatim."
+   },
+   "at": "2026-12-26T05:51:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim the bullets that mention \"authretry\", \"MCURL.failed\", \"#258\", \"#268\", \"network disruptions\" and give the version heading of each."
+   },
+   "at": "2026-12-26T05:52:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.13.1",
+    "prompt": "Quote verbatim the full bullet about --authretry and the full bullet about px#268."
+   },
+   "at": "2026-12-26T05:52:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.13.0",
+    "prompt": "Quote verbatim the full bullet about --authretry, and anything on network disruptions."
+   },
+   "at": "2026-12-26T05:52:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote verbatim every passage on authretry, blocked upstream proxies, repeated 407s, account lockout, startup/logon, VPN."
+   },
+   "at": "2026-12-26T05:52:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Quote verbatim every passage on authretry (including ini key name and section), blocked upstream proxies, repeated 407s, unreachable servers, log/workdir."
+   },
+   "at": "2026-12-26T05:52:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/mcurl/main/mcurl/__init__.py",
+    "prompt": "Quote verbatim all code that adds to, checks or clears \"failed\" proxies, and the response codes / conditions involved."
+   },
+   "at": "2026-12-26T05:52:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance mcurl pymcurl \"failed\" proxy authentication 407 blocked authretry threshold source github"
+   },
+   "at": "2026-12-26T05:52:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Windows laptop cached logon then VPN connect no Kerberos TGT klist proxy authentication NTLM fallback until lock unlock"
+   },
+   "at": "2026-12-26T05:52:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/276",
+    "prompt": "Reproduce the PR description and all comments as closely as possible: the situation that triggered it, OS, proxy type, the retry interval used, side effects, lockout concerns. Dates and authors."
+   },
+   "at": "2026-12-26T05:52:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/268",
+    "prompt": "Reproduce the issue and comments: OS, px version, VPN / sleep / network disruption, symptoms, workaround, fix. Quote short key sentences verbatim with author and date."
+   },
+   "at": "2026-12-26T05:52:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/252",
+    "prompt": "Quote key sentences on auth failure after sleep, failed list, restart, lockout, with author/date/OS."
+   },
+   "at": "2026-12-26T05:52:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/282",
+    "prompt": "Quote key sentences: OS, px version, proxy type, cause, fix, maintainer comments, with dates."
+   },
+   "at": "2026-12-26T05:52:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/mcurl/main/mcurl/__init__.py",
+    "prompt": "Quote verbatim the full body and docstring of _negotiate_local_failure, _admit_proxy and _record_proxy_auth. Does _negotiate_local_failure apply on Windows SSPI? What error does it look for?"
+   },
+   "at": "2026-12-26T05:52:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote the complete section around \"When an upstream proxy rejects three requests in a row with 407\", and the complete section on running on startup on Windows."
+   },
+   "at": "2026-12-26T05:52:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/group-policy/group-membership-changes-not-updating-over-some-vpn-connections",
+    "prompt": "Quote verbatim sentences describing sign-in with cached credentials before VPN, Kerberos tickets/TGT, and lock/unlock while VPN connected."
+   },
+   "at": "2026-12-26T05:52:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px Windows issue \"VPN\" px stops working after connecting VPN restart px \"Proxy server authentication failed\" OR \"unresponsive\" SSPI",
+    "allowed_domains": [
+     "github.com"
+    ]
+   },
+   "at": "2026-12-26T05:52:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "cntlm OR px OR winfoom local proxy autostart at logon before VPN connects laptop proxy authentication fails restart service after VPN scheduled task"
+   },
+   "at": "2026-12-26T05:52:46+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/250",
+    "prompt": "Summarize with short verbatim quotes: OS, px version, upstream proxy type, symptom, restart workaround, VPN/overnight/idle, maintainer explanation, status. Include authors and dates."
+   },
+   "at": "2026-12-26T05:53:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/288",
+    "prompt": "Summarize with short verbatim quotes: OS, px version, no Kerberos ticket, NTLM inside Negotiate blocked, VPN, cause, fix, status, dates."
+   },
+   "at": "2026-12-26T05:53:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/276",
+    "prompt": "Return verbatim (each under 125 characters) the sentences stating: (1) every request returns 401 without contacting the proxy, (2) the block lasts until Px is restarted, (3) the maintainer's confirmation, (4) accounts being locked out by retries."
+   },
+   "at": "2026-12-26T05:53:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim (split in pieces if needed) the whole v0.11.0 bullet on \"auth failure recovery\", and the v0.13.2 bullet on Negotiate failing without Kerberos credentials. Does the ticket-renewal clearing of MCURL.failed apply only with --kerberos (Linux/macOS)?"
+   },
+   "at": "2026-12-26T05:53:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+    "prompt": "Show how px.ini keys are parsed: are unknown keys in [settings] ignored or an error? Show authretry default, section, and where reset failures/MCURL.failed is cleared. Also what --version does."
+   },
+   "at": "2026-12-26T05:53:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/250",
+    "prompt": "Quote verbatim genotrance's Sep 22, 2025 comment sentences about libcurl errors / timeouts marking the proxy as failed, and Feb 26, 2026 comment on what the fix changes. Each quote under 125 characters, several quotes fine."
+   },
+   "at": "2026-12-26T05:53:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.10.3",
+    "prompt": "Quote verbatim all bullets on authentication failure, timeouts, failed proxies, #250, mcurl version. Each quote under 125 characters, split if needed."
+   },
+   "at": "2026-12-26T05:53:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Is there any way to print the px version (e.g. --version, --help header)? Quote the authretry entry verbatim, in pieces under 125 characters."
+   },
+   "at": "2026-12-26T05:53:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1148432,
+ "dollars": 2.3347059,
+ "seconds": 174,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:53:50+00:00",
+ "failed": false
+}

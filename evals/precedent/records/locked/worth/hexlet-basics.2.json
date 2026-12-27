@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/server/runtime.go:119 shares one 15s context between HTTP Shutdown and River Stop, and group.Wait() has no bound; repo/internal/jobs/exercise_loader.go has MaxAttempts 1 and the Go code has no reaper, so versions can stay in building. A per-stage budget is cheap, fits the 45s grace in the legacy chart, and fills a gap in the ADR."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/internal/courseloader/loader.go:136 fail() saves with the cancelled context and ignores the error, relying on a reaper that exists only in legacy; with MaxAttempts 1 and the shared 15s deadline in runtime.go, a deploy can strand a build. It fixes both the deadline and the recovery, which justifies the River upgrade from v0.41.0 (go.mod) and a longer grace period, though a manual rebuild is possible."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/cmd/server/runtime.go uses one 15s deadline for HTTP and River, and repo/internal/events/runtime.go:34 has a separate 15s CloseTimeout, so River can reach Stop with an expired context and have its jobs cancelled. Separate budgets are a small change that gives builds real drain time, though builds that outlast the budget still get stuck."
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "main.py:1693 puts pair_source.status_line() (live counters, pair_source.py:189-203) in /api/state, so the ETag rarely matches during capture. But plan.md already accepts 200s when live status changes, gates rendering on finer revisions, and promises to keep existing fields; removing them and adding a second endpoint saves only a small JSON payload."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does add a preview byte cache, eviction and object-URL lifecycle, and main.js:33-46 shows the current blob handling. But the swap weakens the plan's local, immediate return to a retained pair, needs new server revision and cache-header logic and reworked missing/retry handling, and removes only a modest amount of client code."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "detection_buffer.py:400-403 deep-copies all pairs on each snapshot, and main.py:1613, 1762, 1840 and 1852 call it under state_lock; plan.md still snapshots before the cache lookup. main.py:722 replaces the buffer, and detection_buffer.py:303 restarts its revision at 0, so revision-only keys can return stale quality. The fix is cheap and the cache part is gated on measurement."
+ }
+}

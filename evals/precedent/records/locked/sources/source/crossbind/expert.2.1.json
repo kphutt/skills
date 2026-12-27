@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "npm \"skips an `optionalDependency` it cannot resolve and exits 0\"; \"If one never appears, main is withheld\"",
+ "date": "2026-09-14"
+}

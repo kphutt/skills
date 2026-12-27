@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "cc-9670 (cwd pr14911) reported 18 tests, including `container_exposed_dependency::tests::two_argument_constructor_remains_available`. That test exists only in pr14912's sources. pr14911 actually has 15 tests.",
+ "date": "2026-09-08"
+}

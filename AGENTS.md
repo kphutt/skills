@@ -8,6 +8,18 @@
 
 - A kit must work for someone with none of the author's setup, such as a work machine or a friend's: plain tools first, the author's own tools only as named examples, no personal paths, accounts or private data, and each rule says where it applies, where it does not and how to adapt it, with its reason and data.
 
+## Any AI
+
+The maintainer's rule, 2026-12-26: "These skills should not be specific to any AI, even if we're only testing with one".
+
+- A skill is written for any AI. Its folder is complete on its own, and it says what it needs in plain words ("a way to search the web"), never as one product's tool. A helper file for one product is an optional extra.
+- Public text names an AI product only where the reader needs it: a command, a file name, a source, a quote, or the product that data came from. A model has its version: "Opus 5.6", "GPT-6.3 Astra".
+- A test result names the model and what it could do in the test, such as read files or search the web. The program it ran in is named only in the steps for running the test again.
+- Say that a skill isn't tied to one AI, not that it works in every AI. Nobody has tried them all.
+- Locked test records, quotes, history and old design notes stay as they are.
+
+`scripts/skill_version/test_any_ai.py` checks the parts of this that a script can.
+
 ## Backlog
 
 The repo keeps several backlogs, each with three files: open work in `<project>-backlog.md`, closed work in `<project>-archive.md`, and facts git can't show in `<project>-notes.md`. The rules are in each backlog's "How this file works" block. The maintainer is @kphutt; our own PRs are the ones @kphutt opens.

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a publish barrier: don't publish any `port-<family>-node` bindings package until npm is serving all of its addon packages.",
+ "why": "Publishing does not wait for addons to become visible. `publish-workspace-release.mjs:122-128` publishes everything, then verifies in a second pass. The addons are `optionalDependencies` (`scaffold-node-packages.mjs:67`), so npm silently skips a missing one and the install still succeeds. Past beta 58 and 60 publishes show npm lag beyond ten to twenty minutes."
+}

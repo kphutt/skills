@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Rewrite D2 so each class is defined by a test on the pool's logs and the pump's delivery position.",
+ "why": "As written, D2 would report the PancakeSwap pool 0x1ac1a8fe's bug as DeliveryLag{100}. The pool froze about 100 blocks behind because its Swap topic0 wasn't decoded, though it was honest at its anchor. Three hops in one path were 37, 17 and 4 blocks behind; those numbers measure time since each pool's last applied event, not delivery."
+}

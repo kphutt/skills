@@ -1,0 +1,208 @@
+{
+ "answer": "**Change the test output contract from exactly one result per image to a list of results, and define what happens when no valid list arrives.** Everything else in the plan depends on this contract, and it will be hard to change once users have built images against it.\n\n### Why this one\n- **The plan contradicts itself.** Line 99 says a run outputs \"the result for exactly one test\". Story 5 (line 80) and the single `suite: kuttl` entry (lines 237-240) put a whole kuttl suite behind one image. Ten kuttl cases would collapse into one pass/fail, losing the aggregated results Story 5 promises.\n- **There is no failure path.** Lines 262-265 only cover \"when the test pod completes\". The plan doesn't cover image pull failures, crashes, hangs or non-JSON logs. The current code already has a related gap: `failedPlugin` never sets `State` (`repo/internal/scorecard/interfaces.go:93`), so a plugin failure reports the empty \"not run\" state instead of `error`.\n\n### What others did\n- **Scorecard's later v1alpha3 API** has a `TestStatus` with `Results []TestResult`, so one test can return many results.\n- **kuttl** takes a list of test directories, runs up to 8 tests in parallel by default, and can write a JSON or XML report. A wrapper could convert each case into a scorecard result.\n- **Sonobuoy** uses an explicit completion signal (a \"done file\"). It records an error if a plugin fails to launch or doesn't report before its timeout.\n\n### Suggested replacement for line 99\n> The test image must write one v1alpha2 `ScorecardOutput` JSON document to its container log, containing one or more entries in `results`. Diagnostic text goes in each result's `log` field, not alongside the JSON.\n>\n> Every selected test yields at least one result. Scorecard synthesizes a result with `state: error`, including the pod's status and raw log, if the pod cannot start, exceeds its timeout, exits without output, or emits invalid or empty results. A non-zero exit is also an error, even if the results parse. A failing test should exit 0 and report `state: fail`.\n\nTo match this:\n- Wrap the sample at lines 100-110 in `results`.\n- Add an optional `timeout` per test to the config, with a global default.\n- Add a kuttl example with one passing and one failing case, and use it as an acceptance test.\n\nThis adds little work because `ScorecardOutput` already holds a results list (`repo/pkg/apis/scorecard/v1alpha2/types.go:66`). Simple tests just return a list of one.\n\nI couldn't open the published scorecard docs, its current runner source or the original proposal's PR discussion. The v1alpha3 types confirm the list format, but not why the maintainers chose it or how they handle timeouts.\n\nSources:\n- [Scorecard v1alpha3 result types](https://raw.githubusercontent.com/operator-framework/api/master/pkg/apis/scorecard/v1alpha3/test_types.go)\n- [kuttl reference](https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md)\n- [Sonobuoy plugins](https://sonobuoy.io/docs/main/plugins/)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/custom-tests/",
+    "prompt": "Quote the details on: test output format (single result or list), how results are collected, service account / RBAC, namespace, timeouts/wait-time, how the bundle is mounted, cleanup, storage of artifacts."
+   },
+   "at": "2026-12-26T07:45:30+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/kuttl-tests/",
+    "prompt": "How does scorecard integrate kuttl? Quote how multiple kuttl test cases map to scorecard results, service account privileges, and known limits."
+   },
+   "at": "2026-12-26T07:45:31+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sonobuoy.io/docs/main/plugins/",
+    "prompt": "Quote the plugin contract: how plugins report results, done file, results directory, result formats, timeouts, service account, what happens when a plugin fails to report."
+   },
+   "at": "2026-12-26T07:45:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard custom test pod logs parse failure \"error\" results timeout wait-time service account issue github"
+   },
+   "at": "2026-12-26T07:45:33+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kudobuilder/kuttl",
+    "prompt": "Does kuttl run multiple test cases per invocation, and what report formats (JSON, JUnit XML) does it output?"
+   },
+   "at": "2026-12-26T07:45:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/api/master/pkg/apis/scorecard/v1alpha3/test_types.go",
+    "prompt": "Reproduce the type definitions TestResult, TestStatus, Test, TestSpec with comments."
+   },
+   "at": "2026-12-26T07:45:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-sdk/master/internal/scorecard/scorecard.go",
+    "prompt": "Show how timeouts/context, service account, waiting for test completion, result collection and cleanup are implemented. Quote code."
+   },
+   "at": "2026-12-26T07:45:44+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-sdk/master/internal/scorecard/testpod.go",
+    "prompt": "Quote code for the pod definition, bundle mounting, service account, log retrieval, and conversion of logs to test results including the error path."
+   },
+   "at": "2026-12-26T07:45:46+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-sdk/master/website/content/en/docs/testing-operators/scorecard/custom-tests.md",
+    "prompt": "Quote details on test output format, single vs list of results, RBAC/service account, wait-time, bundle mount, cleanup."
+   },
+   "at": "2026-12-26T07:45:47+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kudobuilder/kuttl/main/docs/testing/reference.md",
+    "prompt": "Quote TestSuite fields for testDirs, timeout, parallel, reportFormat, reportName and TestCase details."
+   },
+   "at": "2026-12-26T07:45:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/operator-framework/operator-sdk/tree/master/images/scorecard-test-kuttl",
+    "prompt": "What files are here and how does the kuttl test image work?"
+   },
+   "at": "2026-12-26T07:45:52+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/operator-framework/operator-sdk/pull/2624",
+    "prompt": "Summarize review comments, particularly about single vs multiple results, logs, timeouts, service accounts and kuttl."
+   },
+   "at": "2026-12-26T07:45:53+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/api/master/pkg/apis/scorecard/v1alpha3/configuration_types.go",
+    "prompt": "Reproduce all type definitions with comments verbatim."
+   },
+   "at": "2026-12-26T07:45:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 140134,
+ "dollars": 0.38538040000000007,
+ "seconds": 51,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:46:12+00:00"
+}

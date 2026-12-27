@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace 'log output is the result' with a result file: scorecard sets terminationMessagePath, passed as SCORECARD_RESULT_PATH; the test writes one JSON Test Result, at most 4096 bytes. Logs are never parsed. Non-zero exit, no valid result, failed start or timeout becomes a runner-generated error. First measure basic and OLM results on the largest supported bundle, descriptors removed; if any exceeds 4096 bytes, keep logs with begin/end markers, one stream, and the timeout and error rules.",
+ "why": "Pod logs combine stdout and stderr, so one stray line can make the JSON unparseable; hung or crashed tests aren't handled. Kubernetes truncates above 4096 bytes."
+}

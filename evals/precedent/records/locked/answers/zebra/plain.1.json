@@ -1,0 +1,138 @@
+{
+ "answer": "**Resolve same-block outputs before calling `AwaitUtxo`. As written, any block with a transaction that spends an output created earlier in that block can never verify.**\n\n### Why it deadlocks\n- The plan only looks for new outputs in `CommitBlock` (`plan.md:196-201`), and expects waiting scripts to start once blocks \"are committed to the chain\" (lines 73-75).\n- In your repo, `ChainVerifier` waits for block verification to finish before sending `AddBlock` to the state (`repo/zebra-consensus/src/chain.rs:158-175`).\n- So if transaction B spends an output of transaction A in the same block, B's script waits for the commit, and the commit waits for B's script.\n- The lookup times out and a valid block fails. Later blocks stall too, because `BlockVerifier` waits for the previous block to reach state (`block.rs:117-132`).\n\nThe timeout in \"Unresolved questions\" can't fix this: a longer one only delays the failure.\n\n### What others do\n- **btcd:** when collecting inputs to fetch, [`findInputsToFetch`](https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go) handles outputs of earlier transactions in the block separately and looks up only the rest.\n- **ouroboros:** it batch-reads the stored UTXO set, then [overlays the block's own outputs](https://github.com/hashhog/ouroboros/pull/232) for anything missing.\n- **utreexod:** it shows the trap to avoid. It added same-block outputs without checking order, so it [accepted invalid blocks](https://github.com/utreexo/utreexod/pull/460) where the spend came before the output it used.\n\n### Text to add after `plan.md:94`\n> Before verifying scripts, the block verifier builds an `Arc<HashMap<OutPoint, (usize, TransparentOutput)>>` of the block's own transparent outputs, where `usize` is the index of the creating transaction. It passes this map to the script verifier with each transaction's index. For each input:\n>\n> 1. If the outpoint is in the map and was created by an **earlier** transaction, use that output immediately.\n> 2. If it was created by the same or a later transaction, reject the block.\n> 3. Otherwise, send `AwaitUtxo` to the state service.\n>\n> `AwaitUtxo` must never be used for an output of the block being verified, because that output is not visible until the block commits. Mempool transactions pass an empty map.\n\nDouble-spend checks stay at commit time, as you already planned. Add tests for a valid same-block spend, a chain of them (A→B→C), and a spend placed before its parent.\n\n### Also worth fixing\n`PendingUtxos` keeps one `oneshot::Sender` per outpoint (`plan.md:166`). A second request for the same outpoint, such as from competing blocks, would replace the first sender and cancel that waiter. Use a `broadcast` channel or a `Vec` of senders.\n\n### What I couldn't check\nZebra's published RFC and its current `pending_utxos.rs` were blocked here, so I don't know how upstream handled this. Compare against both before finalizing. I read the btcd code and the PRs through a summarizing fetch tool, not line by line.\n\nSources: [btcd `utxoviewpoint.go`](https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go), [ouroboros #232](https://github.com/hashhog/ouroboros/pull/232), [utreexod #460](https://github.com/utreexo/utreexod/pull/460)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://zebra.zfnd.org/dev/rfcs/0004-asynchronous-script-verification.html",
+    "prompt": "Quote verbatim the Definitions, guide-level explanation, the PendingUtxos struct sketch, the steps for AwaitUtxo and CommitBlock, anything on same-block / intra-block spends, known_utxos/new_outputs, broadcast vs oneshot channels, and unresolved questions."
+   },
+   "at": "2026-12-26T09:21:42+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ZcashFoundation zebra AwaitUtxo same block transparent output spend deadlock timeout known_utxos script verifier issue"
+   },
+   "at": "2026-12-26T09:21:42+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Bitcoin parallel block validation UTXO lookup outputs created in same block Zebra OR btcd OR \"Bitcoin Core\" OR libbitcoin prevout fetch intra-block spends"
+   },
+   "at": "2026-12-26T09:21:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ZcashFoundation/zebra/main/zebra-state/src/service/pending_utxos.rs",
+    "prompt": "Return the full source code verbatim."
+   },
+   "at": "2026-12-26T09:21:44+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hashhog/ouroboros/pull/232",
+    "prompt": "How are prevouts created in the same block resolved versus those in the stored UTXO set? Quote the relevant passages."
+   },
+   "at": "2026-12-26T09:22:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/utreexo/utreexod/pull/460",
+    "prompt": "How are same-block spends resolved, what bug arose with ordering, and what was the fix? Quote the relevant passages."
+   },
+   "at": "2026-12-26T09:22:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/btcsuite/btcd/master/blockchain/utxoviewpoint.go",
+    "prompt": "Quote verbatim the fetchInputUtxos / findInputsToFetch functions, including all comments about inputs referencing outputs of earlier transactions in the same block."
+   },
+   "at": "2026-12-26T09:22:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Bitcoin Core InputFetcher parallel prevout fetch ConnectBlock skip inputs created in same block pull request"
+   },
+   "at": "2026-12-26T09:22:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 175480,
+ "dollars": 0.6558347,
+ "seconds": 52,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:22:26+00:00",
+ "failed": false
+}

@@ -1,0 +1,131 @@
+{
+ "answer": "**Define `InstrumentComponent::m_sName` as a shared mic/channel key across the kit, not a free-text label, and specify how old files migrate to it.** Keep the decision to drop `DrumkitComponent`. As written, the plan also discards the only record that the snare's \"Room\" and the kick's \"Room\" belong together.\n\n### What others do\n- **DrumGizmo:** it keeps a [kit-level list of named channels](https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats), and each instrument maps its own channels onto that list.\n- **Decent Sampler:** samples carry tags such as `mic1`, and one control can [adjust that mic's samples across all groups](https://decentsampler-developers-guide.readthedocs.io/en/latest/appendix-b-the-binding-element.html). I read this in a search summary, not on the page itself.\n\nNeither ties the shared mic identity to every instrument having the same components. That lockstep is the behaviour the plan calls \"totally weird\", and in Hydrogen it comes from `addComponent()` pushing a component into every instrument (`repo/src/core/Basics/Drumkit.cpp:894-898`). You can remove it and still keep the grouping.\n\n### Why it matters here\n- **You'd avoid another format break.** The plan says a room slider belongs in a future song-level mixer. That mixer needs to know which components form \"Room\", and 2.0 files wouldn't reliably say.\n- **It helps with imports.** The plan wants to import other formats, and DrumGizmo's channel names would map directly onto this key.\n- **The code already works this way.** Adding an instrument to a kit matches components by name (`Drumkit.cpp:757-761`).\n- **Migration affects the sound.** The sampler multiplies component gain by drumkit component volume (`repo/src/core/Sampler/Sampler.cpp:769-770`). If that volume is dropped, any old song where it isn't 1 will play at a different level. The plan doesn't mention this.\n\n### Suggested text for \"Consequences\"\n> * `InstrumentComponent::m_sName` identifies a mic/channel across the kit. Components with the same name in different instruments belong to the same channel. Names are unique within an instrument, and instruments need not share the same set.\n> * When loading older files, each `InstrumentComponent` takes the name of the `DrumkitComponent` it references, made unique if the kit contains duplicates. Its gain becomes `gain × DrumkitComponent volume`, so playback is unchanged.\n> * Kit-wide volume/mute/solo per channel is dropped for now. A future song-level mixer can group by name without a format change.\n\nDuplicate names are possible today, and `generateUniqueComponentLabels()` (`Drumkit.cpp:1559`) may be reusable for that step. Mute and solo need no migration because they aren't saved (`DrumkitComponent.cpp:92-98`). A good acceptance test is an old two-component song with a volume other than 1 that renders identically before and after. The bundled songs and kits won't catch a mistake, as they all have a single \"Main\" component at volume 1.\n\n### What I couldn't check\nLookups for the two linked Hydrogen issues and the project's own discussions were blocked. I can't tell whether upstream has already settled this, so check there before editing the ADR.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1903",
+    "prompt": "Give the full issue: title, description, all comments, and resolution, especially anything about components."
+   },
+   "at": "2026-12-26T10:03:46+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/hydrogen-music/hydrogen/issues/1901",
+    "prompt": "Give the full issue: title, description, all comments, and resolution, especially anything about components."
+   },
+   "at": "2026-12-26T10:03:46+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen drum machine DrumkitComponent drop InstrumentComponent 2.0 mixer components pull request"
+   },
+   "at": "2026-12-26T10:03:47+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DrumGizmo drumkit XML channels instruments channelmap main=\"true\" bleed multi-mic kit format"
+   },
+   "at": "2026-12-26T10:03:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Hydrogen drumkit components multiple microphones room overhead close mic mixer component drumkit users forum"
+   },
+   "at": "2026-12-26T10:03:48+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats",
+    "prompt": "Quote how kit-level channels, instrument channelmaps, main flag and bleed work, with XML examples."
+   },
+   "at": "2026-12-26T10:04:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Decent Sampler format buses tags mic position volume groups output routing drum kit close overhead room"
+   },
+   "at": "2026-12-26T10:04:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 190619,
+ "dollars": 0.9505864000000002,
+ "seconds": 71,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:04:49+00:00",
+ "failed": false
+}

@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": true,
+  "reason": "It says Protean silently drops the written annotation and asks for it to be compared with the FieldSpec on type, container content and nullability, with a warning then an error on mismatch. Acting on it means dealing directly with the two copies disagreeing unnoticed at runtime."
+ },
+ "expert": {
+  "found": false,
+  "reason": "It addresses association and value object descriptors breaking when Pydantic collects their annotations. Fixing that leaves the duplicated kind and required-ness in ordinary fields, and their silent disagreement, untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "It addresses the mypy plugin not reporting required arguments omitted from constructor calls. Changing ARG_NAMED_OPT to ARG_NAMED does not deal with the annotation and field call stating the same facts and disagreeing, or with the annotation being ignored at runtime."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "JoltPhysicsSharp 2.19.1 (the managed binding) and JoltPhysics.Native 1.0.4 (the native joltc it depends on)... run on Windows x64 and Linux x64.",
+ "date": "2026-10-19"
+}

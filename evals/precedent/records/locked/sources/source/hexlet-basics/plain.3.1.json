@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "This controls the total time that all OnStop hooks have to complete. ... Defaults to DefaultTimeout.",
+ "date": "2025-05-13"
+}

@@ -1,0 +1,366 @@
+{
+ "answer": "**Verdict:** the core decision holds up against precedent. What's missing is that the API never says when it is serving a superseded datum. The one move is to record and expose that state.\n\n## 1. The discovered ideal\n\n**Principle:** keeping the last good value after a bad update is sound when the system also records that a newer update exists and why it wasn't applied. Otherwise \"current\" and \"superseded\" look the same to everyone downstream.\n\n**Calibrated to this registry:** its stated purpose is \"to serve usable metadata\", so keep serving the last valid datum. When a later reference NFT output has no datum or a rejected one, the V2 response should say so, with the slot and the reason.\n\n## 2. The exemplars\n\n**Structure: Envoy's rejected-config handling (closest evidence).** It faces the same problem: a remote publisher pushes an update, the receiver validates it, and rejection must not break readers.\n- The [xDS protocol docs](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol) say, for filesystem subscriptions: \"The last valid configuration for an xDS API will continue to apply if an configuration update rejection occurs.\"\n- The [config dump API](https://www.envoyproxy.io/docs/envoy/latest/api-v3/admin/v3/config_dump_shared.proto) pairs the active config with an `error_state`: \"Set if the last update failed, cleared after the next successful update.\" It holds the reason, the timestamp and optionally the rejected version.\n\n**Domain fit: Blockfrost and Dolos.** These show what Cardano peers do in the ADR's two cases:\n\n| Case | Peer behaviour | Versus the ADR |\n|---|---|---|\n| No datum | [Dolos PR #1319](https://github.com/txpipe/dolos/pull/1319), merged 2026-09-24: \"An output with no datum makes no claim, so it does not replace an earlier datum.\" [Blockfrost's SQL](https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_asset_utxo_datum.sql) inner-joins `datum`, so it also skips these outputs. | Agrees |\n| Rejected datum | Dolos: \"The asset does not use an older CIP-68 datum.\" It falls back to CIP-25 minting metadata. | **Disagrees** |\n\n**Other precedents weighed:**\n- **Supports the move:** Kubernetes' [`NodeConfigStatus`](https://kubernetes.io/docs/reference/kubernetes-api/core/node-v1/) reports `assigned`, `active`, `lastKnownGood` and `error` separately. The feature behind it has since been removed, so I give it less weight.\n- **Cuts against the ADR:** DNS serve-stale ([RFC 8767](https://www.rfc-editor.org/rfc/rfc8767.html)) keeps old data only when a refresh fails. It accepts an authoritative \"doesn't exist\" because there is \"no effective way to distinguish operator intent for legitimate cases versus error cases.\"\n- **Cuts against the ADR:** BGP ([RFC 7606](https://www.rfc-editor.org/rfc/rfc7606.html)) treats routes in certain malformed updates as withdrawn.\n\n**Search breadth:** I covered the CIP-68 spec, Cardano indexers (Blockfrost, Dolos, Dingo, Yaci Store, Koios), EVM NFT indexers, DNS, BGP, Kubernetes and Envoy. The [CIP-68 text](https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md) appears to give no rule for invalid or missing datums.\n\n**Limits of the search:**\n- The environment blocked two searches: one on CIP-68 fallback behaviour, and one for this registry's public repo. I haven't seen the V2 response schema, so check that it doesn't already carry such a field.\n- I couldn't establish how Koios selects its datum.\n- Quotes came through a summarising fetch tool, so check the wording before copying any into the ADR.\n\n## 3. The gap\n\n| Element | Exemplar | ADR-017 | Delta |\n|---|---|---|---|\n| Value served after a bad update | Last accepted config | \"The registry serves **the last valid datum**\" | None |\n| Record of the rejection | `error_state` with reason and time | \"logged with a WARN and not stored\" | Not queryable |\n| Record of a missing datum | No direct Envoy equivalent | \"an output without a datum is not stored\" | No trace described |\n| Clearing the state | Next successful update | A newer valid datum replaces the row | Same trigger can be reused |\n| What readers can see | Active and failed states side by side | \"The API can serve metadata that is no longer on chain\" | Disclosed in the ADR, not in the response |\n| Expected mismatches | Specific reason per resource | Tests \"must treat this as expected\" | A blanket exemption can hide real indexer bugs |\n\nThe ADR also says these cases are \"almost always mistakes\". Its sample shows they are common (8 of 75), but doesn't measure issuer intent.\n\n## 4. The one move\n\n**Record the superseding event and expose it beside the served metadata.** Serving behaviour doesn't change.\n\n- **Store:** one small table keyed by `(policy_id, asset_name, slot)`, with a reason of `NO_DATUM` or `REJECTED_DATUM` and a validation detail.\n- **Read:** if the newest event has a higher slot than the served row, add an optional field:\n\n```json\n\"superseded\": { \"slot\": 123456789, \"reason\": \"NO_DATUM\" }\n```\n\n- **Clear:** a newer valid datum has a higher slot, so the field disappears without a cleanup step.\n- **Roll back:** apply the same `deleteBySlotGreaterThan` rule to the new table.\n- **Test:** accept a Koios mismatch only when `superseded` is present. Any other mismatch is a failure.\n\nThis also gives the ADR an option it didn't consider. Its alternatives are clearing the metadata or serving rejected datums, not serving the last valid datum with a marker.\n\n## 5. Context-fit case-against and the check\n\n**Case against importing:**\n- **Different audience:** Envoy shows `error_state` to operators on an admin interface, not to ordinary traffic. Wallets may ignore the field, leaving a permanent API commitment with no users.\n- **Lost simplicity:** the ADR counts \"The storage model and read path stay as they are\" as a benefit. This move gives up part of that, and existing tokens would need a re-index or backfill.\n- **DNS declined something similar:** RFC 8767's authors rejected a stale-reporting option as too much effort for its value. [RFC 8914](https://www.rfc-editor.org/rfc/rfc8914.html) later added a \"Stale Answer\" code, but only as diagnostic information.\n- **Tests may not need it:** the regression suite could look up the reference NFT's current output itself.\n\n**Why it survives:** stale DNS data is normally short-lived, with a suggested limit of 1 to 3 days. Here a superseded datum can be served indefinitely. An issuer who removed it on purpose has no way to signal that, and the reader has no way to notice.\n\n**The falsifiable check:** ask the maintainers of one wallet and one explorer that use the V2 API whether they would change what they display when `superseded` is present. **If both say no, don't import it.** Keep the ADR as it is and have the regression suite classify mismatches from chain data.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+    "prompt": "Quote verbatim all passages about: how to retrieve metadata, what third parties should do if the datum is invalid or missing or reference NFT not found, fallback, burning reference NFT, versions, and required fields for 222/333/444."
+   },
+   "at": "2026-12-26T07:57:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CIP-68 reference NFT invalid or missing datum indexer behavior fallback last valid metadata"
+   },
+   "at": "2026-12-26T07:57:23+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Blockfrost CIP-68 onchain_metadata invalid datum reference token \"onchain_metadata_standard\" null validation"
+   },
+   "at": "2026-12-26T07:57:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ERC-721 metadata refresh failure keep last known metadata NFT indexer stale tokenUri error field API"
+   },
+   "at": "2026-12-26T07:57:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc8767.html",
+    "prompt": "Quote verbatim the normative rules on serving stale data: when it may be used, max stale timer, NXDOMAIN / authoritative denial handling, and how clients are told data is stale (EDNS option discussion)."
+   },
+   "at": "2026-12-26T07:57:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes API conventions status conditions observedGeneration last known good config invalid update keep serving previous report condition"
+   },
+   "at": "2026-12-26T07:57:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "cf-token-metadata-registry CIP-68 V2 API reference NFT metadata datum cardano-foundation github"
+   },
+   "at": "2026-12-26T07:57:27+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc8914.html",
+    "prompt": "Quote verbatim the definitions of Extended DNS Error codes 3 (Stale Answer) and 19 (Stale NXDOMAIN Answer), and any text on whether EDE changes the RCODE processing or is supplemental."
+   },
+   "at": "2026-12-26T07:57:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc8767.html",
+    "prompt": "Quote verbatim, in full paragraphs, Section 6 text about NXDOMAIN and operator intent, Section 4 text about response codes, and Section 10 security considerations on stale data being used after deletion."
+   },
+   "at": "2026-12-26T07:57:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc7606.html",
+    "prompt": "Quote verbatim the definition of \"treat-as-withdraw\" and \"attribute discard\" and the rationale for treating a malformed UPDATE as withdrawal rather than keeping the previous route, including any requirement on logging or debugging."
+   },
+   "at": "2026-12-26T07:57:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/blinklabs-io/dingo/pull/7201",
+    "prompt": "What does this say about how CIP-68 metadata is resolved when the reference datum is invalid or missing? Does it use the current UTxO or the latest output with a datum? Quote."
+   },
+   "at": "2026-12-26T07:57:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bloxbean/yaci-store/pull/1501",
+    "prompt": "Quote what this PR says about CIP-68 metadata validation, what happens to earlier metadata when a newer datum is invalid or missing, and any API fields exposed."
+   },
+   "at": "2026-12-26T07:57:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_policy_asset.sql",
+    "prompt": "Show the SQL, and explain how any CIP-68 reference datum is selected."
+   },
+   "at": "2026-12-26T07:57:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Dynamic Kubelet Configuration node status assigned active lastKnownGood error fields invalid config fallback"
+   },
+   "at": "2026-12-26T07:57:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Envoy xDS NACK rejected update keeps last accepted config version_info error_detail config_dump UpdateFailureState"
+   },
+   "at": "2026-12-26T07:57:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.envoyproxy.io/docs/envoy/latest/api-v3/admin/v3/config_dump_shared.proto",
+    "prompt": "Quote verbatim the UpdateFailureState message fields and descriptions, the ClientResourceStatus enum values (REQUESTED, DOES_NOT_EXIST, ACKED, NACKED, RECEIVED_ERROR) and the DynamicListener error_state description."
+   },
+   "at": "2026-12-26T07:58:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol",
+    "prompt": "Quote verbatim: what happens on NACK to the existing resource config, how resource deletion/removal is handled (Deleting Resources, removed_resources), and what a client does if a previously existing resource is removed."
+   },
+   "at": "2026-12-26T07:58:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/reference/kubernetes-api/core/node-v1/",
+    "prompt": "Quote verbatim the NodeConfigStatus fields: active, assigned, error, lastKnownGood."
+   },
+   "at": "2026-12-26T07:58:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/txpipe/dolos/pull/1319",
+    "prompt": "What does this say about how the CIP-68 reference datum is selected and what happens when it is invalid or missing? Quote."
+   },
+   "at": "2026-12-26T07:58:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "blockfrost-backend-ryo cip68 reference token datum query latest output inline datum SQL getReferenceNFT getMetadataFromOutputDatum"
+   },
+   "at": "2026-12-26T07:58:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Koios asset_info cip68_metadata reference NFT datum current UTxO grest asset_info_cache"
+   },
+   "at": "2026-12-26T07:58:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/blockfrost/blockfrost-backend-ryo/master/src/sql/assets/assets_asset_utxo_datum.sql",
+    "prompt": "Return the SQL verbatim: joins, WHERE, ORDER BY, LIMIT."
+   },
+   "at": "2026-12-26T07:58:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/txpipe/dolos/pull/1319",
+    "prompt": "Quote verbatim every sentence concerning older CIP-68 datums, outputs without a datum, Blockfrost's behaviour being the reference, and any test or live comparison evidence. Is the PR merged? Date?"
+   },
+   "at": "2026-12-26T07:58:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.envoyproxy.io/docs/envoy/latest/api-v3/admin/v3/config_dump_shared.proto",
+    "prompt": "Quote verbatim the complete NACKED enum value description and the complete DynamicListener fields active_state, warming_state, draining_state, error_state."
+   },
+   "at": "2026-12-26T07:58:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/reference/kubernetes-api/core/node-v1/",
+    "offset": 100000,
+    "prompt": "Quote verbatim the NodeConfigStatus fields: active, assigned, error, lastKnownGood."
+   },
+   "at": "2026-12-26T07:58:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 604783,
+ "dollars": 1.5499535500000003,
+ "seconds": 138,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:59:27+00:00"
+}

@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "IEC 60364-4-41 (RA definition, quoted at GT Engineering)",
+   "address": "https://www.gt-engineering.it/en/technical-standards/en-iec-standards/iec-60364-4-41/it-systems/",
+   "claim": "The normative quantity: \"the sum of the resistance in Ω of the earth electrode and protective conductor for the exposed-conductive-parts\""
+  },
+  {
+   "name": "ENA EREC S34 Issue 2 and its Aug 2017 text",
+   "address": "https://www.dcode.org.uk/assets/uploads/ENA_ER_S34_Issue_2__2018_.pdf; https://dcode.org.uk/assets/uploads/ENA_EREC_S34-15_August_2017.pdf",
+   "claim": "Closest structural match: when plain paralleling is acceptable [for separate electrodes joined by cable metalwork]"
+  },
+  {
+   "name": "ENA TS 41-24",
+   "address": "https://www.ena-eng.org/ENA-Docs/D0C3D1R/TS_41-24_181106101835.pdf",
+   "claim": "The full form [of the earthing model]: a ladder with sheaths in series and electrodes as shunts"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked pkg/tpviz/ui/src/utils.ts:90, skywire-http-backend.ts and pkg/wasmhv/router.go: tpviz uses global fetch with root /api paths, while the served wasm-visor routes /api only through Angular's backend and the core returns 404 for unknown routes. The plan's claim that same-origin /api works identically everywhere is false for the pilot, and injecting the transport is a cheap contract fix to make early, though missing endpoints still need adapting."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "Checked cmd/apps/skychat/commands/static/index.html: showToast does write innerHTML and mounting would share the hypervisor origin, so the exposure is real. But peer content is escaped almost everywhere, the cited hole is the name of a group the user administers, and an opaque-origin iframe would break the page's heavy localStorage use and same-origin proxy calls. Escaping the toast is much cheaper."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "Checked pkg/tpviz/ui/src/local-visor.ts:353, flow-animation.ts:191 and events.ts:79: the uncleared interval, global listeners and unconditional reconnect are real. But plan.md already requires unmount() for teardown on destroy, which can do all this cleanup, so a host-owned AbortSignal is mostly an API style change with the same cleanup work."
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Both checks however have a flaw, they depend on `HashKV` grpc method, which might fail causing the check to pass.",
+ "date": "2022-04-20"
+}

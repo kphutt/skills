@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Explicitly identifies irreversible loss of original bytes and requires exact-byte storage, including for valid c4m files encountered during scans."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Identifies loss from false matches, but permits the existing behavior if parsers agree and avoid false positives. Genuine c4m files could still lose their original bytes."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Explicitly identifies content discarded by canonicalization and requires preserving the original bytes alongside the canonical form."
+ }
+}

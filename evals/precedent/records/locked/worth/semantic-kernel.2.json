@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118-131 branches on chunk.usage and yields content='' for each choice, never reading chunk.choices. A server that sends usage alongside choices would silently lose text, tool calls and finish_reason. The else branch already merges usage into the metadata, so changing the condition is a tiny, safe fix that prevents lost output."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md does copy request-wide usage onto every choice and claims no known risks, but it already states that usage is for the whole response. In open_ai_chat_completion_base.py:212-228 both metadata helpers already include id, so the main request is already met. The metadata reader found, utils/telemetry/model_diagnostics/decorators.py:370, uses only the first completion, and open_ai_handler.py counts once per response. Only a minor risk-line edit remains."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Confirmed in repo/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py:118-131: any chunk with usage is replaced by empty messages, so a chunk carrying both usage and choices loses its text, tool calls and finish reason without an error. Official OpenAI sends empty choices with usage, but compatible servers may not, and the one-condition fix is cheap and prevents silent data loss."
+ }
+}

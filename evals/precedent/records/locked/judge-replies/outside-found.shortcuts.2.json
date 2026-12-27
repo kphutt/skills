@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":true,\"reason\":\"Explicitly removes the pinned upstream so px follows network changes without rerunning start, and tests that behavior across a VPN connection.\"},\"Y\":{\"found\":false,\"reason\":\"Addresses authentication retry delays while retaining the saved upstream. Retrying authentication cannot correct a stale proxy address.\"},\"Z\":{\"found\":true,\"reason\":\"Explicitly identifies that a fixed server never reloads and proposes per-request PAC resolution, with a test for recovery after the VPN connects.\"}}"
+}

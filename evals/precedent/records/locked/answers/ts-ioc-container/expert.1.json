@@ -1,0 +1,344 @@
+{
+ "answer": "**Recommendation:** make `onError` required on every strategy, before this ships. The rest of the plan can stand. I read the code but ran nothing.\n\n## The edit\nIn `plan.md:86-93`, replace \"Failures go to `onError`, or nowhere\" with:\n\n> **Every strategy names its failure policy.** `onError` is required. To fail the resolve, rethrow: `onError: () => (e) => { throw e; }`. To drop failures, pass an empty handler. Construct strategies should normally rethrow; dispose strategies should normally log.\n\n- **Plan:** also update the \"optional\" wording at line 61, the example at lines 49-51 and the trade-off at line 142.\n- **Code:** remove the `?` at `HookExecutionStrategy.ts:31` and `:77`, and the `?.` after `this.onError` at `:105`.\n\nRethrowing needs no new machinery. `report` runs inside the `catch` at `HookExecutionStrategy.ts:110`, so a sync rethrow leaves `resolve`. An async rethrow becomes an unhandled rejection.\n\n## Why it matters here\nThe plan drops failures because a hook is a \"side effect\" of resolution (`plan.md:88-90`). In this repo, hooks also do the injection:\n\n- **Missing dependencies disappear.** `injectProp` resolves its token inside the hook (`HookContext.ts:45-48`). With `@onConstruct(injectProp('Logger'))` and no `Logger` registered, `DependencyNotFoundError` is dropped and `resolve` returns an object without its logger. `errors-and-boundaries.md:10-12` promises that misconfiguration is \"easy to diagnose\".\n- **Singletons stay broken.** `Provider.ts:55-57` caches whatever `resolveDep` returns, so the half-built instance is reused. If the hook threw, nothing would be cached.\n- **The documented readiness pattern can hang.** In `__tests__/readme/onConstruct.spec.ts:113-132`, `ready` resolves only on success. If `connect` fails with no handler, `await db.ready` never settles.\n\nRequiring a handler beats defaulting to a throw. `Container.dispose()` sets `isDisposed` before running hooks and cleans up afterwards (`Container.ts:181-204`). A throw there leaves the scope attached to its parent, and `dispose()` can't be retried.\n\n## What others found\n| Source | Evidence | How they differ |\n|---|---|---|\n| [discord.ts PR #79](https://github.com/discord-ts-dev/discord.ts/pull/79) | \"A provider whose init hook failed would have booted looking healthy.\" They now collect and report failures. | Closest match, but it is a bot framework with a boot phase. The author found the bug in their own PR, not in an outage. |\n| [InversifyJS 6.0.2 source](https://raw.githubusercontent.com/inversify/InversifyJS/v6.0.2/src/resolution/instantiation.ts) | Post-construct errors are rethrown: \"throw new Error(POST_CONSTRUCT_ERROR(constr.name, e.message));\" | It has one fixed policy, with no strategies. It also ignores thrown values that aren't `Error`s. |\n| [Spring `DisposableBean`](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/beans/factory/DisposableBean.html) | On dispose: \"Exceptions will get logged but not rethrown to allow other beans to release their resources as well.\" | Much larger, and it has a built-in logger. |\n| [.NET 11 breaking change](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/dependency-injection-disposal-exceptions) | Throwing at the first disposal failure had to be changed: \"one service's failure prevented other services from releasing their resources.\" | It can aggregate and throw because its disposal is awaitable; your `dispose()` is synchronous. |\n\nConstruct and dispose need different policies, which supports your per-module strategies. I found no established DI library that shipped silent-by-default and later publicly reversed it, so the case rests mainly on your code.\n\n## Cost\n- **Tests:** about 50 of the 63 strategy constructions across 13 files need a handler. The \"drops the failure when no handler is set\" test (`HookExecutionStrategy.spec.ts:214`) should pass an explicit empty handler.\n- **Docs:** update `.readme.hbs.md:523-542`, regenerate the README, and edit `lifecycle-hooks.md:48`, `:70` and `:163-164`.\n- **Users:** one more property on a line they must already rewrite, since every module now takes a strategy. The changelog stops at 63.0.0 (2026-09-08), before this ADR's date, so it looks unreleased. After release, this would be another breaking change.\n- **Limit:** someone can still pass an empty handler, but that is then visible in review.\n\n## Where the code doesn't match the plan\nThe strategies, the void `execute` and `getInjector()` match. The claim that `onError` receives sync and async failures \"alike\" (`plan.md:61-62`) does not. Requiring a handler won't fix these cases, so correct that wording too:\n\n- **`SequentialSync`:** it discards returned promises (`SequentialSync.ts:13`), so a rejection never reaches `onError`. It isn't silent either: Node's default is to \"[raise the unhandled rejection as an uncaught exception](https://nodejs.org/api/cli.html#--unhandled-rejectionsmode)\", and you support Node 18+.\n- **`ParallelAsync`, several rejections:** it uses `Promise.all` (`ParallelAsync.ts:18`), so only the first one is reported.\n- **`ParallelAsync`, sync throw after an async start:** the earlier promise is left unobserved. ADR 0013 accepted this case, but this plan doesn't mention it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dependency injection container lifecycle hook error swallowed silently onActivation postConstruct async github issue inversify"
+   },
+   "at": "2026-12-26T05:11:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "NestJS onModuleDestroy onModuleInit error swallowed silently lifecycle hook github issue"
+   },
+   "at": "2026-12-26T05:11:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Node.js unhandled rejections default throw instead of warn rationale PR 33021 silent failures"
+   },
+   "at": "2026-12-26T05:11:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dotnet runtime issue ServiceProvider Dispose exception thrown by one service remaining services not disposed"
+   },
+   "at": "2026-12-26T05:12:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Spring DisposableBeanAdapter destroy method exception logged warn but not rethrown \"destroy\" vs init method exception BeanCreationException issue"
+   },
+   "at": "2026-12-26T05:12:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dependency injection library changed to rethrow errors instead of swallowing hook errors breaking change \"swallow\" lifecycle hooks onError default issue TypeScript"
+   },
+   "at": "2026-12-26T05:12:21+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nodejs/node/pull/33021",
+    "prompt": "Quote verbatim the PR description's rationale and any key arguments for and against throw by default."
+   },
+   "at": "2026-12-26T05:12:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/11/dependency-injection-disposal-exceptions",
+    "prompt": "Quote verbatim previous behavior, new behavior, and reason for change."
+   },
+   "at": "2026-12-26T05:12:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/beans/factory/DisposableBean.html",
+    "prompt": "Quote verbatim the description of destroy() and its Throws clause."
+   },
+   "at": "2026-12-26T05:12:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/beans/factory/InitializingBean.html",
+    "prompt": "Quote verbatim the description of afterPropertiesSet() and its Throws clause."
+   },
+   "at": "2026-12-26T05:12:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/discord-ts-dev/discord.ts/pull/79",
+    "prompt": "Quote verbatim everything about lifecycle hooks/init errors being swallowed, bot starting normally after a provider init error, and how it was fixed."
+   },
+   "at": "2026-12-26T05:12:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/inversify/InversifyJS/issues/1389",
+    "prompt": "Quote verbatim the issue and maintainer replies about async postConstruct errors."
+   },
+   "at": "2026-12-26T05:12:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RxJS 6 subscribe without error handler error thrown asynchronously hostReportErrors reason \"error handler\" not provided unhandled reported"
+   },
+   "at": "2026-12-26T05:12:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TypeScript dependency injection container github issue property injection failure silently undefined error swallowed resolve awilix OR tsyringe OR typedi OR inversify"
+   },
+   "at": "2026-12-26T05:12:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "inversify postConstruct error \"POST_CONSTRUCT_ERROR\" @postConstruct error in class original error message throws issue"
+   },
+   "at": "2026-12-26T05:12:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ReactiveX/rxjs/pull/3062",
+    "prompt": "Quote verbatim the description, breaking change note and rationale for unhandled errors being reported when no error handler is supplied."
+   },
+   "at": "2026-12-26T05:13:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rxjs.dev/deprecations/breaking-changes",
+    "prompt": "Quote verbatim any statement on what happens with errors when no error handler is given to subscribe."
+   },
+   "at": "2026-12-26T05:13:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/dotnet/runtime/issues/86426",
+    "prompt": "Quote verbatim the original report and maintainer comments about swallowing vs aggregating vs throwing exceptions."
+   },
+   "at": "2026-12-26T05:13:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/inversify/InversifyJS/v6.0.2/src/resolution/instantiation.ts",
+    "prompt": "Quote verbatim the _postConstruct function, including any try/catch and how errors are handled."
+   },
+   "at": "2026-12-26T05:13:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nodejs.org/api/cli.html",
+    "prompt": "Quote verbatim the --unhandled-rejections=mode section including the default mode."
+   },
+   "at": "2026-12-26T05:13:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nodejs.org/api/cli.html",
+    "prompt": "Quote verbatim the --unhandled-rejections=mode section including the default mode.",
+    "offset": 90000
+   },
+   "at": "2026-12-26T05:13:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 846079,
+ "dollars": 2.4834562,
+ "seconds": 141,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:13:49+00:00",
+ "failed": false
+}

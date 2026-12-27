@@ -1,0 +1,441 @@
+{
+ "answer": "**Recommendation:** don't start the Three.js client yet. Its main justification, that a wasm build blocks every operator camera and overlay change, doesn't match your repo. Correct that, rescore, and test the existing Godot observer scene first.\n\n## Why it matters here\n- **Your own web test skipped the engine build for project content.** It exported with `--export-pack \"Web\"` and loaded that onto existing engine files (`repo/decisions/20260425-godot-web-client-webtransport.md:69-70`).\n- **The past wasm pain was probably engine work.** All four bugs in that record were in the C++, build or JS glue code. That is my inference.\n- **The blocked work is project-level.** The camera is `SpringArm3D` + `Camera3D` (`20260425-operator-camera-2-5d.md:27`), and the overlay is a `CanvasLayer` (`20260425-operator-overlay.md:24`).\n- **A Godot observer already exists.** Phase 1 lists `observer.tscn`, `zone_curtain.gd` and `SpectatorRig` as needing \"observer UI fixes\" (`20260421-virtual-creator-market-implementation-plan.md:169`). Those can be iterated natively, with no web export.\n- **Your scoring rule changes the outcome.** \"Easy workaround exists\" lowers Impediment (`20260425-cris-scoring-for-godot-engine-code-inclusion.md:30`). At −1, the total drops from +4 to +2: \"Schedule soon\", not \"Build now\".\n- **Stakeholder is weak too.** The demo's pass condition needs VR and a second player, not a browser operator view (`20260425-jellyfish-game.md:38-39`). If that also flips, the total is 0: \"Defer\".\n\n## What to edit in `plan.md`\n1. **Problem Statement (lines 18-21), replace with:**\n   > Engine changes need a wasm rebuild. Camera and overlay changes do not: they run natively, or ship as a new `.pck` on an existing web build. A Three.js client is justified only if operators need a browser view that the Godot export cannot deliver.\n2. **CRIS table (lines 29-31):** set Impediment to −1 and the total to +2, then re-argue Stakeholder.\n3. **Design (line 33), add a first step:**\n   > Make one overlay change in `observer.tscn`. Time it natively, then as a pack-only web export against a live zone. Record edit-to-visible time, download size and first-frame time. Build the Three.js client only if a limit we set beforehand is missed.\n4. **Context (lines 9-10):** say that COOP/COEP headers apply to threaded builds, not all Godot web exports.\n\n**Cost:** a short document edit, one web engine build if no current one exists, and one timed trial. If the trial fails, the Three.js work starts later by that amount.\n\n## Outside evidence\n\n**For the simpler option**\n- **[Godot web export docs](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html):** \"The `.wasm` file is a binary WebAssembly module implementing the engine\", while \"The `.pck` file is the Godot main pack containing your game.\" Single-threaded export has been supported \"Since Godot 4.3\".\n- **[Mechapilot](https://github.com/aallbrig/mechapilot/issues/2):** \"The engine wasm is nearly all of it, and our `.pck` stays small.\" It also needs \"no COOP/COEP headers, no SharedArrayBuffer, no PWA service worker.\"\n  - *Difference:* it uses official templates. You need a custom one with `modules/http3`, and your tested build was threaded.\n\n**Against it: teams that did move to Three.js**\n- **[badams-homepage](https://github.com/BigFancyBen/badams-homepage/pull/163):** \"The Godot export took about 15 s and 22.6 MB before a visitor could do anything.\" Three.js took about 0.63 s and 1.56 MB on a local server.\n  - *Difference:* this is a public homepage scene, where first load matters more than it does for operators.\n- **[No Place in Particular](https://mnmlyw.itch.io/no-place-in-particular/devlog/1684573/moving-to-threejs):** \"The previous Godot web export performed poorly\". However, \"actual loading times and frame-rate gains still need measurement\".\n  - *Difference:* this is a driving game, with no zone server or custom wire format mentioned.\n\nBoth moved for load time or runtime performance, not compile time. Those are the reasons that could justify your client, so the trial measures them. I found no postmortem from a team at your scale (1,800 entities per zone, custom transport).\n\n## What I couldn't confirm\n- **Full observer in a browser:** your web record leaves loading a full project undecided (`20260425-godot-web-client-webtransport.md:96`). The trial would settle it.\n- **Wire format:** `fabric_zone_types.h` isn't in this repo, and I couldn't open the V-Sekai-fire GitHub page. The 100-byte layout is unchecked.\n\n## If you build the client anyway\nThe connection code at line 121 will fail against your self-signed zones because it never passes `cert_hash` (`20260421-zone-registration-and-discovery.md:21`). Browsers also require pinned certificates to have \"[a validity period of less than 2 weeks](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport/WebTransport)\", so you would need certificate rotation as well.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "V-Sekai multiplayer-fabric-godot fabric_zone.cpp CH_INTEREST CH_PLAYER fabric_mmog_zone github"
+   },
+   "at": "2026-12-26T08:11:15+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/V-Sekai-fire",
+    "prompt": "List all repositories with multiplayer-fabric in name, and links"
+   },
+   "at": "2026-12-26T08:11:15+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebTransport/WebTransport",
+    "prompt": "Quote verbatim everything about serverCertificateHashes, including certificate validity requirements, and browser compatibility for serverCertificateHashes in Safari/Firefox/Chrome."
+   },
+   "at": "2026-12-26T08:11:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Safari 26.4 WebTransport serverCertificateHashes support self-signed certificate WebKit"
+   },
+   "at": "2026-12-26T08:11:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html",
+    "prompt": "Quote verbatim passages on: thread support and cross-origin isolation (COOP/COEP) being optional, one-click deploy/remote debug or serving, export templates, --export-pack or pck, GDExtension, and WebGPU/renderer support."
+   },
+   "at": "2026-12-26T08:11:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html",
+    "prompt": "Quote verbatim descriptions of --export-pack, --export-release, --export-debug, --export-patch."
+   },
+   "at": "2026-12-26T08:11:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://bugzilla.mozilla.org/1873263",
+    "prompt": "Summarize the status, resolution, and quote key lines about why serverCertificateHashes fails."
+   },
+   "at": "2026-12-26T08:11:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/WebTransport.json",
+    "prompt": "Give the exact support versions (chrome, firefox, safari, safari_ios) and notes for: api.WebTransport, WebTransport constructor options.serverCertificateHashes, datagrams, incomingHighWaterMark."
+   },
+   "at": "2026-12-26T08:11:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "switched from Godot web export to Three.js why postmortem browser game load time iteration"
+   },
+   "at": "2026-12-26T08:12:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot web export replace only .pck keep wasm unchanged iterate faster custom export template \"pck\" development workflow"
+   },
+   "at": "2026-12-26T08:12:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot 4.3 web export single-threaded no COOP COEP blog \"Web Export in 4.3\""
+   },
+   "at": "2026-12-26T08:12:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "maintaining two clients same game protocol separate web client duplicated postmortem desync protocol drift dropped web client"
+   },
+   "at": "2026-12-26T08:12:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WebTransport serverCertificateHashes 14 day certificate rotation production problem libp2p certhash expired issue"
+   },
+   "at": "2026-12-26T08:12:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "three.js WebGPURenderer InstancedMesh slower than WebGLRenderer performance issue github"
+   },
+   "at": "2026-12-26T08:12:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/latest/tutorials/export/exporting_projects.html",
+    "prompt": "Quote verbatim the passages about export templates being precompiled/optimized engine binaries, and about --export-pack / exporting only the PCK, \"PCK versus ZIP\", and using a pack with multiple executables."
+   },
+   "at": "2026-12-26T08:12:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://godotengine.org/article/progress-report-web-export-in-4-3/",
+    "prompt": "Quote verbatim the sentences about single-threaded builds no longer needing COOP/COEP headers / SharedArrayBuffer, tradeoffs, and Safari/iOS."
+   },
+   "at": "2026-12-26T08:12:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mnmlyw.itch.io/no-place-in-particular/devlog/1684573/moving-to-threejs",
+    "prompt": "Quote verbatim the reasons for moving, results, what stays in Godot, and any downsides or duplicate-maintenance remarks. Give date."
+   },
+   "at": "2026-12-26T08:12:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BigFancyBen/badams-homepage/pull/163",
+    "prompt": "Quote verbatim the reasons for replacing Godot with three.js, measurements, and downsides/what was lost."
+   },
+   "at": "2026-12-26T08:12:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/celestiaorg/celestia-node/pull/5464",
+    "prompt": "Quote verbatim the problem statement about stale certhashes and browsers, state (merged/open), date."
+   },
+   "at": "2026-12-26T08:12:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/xpilot-org/xpilot-web/issues/10",
+    "prompt": "Quote verbatim the problem statement, certificate lifetime details, how clients learn the hash, and status."
+   },
+   "at": "2026-12-26T08:12:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/saworbit/didi/issues/1236",
+    "prompt": "Quote verbatim the problem: how long is the Godot edit-run-see loop, measurements, and proposed fix. Status?"
+   },
+   "at": "2026-12-26T08:12:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html",
+    "prompt": "Quote verbatim the full sentences describing what the .wasm file is and what the .pck file is in the exported file list, and the full sentences on whether Thread Support is required/disabled and its headers, and 'custom HTML shell' notes on reusing files."
+   },
+   "at": "2026-12-26T08:12:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/3.0/getting_started/workflow/export/exporting_for_web.html",
+    "prompt": "Quote verbatim the descriptions of each exported file (.wasm, .pck, .js)."
+   },
+   "at": "2026-12-26T08:12:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/crspytopgn/lidarlinks/pull/412",
+    "prompt": "Quote verbatim how engine wasm vs pck change between deploys, what is unchanged, sizes and timings, and status."
+   },
+   "at": "2026-12-26T08:12:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Godot custom web export template built once in CI, project re-export only pck, engine wasm rarely changes, custom module web build workflow"
+   },
+   "at": "2026-12-26T08:12:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/stable/engine_details/development/compiling/compiling_for_web.html",
+    "prompt": "Quote verbatim how web export templates are built, installed as zip, and reused for exporting projects; and the threads=no option."
+   },
+   "at": "2026-12-26T08:12:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jion.in/devlog/godot-web-minification",
+    "prompt": "Quote verbatim: how long the custom template build takes, whether it is rebuilt per project change or only once, custom_template/release setting, and any lines on when a rebuild is needed."
+   },
+   "at": "2026-12-26T08:13:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/aallbrig/mechapilot/issues/2",
+    "prompt": "Quote verbatim lines on template caching, export timings, wasm vs pck size, single-threaded, status."
+   },
+   "at": "2026-12-26T08:13:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html",
+    "prompt": "Quote the full sentence containing \"single exported main pack file to be used with multiple Godot executables\" and the sentence before and after."
+   },
+   "at": "2026-12-26T08:13:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 891769,
+ "dollars": 2.2978134,
+ "seconds": 163,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:13:31+00:00"
+}

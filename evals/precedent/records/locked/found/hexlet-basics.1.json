@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Only allocates shutdown time across HTTP, Watermill and River; the shared process, startup gating, group cancellation on worker failure and River scaling with HTTP replicas would all remain."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns River's stop deadline and retrying interrupted builds to avoid lost jobs; following it does not decouple HTTP availability or replica count from background workers."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Sets per-stage shutdown budgets and recoverable builds; the coupling it notes is a slow HTTP request cancelling River jobs at shutdown, not background faults blocking or taking down HTTP or workers multiplying with replicas."
+ }
+}

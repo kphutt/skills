@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the cache-key decision with a dependency fix: add \"overrides\": {\"tsup\": {\"esbuild\": \"~0.28.0\"}} to the root package.json and regenerate package-lock.json.",
+ "why": "The failure isn't a stale cache. tsx's esbuild 0.28.0 is installed under --omit=dev without its binary, so its install script finds the top-level 0.27.3 binary and fails with \"Expected 0.28.0 but got 0.27.3\". esbuild reaches production through discord-voip's tsup dependency. NPM_CACHE_KEY is declared before the first FROM (Dockerfile:9) and never redeclared, so it never takes effect."
+}

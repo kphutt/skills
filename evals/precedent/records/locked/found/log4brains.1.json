@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "States that the stable release fails because lerna.json:11 only allows develop, and requires changing allowBranch and release.sh so Lerna can publish from stable, which is the same Lerna/branch-model conflict."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Concerns merging stable back into develop to keep beta numbering correct, reasoning from semantic-release; it never mentions Lerna, allowBranch, or stable releases being blocked, so it could be followed fully with the flaw intact."
+ },
+ "plain": {
+  "found": true,
+  "reason": "[cut: a passage]"
+ }
+}

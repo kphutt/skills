@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only sets per-stage shutdown budgets and build recovery; HTTP would still wait on workers to start, be cancelled when any worker ends, and multiply River workers per replica."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only concerns River's stop deadline and retrying interrupted builds; it can be fully applied while HTTP and background workers still share one process and one fate."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only divides the shutdown time among components in the same process; it does not address startup gating, worker faults taking down HTTP, or worker count growing with HTTP replicas."
+ }
+}

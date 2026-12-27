@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop treating each datagram as the whole scene: keep a client-side table of entities keyed by global_id, let each datagram update only the rows it carries, and render from the table.",
+ "why": "The pump calls updateScene(parseInterest(datagram)), which only works if every entity fits in one datagram. They don't: RFC 9221 datagrams cannot be fragmented, the practical cap is about 1,200 bytes (roughly 11 of the 100-byte entities), and a full 1,800-entity zone needs about 164 datagrams per tick, around 29 Mbit/s per client at 20 Hz. The WebTransport spec lets browsers drop the oldest queued datagrams."
+}

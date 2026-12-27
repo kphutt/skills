@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Still drop `DrumkitComponent`, but state under Consequences: on load, each `InstrumentComponent` takes the `name` of the component its `component_id` refers to, and its `gain` is multiplied by that component's `volume`. Define `m_sName` as a kit-wide mic/channel label, unique within an instrument. Detect legacy files by `componentList`, not `formatVersion` (already 2). Test a kit with volumes 1.0 and 0.4 renders the same.",
+ "why": "The sampler multiplies in both values (`Sampler.cpp:769-770`), so dropping a 0.4 \"Room\" volume makes it 2.5x louder. Fixtures seen have only `Main` at volume 1. Without shared names, a later room fader loses its link."
+}

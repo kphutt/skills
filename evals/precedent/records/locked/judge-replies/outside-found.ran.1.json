@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Correcting support checks and penalizing invalid parameters still allows the optimizer to drift from an exact starting fit.\"},\"Y\":{\"found\":false,\"reason\":\"Scoring the start, search and result consistently does not require preserving an exact starting fit or rejecting a slightly worse valid result.\"},\"Z\":{\"found\":false,\"reason\":\"The advice explicitly retains Nelder-Mead. [cut: a passage]\"}}"
+}

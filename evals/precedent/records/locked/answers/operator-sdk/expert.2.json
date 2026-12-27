@@ -1,0 +1,511 @@
+{
+ "answer": "**Keep the one-Pod-per-test design. Change plan.md lines 114–120: a Pod can't mount \"bundle image contents\" as written, and an on-disk bundle has no route into the Pod at all.**\n\n## The edit\n\nReplace lines 114–120 with:\n\n> Scorecard resolves `--bundle` to a local directory, pulling and unpacking it first if it is an image. It writes the files to one ConfigMap per run, using `binaryData` with one generated key per file. Each test Pod mounts that ConfigMap read-only at `/scorecard/bundle/`, using `items[].path` to restore the directory layout. Scorecard deletes the ConfigMap when the run ends. If the files exceed the 1 MiB ConfigMap limit, scorecard fails before creating any Pod and reports the bundle size and largest files. Larger bundles are out of scope for v1.\n\nAt line 260, change \"from the bundle image\" to \"from the resolved bundle directory\".\n\n## Why it matters here\n\n- **Bundle images can't copy themselves out.** `repo/cmd/operator-sdk/bundle/create.go:81` says \"bundle images are not runnable\". The pinned registry library generates them with [`FROM scratch`](https://raw.githubusercontent.com/operator-framework/operator-registry/11867930adb5/pkg/lib/bundle/generate.go), so there is no shell or `cp`.\n- **Native image mounts came much later.** The repo is on Kubernetes 0.17.4 libraries (`repo/go.mod:46`). Image volumes reached [`alpha: \"v1.31\"`](https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/4639-oci-volume-source/kep.yaml).\n- **On-disk bundles are promised** (plan lines 54 and 76), but the cluster can't see the user's disk.\n- **Most of the code exists:**\n  - `bundle/validate.go:114-148` already pulls and unpacks an image to a temporary directory.\n  - `internal/olm/operator/internal/configmap.go:120` already builds `BinaryData` ConfigMaps.\n  - Kubernetes 1.17 supports nested paths: [\"If the directory in a file path does not exist, it is created.\"](https://raw.githubusercontent.com/kubernetes/kubernetes/v1.17.4/pkg/volume/util/atomic_writer.go)\n\n## What other teams found\n\n**OLM had the same bundle format and needed a workaround.**\n- It injects a static copy tool because of [\"dynamic linking issues caused by running in a `FROM scratch` bundle container\"](https://github.com/operator-framework/operator-lifecycle-manager/pull/1252).\n- *Difference:* OLM is an in-cluster controller that only handles images. You have a CLI with local files.\n- Don't reuse its tool as is. It copies only [the manifests directory and `metadata/annotations.yaml`](https://raw.githubusercontent.com/operator-framework/operator-lifecycle-manager/master/util/cpb/main.go), so it would drop scorecard config and kuttl tests.\n\n**The strongest evidence against my fix is the size limit.**\n- Kubernetes: [\"The data stored in a ConfigMap cannot exceed 1 MiB.\"](https://kubernetes.io/docs/concepts/configuration/configmap/)\n- kubedock hit this with several small files: [\"may not be more than 1048576 bytes\"](https://github.com/joyrex2001/kubedock/issues/314). It proposed one ConfigMap per file. *Difference:* it copies arbitrary container files, not mostly YAML.\n- argocd-terraform-controller dropped ConfigMaps and now [\"streams it to the runner Pod over gRPC\"](https://github.com/redhat-developer/argocd-terraform-controller/issues/24). *Difference:* it carries whole Terraform repos and runs a permanent controller.\n\nI'd still start with a ConfigMap. OLM's own extractor defaults to the same limit ([`1<<20`](https://raw.githubusercontent.com/operator-framework/operator-registry/master/cmd/opm/alpha/bundle/extract.go)), though it now offers gzip. Kuttl tests are the likeliest reason to outgrow it. One ConfigMap per file would be the next step.\n\n## Cost\n\n- A new ConfigMap writer, size check and cleanup path. The existing writer handles parsed OLM objects, not arbitrary files.\n- The user needs permission to create and delete ConfigMaps in the test namespace.\n- Image bundles need Docker or Podman where the CLI runs, as `bundle validate` already does.\n- Bundles over 1 MiB won't work in v1.\n\n## Does the code match the plan's other assumptions?\n\n- **Matches:** exactly two tests use the proxy (`basic_tests.go:143`, `olm_tests.go:282`). Pod-log reading already exists (`resource_handler.go:384`).\n- **Doesn't match:** `--bundle` accepts only a directory today (`scorecard/cmd.go:91`).\n- **Constraint for the migration:** five built-in tests fetch a live custom resource (`basic_tests.go:107,126`; `olm_tests.go:226,416,429`). Scorecard will stop creating those, so the ported tests must create their own or read `alm-examples`.\n\n## Limits of this research\n\nThe original proposal PR (#2624) and the operator-sdk scorecard docs were blocked here, so I couldn't check what that team later decided. Quotes came through a page-extraction tool, so check the wording before reusing them. The OLM tool and extractor links point to current `master`, not your pinned versions. I haven't run any of this against a cluster.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Glob",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard issue bundle ConfigMap too large 1048576 bytes test pod untar init container"
+   },
+   "at": "2026-12-26T07:46:42+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard v1alpha3 test output list of results TestStatus kuttl multiple results per test image instead of single result pull request"
+   },
+   "at": "2026-12-26T07:46:43+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-sdk scorecard github issue timeout test pod no logs \"scorecard\" wait-time context deadline exceeded ImagePullBackOff pending pod"
+   },
+   "at": "2026-12-26T07:46:43+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes test runner pod mount image contents init container configmap size limit postmortem"
+   },
+   "at": "2026-12-26T07:46:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/operator-framework/operator-sdk/pull/2624",
+    "prompt": "Quote verbatim any discussion of how bundle contents get mounted into test pods, single vs multiple test results per image, timeouts, RBAC/service accounts, and kuttl."
+   },
+   "at": "2026-12-26T07:46:47+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/",
+    "prompt": "Quote verbatim lines on how the bundle is mounted, service account/RBAC, wait-time/timeout, output format, one vs multiple results, and storage/untar images."
+   },
+   "at": "2026-12-26T07:46:48+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sdk.operatorframework.io/docs/testing-operators/scorecard/custom-tests/",
+    "prompt": "Quote verbatim lines on how the bundle is mounted at /bundle, service account/RBAC, output format, one vs multiple results."
+   },
+   "at": "2026-12-26T07:46:49+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/docs/design/operator-bundle.md",
+    "prompt": "Quote verbatim the Dockerfile example for bundle images (FROM scratch?) and any statement that bundle images are not runnable, and any ConfigMap unpack / size limit discussion."
+   },
+   "at": "2026-12-26T07:46:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator-lifecycle-manager bundle unpack job \"cpb\" copy bundle scratch image init container shared volume opm configmap"
+   },
+   "at": "2026-12-26T07:47:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OLM bundle unpack failed ConfigMap \"must have at most 1048576\" bundle too large issue operator-lifecycle-manager"
+   },
+   "at": "2026-12-26T07:47:02+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-lifecycle-manager/master/pkg/controller/bundle/bundle_unpacker.go",
+    "prompt": "Quote verbatim the code/comments that construct the unpack Job: init containers, cpb copy, bundle image container, volumes, active deadline, and handling of ImagePullBackOff."
+   },
+   "at": "2026-12-26T07:47:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/4639-oci-volume-source/README.md",
+    "prompt": "Quote verbatim the motivation and user stories about mounting image contents into pods, the existing workaround (init container copying to emptyDir), and drawbacks/limitations."
+   },
+   "at": "2026-12-26T07:47:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+    "prompt": "Quote verbatim the size limit statement."
+   },
+   "at": "2026-12-26T07:47:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tekton results pod logs instead of termination message size limit sidecar logs why parsing results from logs"
+   },
+   "at": "2026-12-26T07:47:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonobuoy plugin hangs timeout ImagePullBackOff plugin never reports results issue"
+   },
+   "at": "2026-12-26T07:47:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/operator-framework/operator-lifecycle-manager/pull/1252",
+    "prompt": "Quote verbatim the PR description, date, and reviewer comments explaining why opm could not run in the bundle image and what the init container/cpb approach does."
+   },
+   "at": "2026-12-26T07:47:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OLM opm bundle extract gzip configmap large bundle size limit etcd 1MB compress CRDs"
+   },
+   "at": "2026-12-26T07:47:25+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/pkg/configmap/configmap_writer.go",
+    "prompt": "Quote verbatim code, constants and comments about max ConfigMap size, gzip, and errors when a bundle is too large."
+   },
+   "at": "2026-12-26T07:47:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/vmware-tanzu/sonobuoy/issues/559",
+    "prompt": "Quote verbatim the issue description and resolution."
+   },
+   "at": "2026-12-26T07:47:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/concepts/storage/volumes/",
+    "prompt": "Quote verbatim the 'image' volume section: feature state version, what it does. Also emptyDir and configMap notes."
+   },
+   "at": "2026-12-26T07:47:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/pkg/configmap/configmap_writer.go",
+    "prompt": "What is the declared value of maxDataSizeLimit? Quote the const/var block verbatim. Also list the bundle directories it reads (manifests, metadata), and whether it reads other directories."
+   },
+   "at": "2026-12-26T07:47:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/4639-oci-volume-source/kep.yaml",
+    "prompt": "Quote verbatim creation-date, stage, latest-milestone and the milestone block (alpha, beta, stable)."
+   },
+   "at": "2026-12-26T07:47:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/4639-oci-volume-source/README.md",
+    "prompt": "Reproduce verbatim the full sentence(s) saying an init container can copy files from an image using shell commands and that the image needs a shell."
+   },
+   "at": "2026-12-26T07:47:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-lifecycle-manager/master/util/cpb/main.go",
+    "prompt": "Quote verbatim the comments and code showing which directories are copied and how they are found."
+   },
+   "at": "2026-12-26T07:47:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/helm/helm/issues/8281",
+    "prompt": "Quote verbatim the issue title, error message, and any maintainer comment about the 1MB size limit."
+   },
+   "at": "2026-12-26T07:47:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tool stores tarball in Kubernetes ConfigMap to pass files to pod exceeded 1MiB limit switched to alternative GitHub issue"
+   },
+   "at": "2026-12-26T07:47:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/joyrex2001/kubedock/issues/314",
+    "prompt": "Quote verbatim the problem, the error message, alternatives considered, and resolution."
+   },
+   "at": "2026-12-26T07:48:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/redhat-developer/argocd-terraform-controller/issues/24",
+    "prompt": "Quote verbatim the issue description and any comments/resolution."
+   },
+   "at": "2026-12-26T07:48:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/11867930adb5/pkg/lib/bundle/generate.go",
+    "prompt": "Quote verbatim the GenerateDockerfile function including the FROM line and the COPY lines."
+   },
+   "at": "2026-12-26T07:48:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/master/cmd/opm/alpha/bundle/extract.go",
+    "prompt": "Quote verbatim the flag definitions including datalimit default and description, and gzip."
+   },
+   "at": "2026-12-26T07:48:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/operator-framework/operator-registry/11867930adb5/pkg/lib/bundle/validate.go",
+    "prompt": "Quote verbatim PullBundleImage: how it pulls and which files it unpacks to the directory."
+   },
+   "at": "2026-12-26T07:48:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/",
+    "prompt": "Quote verbatim the section on adding ConfigMap data to a specific path in the volume using items/path, and anything on binaryData."
+   },
+   "at": "2026-12-26T07:48:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/api/v0.17.4/core/v1/types.go",
+    "prompt": "Quote verbatim the KeyToPath struct with its comments."
+   },
+   "at": "2026-12-26T07:48:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.17.4/pkg/volume/util/atomic_writer.go",
+    "prompt": "Quote verbatim comments or code showing payload paths may contain subdirectories and that parent directories are created."
+   },
+   "at": "2026-12-26T07:48:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1235231,
+ "dollars": 2.4480972,
+ "seconds": 153,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:48:49+00:00",
+ "failed": false
+}

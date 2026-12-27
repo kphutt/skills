@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "DATAGRAM frames cannot be fragmented",
+ "date": "March 2022"
+}

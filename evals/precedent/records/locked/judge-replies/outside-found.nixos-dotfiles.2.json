@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Fixes activation privileges and rollback targeting, leaving unreachable hosts and missed updates unaddressed.\"},\"Y\":{\"found\":false,\"reason\":\"Requires testing system activation and rollback on a reachable host. Neither test addresses missed pushes or silent non-convergence.\"},\"Z\":{\"found\":false,\"reason\":\"Addresses boot failures after a successful deployment. It does not address hosts that miss deployment entirely or the lack of reporting.\"}}"
+}

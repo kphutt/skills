@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "throw new Error(POST_CONSTRUCT_ERROR(constr.name, e.message));",
+ "date": ""
+}

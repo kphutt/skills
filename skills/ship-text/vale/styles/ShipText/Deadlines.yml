@@ -1,6 +1,6 @@
-# PROSE-21. No deadlines or timelines.
+# PROSE-21. No deadlines or timelines, except a real date the reader must act by.
 extends: existence
-message: "PROSE-21: '%s' sets a deadline. Drop the date."
+message: "PROSE-21: '%s' sets a deadline. Drop it, unless the reader needs it to act in time."
 level: error
 nonword: true
 tokens:
@@ -13,7 +13,7 @@ tests:
   - name: within two days fires
     format: md
     input: "I'll look within two days."
-    want: "1:11:ShipText.Deadlines:PROSE-21: 'within two days' sets a deadline. Drop the date."
+    want: "1:11:ShipText.Deadlines:PROSE-21: 'within two days' sets a deadline. Drop it, unless the reader needs it to act in time."
   - name: by a date fires
     format: md
     input: "Merge it by 2026-11-20 please."

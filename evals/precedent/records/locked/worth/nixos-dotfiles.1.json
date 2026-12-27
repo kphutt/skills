@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/features/nixos/boot/default.nix enables systemd-boot with configurationLimit = 10 and no boot counting, so the gap after a later reboot is real. But repo/hosts/*/disko.nix and huginn/filesystems.nix show LUKS desktops, where someone is probably at the console at boot and can pick an older generation by hand. Fleet-wide boot counting adds little, and the valuable user fix is only a prerequisite here."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/flake.nix:69-71 sets user and sshUser both to tom, so deploy-rs uses no sudo and activates unprivileged on a non-system profile. That breaks the deploy and magicRollback path plan.md relies on. The fix is one line, and the drill matches the rule in repo/docs/principles/fleet-deploy.md to exercise rollback before trusting deploys."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/flake.nix:69 has user = \"tom\" matching sshUser, so system activation lacks root and does not target /nix/var/nix/profiles/system, which repo/docs/runbooks/fleet-deploy.md uses for rollback. The one-line change to root repairs the plan's core mechanism. The plain sudo remark is inaccurate, but the defect and fix are correct."
+ }
+}

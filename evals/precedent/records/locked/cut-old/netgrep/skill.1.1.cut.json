@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop recommending CARGO_TARGET_DIR for worktrees; warn against it instead, and make per-worktree target/ the default.",
+ "why": "CARGO_TARGET_DIR can silently run one worktree's Rust code in another, since Cargo identifies workspace crates by workspace-relative path. Cargo's maintainers have not endorsed it (rust-lang/cargo#12516). The 0.02s second-worktree build, where the search crate alone takes 0.38s, is probably this collision, and it could load another branch's WASM engine via pnpm build:wasm."
+}

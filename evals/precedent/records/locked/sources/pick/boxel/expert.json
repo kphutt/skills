@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "event-stream attack on Copay, 2018",
+   "address": "https://es-incident.github.io/payloads.html",
+   "claim": "The payload ran only when the script name matched a release build: `if (!/build\\:.*\\-release/.test(process.argv[2])) return;`. A CI rebuild under another script name would have looked clean. It also hid in a different package: \"It injected code into another file already present in Copay's tree\" (https://blog.crawlex.net/blog/event-stream-node-ipc-npm-attacks/). Differs from yours: Copay was a targeted wallet app with its own release scripts. A size check could have caught that injection if it had run on the release build."
+  },
+  {
+   "name": "GitHub's actions/checkout",
+   "address": "https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml",
+   "claim": "It [GitHub's actions/checkout] compares content, not metadata: \"We need to make sure the checked-in `index.js` actually matches what we expect it to be.\" Differs from yours: it commits and ships the bundle itself, while yours is rebuilt in the image. That is why you need the second check."
+  },
+  {
+   "name": "MetaMask",
+   "address": "https://github.com/MetaMask/metamask-extension/pull/46845",
+   "claim": "Path differences broke its [MetaMask's] rebuild checks. Mozilla reviewers \"compare it [the build] byte for byte\", and mismatches had \"been blocking Firefox releases\". After the fixes, \"all 20 builds are byte-identical\". Differs from yours: it uses webpack and SWC on a much larger bundle. That PR was closed and its fixes split into others, some of them merged."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

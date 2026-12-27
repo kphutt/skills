@@ -1,0 +1,371 @@
+{
+ "answer": "# Precedent verdict: ADR-0012, `Distribution.fit()`\n\n**Make `fit()` minimise a support-aware, penalised likelihood instead of raw `-lnL`, as SciPy has done since 2013.** The architecture (Nelder-Mead plus an overridable start hook) already matches the best precedent, so keep it. The gap is the objective.\n\nThe repo is in the workspace and this ADR is already implemented there, so I checked the claims against the code. I read the code but did not run it.\n\n## 1. The discovered ideal\n\n> A generic fitter needs an objective that stays meaningful wherever the optimiser goes. Each observation the candidate cannot explain should cost a large but finite amount. That same score should judge the start, the search and the result.\n\nFor ranjs, `Normal.fit(data)` should return a plausible maximum-likelihood fit or throw. A start that merely passes the constructor's checks is not enough.\n\n## 2. The exemplar\n\n**Closest: SciPy `rv_continuous.fit`.** It has the same problem shape: a large distribution library, one generic fitter, and per-distribution overrides.\n\n| Element | SciPy | ADR-0012 |\n|---|---|---|\n| Optimiser | [`optimize.fmin`](https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py) (Nelder-Mead) by default | Nelder-Mead: matches |\n| Start hook | `_fitstart(data)`, overridden per distribution | `_fitInit(data)`: matches |\n| Objective | `_penalized_nnlf`, separate from the true likelihood | Raw `-lnL(data)`: **gap** |\n| Result check | [`FitError`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html) if the fit is invalid | None: **gap** |\n\n**Evidence that it matters:** [SciPy PR #462](https://github.com/scipy/scipy/pull/462) introduced the penalised objective.\n- A maintainer reported that fits \"succeed for 29 more distributions\" than in 0.12.0. That figure covers the whole PR, which also changed start estimation.\n- Reviewers kept `nnlf()` returning `inf` as the mathematically correct value and put the penalty in a separate method.\n\n**Other sources considered:**\n- [fitdistrplus](https://rdrr.io/cran/fitdistrplus/man/mledist.html) (R) uses Nelder-Mead for two or more parameters. Its [starting values](https://cran.csail.mit.edu/web/packages/fitdistrplus/vignettes/starting-values.html) come from the data, mostly via moments.\n- [Distributions.jl](https://juliastats.org/Distributions.jl/stable/fit/) uses per-type estimators and requires `n` for Binomial.\n- [Stan](https://mc-stan.org/docs/reference-manual/transforms.html) transforms constrained parameters. That handles parameter constraints, not data falling outside the support.\n- Two searches for a JavaScript equivalent found none, though they do not rule one out.\n\n## 3. The gap\n\n**The objective ignores the support.** The ADR says `fit()` \"minimises `-lnL(data)`\". In `_distribution.js`, `lnL()` calls `lnPdf()`, which calls `_pdf()` directly. The support check exists only in the public `pdf()`.\n- **Uniform:** `_pdf()` returns `1 / range` whatever `x` is, so the optimiser is rewarded for shrinking the interval towards zero width. The true answer, `[min, max]`, is not a minimum of this objective.\n- **Pareto:** likelihood rises without limit as `xmin` grows past the data.\n- **Same pattern:** `DiscreteUniform`, `BoundedPareto`, `Reciprocal`, `RaisedCosine`, `UQuadratic` and `TruncatedNormal`. More than 30 classes have parameter-dependent support, and I did not check them all.\n- **A better start cannot fix this.** Even a perfect `Uniform._fitInit` would be optimised away from. This also undermines the ADR's plan to add \"closed-form MLE in the future\" through `_fitInit`.\n\n**Ordinary data can crash it.** Take `Exponential.fit([400, 500, 600])`:\n1. The start is drawn from `(0, 5)`. Above a rate of about 1.24, roughly 75% of draws, the density at 600 underflows to 0.\n2. `neumaier()` then turns the resulting `-Infinity` into `NaN`.\n3. `nelderMead()` ends with `indexOf(NaN)`, which is `-1`, so it returns `undefined` and `fit()` throws an unhelpful `TypeError`.\n\n**\"128/128\" measures the wrong thing.** It shows that a random vector passes validation, not that a fit converges. The default `_fitInit` never reads `data`. The tests cover only `Normal` and `Exponential`, and the latter checks only the returned type.\n\n**Overrides leak through inheritance.** `Normal._fitInit` returns two values and is inherited by classes needing three or four: `SkewNormal`, `TruncatedNormal`, `BirnbaumSaunders`, `JohnsonSB` and `JohnsonSU`. By my reading, `fit()` always fails for these.\n\n## 4. The one move\n\n**Add one penalised scoring function and use it throughout `fit()`.** Leave the penalty out of the public `lnL()`.\n\n```js\nconst PENALTY = 100 * Math.log(Number.MAX_VALUE) // SciPy's constant\n\nstatic _fitScore (params, data) {\n  let d\n  try { d = new this(...params) } catch (_) {\n    return { score: Infinity, bad: data.length }\n  }\n  const ok = []\n  for (const x of data) {\n    // pdf() applies the support check; lnPdf() does not\n    const l = d.pdf(x) > 0 ? d.lnPdf(x) : -Infinity\n    if (Number.isFinite(l)) ok.push(l)\n  }\n  const bad = data.length - ok.length\n  return { score: bad * PENALTY - (ok.length ? neumaier(ok) : 0), bad }\n}\n```\n\n| Stage | Now | Change |\n|---|---|---|\n| Start | First random draw that validates | First draw with `bad === 0`, otherwise the lowest score |\n| Search | `-lnL`, or `Infinity` if the constructor throws | `_fitScore(...).score` |\n| Result | Returned unchecked | Throw a clear error if `bad > 0` |\n\nUsing the score for the start and the result is my adaptation. SciPy uses a data-derived start and a parameter validity check at those points.\n\n**Amend the ADR** to replace \"minimises `-lnL(data)`\" with this objective, and restate the 128/128 claim as validation only.\n\n## 5. Context-fit case against\n\n**Where SciPy's context differs:**\n- **Location and scale:** SciPy gives every continuous distribution `loc` and `scale`, and its default start relies on that. ranjs constructors have no such convention, so do not port `_fit_loc_scale_support`.\n- **Discrete distributions:** `rv_continuous.fit` does not cover them. Rounded integer parameters such as Binomial `n` stay flat under small simplex steps, and this move does not fix that.\n- **Bad starts still matter:** if every point is out of range, the penalty is flat too. An [open SciPy issue](https://github.com/scipy/scipy/issues/26639) shows a poor start giving badly wrong fits even with the penalty. Per-distribution data-based starts are still needed.\n- **Edge solutions:** the best fit for Uniform and Pareto sits on a cliff, where Nelder-Mead can stall. They may need closed-form `fit()` overrides.\n\n**Why it survives:** the move imports only the objective, adds no dependency or API, and corrects a wrong target. At worst, some silent bad fits become clear errors.\n\n**The falsifiable check:** for each scalar-constructor distribution, draw 200 points from known parameters, including some well outside `(0, 5)`. Fit with the old and new code. A true maximum-likelihood fit must score at least as well as the known parameters, so count a pass when the support-aware `lnL(fitted) >= lnL(true) - 0.01`.\n\n**Do not import this if the new objective passes no more distributions than the old one.** For a quick first test, run `Uniform.fit([1, 2, 3, 4, 5])`. If it reliably returns about `[1, 5]`, my reading of the main gap is wrong.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats rv_continuous _fitstart starting estimates fit MLE Nelder-Mead penalized nnlf implementation"
+   },
+   "at": "2026-12-26T07:20:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus mledist default starting values moment matching Nelder-Mead bounds probability distributions fitdist start.arg"
+   },
+   "at": "2026-12-26T07:20:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle suffstats design maximum likelihood per distribution generic fallback"
+   },
+   "at": "2026-12-26T07:21:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JavaScript library probability distribution fit maximum likelihood estimation npm Nelder-Mead"
+   },
+   "at": "2026-12-26T07:21:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Function.length JavaScript default parameters excluded \"only parameters before the first one with a default value\""
+   },
+   "at": "2026-12-26T07:21:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Stan reference manual constraint transforms unconstrained parameters lower bound ordered simplex optimization maximum likelihood"
+   },
+   "at": "2026-12-26T07:21:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats.fit bounds required discrete distributions differential_evolution integrality fit distribution to data design rationale"
+   },
+   "at": "2026-12-26T07:21:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote verbatim the code of _fitstart, _fit_loc_scale_support, _penalized_nnlf, _reduce_func and fit in rv_continuous, including default optimizer."
+   },
+   "at": "2026-12-26T07:21:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rdrr.io/cran/fitdistrplus/man/mledist.html",
+    "prompt": "Quote verbatim the Details section: default starting values per distribution, optim.method default, bounds handling, and what happens when start is not provided for an unsupported distribution."
+   },
+   "at": "2026-12-26T07:21:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mc-stan.org/docs/reference-manual/transforms.html",
+    "prompt": "Quote verbatim the intro on why variables are transformed to unconstrained space, the lower bound transform, lower and upper bounded, and ordered vector transforms."
+   },
+   "at": "2026-12-26T07:21:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://juliastats.org/Distributions.jl/stable/fit/",
+    "prompt": "Quote verbatim the description of fit, fit_mle, applicable distributions, Binomial n handling, and what happens for unsupported distributions."
+   },
+   "at": "2026-12-26T07:21:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy distribution fit wrong result poor starting values _fitstart override github issue local optimum all ones shape"
+   },
+   "at": "2026-12-26T07:21:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus startargdefault R source moment-based starting values \"start.arg.default\" unknown distribution starting values must be provided"
+   },
+   "at": "2026-12-26T07:21:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "offset": 100000,
+    "prompt": "Describe with short code excerpts: the body of rv_continuous.fit (default optimizer, checks after optimizing, FitError, non-finite data checks), _fit_loc_scale_support, fit_loc_scale."
+   },
+   "at": "2026-12-26T07:21:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/26639",
+    "prompt": "Summarize the reported issue: what data, the results, the diagnosed cause (fallback scale of 1, fmin convergence), and any maintainer responses. Short quotes."
+   },
+   "at": "2026-12-26T07:21:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cran.csail.mit.edu/web/packages/fitdistrplus/vignettes/starting-values.html",
+    "prompt": "What principle is used for starting values? List formulas for discrete and continuous distributions such as normal, gamma, weibull, beta, uniform, pareto, nbinom, and how they depend on data."
+   },
+   "at": "2026-12-26T07:21:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/2078",
+    "prompt": "Summarize what is said about starting values, compact support, infinite objective, and fixes. Short quotes."
+   },
+   "at": "2026-12-26T07:21:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Find _nnlf_and_penalty and _penalized_nnlf in rv_generic/rv_continuous. Give the key lines as short excerpts: how out-of-support points are counted, how non-finite logpdf values are counted, the penalty constant, and the return. Also any _LOGXMAX definition."
+   },
+   "at": "2026-12-26T07:22:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/pull/462",
+    "prompt": "Summarize what this PR changed about the fit objective, penalty for out of support points, the rationale and test evidence. Short quotes. Merged?"
+   },
+   "at": "2026-12-26T07:22:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_continuous_distns.py",
+    "offset": 0,
+    "prompt": "Find any classes shown that override _fitstart or fit; list names and what start they use, with short excerpts."
+   },
+   "at": "2026-12-26T07:22:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm JavaScript statistics distribution \"fit\" from data MLE jstat stdlib simple-statistics probability-distributions estimate parameters"
+   },
+   "at": "2026-12-26T07:23:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Nelder-Mead maximum likelihood infeasible points infinite objective penalty restart random starting values multistart distribution fitting best practice"
+   },
+   "at": "2026-12-26T07:23:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/main/scipy/stats/_constants.py",
+    "prompt": "Quote the definitions of _XMAX and _LOGXMAX."
+   },
+   "at": "2026-12-26T07:23:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rv_continuous.fit.html",
+    "prompt": "Quote what the docs say about the penalty for observations outside support, starting estimates, no guarantee of global optimum, and FitError."
+   },
+   "at": "2026-12-26T07:23:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 798297,
+ "dollars": 2.5689294499999997,
+ "seconds": 224,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:24:23+00:00",
+ "failed": false
+}

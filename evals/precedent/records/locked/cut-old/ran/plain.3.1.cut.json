@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the likelihood respect each distribution's support: lnPdf() should use pdf(), and lnL() should return -Infinity when any observation has zero density.",
+ "why": "For distributions whose bounds are parameters, fit() can return parameters under which the data is impossible, without any error. lnPdf() calls _pdf() directly and skips the support check (repo/src/dist/_distribution.js:635). Uniform's fit minimises n·ln(xmax − xmin) and ignores the data; new Uniform(0, 1).aic([100, 200]) returns 4, not infinity."
+}

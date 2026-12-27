@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Limit how many pods the \"auto\" controller can have down at once, using a max-unavailable setting (number or percentage, default 1). Count new-version pods that aren't available, even if their node is now not-ready, and ready nodes whose pod is missing, terminating or unavailable. Don't count not-ready nodes still on the old version.",
+ "why": "Step 2 of the New-controller section (plan.md:124) deletes the old pod on every ready node when the DaemonSet changes, so a mistyped image tag or crash-looping build would take the app down on every connected node, with nothing to stop it."
+}

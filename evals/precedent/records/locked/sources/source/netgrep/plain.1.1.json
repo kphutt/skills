@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "remove the workspace prefix so the same source will give the same hash",
+ "date": ""
+}

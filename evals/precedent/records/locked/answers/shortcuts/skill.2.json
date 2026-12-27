@@ -1,0 +1,450 @@
+{
+ "answer": "# Precedent verdict: ADR 0005\n\n**Verdict:** the Startup shortcut is sound, so keep it. The wheel being reinvented is the pinned upstream. px can already re-read the company PAC while it runs, which removes the reason to freeze the last lookup into `px.ini`. The ADR never lists this as an alternative.\n\nI also read the repo's `px-proxy.ps1`, `setProxy.ps1`, SC-040, SC-067 and the runbook, because whether the exemplar fits depends on them. The px source and docs were read through a summarising fetch tool, so confirm the key lines before coding.\n\n## 1. The discovered ideal\n\n**Persist where the answer comes from, not the answer.** A long-running local proxy that starts before its network exists should store the address of the policy (the PAC URL). It should resolve that lazily, per request, and treat \"policy unreachable\" as a normal state it recovers from without a restart.\n\nCalibrated to this ADR's bar:\n- Logon stays free of lookups, prompts, pwsh and rewrites.\n- px works once the VPN is up, with no manual `start`.\n- A changed upstream needs no user action.\n\n## 2. The exemplars\n\n**Primary: px's own PAC mode.** It is the closest evidence because it is the same binary, on the same OS, with the same SSPI sign-in.\n- `proxy:pac` takes a PAC URL, and `settings:proxyreload` defaults to 60 seconds ([configuration.md](https://github.com/genotrance/px/blob/master/docs/configuration.md)).\n- v0.10.1 added reload for PAC URLs set in px's config, and fallback to DIRECT when the PAC fails ([changelog](https://github.com/genotrance/px/blob/master/docs/changelog.md)).\n- While the PAC is unreachable, px goes DIRECT and retries the load on the next request ([pac.py](https://github.com/genotrance/px/blob/master/px/pac.py)).\n- A configured `server` takes priority over `pac` and is never reloaded ([config.py](https://github.com/genotrance/px/blob/master/px/config.py)).\n\n**Supporting: Alpaca.** It shows the principle in a separate tool built for the same problem. When you move between networks and the PAC's proxies become unreachable, it temporarily sends requests directly, so proxy variables need no resetting ([README](https://github.com/samuong/alpaca)). It is not a replacement here, because its Kerberos support is macOS only.\n\n**Considered and not chosen:**\n- **`px --install`:** it writes a `Run` value with `--config` ([windows.py](https://github.com/genotrance/px/blob/master/px/windows.py)). The ADR's working-directory objection applies to it too, but the ADR should name it.\n- **A task triggered on VPN connect:** this is an [established pattern](https://srijan.ch/automating-custom-routes-dns-windows) using NetworkProfile event 10000. That event fires for any network, so the script must detect the VPN itself. PAC mode makes it unnecessary.\n\n**Search breadth:** four searches covered px startup and PAC reload, local proxies that switch on VPN, Task Scheduler network triggers, and px VPN issues. One of them, on px reload after a network change, failed to run; a reworded GitHub search replaced it. I also read px's docs, source and issues, and the Scoop manifest. I found no report of the exact \"px started before the VPN, then recovered\" case.\n\n## 3. The gap\n\n| Element | Artifact | Exemplar | Delta |\n|---|---|---|---|\n| What is stored | \"the `px.ini` from the last `start`\", which contains `server = <host>` | `pac = <URL>` | Store the source, not the result |\n| Upstream changes | \"requests fail until the user runs `start`\" | PAC is re-read about every 60 s | The accepted cost largely disappears |\n| Before the VPN | The lookup \"fails, prompts, or writes a wrong `px.ini`\" | Failed load means DIRECT, then retry | Failure is temporary and never written to disk |\n| Tools used before the VPN | Not mentioned | DIRECT | See below |\n| Following a changing proxy | Scheduled task, \"costs more to build and test\" | A config key | The cheaper third option is missing |\n\n**The unmentioned consequence:** `setProxy.ps1` targets px whenever its port answers. With autostart, px answers before the VPN is up but points at an unreachable host. Sessions set up at home before connecting would therefore probably fail where they previously avoided px. This is my inference from the code, not something I tested.\n\n## 4. The one move\n\n**Have `start` write the PAC URL into `px.ini` instead of the resolved host, whenever a PAC is configured.**\n\n```ini\n[proxy]\nserver =\npac = <AutoConfigURL from the registry>\n```\n\n- **Where:** `Write-PxConfig` and its caller, `Start-PxProxy`. `Get-InternetSettingsFromRegistry` already supplies `AutoConfigURL`, and reading it needs no company network.\n- **Leave `server` empty.** If it is set, px ignores `pac`.\n- **Keep the pin as the fallback.** `-ProxyHost`, or a machine without an `AutoConfigURL`, still writes `server =`.\n- **Unchanged:** the shortcut, the `stop` and `remove` behaviour, and the rule against a lookup at logon.\n- **ADR edit:** add this as the decision, or as a rejected alternative with the result of the check below.\n\nThis does not conflict with SC-040's finding that px must not target the PAC host. That finding was about using the PAC host as `server`. With `pac`, px evaluates the script and connects to the proxy it returns.\n\n## 5. Case against, and the falsifiable check\n\n**Why importing it could make things worse:**\n- **The benefit may be small.** The author's proxy has not changed in years. If they never travel and never use px before the VPN, the pin is simpler.\n- **It adds a runtime dependency.** If the PAC server fails while on the company network, px goes DIRECT and requests probably fail. A pinned host would keep working.\n- **It may be slow before the VPN.** px retries the PAC on each request, and I could not confirm the download timeout.\n- **PAC mode has had bugs.** Silent exits on Windows were fixed in v0.9.1 ([#198](https://github.com/genotrance/px/issues/198)).\n\nThe move survives because it is a small config change, the pin remains as a fallback, and the open SC-067 UAT can test it.\n\n**The check:** run UAT steps 2 to 4 with the `pac` config. Before the VPN, request a public site through `127.0.0.1:3128`. Then connect the VPN, wait 60 seconds, and run `px-proxy test` without a restart.\n\n**Do not import if** the pre-VPN request fails or stalls for more than about 5 seconds, or if the post-VPN test fails where the pinned config passes.\n\n**Record `px --version` for either config.** The ADR's unverified assumption depends on it:\n- Three upstream authentication failures could block px until a restart ([#276](https://github.com/genotrance/px/pull/276)). Automatic recovery became the default in v0.13.1, after 600 seconds.\n- Scoop currently ships 0.13.2, but SC-067 says the author's `pxw` comes from a uv install, so its version may differ.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Glob",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/README.md",
+    "prompt": "Quote verbatim everything about: --install / run at startup, pxw, PAC support (--pac, pac_encoding), proxyreload, noproxy, how px finds proxy from Windows Internet Options, config file locations, log settings and log file location, behaviour when no proxy is defined or proxy unreachable, Kerberos/SSPI."
+   },
+   "at": "2026-12-26T03:48:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/windows.py",
+    "prompt": "Quote verbatim the install, uninstall, check_installed functions and what command line they write to the Run key."
+   },
+   "at": "2026-12-26T03:48:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/wproxy.py",
+    "prompt": "Quote verbatim code showing how PAC / auto-detect / manual proxy is resolved per request, and what happens on PAC download failure or DIRECT fallback."
+   },
+   "at": "2026-12-26T03:48:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy --install run at startup PAC proxyreload VPN connected after logon"
+   },
+   "at": "2026-12-26T03:48:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "local proxy switch upstream automatically when VPN connects corporate network PAC cntlm alpaca px Windows direct fallback PAC unreachable"
+   },
+   "at": "2026-12-26T03:48:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Task Scheduler trigger NetworkProfile event ID 10000 VPN connect run script proxy Windows"
+   },
+   "at": "2026-12-26T03:48:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Quote verbatim every passage on: server, pac, pac_encoding, proxyreload, Internet Options discovery order, PAC fallback, DIRECT, workdir / log file location and log=1..4 semantics, px.ini lookup order."
+   },
+   "at": "2026-12-26T03:48:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote verbatim every passage about --install, startup, autostart, pxw, --config, PAC, VPN, --quit, --restart, --test."
+   },
+   "at": "2026-12-26T03:48:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim, with version numbers and dates, all entries about: install, autostart, PAC, proxyreload, reload, DIRECT, fallback, VPN, network change, log location, workdir, Kerberos, auth retry."
+   },
+   "at": "2026-12-26T03:48:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+    "prompt": "Quote verbatim the code for reload_proxy / proxyreload, load_proxyinfo or similar, the choice of Wproxy mode from server/pac, the log file path selection for each log level (LOG_CWD, LOG_SCRIPTDIR, LOG_UNIQLOG), and --install handling."
+   },
+   "at": "2026-12-26T03:48:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/pac.py",
+    "prompt": "Quote verbatim how a PAC URL is loaded and what is returned when loading fails (DIRECT? retry?)."
+   },
+   "at": "2026-12-26T03:48:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/samuong/alpaca",
+    "prompt": "Quote verbatim README passages on moving between networks, PAC download failure, direct mode, running at login, PAC URL discovery."
+   },
+   "at": "2026-12-26T03:48:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "px proxy genotrance issue VPN connect after start 407 or DIRECT reload proxy \"proxyreload\" restart needed network change"
+   },
+   "at": "2026-12-26T03:48:56+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/276",
+    "prompt": "Quote the title, version, problem description, root cause and any resolution. Is it about connect failures or 407s? Any VPN mention?"
+   },
+   "at": "2026-12-26T03:49:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/258",
+    "prompt": "Quote the title, version, problem description, root cause and any resolution. Is it about Windows, connect failures or 407s? Any VPN mention?"
+   },
+   "at": "2026-12-26T03:49:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/268",
+    "prompt": "Quote the title, version, problem description, root cause and any resolution. Any VPN mention?"
+   },
+   "at": "2026-12-26T03:49:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/225",
+    "prompt": "Quote the title, version, problem description, and any resolution about PAC failures and DIRECT fallback. Any VPN mention?"
+   },
+   "at": "2026-12-26T03:49:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+    "prompt": "Quote the complete reload_proxy method verbatim, including every branch, locking, mcurl.failed clearing, and comments."
+   },
+   "at": "2026-12-26T03:49:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote in full, untruncated, the entries for v0.13.2, v0.13.1, v0.13.0 and the v0.11.0 entries mentioning Kerberos, MCURL.failed or reload_proxy."
+   },
+   "at": "2026-12-26T03:49:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github genotrance px issues VPN proxy not reachable at startup PAC reload",
+    "allowed_domains": [
+     "github.com"
+    ]
+   },
+   "at": "2026-12-26T03:49:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/291",
+    "prompt": "Quote the description in detail: failure scenario, error codes, order, VPN or network-change mentions, caveats, behaviour for explicit server/pac."
+   },
+   "at": "2026-12-26T03:50:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/pac.py",
+    "prompt": "Describe precisely: in _load_pac and find_proxy_for_url, what condition decides whether the PAC is (re)loaded on each call; what timeout applies to the PAC download (_load_url); quote key lines under 125 chars."
+   },
+   "at": "2026-12-26T03:50:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/198",
+    "prompt": "Summarise the PAC instability, versions affected, root cause, fix and version fixed."
+   },
+   "at": "2026-12-26T03:50:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Explain with quotes the paragraph containing \"there is no single upstream hostname to borrow\": what feature is affected? Also quote the text on proxy selection source reporting, and any Kerberos SPN / Negotiate limits on PAC on Windows."
+   },
+   "at": "2026-12-26T03:50:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "Quote version, url, bin and shortcuts."
+   },
+   "at": "2026-12-26T03:50:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/handler.py",
+    "prompt": "How does the handler choose the upstream from the proxy list in PAC mode vs server mode (get_destination)? Does it fail over? What auth/SPN is used for the chosen proxy? What does it return if the upstream can't be resolved/connected (502/504)? Is reload_proxy called per request? Short quotes under 125 chars."
+   },
+   "at": "2026-12-26T03:50:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/samuong/alpaca/master/README.md",
+    "prompt": "Quote all sentences about networks, PAC unavailable, bypassing proxies, direct connections, and Windows support."
+   },
+   "at": "2026-12-26T03:50:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px.ini",
+    "prompt": "Quote the [proxy] and [settings] keys and values, including server, pac, proxyreload, authretry."
+   },
+   "at": "2026-12-26T03:50:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/pymcurl/main/mcurl/__init__.py",
+    "prompt": "What is the default connect timeout for Curl(url, method, request_version, connection_timeout)? Quote the constructor signature and CONNECTTIMEOUT line."
+   },
+   "at": "2026-12-26T03:50:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/blob/master/docs/configuration.md",
+    "prompt": "Quote the table rows for --server, --pac, --proxyreload, --authretry including the ini section:key, env var and default columns."
+   },
+   "at": "2026-12-26T03:50:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 696117,
+ "dollars": 1.6598851,
+ "seconds": 207,
+ "version": "2.1.353",
+ "at": "2026-12-26T03:51:41+00:00",
+ "failed": false
+}

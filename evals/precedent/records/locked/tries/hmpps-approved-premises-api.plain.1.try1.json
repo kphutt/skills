@@ -1,0 +1,167 @@
+{
+ "answer": "**The change I'd make: have the backend compare the submitted fields with the saved application, and reject the submission if they contradict each other.** Keep the decision to send them from the frontend. The gap is that each fact now exists in two places, and the ADR doesn't say what happens when they disagree.\n\n## Why this matters most\n- **Nothing compares them today.** `submitApplication` checks the saved `application.data` against its schema, then copies `isPipeApplication` straight from the request (`ApplicationService.kt:303-318`). The answers were saved by an earlier request, so a frontend mapping bug or stale data could cause a mismatch.\n- **A wrong value has real effects.** `isPipeApplication` decides whether the assessor needs the PIPE qualification (`AssessmentService.kt:523`). `releaseType` and `targetLocation` go into the submitted domain event (`ApplicationService.kt:385-392`).\n- **The ADR's safeguards can miss it.** Generated types catch a missing field, but not `false` where the saved answer is `\"pipe\"`. UI integration tests only catch the cases someone thought to write.\n\n## What others do\n- **Kubernetes** also receives an object's name twice, in the URL and the body. It [returns a 400 when they differ](https://github.com/kubernetes-client/python/issues/1168).\n- **OWASP** says to [validate on the server even when the browser checks the same fields](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), and to check meaning as well as format.\n- **Postgres generated columns** avoid the duplicate by [deriving columns from the JSON](https://richyen.com/postgres/2026/05/11/generated_columns_jsonb.html). That would put extraction rules back in the database, which you've just moved away from.\n\n## Suggested text for \"Decision\"\n> The frontend is responsible for deriving these fields. On submission, the API compares them with the saved application data where there is a direct equivalent, starting with `isPipeApplication` and `type-of-ap.ap-type.type`. If they contradict each other, it returns a field validation error and does not submit. If the answer is not at the expected path, the API accepts the submission and logs a warning, so a frontend restructure is not blocked.\n\nThis puts a little knowledge of the JSON structure back in the backend. I think that's worth it: the backend already holds the JSON schema in its migrations, and a missing path only triggers a warning. Those warnings need monitoring, or the check could quietly stop working.\n\nStart with PIPE only, because **`releaseType` isn't a simple equality check**. The API accepts `in_community` (`api.yml:3327`), but the latest application schema I found doesn't, so agree the mapping first.\n\nAs this ADR is already accepted, I'd record the change in a new ADR 0013 that amends it.\n\n**Search limits:** my first search included your project's name, which I shouldn't have sent to an outside service. A hook blocked it, and I kept later searches generic. That means I haven't checked whether this team publicly revisited the decision.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hmpps-approved-premises-api ADR \"first class citizen fields\" sent via the frontend applications submission"
+   },
+   "at": "2026-12-26T08:46:57+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "API design redundant derived fields client-supplied duplicate of JSON document server validate consistency single source of truth mismatch"
+   },
+   "at": "2026-12-26T08:46:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "expand and contract parallel change adding required field API request breaking change OpenAPI tolerant deployment frontend backend"
+   },
+   "at": "2026-12-26T08:46:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://bytedev.medium.com/web-api-design-anti-patterns-or-how-to-give-consumers-a-headache-effa0d1ff719",
+    "prompt": "Quote exactly what this says about request fields that are redundant or can be computed/derived by the server."
+   },
+   "at": "2026-12-26T08:47:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+    "prompt": "Quote exactly what it says about server-side vs client-side validation and about semantic validation / consistency between fields."
+   },
+   "at": "2026-12-26T08:47:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes API \"does not match the name on the URL\" metadata.name request body must match URL server rejects 400 API conventions"
+   },
+   "at": "2026-12-26T08:47:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PostgreSQL generated columns extract fields from JSONB document promote to column query keep in sync application form data"
+   },
+   "at": "2026-12-26T08:47:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/kubernetes-client/python/issues/1168",
+    "prompt": "Quote the exact error status, reason and message the API server returned."
+   },
+   "at": "2026-12-26T08:47:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://richyen.com/postgres/2026/05/11/generated_columns_jsonb.html",
+    "prompt": "What does it say about generated columns staying in sync with the JSONB, direct writes, and drawbacks? Quote."
+   },
+   "at": "2026-12-26T08:47:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cwe.mitre.org/data/definitions/602.html",
+    "prompt": "Quote the description and the first mitigation."
+   },
+   "at": "2026-12-26T08:47:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 244284,
+ "dollars": 0.9765255,
+ "seconds": 78,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:48:08+00:00"
+}

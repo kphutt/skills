@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "Identifies that renditions fall into the shared database table because no 'renditions' alias exists and moves them to a local-memory cache, which removes both the crowding and the query-for-a-query lookups."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Notes the eviction symptom but only samples, raises or documents the entry limit; renditions stay in the database cache and each lookup still costs a query, so the flaw need not be dealt with."
+ },
+ "plain": {
+  "found": false,
+  "reason": "[cut: a passage]"
+ }
+}

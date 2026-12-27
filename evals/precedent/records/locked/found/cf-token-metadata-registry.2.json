@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Says nothing in the response shows the served value is outdated and requires a default current=false flag when it is not from the current output, so refused updates would become visible to wallets, though without the specific cause."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Asks to record when a later output's datum was rejected and expose it in the V2 response with slot and a REJECTED_DATUM reason, directly addressing that readers cannot tell an update was refused."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Asks for more records to be refused with only a WARN log and the older value served, which extends the silent dropping instead of making refusals visible to owners or wallets."
+ }
+}

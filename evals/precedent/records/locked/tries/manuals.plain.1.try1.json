@@ -1,0 +1,197 @@
+{
+ "answer": "**Change one thing: stop treating each datagram as the whole scene.** Keep a client-side table of entities keyed by `global_id`, let each datagram update only the rows it carries, and render from the table. As written, the plan can't show a populated zone correctly.\n\n### Why this matters most\nThe pump calls `updateScene(parseInterest(datagram))`, which only works if every entity fits in one datagram. They don't:\n\n- **Size limit:** [RFC 9221](https://www.rfc-editor.org/rfc/rfc9221.html) says datagram frames \"cannot be fragmented\". One [WebTransport write-up](https://www.v0id.me/posts/webtransport-a-new-way-to-connect-things/) puts the practical cap at about 1,200 bytes, or roughly 11 of your 100-byte entities.\n- **Your scale:** by my arithmetic, a full 1,800-entity zone needs about 164 datagrams per tick. At the 20 Hz default in your WebSocket parity ADR, that is about 3,300 per second and 29 Mbit/s per client, before interest culling.\n- **Silent loss:** the [WebTransport spec](https://www.w3.org/TR/webtransport/) lets browsers drop the oldest queued datagrams past an implementation-defined limit. A burst can therefore lose entities even on a good network.\n\nIf `updateScene` replaces the scene, you see about 11 entities at a time. If it only adds, departed entities never disappear. The dot clusters inherit the same error.\n\n### What others do\n[Gaffer on Games' state synchronization](https://gafferongames.com/post/state_synchronization/) covers this case. Each packet carries only the objects that fit, chosen by accumulated priority, and the receiver extrapolates between updates using velocity. Your packet already has velocity and a clock (`hlc`), but the parser discards `hlc`.\n\n### What to put in the plan\n```ts\nconst table = new Map<number, Entity & { seenAt: number }>();\n\nfunction ingest(d: Uint8Array) {\n  for (const e of parseInterest(d)) {            // respect d.byteOffset, not just d.buffer\n    const old = table.get(e.id);\n    if (old && ((e.hlc - old.hlc) | 0) <= 0) continue;  // stale or duplicate\n    table.set(e.id, { ...e, seenAt: performance.now() });\n  }\n}\n// Each frame: draw pos + vel * dt, and evict rows unseen for STALE_MS.\n```\n\nAdd this pass condition: **with 900 active entities and 1% packet loss, the client's entity count matches the server's count for the subscribed area, with no flicker.**\n\nCheck two things in the server code, which isn't in this repo:\n- **Batching and selection:** how `CH_INTEREST` splits entities across datagrams, and whether it rotates through them. `STALE_MS` must be longer than a full rotation.\n- **Despawns:** whether they are signalled explicitly. The plan doesn't mention any signal, hence the timeout.\n\n### Also fix before the first connection\nYour transport ADR uses self-signed certificates pinned by `cert_hash`, but the plan calls `new WebTransport(url)` without `serverCertificateHashes`. The browser will then use normal certificate checks, which a self-signed certificate should fail. [MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport/WebTransport) also requires pinned certificates to be valid for under two weeks and not use RSA keys, so you'll need rotation.\n\nI included the project name in two web searches, which I shouldn't have done. Both came back blocked, and I found no existing client for this server. I haven't run any of this code.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WebTransport datagram maxDatagramSize ~1200 bytes game state snapshot fragmentation entities per packet browser client"
+   },
+   "at": "2026-12-26T08:16:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Three.js WebTransport multiplayer client binary snapshot interpolation InstancedMesh authoritative server"
+   },
+   "at": "2026-12-26T08:16:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "V-Sekai WebTransport Godot zone server fabric_zone CH_INTEREST three.js client"
+   },
+   "at": "2026-12-26T08:16:24+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.v0id.me/posts/webtransport-a-new-way-to-connect-things/",
+    "prompt": "What does it say about maxDatagramSize, oversize datagrams being dropped, and fragmentation? Quote exactly."
+   },
+   "at": "2026-12-26T08:16:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/webtransport/",
+    "prompt": "Quote the exact text on maxDatagramSize and what happens when a datagram exceeds the size, plus incomingMaxAge / incomingHighWaterMark / dropping of incoming datagrams."
+   },
+   "at": "2026-12-26T08:16:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/VipPro67/GuWorld/issues/313",
+    "prompt": "Summarise the wire protocol design: versioning, datagram size limits, snapshot sizes, fragmentation options. Quote key lines."
+   },
+   "at": "2026-12-26T08:16:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ieuforu/netdrift",
+    "prompt": "What is the wire format, snapshot size, transport, interpolation approach, and rendering approach? Quote key lines."
+   },
+   "at": "2026-12-26T08:16:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multiplayer-fabric godot fabric_mmog_zone WebTransport picoquic V-Sekai github"
+   },
+   "at": "2026-12-26T08:16:45+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gafferongames.com/post/state_synchronization/",
+    "prompt": "How does it decide which objects go in each packet, handle packet budget, stale/out of order updates, and extrapolate between updates? Quote key lines exactly."
+   },
+   "at": "2026-12-26T08:17:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/TR/webtransport/",
+    "prompt": "Quote exactly: the initial/default value of incomingMaxBufferedDatagrams ([[IncomingDatagramsHighWaterMark]] or similar slot) when a WebTransport object is constructed, the receiveDatagrams algorithm on dropping datagrams from the head of the queue, and any implementation-defined wording."
+   },
+   "at": "2026-12-26T08:17:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebTransport/WebTransport",
+    "prompt": "Quote exactly what it says about serverCertificateHashes: certificate requirements, validity period, algorithm, and what happens connecting to a self-signed certificate without it."
+   },
+   "at": "2026-12-26T08:17:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.rfc-editor.org/rfc/rfc9221.html",
+    "prompt": "Quote exactly the text about DATAGRAM frames not being fragmented, and max size / path MTU limits."
+   },
+   "at": "2026-12-26T08:17:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 334299,
+ "dollars": 0.9451940999999999,
+ "seconds": 74,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:17:29+00:00"
+}

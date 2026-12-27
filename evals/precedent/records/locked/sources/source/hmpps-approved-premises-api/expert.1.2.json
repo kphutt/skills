@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Servers must never introduce new required fields in APIs until they know all clients are updated.",
+ "date": "21 Jun 2023"
+}

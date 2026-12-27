@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "signal: an AbortSignal the host MUST abort when the view is removed. New code SHOULD prefer signal over a returned callback.",
+ "date": "No date on the page; it says it describes AFM as of anywidget 0.11"
+}

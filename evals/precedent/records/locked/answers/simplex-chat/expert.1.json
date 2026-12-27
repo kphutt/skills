@@ -1,0 +1,329 @@
+{
+ "answer": "**Change the plan: make \"separate transport connections per profile\" a designed, blocking piece of work in the SMP agent.** `plan.md:15` promises it, but nothing in the Design section delivers it. As written, \"subscribe to all\" (`plan.md:33`) would put every profile's queues through the one shared agent.\n\nI couldn't open the pinned `simplexmq` source, and it isn't vendored here. What I say about the agent's internals comes from this repo's call sites and docs, so check it before starting.\n\n## What to edit\n\nAdd this under Design, before Subscriptions:\n\n> **Agent (`simplexmq`), blocks subscribing all users**\n> - Store a user ID on each agent connection. Backfill existing rows to the only current user.\n> - Create, join and accept calls take a user ID.\n> - Key server sessions by (user, server), and never batch commands across users.\n> - Keep SMP server lists per user. `setSMPServers` takes a user ID.\n> - `UP`/`DOWN` events carry the user ID.\n> - Over SOCKS, send different credentials per user.\n> - Test: two users on one server get two sessions, and dropping one emits an event for that user only.\n\nThen replace two existing lines:\n- **`plan.md:94`** (load servers for all users): use a map from user to servers, not a merged list.\n- **`plan.md:70`** (find the user by agent connection ID): note that this can't work for `UP`/`DOWN`.\n\n## Why it matters here\n\n- **There is one agent, and it doesn't know about users.** `ChatController` holds a single `smpAgent` (`Controller.hs:110`). None of the 12 create, join or accept calls in `Chat.hs` passes a user (for example 855, 864, 3412).\n- **Your own docs describe the leak.** The v3.1 post (`blog/20220723-…md:58`) says commands sent \"via the same TCP connection\" already let a server correlate queues. Avoiding session reuse is still unticked at `README.md:197`.\n- **It can't be undone.** Once a server has seen two profiles' queues in one session, a later release can't remove that link.\n- **Server settings would cross profiles.** `SetUserSMPServers` sets the list for the whole agent (`Chat.hs:745`). With a merged list, one profile's new queues could land on another's private server.\n- **Connection events have no owner.** `UP`/`DOWN` arrive with an empty connection ID and a list of connections (`Chat.hs:1850-1862`). A shared session could mix profiles in one event.\n\n## Outside evidence\n\n**Marmot MDK (Nostr messaging library)** is the closest failure I found:\n- Accounts shared relay connections, and a [bug labelled security](https://github.com/marmot-protocol/mdk/issues/903) reported \"correlating A and B as co-located on the same device at those relays.\"\n- It was closed with \"each account now gets its own SDK client and signer authenticator.\"\n- The [design issue](https://github.com/marmot-protocol/mdk/issues/1976) accepts the price: \"This costs some sockets but avoids incorrect global signer selection.\"\n- *Difference:* Nostr relays see account keys at login. SMP has no account identity, so your leak is queue correlation, which is subtler.\n\n**NDK for Dart** [binds each connection to one identity](https://dart-nostr.com/usecases/requests/) so that \"a relay never sees two of your identities on the same socket.\"\n- *Difference:* this is also Nostr, and it is a design document, not a postmortem.\n\n**Tor** shows that separate TCP connections aren't enough:\n- Two streams count as having the same authentication if [\"They are both SOCKS5, with no authentication.\"](https://spec.torproject.org/socks-extensions.html)\n- Tor's default only separates streams [\"for which different SOCKS authentication was provided.\"](https://manpages.debian.org/bookworm/tor/torrc.5.en.html)\n- Android sets the proxy to just `:9050` (`SimpleXAPI.kt:1481`), with no per-profile credentials.\n- *Difference:* this only applies to users on Tor. Without it, the server still sees one IP address, so don't promise unlinkability.\n\n**The simpler option** is one database per profile. Delta Chat does this: [\"Each account uses a separate database\"](https://forum.delta.chat/t/is-there-support-for-unified-account-for-multi-account/1880). Your 2022 RFC rejected it because a notification doesn't say which profile it belongs to (`docs/rfcs/2022-01-26-mobile-app.md:165`). I found nothing that overturns that, so keep the single database.\n\n## Cost\n\n- **Ordering:** the `simplexmq` change and an agent database migration come first, then a new pin at `cabal.project:10` and the 12 call sites.\n- **Runtime:** up to one connection per profile per server, with less batching. I found no measured battery figures for this, so test it on Android with two or three profiles.\n- **If that's too much for this release:** subscribe only the active profile and drop the promise of notifications for the others. Even then, close the old sessions when switching profiles.\n\n## Do the plan's other assumptions hold?\n\n- **\"Schema already has support for multiple users\" (`plan.md:102`) is wrong in one place.** `smp_servers` has `UNIQUE(host, port)` without `user_id` (`chat_schema.sql:399`).\n  - Saving deletes only the current user's rows and then inserts (`Store.hs:4480-4490`). A second profile saving the same server, presets included, fails with `SEUniqueID`.\n  - Fix it with `UNIQUE(user_id, host, port)`. SQLite needs a [table rebuild](https://www.sqlite.org/lang_altertable.html) for \"adding or removing a UNIQUE constraint\".\n- **`CreateActiveUser` can't be reused unchanged (`plan.md:21`).** It rejects a second user (`Chat.hs:256`), and `createUser` doesn't clear the previous active flag (`Store.hs:413-420`).\n- **\"Persist last active user?\" (`plan.md:104`) is mostly built.** `setActiveUser` stores it (`Store.hs:456`), and mobile reads it at startup (`Mobile.hs:146`).\n\n## Limits of this research\n\nSimpleX's own upstream material was blocked, so I can't say whether they have already designed this. The web quotes came through a page-extraction tool, so check the wording before reusing them.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/simplex-chat/simplexmq/874f9f5cd67310ddfbe5540d6abfa5943a534f37/src/Simplex/Messaging/Agent/Client.hs",
+    "prompt": "Quote verbatim: the AgentClient record definition (especially smpServers, smpClients, subQ fields), the getSMPServerClient function signature and body, newProtocolClient signature, and reconnect/serverDown behaviour. How are clients keyed?"
+   },
+   "at": "2026-12-26T06:24:03+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "simplexmq agent \"TransportSession\" OR \"transport isolation\" per user profile separate TCP connection users table connections user_id pull request"
+   },
+   "at": "2026-12-26T06:24:04+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SimpleX Chat v4.4 v4.5 multiple chat profiles transport isolation separate TCP connection per profile blog"
+   },
+   "at": "2026-12-26T06:24:04+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "multi-account messenger client separate database per account vs single database accounts postmortem Delta Chat account manager Session Signal multiple accounts issue"
+   },
+   "at": "2026-12-26T06:24:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nostr client multiple accounts same relay websocket connection links accounts privacy issue separate connection per account NIP-42 AUTH"
+   },
+   "at": "2026-12-26T06:24:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tor manual IsolateSOCKSAuth streams share circuit unless isolated SOCKS username password stream isolation messenger multiple identities"
+   },
+   "at": "2026-12-26T06:24:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Cwtch multiple profiles separate storage per profile same Tor process linkability risk profiles online at the same time"
+   },
+   "at": "2026-12-26T06:24:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Delta Chat core accounts.rs one database per account events account id \"accounts\" design why not single database github"
+   },
+   "at": "2026-12-26T06:24:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/marmot-protocol/mdk/issues/903",
+    "prompt": "Quote verbatim the title, the problem description, the root cause (shared relay connection/client across accounts), impact including privacy linking, proposed fixes with trade-offs, status (open/closed), linked PRs and any maintainer comments."
+   },
+   "at": "2026-12-26T06:24:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/marmot-protocol/mdk/issues/1976",
+    "prompt": "Quote verbatim all passages about account isolation, one connection per account, pooling/sharing connections across accounts, privacy linkage, connection counts/costs, and trade-offs. Also status and dates."
+   },
+   "at": "2026-12-26T06:24:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gitlab.torproject.org/tpo/applications/wiki/-/raw/master/Tor-Friendly-Applications-Best-Practices.md",
+    "prompt": "Quote verbatim the section about stream isolation, SOCKS usernames and multi-account chat clients."
+   },
+   "at": "2026-12-26T06:24:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://spec.torproject.org/socks-extensions.html",
+    "prompt": "Quote verbatim the passages on stream isolation, default behaviour when no authentication is supplied, and how username/password affect circuit sharing."
+   },
+   "at": "2026-12-26T06:24:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://dart-nostr.com/usecases/requests/",
+    "prompt": "Quote verbatim passages about connections being bound to one identity/account, and why, and any costs."
+   },
+   "at": "2026-12-26T06:24:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://forum.delta.chat/t/is-there-support-for-unified-account-for-multi-account/1880",
+    "prompt": "Quote verbatim replies explaining separate databases per account, background notifications for all accounts, and trade-offs. Who says it and when?"
+   },
+   "at": "2026-12-26T06:24:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Telegram Android ConnectionsManager getInstance(currentAccount) MessagesStorage per account separate connections battery multiple accounts limit 3 accounts"
+   },
+   "at": "2026-12-26T06:24:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Matrix client multiple accounts sync battery drain each account separate connection Element Android multi-account issue FluffyChat multi account background"
+   },
+   "at": "2026-12-26T06:24:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/marmot-protocol/mdk/pull/2009",
+    "prompt": "Quote verbatim: PR title, description of per-account client/connection ownership, reasons, connection cost, trade-offs, problems found in review, merge status and size of the diff."
+   },
+   "at": "2026-12-26T06:25:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gitlab.torproject.org/tpo/applications/wiki/-/blob/master/Tor-Friendly-Applications-Best-Practices.md?ref_type=heads",
+    "prompt": "Quote verbatim the section about stream isolation, SOCKS usernames and multi-account chat clients."
+   },
+   "at": "2026-12-26T06:25:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://manpages.debian.org/bookworm/tor/torrc.5.en.html",
+    "prompt": "Quote verbatim the entries for IsolateSOCKSAuth, IsolateClientAddr, IsolateDestAddr, IsolateDestPort and which isolation flags are on by default."
+   },
+   "at": "2026-12-26T06:25:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/quwisky/trinity-matrix-client/issues/1942",
+    "prompt": "Quote verbatim passages about multi-account sync cost, battery, per-account connections, and whether figures are measured or estimated."
+   },
+   "at": "2026-12-26T06:25:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.sqlite.org/lang_altertable.html",
+    "prompt": "Quote verbatim what ALTER TABLE cannot do regarding UNIQUE constraints and the recommended 12-step table rebuild procedure's key sentences."
+   },
+   "at": "2026-12-26T06:25:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 891447,
+ "dollars": 2.5513296000000003,
+ "seconds": 141,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:26:02+00:00",
+ "failed": false
+}

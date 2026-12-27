@@ -1,0 +1,283 @@
+{
+ "answer": "**Give `ConnectionAcquireError` an optional `ServerError`, and add a way for `pqi` to supply it.** Keep the rest of the plan: organizing by stage, deleting the substring classifier, and having no catch-all are all sound.\n\n```haskell\ndata AcquireError\n  = ConnectionAcquireError Bool Text (Maybe ServerError)\n  | CompatibilityAcquireError Text\n  | InitializationAcquireError (Either Text ServerError)\n```\n\n## Why this one\nThe plan says no structured signal exists at the connection stage (`plan.md:46-51`). That is true of libpq's public API, but not of PostgreSQL or of both your adapters.\n\n- **The server does send a code.** In [psycopg #1188](https://github.com/psycopg/psycopg/issues/1188), a trace of a failed login shows `28P01` arriving. libpq keeps it in a private field, `last_sqlstate`, and [uses it internally](https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c) to choose whether to try the next host.\n- **`pqi-native` already has it and throws it away.** On an `ErrorResponse` during startup, [its connection code](https://raw.githubusercontent.com/nikita-volkov/pqi-native/master/src/library/Pqi/Native/Connection.hs) calls `failWith fields`, which flattens the fields into a message string.\n- **Other drivers use it.** Go's [pgx](https://raw.githubusercontent.com/jackc/pgx/master/pgconn/pgconn.go) wraps the startup error as a `PgError` and branches on codes for a bad password, a missing database and a missing privilege. psycopg sits on libpq, so its users are stuck matching message text.\n\nWithout the field, a wrong password, a missing database and \"too many clients\" differ only by prose. Callers would then rebuild the substring matching you are deleting. This also fits your own rule, because a SQLSTATE is observed rather than inferred.\n\nIt matters now because `AcquireError` is unreleased. Adding a positional field later would break every pattern match.\n\n## What it involves\n1. **`pqi`:** add something like `connectionErrorField :: FieldCode -> IO (Maybe ByteString)`. The [current interface](https://hackage-content.haskell.org/package/pqi-1.1.0.2/docs/Pqi.html) has only the flat `errorMessage`. A new record field breaks anyone constructing `Connection`, including your fake adapter, and may mean raising the `<1.2` bound.\n2. **Adapters:** `pqi-native` keeps the fields, and `pqi-ffi` returns `Nothing`.\n3. **Hasql:** `toSqlState` also reads this field. Test a wrong password (`28P01`) and a missing database (`3D000`) on native, and `Nothing` on FFI.\n4. **The ADR:** correct lines 46-51, \"the single fact\" at line 86, and \"first and only\" at line 123.\n\n## Two caveats to document\n- **`Nothing` means \"no code reported\", not \"the server never answered\".** FFI users, who are on your stable default, gain nothing yet. libpq support doesn't look close: [cut: a passage] [called a proper API](https://www.mail-archive.com/[cut: a passage]/msg209358.html) \"not a trivial project\".\n- **One connect can cover several attempts.** This is [[cut: a passage] main objection](https://www.mail-archive.com/[cut: a passage]/msg208385.html) to a simple accessor. Define the field as the last attempt's error, and keep the `Text` alongside it. That is why I'd use `Maybe` here and not `Either`.\n\nIf you can't change `pqi` before this release, still correct the ADR's claim, and accept that adding the code later will be a breaking change.\n\nI read the adapter code through a web fetch and ran nothing. A search for earlier Hasql discussion of this was blocked, so check the issue tracker.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "libpq expose SQLSTATE of failed connection PQconnectdb no PGresult last_sqlstate API patch pgsql-hackers"
+   },
+   "at": "2026-12-26T05:03:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hasql AcquireError ConnectionAcquireError connectionNeedsPassword pqi Haskell PostgreSQL"
+   },
+   "at": "2026-12-26T05:03:50+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "prompt": "Quote PQconnectionNeedsPassword and PQconnectionUsedPassword in full, and any use of last_sqlstate / password_needed."
+   },
+   "at": "2026-12-26T05:03:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "offset": 100000,
+    "prompt": "Quote verbatim every use of last_sqlstate, password_needed, ERRCODE_CANNOT_CONNECT_NOW and ERRCODE_INVALID_PASSWORD with surrounding code, and the full PQconnectionNeedsPassword and PQconnectionUsedPassword functions if present."
+   },
+   "at": "2026-12-26T05:04:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg208385.html",
+    "prompt": "Who wrote this, when, and what exactly is said about getting SQLSTATE after a failed connection? Quote key passages."
+   },
+   "at": "2026-12-26T05:04:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/psycopg/psycopg/issues/1188",
+    "prompt": "What was requested, what did the maintainer reply, and what was decided? Quote key passages."
+   },
+   "at": "2026-12-26T05:04:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn",
+    "prompt": "How does ConnectError relate to PgError? Does a failed connection expose the server SQLSTATE (Unwrap, errors.As)? Quote docs."
+   },
+   "at": "2026-12-26T05:04:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nikita-volkov/pqi-native",
+    "prompt": "How does this adapter handle a failed connection: does it parse ErrorResponse during startup, and does it keep the SQLSTATE? List the source file paths for connection/handshake code."
+   },
+   "at": "2026-12-26T05:04:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://api.github.com/repos/nikita-volkov/pqi-native/git/trees/master?recursive=1",
+    "prompt": "List all .hs file paths under src verbatim."
+   },
+   "at": "2026-12-26T05:04:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jackc/pgx/master/pgconn/errors.go",
+    "prompt": "Quote ConnectError and its Unwrap, and anything showing server PgError is preserved on connect failure."
+   },
+   "at": "2026-12-26T05:04:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "offset": 200000,
+    "prompt": "Quote PQconnectionNeedsPassword and PQconnectionUsedPassword in full with comments."
+   },
+   "at": "2026-12-26T05:04:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg209400.html",
+    "prompt": "Who wrote this and when? Quote the passages on what an API for connection failure details should look like."
+   },
+   "at": "2026-12-26T05:04:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hackage.haskell.org/package/pqi/docs/Pqi.html",
+    "prompt": "Quote the Connection record's errorMessage, connectionNeedsPassword and connectionUsedPassword fields with docs. Is there any field exposing a SQLSTATE or structured error on the connection? What version is this?"
+   },
+   "at": "2026-12-26T05:04:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nikita-volkov/pqi-native/master/src/library/Pqi/Native/Connection.hs",
+    "prompt": "Quote verbatim the code that handles an ErrorResponse during startup/authentication and how the failure is stored on the connection (types, fields such as errorMessage, SQLSTATE codes), plus connectionNeedsPassword."
+   },
+   "at": "2026-12-26T05:04:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nikita-volkov/pqi-native/master/src/library/Pqi/Native/Auth.hs",
+    "prompt": "Quote verbatim the code handling an ErrorResponse during startup/authentication and the error type it returns. Is the SQLSTATE field parsed, kept or dropped?"
+   },
+   "at": "2026-12-26T05:04:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hackage-content.haskell.org/package/pqi-1.1.0.2/docs/Pqi.html",
+    "prompt": "Quote the Connection record's errorMessage, connectionNeedsPassword and connectionUsedPassword fields with docs. Is there any field exposing a SQLSTATE or structured error on the connection?"
+   },
+   "at": "2026-12-26T05:04:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jackc/pgx/master/pgconn/pgconn.go",
+    "prompt": "Quote code in connectOne/connectPreferred that handles ErrorResponse during startup and branches on SQLSTATE codes (e.g. invalid password, invalid catalog name)."
+   },
+   "at": "2026-12-26T05:04:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.mail-archive.com/[cut: a passage]/msg209358.html",
+    "prompt": "Who wrote this and when? Quote passages about an API for connection failure details and last_sqlstate."
+   },
+   "at": "2026-12-26T05:04:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 608225,
+ "dollars": 1.0413326,
+ "seconds": 89,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:05:05+00:00",
+ "failed": false
+}

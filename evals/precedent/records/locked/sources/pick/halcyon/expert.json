@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Jolt's contact listener docs",
+   "address": "https://jrouwe.github.io/JoltPhysicsDocs/5.1.0/class_contact_listener.html",
+   "claim": "\"as soon as a body goes to sleep the contacts between that body and all other bodies will receive an OnContactRemoved callback\". They [the Jolt contact listener docs] also say callbacks come \"from multiple threads at the same time\"."
+  },
+  {
+   "name": "ezEngine PR #2118",
+   "address": "https://github.com/ezEngine/ezEngine/pull/2118",
+   "claim": "merged October 2026: \"Fixed an issue where a Jolt trigger would report rigid bodies as if they have left the trigger\", when they fall asleep inside it. Its [ezEngine's] listener (https://raw.githubusercontent.com/ezEngine/ezEngine/dev/Code/EnginePlugins/JoltPlugin/System/JoltContacts.cpp) also keeps a running count (`trig.m_iTriggerCount--`). Difference: a C++ game engine, and the fix covers triggers only."
+  },
+  {
+   "name": "Jolt discussion #1563",
+   "address": "https://github.com/jrouwe/JoltPhysics/discussions/1563",
+   "claim": "Jolt's author advises \"you should make the sensor kinematic and activate it\". Difference: this [making the sensor kinematic and active] solves volume detect, not ordinary contacts."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

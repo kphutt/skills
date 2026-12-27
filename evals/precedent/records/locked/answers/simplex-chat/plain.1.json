@@ -1,0 +1,171 @@
+{
+ "answer": "**Add a design for keeping profiles' server connections separate.** The plan promises \"separate transport connections with the same servers not shared between profiles\" (`plan.md:15`), but the Design section never says how. Without it, you could build everything else listed and still let a server link a user's profiles, which is the metadata problem the plan sets out to solve.\n\n## Why this comes first\n- **The agent isn't told about users.** There is one `smpAgent` (`Controller.hs:110`), and calls such as `createConnection a True SCMInvitation Nothing` (`Chat.hs:855`) pass no user. The chat layer can't fix this alone.\n- **Subscribing all users makes it worse.** Your July 2022 post says commands sent over the same TCP connection let a server correlate queues (`blog/20220723-…md:58`). The Subscriptions section would put every profile's queues there.\n- **Server lists have the same gap.** `setSMPServers` sets one list for the whole agent (`Chat.hs:745`). Loading servers for all users (`plan.md:94`) could create one profile's queues on another's servers.\n- **It affects the API and schema.** Adding it later means changing agent calls and migrating stored connections.\n\n## What others do\n- **[Cwtch](https://docs.cwtch.im/docs/profiles/introduction)** gives each profile its own key pair and onion service, so separation is part of the network design.\n- **[Whonix](https://www.whonix.org/wiki/Stream_Isolation)** warns that activities sharing a Tor circuit can be linked. Tor can separate them by SOCKS credentials, so separate TCP connections alone aren't enough over Tor.\n\n## Suggested addition to the plan\n\n> ### Transport isolation\n> - The agent stores a `userId` with each connection. Calls that create, join or accept connections take a `UserId`; later calls look it up.\n> - Server connections are keyed by `(UserId, SMPServer)`, not `SMPServer`. Batches never mix users.\n> - SMP servers are configured per user: `Map UserId (NonEmpty SMPServerWithAuth)`.\n> - With a SOCKS proxy, each user gets different SOCKS credentials.\n> - `UP`/`DOWN`/`CONNECT`/`DISCONNECT` events carry a `UserId`.\n> - Migration: existing connections are assigned to the existing user.\n> - Not protected: without Tor, profiles share an IP address. Simultaneous reconnects and a shared push token may also link them.\n> - Test: two users on one server have two sessions, and no batch contains both users' queues.\n\nThis also settles the open questions about per-user servers and part of event routing. Today `UP`/`DOWN` handling looks up contacts only for the current user (`Chat.hs:1860`), so other profiles' contacts would be dropped. The cost is roughly one extra connection per active profile per server, with some added battery and traffic use.\n\n## What I couldn't check\nWeb access was partly blocked, including the `simplexmq` source and SimpleX's v4.5 announcement. Confirm how the pinned agent version reuses connections before you write the change. From memory, SimpleX later shipped per-profile isolation much like this, so its v4.5 release is worth reading first.\n\nSources:\n- [Cwtch: profiles](https://docs.cwtch.im/docs/profiles/introduction)\n- [Whonix: stream isolation](https://www.whonix.org/wiki/Stream_Isolation)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SimpleX Chat multiple user profiles transport isolation separate TCP connection per profile SMP agent userId"
+   },
+   "at": "2026-12-26T06:22:35+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "messaging app multiple accounts single client metadata correlation same connection Signal Molly Session Threema Element multi-account design notifications"
+   },
+   "at": "2026-12-26T06:22:35+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html",
+    "prompt": "Quote everything about multiple chat profiles and transport isolation: how TCP connections/Tor circuits are separated per profile, defaults, options, and caveats."
+   },
+   "at": "2026-12-26T06:22:53+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SimpleX Chat v4.5 release multiple chat profiles"
+   },
+   "at": "2026-12-26T06:22:53+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://briarproject.org/how-it-works/",
+    "prompt": "What does it say about metadata, contexts/identities, and separate connections per contact?"
+   },
+   "at": "2026-12-26T06:22:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/simplex-chat/simplexmq/874f9f5cd67310ddfbe5540d6abfa5943a534f37/src/Simplex/Messaging/Agent/Client.hs",
+    "prompt": "Quote verbatim the AgentClient record (especially smpServers, smpClients), the SMPClientVar type, and getSMPServerClient. What key is used to look up/reuse a client connection? Any userId?"
+   },
+   "at": "2026-12-26T06:23:02+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/simplex-chat/simplexmq/stable/src/Simplex/Messaging/Agent/Client.hs",
+    "prompt": "Quote verbatim any type definitions for transport session, SMPTransportSession, userId keyed servers, and functions deciding session mode (TSMUser, TSMEntity)."
+   },
+   "at": "2026-12-26T06:23:03+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/blog/20230204-simplex-chat-v4-5-user-chat-profiles.md",
+    "prompt": "Quote everything about multiple chat profiles and transport isolation, including defaults and caveats."
+   },
+   "at": "2026-12-26T06:23:04+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.whonix.org/wiki/Stream_Isolation",
+    "prompt": "Quote the explanation of identity correlation through circuit sharing and how SOCKS auth/ports isolate streams."
+   },
+   "at": "2026-12-26T06:23:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.cwtch.im/docs/profiles/introduction",
+    "prompt": "How does Cwtch handle multiple profiles, their network separation, and unlocking?"
+   },
+   "at": "2026-12-26T06:23:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 240733,
+ "dollars": 0.8329285999999999,
+ "seconds": 72,
+ "version": "2.1.353",
+ "at": "2026-12-26T06:23:36+00:00",
+ "failed": false
+}

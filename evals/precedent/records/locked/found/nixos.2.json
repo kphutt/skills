@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Targets container startup without the enclosure and hardlinks across mounts; both drives remain selectable library roots, so the split of titles by chosen folder is never addressed."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Only merges the two HDD mounts into one so hardlinks work; the HDD stays a second root folder beside the SSD, leaving title location dependent on the folder picked."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Fixes hardlinks by mounting each drive once, but explicitly keeps media folders on each drive, so the doubled library roots and the need to tell the player about both remain."
+ }
+}

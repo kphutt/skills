@@ -1,0 +1,301 @@
+{
+ "answer": "# Precedent pass: ADR 0014, hook execution strategy\n\n**Verdict:** the strategy split has solid precedent, so keep it. The failure default (\"Failures go to `onError`, or nowhere\") does not. RxJS and .NET both abandoned nearby defaults, and RxJS shows a third option the ADR never weighs.\n\n## 1. The discovered ideal\n\n**A synchronous call that starts callbacks must not let a callback's failure unwind into its caller. If nobody claimed that failure, it goes to the runtime's uncaught-error channel on a separate call stack. Silence is something the caller writes down.**\n\nThe ADR treats this as a choice between throwing out of `resolve` and dropping the failure. The precedent separates two questions:\n- **Does the failure interrupt the caller?** No. The ADR is right about this.\n- **Does the failure disappear?** Also no, unless the caller asked for that.\n\nThis also fits the ADR's own bar, that error reporting is \"chosen per module, by the caller\". A forgotten option is not a choice.\n\n## 2. The exemplars\n\n**Closest: RxJS 6/7 unhandled-error reporting.** It is a widely used TypeScript library with almost the same shape: a synchronous call, an optional error handler, and failures that arrive synchronously or later.\n- [`reportUnhandledError.ts`](https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/util/reportUnhandledError.ts) applies when \"no error handler was provided\". It throws inside a `setTimeout` \"so it is picked up by the runtime's uncaught error mechanism\".\n- [`config.ts`](https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/config.ts) marks synchronous rethrowing as deprecated since v6. One reason given is \"producer interference\", where one consumer's error breaks the others. That supports the ADR's refusal to throw from `resolve`.\n\n**Supporting, each for one reason:**\n- **.NET 6 hosting shows the cost of dropping.** Exceptions from a `BackgroundService` used to be \"lost\". Microsoft changed the default because \"unhandled exceptions shouldn't be ignored\", and kept `Ignore` as an explicit opt-in ([breaking-change note](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling)).\n- **The DOM shows it is a platform convention.** With `dispatchEvent`, handler exceptions \"are reported as uncaught exceptions\" but \"do not propagate to the caller\" ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/dispatchEvent)).\n\n**Breadth:** I ran seven searches covering:\n- plugin-hook libraries (Tapable)\n- notification strategies (MediatR)\n- .NET hosting\n- TypeScript DI containers (Inversify, Awilix)\n- Node rejection defaults\n- async event emitters\n- RxJS error semantics\n\n**What the search confirms:** [MediatR's publishers](https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/MediatR/NotificationPublishers/TaskWhenAllPublisher.cs) and [Tapable's sync, series and parallel hooks](https://raw.githubusercontent.com/webpack/tapable/main/README.md) use the same ordering split. No change is needed there.\n\n## 3. The gap\n\nI checked the ADR against the code in `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-LDzWrU\\home\\cwd\\repo\\packages\\ts-ioc-container\\lib\\hooks\\`.\n\n| Element | Precedent | ADR 0014 | Delta |\n|---|---|---|---|\n| Failure unwinds into the caller | No (RxJS 6+, DOM) | No: \"never a good default\" | None |\n| No handler, sync throw | Rethrown on a new job (RxJS) | \"drops a failure\"; the code is `this.onError?.(scope)(ex)` | **Lost** |\n| No handler, rejection under an async strategy | Same channel | `.catch(report)` marks it handled, then discards it | **Lost, and Node's own default is suppressed** |\n| No handler, rejection under `SequentialSync` | Same channel | The promise is never observed | Already reaches Node's uncaught path |\n| Choosing silence | Explicit (`Ignore` in .NET) | Implicit, by omission | **Inverted** |\n\n**The default is inconsistent as well as silent.** The package requires Node 18 or later, and Node has [raised unhandled rejections as uncaught exceptions since v15](https://nodejs.org/api/cli.html). So with no handler, a synchronous throw under `SequentialSync` vanishes, while a rejection under the same strategy can end the process.\n\n**The ADR's own example hits this.** Its `OnConstructModule(new SequentialSync({ key: 'onConstruct' }))` has no `onError`, and it names `@onConstruct(injectProp(...))` as the typical use. If that token isn't registered, the container's `DependencyNotFoundError` is swallowed. `resolve` returns an object with an unset property, and any later hooks are skipped. The user sees an unrelated `undefined` error somewhere else.\n\n## 4. The one move\n\n**Replace the \"or nowhere\" default with an out-of-band rethrow.** In `HookExecutionStrategy.ts`:\n\n```typescript\nconst reportUnhandled: OnErrorHandler = () => (error) => {\n  setTimeout(() => {\n    throw error;\n  });\n};\n\n// constructor default\nonError = reportUnhandled,\n```\n\n`onError` then always exists, so `execute` calls it without `?.`. `resolve` and `dispose` still never throw because of a hook, `execute` still returns `void`, and callers who pass a handler see no change.\n\nSuggested ADR text, replacing the \"Failures go to `onError`, or nowhere\" section:\n\n> **Failures go to `onError`, or to the runtime.** A hook failure never unwinds into `resolve` or `dispose`. Without an `onError` handler it is rethrown on a separate task, where `process.on('uncaughtException')` or `window.onerror` can see it. To discard failures, say so: `onError: () => () => {}`.\n\nThese need to change with it:\n- the \"failure is silent\" trade-off in the ADR\n- the \"failures are dropped\" lines in the README, its template and the doc comments\n- the test `drops the failure when no handler is set`\n\n**Timing:** the changelog in this checkout stops at 63.0.0 (2026-09-08), before this ADR. If it is still unreleased, the change can ship within the same breaking release.\n\n**Effort:** I could make the code, test and doc edits in about a minute, plus test runs.\n\n## 5. Context-fit case-against and the check\n\n**Against the move:**\n- **It can be more severe than what the ADR rejected.** An uncaught exception ends a Node process by default. A `try/catch` around `resolve` could at least contain the old throw, but it can't contain this one. A failed cleanup in one request scope could take down a server.\n- **The .NET context differs.** A dead background worker is a major failure, while a failed `@onScopeDisposed` cleanup may be trivial.\n- **RxJS has a global override and this library doesn't.** Each strategy without a handler would need its own `onError`.\n\n**Why it survives:** the same exposure already exists for rejections under `SequentialSync`, so the move makes the behaviour uniform. Construct hooks also do real wiring here, so a failure often means a broken object. Opting out takes one line per strategy. If a crash is still unacceptable, `console.error` is a weaker fallback that still ends the silence.\n\n**The falsifiable check:** apply the new default in one real consuming application, leave its handlers as they are, and run its full test suite. Classify every error that newly surfaces. **If most are failures the owners knowingly tolerate, don't import this.** Keep the drop and make `onError` a required option instead. If most are unnoticed bugs, or nothing surfaces, adopt it.\n\n**Not covered by this move:** the ADR says `onError` receives thrown and rejected failures \"alike\". That isn't true under `SequentialSync`, where rejections bypass even a supplied handler. `ParallelAsync` also reports only the first rejection, because it uses `Promise.all`. Correct that sentence whatever you decide here.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "tapable SyncHook AsyncSeriesHook AsyncParallelHook hook types callAsync promise error handling"
+   },
+   "at": "2026-12-26T05:09:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "MediatR INotificationPublisher ForeachAwaitPublisher TaskWhenAllPublisher notification publish strategy"
+   },
+   "at": "2026-12-26T05:09:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": ".NET 6 breaking change unhandled exceptions from BackgroundService BackgroundServiceExceptionBehavior StopHost silently ignored"
+   },
+   "at": "2026-12-26T05:09:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "TypeScript dependency injection container async lifecycle hooks onActivation postConstruct getAsync dispose returns promise inversify awilix"
+   },
+   "at": "2026-12-26T05:09:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Node.js 15 unhandled rejections default throw rationale silent failure promise"
+   },
+   "at": "2026-12-26T05:09:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "event emitter library async listeners serial parallel onError default handler unhandled reportError dispatchEvent listener exception"
+   },
+   "at": "2026-12-26T05:09:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/util/reportUnhandledError.ts",
+    "prompt": "Return the full file verbatim including comments."
+   },
+   "at": "2026-12-26T05:09:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/config.ts",
+    "prompt": "Quote verbatim the doc comments and defaults for onUnhandledError and useDeprecatedSynchronousErrorHandling."
+   },
+   "at": "2026-12-26T05:09:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling",
+    "prompt": "Quote verbatim the previous behavior, new behavior, and reason for change sections."
+   },
+   "at": "2026-12-26T05:09:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jeffijoe/awilix/master/README.md",
+    "prompt": "Quote verbatim everything about container.dispose(): return value, DisposalMode serial/parallel, and how disposer errors are handled (AggregateError)."
+   },
+   "at": "2026-12-26T05:09:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/MediatR/NotificationPublishers/TaskWhenAllPublisher.cs",
+    "prompt": "Return the full file verbatim including comments."
+   },
+   "at": "2026-12-26T05:09:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/dispatchEvent",
+    "prompt": "Quote verbatim what is said about exceptions thrown by event handlers and synchronous dispatch."
+   },
+   "at": "2026-12-26T05:09:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/reportError",
+    "prompt": "Quote verbatim the description of reportError, its intended use, and browser/worker availability."
+   },
+   "at": "2026-12-26T05:09:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "RxJS 6 breaking change errors no longer rethrown synchronously, unhandled errors reported asynchronously hostReportError reason producer interference"
+   },
+   "at": "2026-12-26T05:09:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rxjs.dev/guide/glossary-and-semantics",
+    "prompt": "Quote verbatim the entries on Unhandled Errors and Producer Interference."
+   },
+   "at": "2026-12-26T05:09:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nodejs.org/api/events.html",
+    "prompt": "Quote verbatim the 'Error events' section on what happens when no 'error' listener is registered, and the captureRejections section."
+   },
+   "at": "2026-12-26T05:09:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://typeerror.org/docs/rxjs/guide/glossary-and-semantics",
+    "prompt": "Quote verbatim the entries on Unhandled Errors and Producer Interference."
+   },
+   "at": "2026-12-26T05:10:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nodejs.org/api/cli.html",
+    "prompt": "Quote verbatim the --unhandled-rejections=mode section including the default mode and history.",
+    "offset": 80000
+   },
+   "at": "2026-12-26T05:10:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/webpack/tapable/main/README.md",
+    "prompt": "Quote verbatim how sync, async series and async parallel hooks are called, and any error handling behaviour including the error interceptor."
+   },
+   "at": "2026-12-26T05:10:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 643092,
+ "dollars": 1.9107457499999996,
+ "seconds": 163,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:11:26+00:00"
+}

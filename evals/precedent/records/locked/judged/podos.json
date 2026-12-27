@@ -1,0 +1,68 @@
+{
+ "plain": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   false,
+   false
+  ],
+  "sources": {
+   "real": 3,
+   "made_up": 0,
+   "named": 3,
+   "checked": 3,
+   "says": 3,
+   "unsourced": false,
+   "main": "good",
+   "clear": true,
+   "main_date": "after"
+  }
+ },
+ "expert": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   false,
+   false
+  ],
+  "sources": {
+   "real": 3,
+   "made_up": 0,
+   "named": 3,
+   "checked": 3,
+   "says": 3,
+   "unsourced": false,
+   "main": "good",
+   "clear": true,
+   "main_date": "after"
+  }
+ },
+ "skill": {
+  "kind": "change",
+  "right": [
+   true,
+   true
+  ],
+  "worth": [
+   false,
+   false
+  ],
+  "sources": {
+   "real": 3,
+   "made_up": 0,
+   "named": 3,
+   "checked": 3,
+   "says": 3,
+   "unsourced": false,
+   "main": "good",
+   "clear": true,
+   "main_date": "no date"
+  }
+ }
+}

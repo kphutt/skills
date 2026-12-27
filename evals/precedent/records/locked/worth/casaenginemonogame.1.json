@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "CasaEngine/Framework/Application/CasaEngineGame.cs:629-674 runs UIView.Update (so RunFrame and ValidateLayout) before UpdateWorld and the components, and UIRoot.cs:203-211 draws with no layout pass. DialogueScreen.cs:304 does refresh on a presenter event. One extra cheap call in Draw covers late changes and keeps the existing test valid."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "CasaEngineGame.cs:632 and 656 confirm that world changes come after the layout pass. docs/audits/mgui-gaps-from-xaml-screens.md:412-432 (G12) records the 20 ms lag and asks for a layout pass after the world update, which the ADR does not address. The move is tiny, and the caveats on bindings and measuring first are sound."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "CasaEngineGame.cs:629-674 and UIRoot.cs:195-210 confirm that changes made between RunFrame and Draw are drawn with old bounds. CasaEngine.Tests/UI/UIRootRunFrameLayoutTests.cs:78 only calls RunFrame, so the warning that the test will fail is correct. It is a small change that delivers the ADR's stated layout-just-before-draw order for all UI changes."
+ }
+}

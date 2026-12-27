@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Cargo source_id.rs",
+   "address": "https://github.com/rust-lang/cargo/blob/0.98.0/src/cargo/core/source_id.rs",
+   "claim": "Cargo deliberately strips the workspace prefix when it hashes a path package. `packages/search` therefore has the same identity in every worktree."
+  },
+  {
+   "name": "giverny",
+   "address": "https://github.com/theitush/giverny/issues/171",
+   "claim": "reproduced it [a worktree silently getting another branch's build of `search` from the shared `CARGO_TARGET_DIR`] on Cargo 1.98.1: one workspace linked the other's code with no error."
+  },
+  {
+   "name": "AniBeam",
+   "address": "https://github.com/marcusbandit/AniBeam/issues/250",
+   "claim": "saw a newly added test go missing under the shared directory. It went back to a `target/` per checkout."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

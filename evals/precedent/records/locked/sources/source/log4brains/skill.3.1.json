@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "merges main into develop: fast-forward first, then a merge commit, then a 'Backmerge main to develop' PR on conflict.",
+ "date": "2026-12-20"
+}

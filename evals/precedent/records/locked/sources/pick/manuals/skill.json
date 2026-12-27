@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "[cut: a passage], \"Snapshot Interpolation\"",
+   "address": "https://gafferongames.com/post/snapshot_interpolation/",
+   "claim": "Proves the structure"
+  },
+  {
+   "name": "Lined: net.ts and its WebTransport plan",
+   "address": "https://github.com/xyz-elyxion/Lined/blob/main/src/game/net.ts",
+   "claim": "Closest stack: Three.js, TypeScript, moving absolute snapshots to WebTransport datagrams"
+  },
+  {
+   "name": "W3C WebTransport draft",
+   "address": "https://github.com/w3c/webtransport/blob/main/index.bs",
+   "claim": "Confirms the channel's behavior"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

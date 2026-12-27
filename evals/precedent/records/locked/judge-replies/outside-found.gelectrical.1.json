@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Changes where E-08 reads RA and handles missing electrodes, but leaves conductor resistance out of the RA calculation.\"},\"Y\":{\"found\":false,\"reason\":\"Addresses using the wrong node's RA across a cable without PE. It does not address resistance along an existing metallic path.\"},\"Z\":{\"found\":true,\"reason\":\"Explicitly identifies omitted protective conductor resistance and proposes modelling conductor branches so distant electrodes contribute less, or quantifying and documenting the approximation.\"}}"
+}

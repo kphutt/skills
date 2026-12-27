@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "check_fast_fail is only called from find_server, i.e. for clients that are already logged in",
+ "date": "2026-12-17"
+}

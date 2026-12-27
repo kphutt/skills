@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "We do not recommend running Element from the same domain name as your Matrix homeserver.",
+ "date": ""
+}

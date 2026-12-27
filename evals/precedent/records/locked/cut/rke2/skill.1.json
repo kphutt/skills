@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"Other changes needed\" prose with a datastore conflict table: a written outcome (fatal or warning) for each user-set etcd input alongside `--datastore-endpoint`, never defaults, with one startup test per row. Cover `--disable-etcd`, `--disable-apiserver`, `--cluster-init`, `--cluster-reset`, snapshot/S3 flags and, most importantly, existing etcd data on disk.",
+ "why": "The ADR never lists conflicting flags and silently overrides `--cluster-init`. Leftover etcd data could cause a failed start or apparently empty cluster (unverified). Only the `--disable-*` errors are proven in k3s; the rest need maintainer review, since fatal errors could block upgrades. RKE2 may already handle some; if all, just fix the `--database-endpoint` typo and link k3s's checks."
+}

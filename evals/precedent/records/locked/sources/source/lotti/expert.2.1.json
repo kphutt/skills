@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "That version comes from the server at that moment, so it always matches and the server never returns a 409.",
+ "date": "2026-09-28"
+}

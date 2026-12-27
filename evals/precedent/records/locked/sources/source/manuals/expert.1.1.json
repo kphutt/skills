@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The `.wasm` file is a binary WebAssembly module implementing the engine. | The `.pck` file is the Godot main pack containing your game. | Since Godot 4.3, Godot supports exporting your game on a single thread",
+ "date": ""
+}

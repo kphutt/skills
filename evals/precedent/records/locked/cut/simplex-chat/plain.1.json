@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a transport isolation design: the agent stores a userId per connection, keys server connections by (UserId, SMPServer), never mixes users in batches, configures SMP servers per user, and uses different SOCKS credentials per user. First confirm how the pinned agent version reuses connections.",
+ "why": "The plan promises separate connections per profile (plan.md:15) but never says how, so servers could link a user's profiles. The single smpAgent isn't told about users, so chat can't fix this alone; adding it later means changing agent calls and migrating connections. Cost: roughly one extra connection per active profile per server. Without Tor, profiles still share an IP address."
+}

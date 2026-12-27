@@ -1,0 +1,144 @@
+{
+ "answer": "**The one change: rewrite D2 so each class is defined by a test on the pool's logs and the pump's delivery position.** As written, D2 would give your best-documented state-tracking bug the harmless label.\n\n## Why D2 fails\n\nD2 defines `DeliveryLag` as \"lags the chain at the solve block but is honest at its own anchor\". A pool whose events are being dropped looks exactly the same, because `update_block` only records the last event you applied.\n\n- **PancakeSwap pool:** in `docs/exploration-no-profit-crash.md:157-193`, pool `0x1ac1a8fe` froze about 100 blocks behind because its Swap topic0 wasn't decoded. It was honest at its anchor, so D2 would report `DeliveryLag{100}` for a decoder defect.\n- **Live session:** three hops in one path were 37, 17 and 4 blocks behind. If they share one log subscription, it can't have three different lags. Those numbers measure time since each pool's last applied event, so the plan's `DeliveryLag{37}` example isn't a delivery measurement.\n\n## What others do\n\n- **Lag is measured on the stream, not the pool.** [Fynd's router](https://github.com/propeller-heads/fynd/pull/645) (merged in October) compares each protocol's last block with the newest block any protocol reported ready.\n- **A log query isn't treated as proof on its own.** [Envio](https://envio.dev/blog/nodes-silently-miss-events) documents nodes silently returning incomplete `eth_getLogs` results. [Monad's monte](https://github.com/monad-xyz/monte/pull/734) (merged this month) checks empty answers against the header bloom, then against block receipts.\n\n## Suggested D2 text\n\nLet `A` be the hop's `update_block`, `S` the solve block, and `W` the pump's highest fully delivered block. `W` already exists as `pump_complete_cutoff()`. On a trip, fetch the pool's logs **by address with no topic0 filter** (for V4, PoolManager plus pool ID), then take the first match:\n\n| Evidence | Verdict |\n|---|---|\n| The block hash recorded at `A` is no longer canonical | `UnhandledReorg` |\n| An unapplied state-changing log exists at or below `W` | `MissedLog{block, log_index, topic0}` |\n| State is wrong at `A`, but every log was applied | `Misapplied` (decode or apply bug) |\n| State is right at `A`, and all unapplied logs are above `W` | `DeliveryLag{S - W}` |\n| State differs, and receipts confirm no log explains it | `StorageMutated` |\n| An RPC call failed or the logs can't be confirmed | `Unverified{reason}` |\n\n- **No topic filter:** backfill and `assert_ws_block_complete` both use `RELEVANT_TOPICS`, so neither can see an event type you don't know about. Reporting the topic0 would have identified the PancakeSwap bug immediately.\n- **Two new classes:** your Context section names decode bugs, but D2 has no class for them. RPC failures currently come back as a `SolverStateMismatch` and kill the bot as a \"verified desync\".\n- **New data needed:** you would need to store the block hash and last applied log index beside `update_block`. I didn't see either in the verifier's hop state.\n- **Cost:** the extra queries run only after a trip, so the normal path is unaffected.\n\n**Acceptance test:** replay the PancakeSwap case with its topic removed from `RELEVANT_TOPICS`. It must return `MissedLog{topic0: 0x19b47279…}`, not `DeliveryLag`.\n\nThis keeps your no-healing rule intact. It also needs to come before the deferred per-class policy, because any tolerance for `DeliveryLag{N}` under the current definition would tolerate missed events too.\n\n## Also fix while editing\n\nD1 says a clean `shutdown` is the sanctioned response, but `block_pump.rs:637-662` now deliberately calls `std::process::abort()`, because the shutdown flag left the process idling unnoticed. The ADR should match whichever you want.\n\nI read the code and docs but ran nothing. Do you want me to draft the D2 and D1 edits for `plan.md`?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "AMM pool state sync missed logs websocket verify on-chain state mismatch quarantine pool resync arbitrage bot Rust reorg handling"
+   },
+   "at": "2026-12-26T09:50:53+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Tycho indexer Propeller Heads synchronizer state \"delayed\" \"stale\" block synchronizer states protocol component snapshot"
+   },
+   "at": "2026-12-26T09:50:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "eth_getLogs missing logs verify logsBloom receiptsRoot block hash indexer detect missed events node returned incomplete logs"
+   },
+   "at": "2026-12-26T09:50:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.envio.dev/blog/nodes-silently-miss-events",
+    "prompt": "How do nodes silently miss events, how was it detected, and what verification method (logsBloom, receiptsRoot) is used? Quote specifics and numbers."
+   },
+   "at": "2026-12-26T09:51:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/propeller-heads/fynd/pull/645",
+    "prompt": "What does this PR do about Delayed/Stale protocols in routing? Thresholds, merge status, rationale."
+   },
+   "at": "2026-12-26T09:51:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://envio.dev/blog/nodes-silently-miss-events",
+    "prompt": "How do nodes silently miss events, how was it detected, and what verification method (logsBloom, receiptsRoot) is used? Quote specifics and numbers."
+   },
+   "at": "2026-12-26T09:51:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/monad-xyz/monte/pull/734",
+    "prompt": "How does this PR distinguish an incomplete log answer from a genuinely empty one? What outcome when unverifiable? Merge status?"
+   },
+   "at": "2026-12-26T09:51:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PancakeSwap V3 Swap event topic0 differs from Uniswap V3 protocolFeesToken0 indexer missed swaps pool state stale"
+   },
+   "at": "2026-12-26T09:51:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 356974,
+ "dollars": 1.4532426999999999,
+ "seconds": 88,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:52:15+00:00"
+}

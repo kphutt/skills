@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "invalid flag use; --server is required with --disable-etcd",
+ "date": ""
+}

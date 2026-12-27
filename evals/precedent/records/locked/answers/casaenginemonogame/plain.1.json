@@ -1,0 +1,195 @@
+{
+ "answer": "**Move `ValidateLayout()` from the end of `UIRoot.RunFrame` to the start of `UIRoot.Draw`, just before `Desktop.Draw()`.** As planned, the fix covers what screens change in their own `Update`, but not what gameplay changes.\n\n## The problem\nThe ADR says the frame is drawn right after `RunFrame`. In the code, gameplay runs in between (`CasaEngineGame.cs:629-673`):\n\n1. `view.UIView.Update()` and `_windowUI.Update()` run `RunFrame`, which now ends with the layout.\n2. `world.UpdateWorldUI()` runs.\n3. `GameManager.UpdateWorld()` runs scripts, cutscenes and coroutines.\n4. Game components update.\n5. `Draw` runs.\n\nIf a script shows and moves a HUD element in steps 2–4, the original bug remains: visibility is read live, but the bounds are a frame old. A cutscene's `OpenScreen` action also pushes its window after the layout pass (`CutsceneActionCoroutineFactory.cs:200`, `ScreenStack.cs:65`).\n\n`DialogueScreen` avoids this only because it still calls `ApplySizeToContent(..., UpdateLayoutImmediately: true)` itself (`DialogueScreen.cs:345`). So \"screens no longer need a workaround\" isn't yet true for changes driven by gameplay.\n\n## What others do\nThe engines the ADR cites support the later position:\n- **Unity:** `willRenderCanvases` fires [before the canvas is rendered](https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases), and its docs suggest using it to delay UI work until then. [UGUI's layout rebuild](https://github.com/Pinkuburu/Unity-Technologies-ui/blob/master/UnityEngine.UI/UI/Core/CanvasUpdateRegistry.cs) hangs off that event.\n- **WPF:** [`RenderMessageHandlerCore`](https://github.com/dotnet/wpf/blob/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/MediaContext.cs) ticks animations, runs layout, then renders. It runs layout again after the app's `Rendering` handlers, so their changes make the same frame.\n- **Godot:** [`Main::iteration`](https://github.com/godotengine/godot/blob/master/main/main.cpp) runs game processing, flushes deferred calls, then draws. Container sorting is [reportedly one of those deferred calls](https://github.com/Vortiago/textscene-inspector/issues/2948).\n\n## The change\n```csharp\npublic void Draw()\n{\n    if (_disposed) return;\n\n    // Last point before drawing: sees changes from screens, gameplay and components.\n    Desktop.ValidateLayout();\n    Desktop.Draw();\n}\n```\n\nSuggested text for the Decision section:\n\n> `UIRoot.Draw` calls `desktop.ValidateLayout()` immediately before `Desktop.Draw()`. The order of a UI frame is desktop update, navigation, screens, gameplay and components, layout of everything they changed, draw.\n\nThis also covers the window UI and `WorldUIComponent`, since both draw through `UIRoot.Draw`.\n\n**What to check:**\n- **Test:** the current test only calls `RunFrame`, so it will fail after the move. Put the two calls behind a small internal helper, then add a case that changes the element *after* `RunFrame` returns. That case should fail with today's code.\n- **Layout during draw:** layout would now run with the view's render target active. Check that no layout handler changes graphics state. If one does, validate all UI roots at the top of `CasaEngineGame.Draw` instead, and handle `WorldUIComponent` separately.\n- **Reading bounds from gameplay:** code that reads `LayoutBounds` after changing the UI will still get old values unless it calls `ValidateLayout()` itself.\n\nI found this by reading the code and haven't run anything. The `MGUI` submodule isn't in this checkout, so I relied on your task notes for how `ValidateLayout()` behaves. T1.1 is already marked done, so this is a follow-up edit to `UIRoot.cs`, best made before the T1.2 verification.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Glob",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "WPF UpdateLayout layout pass loop mouse hit test re-evaluated after layout \"LayoutUpdated\" Mouse.Synchronize element moves under stationary mouse"
+   },
+   "at": "2026-12-26T10:30:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unity Canvas.willRenderCanvases CanvasUpdateRegistry PerformUpdate layout rebuild before render ForceUpdateCanvases LateUpdate order"
+   },
+   "at": "2026-12-26T10:30:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Unreal Slate prepass layout Tick after widget paint one frame late ForceLayoutPrepass; Godot Container queue_sort deferred layout one frame; Dear ImGui one frame lag layout"
+   },
+   "at": "2026-12-26T10:30:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "dotnet wpf source MediaContext RenderMessageHandlerCore FireInvokeOnRenderCallbacks UpdateLayout loop HitTestInvalidatedAsync MouseDevice Synchronize"
+   },
+   "at": "2026-12-26T10:31:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Input/MouseDevice.cs",
+    "prompt": "Quote any code/comments regarding HitTestInvalidatedAsync, OnHitTestInvalidatedAsync, Synchronize, and re-hit-testing when layout changes under a stationary mouse."
+   },
+   "at": "2026-12-26T10:31:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity3d.com/ScriptReference/Canvas-willRenderCanvases.html",
+    "prompt": "Quote the description of this event."
+   },
+   "at": "2026-12-26T10:31:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/current/script-reference/unityengine/canvas/willrendercanvases",
+    "prompt": "Quote the description of this event."
+   },
+   "at": "2026-12-26T10:31:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity3d.com/Manual/execution-order.html",
+    "prompt": "Quote what is said about the order of Update, LateUpdate, UI / canvas rendering, and rendering."
+   },
+   "at": "2026-12-26T10:31:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.unity.com/en-us/engine/current/manual/scripting/managing-update-order/execution-order",
+    "prompt": "Quote what is said about the order of Update, LateUpdate, UI / canvas rendering, and rendering."
+   },
+   "at": "2026-12-26T10:31:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/dotnet/wpf/main/src/Microsoft.DotNet.Wpf/src/PresentationCore/System/Windows/Media/MediaContext.cs",
+    "prompt": "Quote the body and comments of RenderMessageHandlerCore and FireInvokeOnRenderCallbacks: in what order are animations ticked, layout run, and Render called?"
+   },
+   "at": "2026-12-26T10:31:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/godotengine/godot/master/main/main.cpp",
+    "prompt": "In Main::iteration, quote the lines showing order of process(), message_queue flush, and RenderingServer sync/draw.",
+    "offset": 150000
+   },
+   "at": "2026-12-26T10:31:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 581965,
+ "dollars": 1.7045016999999996,
+ "seconds": 99,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:32:23+00:00",
+ "failed": false
+}

@@ -1,0 +1,378 @@
+{
+ "answer": "**Recommendation:** keep \"mount by default\", but change the data line in the `mount()` contract. Make the host pass in the data transport, and don't delete the Angular visualizer until the mounted one works in the wasm-visor. As written, step 1 breaks that tab there. I read the code but did not run it.\n\n## What to edit in `plan.md`\n\n**Replace lines 95–96** (\"Data endpoints stay same-origin…\") with:\n\n> - Bundles never call global `fetch`/`EventSource` or assume root paths. The host passes `opts.fetch` (same signature as `window.fetch`) and, for live feeds, `opts.subscribe`. The standalone shell passes the browser's own. The Angular wrapper routes through `HttpClient`, so `SkywireHttpBackend` picks the native or in-wasm backend.\n\n**In step 1 (lines 118–121)**, replace \"once at parity\" with:\n\n> once the mounted bundle renders nodes and edges in both the native hypervisor and `skywire cli hv serve`. This needs `/api/transports`, `/api/uptimes` and `/api/services` in `pkg/wasmhv/router.go`, and the bundle served by `hv serve`.\n\n**In step 2**, add that skychat needs an adapter for the wasm chat hooks before its Angular tab is replaced.\n\n## Why it matters here\n\nThe plan says the wasm-visor is the same SPA re-served (lines 8–9). It then assumes `/api/...` \"works identically\" everywhere, which the code contradicts:\n\n- **The bundle bypasses the wasm backend.** tpviz calls global `fetch` (`pkg/tpviz/ui/src/utils.ts:90`). In-tab routing lives only in Angular's `HttpClient` (`skywire-http-backend.ts:58-66`), and `hv-boot.js` deliberately doesn't patch `fetch` (`pkg/wasmhv/embed.go:48`).\n- **The routes don't exist there.** The wasm core has `/network-view` and `/network/transports`, and returns 404 for unknown routes (`router.go:81-116`). tpviz needs `/api/transports`, and a 404 there is fatal (`api.ts:44-50`).\n- **Fixing only transports isn't enough.** Without uptimes every visor has status \"unknown\", which is hidden by default (`ui/index.html:455`).\n- **The bundle isn't served.** `hv serve` has no `/tp-viz/` route (`serve.go:238-392`).\n- **The component being deleted is the workaround.** Its header says it exists to work in both UIs because the old page \"escaped the SPA in the wasm serving\" (`network-visualizer.component.ts:15-21`).\n- **Skychat has the same problem.** The standalone page calls root paths such as `/sse` and `/group` (`static/index.html:4654`, `7636`). The Angular tab uses a per-visor proxy, or polls JS hooks on wasm (`skychat.component.ts:113-117`, `264-268`).\n\n## Outside evidence\n\n- **GraphiQL** is one UI embedded in many hosts, and it makes the host supply transport. The component [\"needs to know how to run operations against a GraphQL API\"](https://github.com/graphql/graphiql/blob/main/packages/graphiql/README.md), through a `transport` or `fetcher` prop. *Difference:* it has one protocol, while you have REST, SSE and JS hooks.\n- **pdbq** shows the failure on a small scale. It hardcoded `createFetcher({url: '/graphql'})`, and under a host prefix the request [\"leaves the prefix and reaches another server or a 404\"](https://github.com/suprbdev/pdbq/issues/186). *Difference:* it is a small project with a wrong prefix. Your routes are missing, so a base-path setting alone won't help.\n- **Home Assistant** supports your main choice. A panel is [\"a custom element that gets the same `hass` object as everything else\"](https://contributors.home-assistant.io/frontend/custom-ui/panel/), with the iframe off by default. It is needed for React panels or [\"if it contains conflicting web components\"](https://www.home-assistant.io/integrations/panel_custom/). *Difference:* it also hosts third-party panels, while yours are first-party.\n\n**The simpler option, iframing everything, does work elsewhere.** Cockpit's components are HTML files that [\"can be placed in an iframe or web browser window\"](https://docs.cockpit-project.org/cockpit-guide/latest/guide/development.html). *Difference:* Cockpit has a real server behind each frame. An iframed tpviz in the wasm-visor would still hit the missing routes, so it doesn't avoid this work.\n\nI found no first-hand account of a team moving from mounting back to iframes.\n\n## Cost\n\n- **tpviz:** change `utils.ts:90` plus eight direct `fetch` calls (`api.ts:244` and seven in `tps.ts`).\n- **Angular:** one `HttpClient`-to-`fetch` adapter in the generic wrapper.\n- **Go:** three read routes. Existing wasm methods already fetch the underlying data (`cmd/wasm-visor/main.go:1179-1241`), so this is mostly reshaping. Edges would come from `/metrics`, a smaller set than the all-transports data tpviz is built for (`cosmos-graph.ts:7-8`).\n- **Delivery:** ship the bundle with the Angular assets, which `hv serve` already serves. The single-file `hv gen` build needs separate handling.\n- **Schedule:** the vis-network component stays longer, and the skychat step gets noticeably bigger because of the hook adapter.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Glob",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant developer docs custom panel embed_iframe hass property web component different framework"
+   },
+   "at": "2026-12-26T10:20:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrated from iframes to mount/unmount module embedding dashboard plugins postmortem memory leak global styles \"unmount\" Kibana new platform iframe"
+   },
+   "at": "2026-12-26T10:20:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "moved back to iframe from micro frontend web component mount in same page problems global state CSS leak engineering blog"
+   },
+   "at": "2026-12-26T10:21:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developers.home-assistant.io/docs/frontend/custom-ui/creating-custom-panels/",
+    "prompt": "Quote verbatim every sentence about how data (hass object) is passed to panels, about embed_iframe, framework choice, and web component wrapping. Include code showing hass setters."
+   },
+   "at": "2026-12-26T10:21:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.home-assistant.io/integrations/panel_custom/",
+    "prompt": "Quote verbatim the description of embed_iframe and trust_external_script and any text on when to use an iframe."
+   },
+   "at": "2026-12-26T10:21:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Kubernetes Headlamp OR Backstage OR Grafana plugin embedded app fetch absolute path breaks different host \"fetchApi\" inject API client instead of window.fetch"
+   },
+   "at": "2026-12-26T10:21:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Angular zone.js requestAnimationFrame third-party library three.js vis-network change detection every frame runOutsideAngular official docs zone pollution"
+   },
+   "at": "2026-12-26T10:21:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Jupyter Kernel OR JupyterLab OR Cockpit \"iframe\" plugins why embed each page in iframe shell design decision maintainers \"postMessage\" cockpit-project"
+   },
+   "at": "2026-12-26T10:21:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/frontend/custom-ui/panel/",
+    "prompt": "Quote verbatim every sentence about how data (hass object) is passed to panels, about embed_iframe, framework choice, and web component wrapping. Include code showing hass setters."
+   },
+   "at": "2026-12-26T10:21:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/elastic/kibana/blob/7.9/src/core/MIGRATION.md",
+    "prompt": "Quote verbatim passages on: core.http / basePath / fetch replacement for plugins, mount function returning unmount, being given core services rather than importing globals, and any difficulties in migration (order of steps, legacy shims)."
+   },
+   "at": "2026-12-26T10:21:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://backstage.io/docs/next/golden-path/plugins/frontend/http-client/",
+    "prompt": "Quote verbatim sentences explaining why to use fetchApi rather than global fetch, and how it's injected into the client."
+   },
+   "at": "2026-12-26T10:21:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://angular.dev/best-practices/zone-pollution",
+    "prompt": "Quote verbatim the sentences about third-party libraries, requestAnimationFrame, and runOutsideAngular during initialization."
+   },
+   "at": "2026-12-26T10:21:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.cockpit-project.org/cockpit-guide/latest/guide/development.html",
+    "prompt": "Quote verbatim any sentences about iframes, embedding components, how components talk to the backend (cockpit.js, channels/transport) and packages."
+   },
+   "at": "2026-12-26T10:21:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/cockpit-project/cockpit/wiki/Feature:-Task-Switcher",
+    "prompt": "Quote verbatim sentences about iframes, iframe boundary, standalone viewing of modules."
+   },
+   "at": "2026-12-26T10:21:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "github issue embedded UI hardcoded absolute \"/api\" fetch 404 when embedded in another app host \"customFetch\" OR \"fetcher\" prop GraphiQL OR \"Swagger UI\" OR \"Headlamp\" static demo no backend"
+   },
+   "at": "2026-12-26T10:21:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana scenes OR \"Prometheus\" OR \"Argo CD\" UI extension embedded React component host fetch base path basehref broken absolute URL issue migrate from iframe"
+   },
+   "at": "2026-12-26T10:21:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/suprbdev/pdbq/issues/186",
+    "prompt": "Quote verbatim the problem description, the hardcoded fetcher line, the consequence, and proposed fix."
+   },
+   "at": "2026-12-26T10:22:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/graphql/graphiql/blob/main/packages/graphiql/README.md",
+    "prompt": "Quote verbatim the sentences about the fetcher prop: required, purpose, how to supply it, and why it makes GraphiQL independent of transport."
+   },
+   "at": "2026-12-26T10:22:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://backstage.io/docs/reference/core-plugin-api.fetchapi/",
+    "prompt": "Quote verbatim the description of FetchApi and its fetch property."
+   },
+   "at": "2026-12-26T10:22:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/argoproj/argo-cd/issues/31266",
+    "prompt": "Quote verbatim the bug description, cause and suggested fix."
+   },
+   "at": "2026-12-26T10:22:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant frontend issue custom panel React event retargeting shadow DOM why embed_iframe panel_custom conflict customElements already defined"
+   },
+   "at": "2026-12-26T10:22:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Headlamp OR Lens OR Portainer same web UI runs in desktop app and in-cluster backend, frontend API abstraction \"fetch\" transport injected, embed UI component different host lessons"
+   },
+   "at": "2026-12-26T10:22:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1559952,
+ "dollars": 4.040159900000001,
+ "seconds": 199,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:23:01+00:00",
+ "failed": false
+}

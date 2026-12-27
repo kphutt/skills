@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "It reveals that the served datum is stale, but does not reveal whether a newer datum was rejected or why. The rejection can remain invisible."
+ },
+ "skill": {
+  "found": true,
+  "reason": "It explicitly identifies silent rejection and proposes exposing the rejected update's slot and reason to API readers. The conditional rollout does not change the flaw it identifies."
+ },
+ "expert": {
+  "found": false,
+  "reason": "It proposes enforcing rejection more strictly. Although it acknowledges that tokens may disappear, it leaves rejection visible only in server logs and does not address serving usable data from rejected records."
+ }
+}

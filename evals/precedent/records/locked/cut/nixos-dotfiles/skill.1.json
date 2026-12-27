@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Set `boot.loader.systemd-boot.bootCounting.enable = true` fleet-wide in `repo\\features\\nixos\\boot\\default.nix` and record it in the ADR as the second half of rollback. First fix `repo\\flake.nix`: `user` should be `\"root\"`, not `tom`, as deploys appear unable to activate a system.",
+ "why": "deploy-rs `magicRollback` covers only the live switch. A new kernel from `nixpkgs-unstable` can pass confirmation, then fail at a reboot weeks later. Boot counting falls back to an older generation after 3 tries, though a hung boot needs a reset. Skip it if you are at the console for every reboot, or if a test host doesn't fall back unaided."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "should be defined using the lang attribute on a `<span>` tag wrapping the relevant text",
+ "date": "2026-08-18"
+}

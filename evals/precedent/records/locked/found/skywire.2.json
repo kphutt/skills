@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only addresses listener, timer, socket and WebGL cleanup via an AbortSignal in the mount contract; it accepts the skychat bundle and never mentions the duplicate of the existing Angular component."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Opposes mounting skychat, but for script-injection reasons, and proposes a sandboxed iframe; it does not note that the Angular component is already reused via ?embed=1 or that two versions would diverge, and following it could still leave both versions."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns injecting fetch/subscribe so bundles route correctly in the wasm-visor; it does not question building a second skychat implementation."
+ }
+}

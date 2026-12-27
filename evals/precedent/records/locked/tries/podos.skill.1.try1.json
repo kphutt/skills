@@ -1,0 +1,323 @@
+{
+ "answer": "# Precedent: Deploy immutable web app to Netlify\n\n**Verdict:** The architecture matches its precedent, so keep it. The plan leaves out the condition that makes the pattern work: every CDN URL must name an exact version.\n\n## 1. The discovered ideal\n\n**Principle:** Immutable web apps work because `index.html` is a complete manifest. It names assets whose bytes can never change, so that one file fully determines what runs. Atomic release and rollback both follow from this.\n\n**Calibrated to this plan:** You are publishing a community test build and using a public CDN instead of your own asset server. The standard is that each deployed `index.html` identifies exactly one build, so a tester's bug report can be tied to it and a rollback restores it. You don't need your own asset server to meet it.\n\n## 2. The exemplars\n\nTwo sources make up the ideal:\n\n- **Structure: [Immutable Web Apps](https://immutablewebapps.com/).** This is the closest match because the plan adopts it by name. It requires static assets at \"unique and permanent\" locations, with `index.html` as the only thing that changes. [Its repository](https://github.com/ImmutableWebApps/immutablewebapps.github.io) lists jsDelivr among the CDNs that share these qualities.\n- **Conditions on this CDN: [jsDelivr's README](https://github.com/jsdelivr/jsdelivr).** This is the provider's own policy:\n  - Exact versions get one-year cache headers and permanent storage.\n  - Aliases, including `latest`, are cached for 7 days and then move.\n  - Loading by tag is \"Not recommended for production usage\".\n\n**Search breadth:** I also covered self-hosting versus public CDNs, the polyfill.io attack, Subresource Integrity (SRI), Netlify deploys and caching, Stencil lazy loading, and Solid app hosting.\n\n**Not verified:** I found no evidence for or against the claim that Umai and Media Kraken use Netlify. [Umai's repository page](https://github.com/NoelDeMartin/umai) doesn't mention hosting.\n\n## 3. The gap\n\n| Element | Precedent | The plan | Delta |\n|---|---|---|---|\n| Asset location | Unique and permanent per build | \"already served by public CDNs like jsdelivr.com\" | **The main gap.** jsDelivr serves both fixed and moving URLs, and the plan doesn't say which to use. |\n| Release and rollback | A single `index.html` change | Links to the pattern's \"Benefits\" | With a moving URL, restoring an old `index.html` can still load new code. The cited benefit is lost. |\n| HTML caching | `no-store` | Not mentioned | Little to do. [Netlify's default](https://docs.netlify.com/build/caching/caching-overview/) already makes browsers revalidate. |\n| Asset hosting | A static asset server, with no owner specified | Public CDN; copying is \"overkill\" | A real trade-off, covered in section 5. |\n\n## 4. The one move\n\n**Make exact version pinning a stated rule of the decision.** Add this to \"Decision Outcome\":\n\n> Every CDN URL in a deployed `index.html` names an exact, published version (`@x.y.z`), never a range, tag, branch or `latest`. A release is a commit that changes that version. A rollback restores the previous one.\n\nIn practice:\n\n```html\n<!-- Moves without a deploy -->\n<script type=\"module\" src=\"https://cdn.jsdelivr.net/npm/<package>/...\"></script>\n\n<!-- Immutable -->\n<script type=\"module\" src=\"https://cdn.jsdelivr.net/npm/<package>@x.y.z/...\"></script>\n```\n\nIt applies equally to stylesheets, fonts and any other third-party asset. It adds no infrastructure and carries over to future PodOS apps.\n\n## 5. Context-fit case-against and the check\n\n**Reinvention side: should you self-host instead?** This is the strongest alternative. [HTTP Toolkit](https://httptoolkit.com/blog/public-cdn-risks/) argues that public CDNs no longer offer a shared-cache benefit, while adding a point of failure and a security risk. That risk matters more for an app that acts on a user's signed-in pod.\n\nI'm not making it the move because the same article accepts public CDNs for prototyping and small demos, which is close to \"testing and exploration\". Revisit this if the app becomes something people rely on for real data.\n\n**Cargo-cult side: is pinning wrong here?**\n- **It adds a step.** Each release needs an `index.html` change. If testers are meant to get the newest build automatically, a moving URL is simpler.\n- **It doesn't protect against a compromised CDN.** SRI addresses that, but I left it out of the move. An `integrity` attribute on an entry script doesn't cover modules it imports later. Those need [import map integrity entries](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap), whose browser support I couldn't confirm.\n\nThe move survives for a stable test site, because reproducible bug reports are worth a one-line change per release.\n\n**Falsifiable check:** Is this URL meant to be a rolling preview, where testers should get new code without a deploy? If yes, don't import the rule. Drop the \"immutable\" label instead, because the pattern wouldn't apply.\n\nIf no, load the deployed page and list its third-party requests in the network panel. If every one already has an exact version, only the written rule is missing.\n\n**Search limits:** One search, for this project's existing Netlify and jsDelivr setup, was blocked by the environment. I didn't pursue it another way, so I can't say whether the live `index.html` is already pinned.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "Agent",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ImmutableWebApps/immutablewebapps.github.io",
+    "prompt": "Quote verbatim the requirements/methodology for immutable web apps: index.html handling, versioned assets, caching headers, configuration, benefits, any mention of integrity or CDN."
+   },
+   "at": "2026-12-26T09:33:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "immutable web app index.html versioned static assets CDN deployment pattern cache-control rollback"
+   },
+   "at": "2026-12-26T09:33:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "jsdelivr npm package exact version pin subresource integrity SRI production recommendation version range"
+   },
+   "at": "2026-12-26T09:33:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "polyfill.io supply chain attack third-party CDN script self-host recommendation subresource integrity"
+   },
+   "at": "2026-12-26T09:33:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Solid app deployment Netlify static hosting Solid-OIDC redirect origin Umai Media Kraken"
+   },
+   "at": "2026-12-26T09:33:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "self-host your static assets vs public CDN performance security cache partitioning"
+   },
+   "at": "2026-12-26T09:33:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Netlify atomic deploys immutable deploy permalinks instant rollback static assets"
+   },
+   "at": "2026-12-26T09:33:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PodOS browser Solid Netlify deploy jsdelivr @pod-os/elements index.html"
+   },
+   "at": "2026-12-26T09:33:34+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.jsdelivr.com/documentation",
+    "prompt": "Quote verbatim anything about version pinning, version ranges/aliasing, 'latest' in production, caching times, and SRI."
+   },
+   "at": "2026-12-26T09:33:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://httptoolkit.com/blog/public-cdn-risks/",
+    "prompt": "Quote verbatim the main arguments against public CDNs, incidents cited, SRI remarks, and cases where public CDNs still make sense."
+   },
+   "at": "2026-12-26T09:33:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/Flagsmith/flagsmith/pull/8990",
+    "prompt": "Describe exactly what the PR does: pinned URL, integrity hash generation, build failure on mismatch, status merged or not. Quote verbatim."
+   },
+   "at": "2026-12-26T09:33:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity",
+    "prompt": "Quote verbatim: what SRI protects against, which elements, crossorigin requirement, and how it handles imported ES modules / import maps integrity."
+   },
+   "at": "2026-12-26T09:33:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/NoelDeMartin/umai",
+    "prompt": "How is this Solid app built, hosted and deployed? Are assets bundled and self-hosted or loaded from a public CDN? Quote verbatim."
+   },
+   "at": "2026-12-26T09:33:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://immutablewebapps.com/",
+    "prompt": "Quote verbatim the requirements about permanent unique locations of assets, who controls the asset server, index.html caching, and any mention of integrity or security."
+   },
+   "at": "2026-12-26T09:33:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Stencil web components lazy loading chunks dynamic import subresource integrity CDN script tag"
+   },
+   "at": "2026-12-26T09:33:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Netlify docs default cache-control header max-age=0 must-revalidate _headers custom headers static files"
+   },
+   "at": "2026-12-26T09:33:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jsdelivr/jsdelivr",
+    "prompt": "Quote verbatim anything on versions, version ranges, 'latest' in production, caching durations, permanent storage of files, and SRI."
+   },
+   "at": "2026-12-26T09:34:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.jsdelivr.com/documentation/llms.txt",
+    "prompt": "Quote verbatim anything on static versions, version ranges, latest, caching times, S3 permanent storage, SRI."
+   },
+   "at": "2026-12-26T09:34:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap",
+    "prompt": "Quote verbatim the 'integrity' section of import maps, including whether it applies to dynamically or statically imported modules, and browser compatibility."
+   },
+   "at": "2026-12-26T09:34:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://safeguard.sh/resources/blog/is-a-floating-version-in-a-cdn-url-safe",
+    "prompt": "Quote verbatim what is said about jsDelivr's docs on latest, cache durations for exact vs range URLs, and SRI."
+   },
+   "at": "2026-12-26T09:34:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://solidproject.org/TR/oidc",
+    "prompt": "Quote verbatim the security considerations relevant to browser apps, client ID documents, redirect_uris and token theft / DPoP."
+   },
+   "at": "2026-12-26T09:34:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "jsDelivr caching documentation \"static versions\" 1 year \"version aliasing\" 7 days permanent storage files even if deleted from npm"
+   },
+   "at": "2026-12-26T09:34:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 430369,
+ "dollars": 1.5420761,
+ "seconds": 99,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:35:00+00:00"
+}

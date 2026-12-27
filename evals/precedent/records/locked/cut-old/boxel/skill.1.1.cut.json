@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the §1.8 record content-addressed: list each served file's path and SHA-256, and each module's name, version, local patch, size and SHA-256 of rendered code. Have both CI and the realm-server image build rebuild the package and fail on any difference from the record.",
+ "why": "A same-size change passes today, since the record holds only versions and sizes. Patched dependencies and §1.4 assets such as boxel-ui's variables.css, theme.css and typeface can change without the record changing. Nothing ties the realm-server image's bytes to the reviewed ones, since §1.1 builds separately there."
+}

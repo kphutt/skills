@@ -1,0 +1,178 @@
+{
+ "answer": "**Make canonicalization something callers ask for, not something C4 does to any bytes that happen to parse as c4m.** `store.Put()`, tree scans and `c4 cat` should always use exact bytes. Only operations explicitly given a manifest should canonicalize.\n\nYou keep the plan's goal: `c4 id pretty.c4m` and `c4 id canonical.c4m` still agree. Most of the five-language \"Impact\" list also goes away.\n\n## What others do\n- **OCI images** split this by role. Producers [SHOULD use a canonical serialization, but anything storing or copying content MUST NOT alter it](https://github.com/opencontainers/image-spec/blob/main/considerations.md). Your plan puts the producer's job in the store.\n- **Nix** has [separate flat and NAR (its canonical archive format) hashing methods](https://nix.dev/manual/nix/2.34/store/file-system-object/content-address.html). Flat hashes still match `sha256sum`.\n- **Git** does normalize before hashing, but its filters are chosen by path attributes. [`--no-filters` gives the raw hash, and stdin is raw by default](https://git-scm.com/docs/git-hash-object).\n\n## Why it matters here\nThe plan says \"implementation pending\", but the CLI already does part of this and the layers disagree. I traced these by reading the code, not running it:\n\n- **Originals are lost in stored scans.** The scanner records the raw ID (`repo/scan/generator.go:414`). The store step then saves only the canonical bytes and changes the entry's ID (`repo/cmd/c4/id.go:248-266`). The entry keeps its old size, and directory IDs computed from the raw ID go stale.\n- **Restores don't settle.** Reconcile compares raw hashes (`repo/reconcile/plan.go:52`), so an unchanged, non-canonical c4m file looks modified every time.\n- **A canonicalizing `Put()` would make this worse.** `patch -s` saves a file through `Put()` and then deletes it (`repo/reconcile/apply.go:270-277`). The original bytes would be gone, and undo couldn't restore them.\n- **Canonicalizing can drop meaning.** The decoder reads a patch's base ID (`repo/c4m/decoder.go:84`), but `Encode` never writes it. Two patches with the same entries and different bases would get the same ID.\n\n## Suggested replacement for \"Rule\"\n> A C4 ID always identifies exact bytes. `Put`, `Open`, directory scans, stdin and plain `c4 cat` never detect or rewrite c4m.\n>\n> A **manifest ID** is the C4 ID of a manifest's canonical form (C4M-STANDARD §7.3). It is computed only when the caller explicitly supplies a manifest: a `.c4m` argument to `c4 id`, a flag for stdin, or the manifest API. C4 tools write canonical c4m by default.\n\nThen delete \"Detection\" and reduce \"Impact\" to the manifest API and CLI.\n\n**The tradeoff:** pretty and canonical copies inside a scanned tree will have different file IDs. I think that's right, because they are different files.\n\n## Still to fix for manifest IDs\n- **Time zones:** pretty output uses local zone abbreviations such as `EST`. Go's [`time.Parse` gives unknown abbreviations a zero offset](https://pkg.go.dev/time#Parse), so the same pretty file can get different IDs on different machines. Use numeric offsets instead.\n- **Two canonical forms:** the standard hashes only top-level entries, while the CLI hashes the full nested output from `Marshal`. Nested manifests therefore get two different IDs, so the plan should name §7.3 as the only one.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "git clean filter hash-object --no-filters normalization changes blob ID renormalize CRLF raw bytes vs canonical form"
+   },
+   "at": "2026-12-26T08:26:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OCI image spec canonicalization digest \"raw bytes\" manifest avoid canonicalization verify digest before parsing content"
+   },
+   "at": "2026-12-26T08:26:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Avro schema fingerprint \"Parsing Canonical Form\" OR \"semantic hash\" content-addressed storage canonicalize before hashing typed object raw bytes multicodec IPLD dag-json"
+   },
+   "at": "2026-12-26T08:26:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/image-spec/main/considerations.md",
+    "prompt": "Quote verbatim everything about canonicalization, re-serialization, and digest stability."
+   },
+   "at": "2026-12-26T08:26:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://git-scm.com/docs/git-hash-object",
+    "prompt": "Quote verbatim the descriptions of --path, --no-filters, -t, --literally and --stdin."
+   },
+   "at": "2026-12-26T08:26:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Nix store \"nix hash\" NAR serialisation vs flat file hash content address recursive \"flat\" method canonical archive why separate hash modes"
+   },
+   "at": "2026-12-26T08:26:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DSSE dead simple signing envelope protocol \"canonicalization\" avoid parse before verify payloadType rationale"
+   },
+   "at": "2026-12-26T08:26:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://pkg.go.dev/time",
+    "prompt": "Quote verbatim the paragraph in the docs for func Parse about zone abbreviations like MST, unknown abbreviations and fabricated locations with zero offset."
+   },
+   "at": "2026-12-26T08:27:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nix.dev/manual/nix/2.34/store/file-system-object/content-address.html",
+    "prompt": "Quote verbatim the descriptions of the flat, NAR and Git methods and how the method is chosen or recorded."
+   },
+   "at": "2026-12-26T08:27:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/image-spec/main/considerations.md",
+    "prompt": "Quote verbatim, in full, the Extensibility section and the Canonicalization section, including who each requirement applies to."
+   },
+   "at": "2026-12-26T08:27:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 399607,
+ "dollars": 1.7890424000000005,
+ "seconds": 109,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:27:54+00:00",
+ "failed": false
+}

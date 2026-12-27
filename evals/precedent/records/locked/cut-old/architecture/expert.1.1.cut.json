@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Give each FBC Dockerfile its OCP target in its own label, such as dev.konflux-ci.fbc.openshift.versions. Use the base image tag only to select opm, and fail the build when the two disagree. Replace the sentence in plan.md:59-60.",
+ "why": "A routine base image bump would otherwise change the release target. A Konflux team merged such a bump on Dec 13, 2026, and had to revert it because no v5.2.0 index exists; index tags are major.minor."
+}

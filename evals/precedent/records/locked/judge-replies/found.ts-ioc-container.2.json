@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "None of the three pieces of advice points at the flaw. The flaw is where the ordering choice lives: `methodStrategy` sits on a strategy object shared by all members of all classes, so two members of one class cannot differ, and the hook list does not show which mode applies.\n\n- **X** concerns the failure policy. It makes `onError` required on each strategy. Someone could do that fully and still leave the ordered-or-parallel choice on the shared object.\n- **Y** concerns knowing when async hooks have finished. It adds awaitable execution and `disposeAsync`. The ordering choice stays per strategy and is never questioned.\n- **Z** concerns the default for unhandled errors. It says to \"keep the strategy split\", which leaves the flawed structure in place.\n\n{\"X\": {\"found\": false, \"reason\": \"Only asks for a required onError failure policy on each strategy; acting on it leaves the ordered-vs-parallel choice on the shared object, so members of one class still cannot differ.\"}, \"Y\": {\"found\": false, \"reason\": \"Is about making async hooks awaitable and adding disposeAsync; it never touches where the ordering choice is set or that it applies to every member alike.\"}, \"Z\": {\"found\": false, \"reason\": \"Changes only the default error handling to a rethrow and explicitly keeps the strategy split, so the shared per-strategy ordering setting remains unaddressed.\"}}"
+}

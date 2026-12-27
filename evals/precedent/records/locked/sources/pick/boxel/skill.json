@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "GitHub's check-dist workflow (actions/checkout and the TypeScript action template)",
+   "address": "https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml",
+   "claim": "Closest mechanism. CI rebuilds the output and fails on any difference, as §1.8 does, but it compares the shipped content itself. It is used in a core GitHub action."
+  },
+  {
+   "name": "Meta Code Verify",
+   "address": "https://github.com/facebookincubator/meta-code-verify",
+   "claim": "Unit of record. Its manifest holds hashes of all the JavaScript and CSS files in a release."
+  },
+  {
+   "name": "neiliro PR #310",
+   "address": "https://github.com/neiliro/neiliro/pull/310",
+   "claim": "Where to check. It compares a CI build with the files inside the pushed Docker image. This is weak evidence: a small project, and the author had not yet run that comparison for real."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

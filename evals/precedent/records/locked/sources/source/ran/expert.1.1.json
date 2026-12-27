@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "evaluating log_prob outside the support of a Uniform distribution does not return -inf",
+ "date": "2019-10-18"
+}

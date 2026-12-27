@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace step 2 of the New-controller section with a budgeted reconcile loop: resolve maxUnavailable (default 1) from an annotation, defer not-ready nodes that still have an old-revision pod, and charge the budget for every other unavailable node.",
+ "why": "The auto controller rebuilds Kubernetes' rolling update but leaves out its maxUnavailable safety limit. Pull in that budget, but don't charge it for nodes already disconnected."
+}

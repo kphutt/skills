@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If not specified, Px will check Internet Options or environment variables for any proxy definitions.",
+ "date": ""
+}

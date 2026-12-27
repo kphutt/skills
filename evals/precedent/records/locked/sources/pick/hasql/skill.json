@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "libpq source: fe-connect.c",
+   "address": "https://github.com/postgres/postgres/blob/master/src/interfaces/libpq/fe-connect.c",
+   "claim": "`PQconnectionUsedPassword` returns `password_needed`. `PQconnectionNeedsPassword` returns `password_needed` *and* an empty password."
+  },
+  {
+   "name": "psycopg issue #1188",
+   "address": "https://github.com/psycopg/psycopg/issues/1188",
+   "claim": "the maintainer sees no libpq API for getting the SQLSTATE from a connection."
+  },
+  {
+   "name": "[cut: a passage]'s message on the PostgreSQL mailing list",
+   "address": "https://www.postgresql.org/message-id/[cut: a passage]",
+   "claim": "libpq generally doesn't assign codes to errors it generates itself, and that this is a long-standing TODO."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "State in \"Decision Outcome\" that every CDN URL in a deployed index.html, including stylesheets and fonts, names an exact published version (@x.y.z), never a range, tag, branch or latest. A release commits a version change; a rollback restores the previous one. Exception: if the URL is meant as a rolling preview giving testers new code without a deploy, don't add the rule; drop the \"immutable\" label instead.",
+ "why": "jsDelivr serves both fixed and moving URLs, and the plan doesn't say which. With moving URLs, restoring an old index.html can still load new code, losing rollback and reproducible bug reports."
+}

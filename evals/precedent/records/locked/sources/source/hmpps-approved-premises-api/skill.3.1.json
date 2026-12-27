@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "New required fields must not be added to existing request messages or resources.",
+ "date": "Most recent changelog entry 2025-10-21 (created 2019-07-23)"
+}

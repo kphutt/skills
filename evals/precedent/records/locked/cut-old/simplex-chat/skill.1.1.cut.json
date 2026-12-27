@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Put an explicit UserId on every user-scoped command, and resolve the user once, where the command enters the core, using a UserChatCommand { userId, command } envelope. Leave global commands such as APIListUsers and StartChat outside it.",
+ "why": "Commands need user ids as well as events. Identity travels with the data in both directions, so switching the active user changes what is shown, never who acts. Otherwise a command issued under profile A could run as profile B if a switch lands in between, which for this product would be a privacy failure."
+}

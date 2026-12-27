@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Set MAX_ENTRIES explicitly for DatabaseCache, starting at 2,000 (a judgement call), and record the reason and eviction rule in the ADR. First sample live entries in wf_cache through a peak-traffic or crawl period: if the count never goes above 200, don't raise the limit, just document the eviction order.",
+ "why": "Above the default 300 entries, Django deletes the lowest third by key order, so 24-hour PayPal statuses go before 5-minute renditions. Each lost status forces a live PayPal call; if it fails, a paying subscriber looks inactive. Larger tables slow the count on every write, so not 10,000."
+}

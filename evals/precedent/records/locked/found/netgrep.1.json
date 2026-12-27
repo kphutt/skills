@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Targets wrong-code reuse from a shared target dir; sccache would still be a documented, per-developer opt-in, so tool-made worktrees would still miss the cache."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets silent cross-worktree WASM contamination and mandates per-worktree target dirs; never raises that the opt-in goes unset in tool-made worktrees, and leaves them building from scratch."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Targets the crate identity collision; keeps sccache as an opt-in in CONTRIBUTING.md and only warns about an outside target dir, so the unset-cache common case is not addressed."
+ }
+}

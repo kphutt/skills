@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the last consequence, \"CliRunner can be used for testing\", with a design rule: load config when a command is invoked, never at import, and pass it through Click's context.",
+ "why": "The Context section requires a testable CLI, and Click alone doesn't deliver that. click.Choice(get_valid_repo_types()) at repo/src/repo_man/cli.py:110 reads repo-man.cfg on import, and startup checks in main() (cli.py:57-66) are skipped by CliRunner.invoke(cli)."
+}

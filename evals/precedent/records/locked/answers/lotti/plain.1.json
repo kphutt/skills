@@ -1,0 +1,157 @@
+{
+ "answer": "**Make confirmation permanent: a draft must never replace a confirmed plan.** Decision 1 (\"newest `updatedAt` wins\", with a draft being \"the same row without `confirmedAt`\") allows exactly that, and the code already in the repo does it. I found this by reading the code; I haven't run it.\n\n## How a confirmed plan gets lost\n1. The phone has tomorrow's draft open. You confirm the plan on the laptop, and that syncs to the phone.\n2. The phone's page doesn't re-read the record while open (`evening-plan.md:309`), so it still holds the draft.\n3. You tap a card on the phone. The controller checks only its own state for a confirmation (`evening_plan_controller.dart:315`), so it saves a draft.\n4. `save` stamps that old draft with the clock of the row stored now (`evening_plan_service.dart:195-208`). Every device then accepts it as the legitimate successor to the confirmed plan.\n\nIf the phone is offline instead, the draft wins whenever its timestamp is later, because the resolver has no evening-plan rule.\n\nBy then the tasks have been moved and the planning habit checked off, but the plan is a draft again. The next evening's leftovers skip its items, because they are read only from confirmed plans (`evening_plan_service.dart:302`).\n\n## What others do\n- **Riak:** its docs say last-write-wins will \"[necessarily drop some writes](https://docs.riak.com/riak/kv/latest/developing/usage/conflict-resolution/)\" when updates are concurrent. They recommend resolving with the app's own rules.\n- **Offline-first guidance:** one guide says to [avoid whole-row last-write-wins](https://progressivewebapps.com/architecture/offline-first/) and add preconditions where a record has rules to protect.\n- **Your own repo:** a dismissed nudge already beats a concurrent reactivation, and evolution sessions keep the more final status. The evening plan has no equivalent.\n\nI'd keep the main design. [Rasa's flows](https://rasa.com/docs/reference/primitives/flow-steps) work similarly: the model fills typed fields, and questions already answered are skipped.\n\n## Suggested replacement for the end of decision 1\n> Confirmation is monotone. Between concurrent versions, a confirmed plan outranks a draft; `updatedAt` decides only between two of the same kind. A local edit is applied to the row stored now, in the same transaction, never saved from the page's snapshot. An edit that finds a confirmed plan becomes a new confirmed revision.\n\nBoth halves are needed:\n- **Ranking alone** misses the open-page case, because `save` makes the old draft look like a successor.\n- **Re-applying edits alone** misses the offline case.\n\nTaps are already written as `plan → plan` functions in `_edit`, so they can be re-applied to the stored row. Model turns need the same treatment, because they currently replace the whole plan.\n\nTwo concurrent confirmed revisions would still lose one side's edits. I'd list that under Consequences as an accepted limit.\n\n## Tests to add\nThe two-device test I found only checks that a sent record is stored on a second device. Add these two, and expect the plan to stay confirmed on both devices:\n1. **Open page:** B confirms and syncs to A, then A taps on its old page.\n2. **Offline:** A edits a draft with a later timestamp while B confirms, then they sync in either order.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "last-write-wins whole-row register sync lost updates per-field LWW offline-first draft overwrites confirmed state clock skew"
+   },
+   "at": "2026-12-26T07:03:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Rasa CALM flows collect slots LLM command generator deterministic business logic correction skip already filled slots"
+   },
+   "at": "2026-12-26T07:03:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sunsama daily planning ritual evening shutdown plan tomorrow workload warning overcommitted how it works"
+   },
+   "at": "2026-12-26T07:03:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "daily planning study implementation intentions contingent planning interruptions daily work engagement [cut: a passage] time management planning diary study"
+   },
+   "at": "2026-12-26T07:03:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Lotti matthiasn Daily OS evening plan agent sync vector clock conflict journal app github"
+   },
+   "at": "2026-12-26T07:03:59+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://anderson-review.ucla.edu/wp-content/uploads/2021/03/DeVoe-et-al_timemgmt_2017.pdf",
+    "prompt": "Sample size, design, effect of time management planning vs contingent planning on daily performance, interaction with interruptions, how contingent planning was measured (items), and practical recommendations. Quote exact text."
+   },
+   "at": "2026-12-26T07:04:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://progressivewebapps.com/architecture/offline-first/",
+    "prompt": "What does it say about last-write-wins, per-field timestamps, and records with invariants or status? Quote exact text."
+   },
+   "at": "2026-12-26T07:04:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Automerge OR Riak OR CouchDB concurrent updates last-write-wins data loss keep conflicts siblings merge semantic resolution documentation"
+   },
+   "at": "2026-12-26T07:04:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.riak.com/riak/kv/latest/developing/usage/conflict-resolution/",
+    "prompt": "Quote exactly what the docs say about last-write-wins losing data, and about resolving siblings in the application with use-case-specific logic, plus the read-modify-write requirement (fetch before write with causal context)."
+   },
+   "at": "2026-12-26T07:04:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 521296,
+ "dollars": 1.5332578,
+ "seconds": 91,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:05:21+00:00",
+ "failed": false
+}

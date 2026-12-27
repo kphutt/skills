@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "libpq generally doesn't assign SQLSTATE codes to errors generated within libpq. (Adding that has been on the TODO list for a long time",
+ "date": "2025-04-17"
+}

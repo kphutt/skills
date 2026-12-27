@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replicate the usage chunk only when `choices` is empty, not whenever `usage` is present.",
+ "why": "As built, a chunk carrying both loses its text, tool calls and finish reason without an error."
+}

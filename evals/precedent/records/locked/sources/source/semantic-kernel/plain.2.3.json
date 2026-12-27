@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "For providers that include a cumulative usage object on every streamed chunk ... Google's Gemini OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai`) behaves this way",
+ "date": "2026-10-08"
+}

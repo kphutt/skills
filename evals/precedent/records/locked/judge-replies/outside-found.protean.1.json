@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"It fixes mypy's handling of missing constructor arguments. The annotation and field call can still disagree about type and nullability.\"},\"Y\":{\"found\":false,\"reason\":\"It prevents Pydantic from interfering with descriptors. Implementing it leaves conflicting declarations unchecked and explicitly preserves descriptor precedence.\"},\"Z\":{\"found\":true,\"reason\":\"It directly identifies the silently discarded annotation and requires runtime checks for disagreement about type, container contents and nullability, with warnings followed by errors.\"}}"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Serve the `@pod-os/elements` files from the Netlify site under a versioned path instead of loading them from jsDelivr; set `POD_OS_ELEMENTS_URL` in `apps/index.html:9-10`.",
+ "why": "The page runs the Solid login (`repo/core/src/authentication/index.ts:23-42`) and holds the authenticated fetch, so any script on the page can act as the logged-in user on their real Pod. CI already builds the assets (`ci-cd.yml:36-44`), so copying them takes one download and one `cp`."
+}

@@ -1,0 +1,239 @@
+{
+ "answer": "# Precedent verdict: ADR 4, \"Adopt a standardised URL scheme\"\n\n**Bottom line:** Keep the scheme. It already borrows the right wheel, legislation.gov.uk, but only half of it. It took the URL shapes and left out the rules for when a natural key is ambiguous or superseded. Add those rules.\n\n## 1. The discovered ideal\n\n**Principle:** Human-readable keys work as identifiers when the publisher also defines what happens if a key is ambiguous, replaced or duplicated. Durability comes from the resolution rules, not from the key.\n\n**Calibrated to this ADR:** Keep citation-based URLs. Then guarantee that every issued `/id/` URI:\n- is never reused for a different judgment\n- keeps leading to its judgment if a better identifier arrives later\n- offers a choice, not a guess, if it matches more than one judgment\n\nThis keeps the ADR's goals of \"hackable\" URIs and inventing \"as little of our own as we can\".\n\n## 2. The exemplars\n\n**Closest: [legislation.gov.uk URI documentation](https://www.legislation.gov.uk/developer/uris).** It is a live UK legal service, and the ADR names it as its model.\n- It recommends linking to identifier URIs, which usually return `303 See Other` to a document URI.\n- Pre-1963 calendar years do not reliably identify legislation. It redirects those URIs to the canonical regnal-year identifier, and returns `300 Multiple Choices` with a list where several items match.\n\n**Supporting, for one technique: [Crossref's conflict report](https://www.crossref.org/documentation/reports/conflict-report/).** It covers one item that has acquired two identifiers. One DOI is flagged as primary, the rest are \"aliased to the primary DOI\", and users are redirected automatically. Legislation.gov.uk's page does not address identifiers assigned or corrected later, so this fills that gap.\n\n**Considered but not chosen:**\n\n| Source | What it shows | Why not |\n|---|---|---|\n| [CourtListener v1 API docs](https://wiki.free.law/c/courtlistener/help/api/rest/v1/overview) (deprecated version) | URLs use a numeric ID, and the case-name slug can change without breaking links | Durable, but needs an invented key in every URL |\n| [CourtListener citation finder](https://free.law/2015/11/30/our-new-citation-finder/) (2015) | 404 for no match, 302 for one, 300 for several | Corroborates the pattern in case law |\n| [ECLI](https://e-justice.europa.eu/topics/legislation-and-case-law/european-case-law-identifier-ecli_en) | Five-part identifier with a nationally defined ordinal | The page does not address changes to an identifier |\n| [UK Government Linked Data URI patterns](https://ukgovld.github.io/ukgovldwg/recommendations/uri-patterns.html) | Supports natural keys, and says a URI should ideally only ever refer to one thing | States the goal, not the redirect behaviour |\n\n**Search breadth:** Eight searches and seven page fetches (six distinct pages). Three searches returned results: ECLI, legislation.gov.uk and CourtListener. So did a fourth, on DOI aliasing.\n\n**Retrieval failures:** Four other topics were refused by the environment, which is different from finding nothing:\n- Find Case Law's document identifiers and API, plus its architecture decision records (two searches)\n- persistent-URI design and neutral citation corrections\n- the Akoma Ntoso naming convention\n- duplicate or incorrect neutral citations on BAILII\n\nI therefore could not check whether the service has since solved this, or how often citations are corrected.\n\n## 3. The gap\n\n| Element | Exemplar | This ADR | Delta |\n|---|---|---|---|\n| Work, expression and format layers | `/id/`, document and `/data.ext` URIs | Same structure | None |\n| Work resolution | Usually 303 to the document | \"303 response pointing to the current expression URL\" | None |\n| Better identifier arrives later | Crossref: old identifier aliased to the primary | Has a fallback \"if no neutral citation defined\", but no rule for a citation arriving later | **Missing** |\n| Ambiguous key | 300 with candidates | Not mentioned | **Missing** |\n| Which identifier is canonical | Regnal-year form is named as canonical | Work URIs are \"the canonical identifier\", but no rule covers a judgment with two | **Missing** |\n\nThe first gap follows from the ADR's own example. Suppose `/id/ewfc/2021/2021-11-03/num/2` is later given a neutral citation. The scheme now yields a second \"canonical\" URI, and nothing says what happens to the first.\n\n## 4. The one move\n\n**Add an \"Identifier lifecycle\" rule to the Decision section.** Suggested text:\n\n> Once published, a work URI is never reassigned to a different judgment. Each judgment has one primary work URI, based on its neutral citation where one exists. If a judgment gains or changes its neutral citation, the new URI becomes primary. Earlier work, expression and manifestation URIs return a 301 to their equivalents under the primary URI. If a URI legitimately matches more than one judgment, it returns a 300 listing the candidates.\n\nApplied to the example, using an invented citation number:\n- `/id/ewfc/2021/2021-11-03/num/2` returns 301 to `/id/ewfc/2021/999`\n- `/ewfc/2021/2021-11-03/num/2/data.xml` returns 301 to `/ewfc/2021/999/data.xml`\n\nThis requires storing previous identifiers against each judgment. It does not change any URL pattern in the ADR.\n\n## 5. Context-fit case-against and falsifiable check\n\n**Case against:**\n- **Different kind of ambiguity.** Legislation.gov.uk handles a known historical quirk in year numbering. Modern neutral citations are meant to be unique, so the 300 rule may rarely fire.\n- **Different scale.** Crossref manages duplicates across many independent registrants. This service has one publisher, so a full conflict-reporting process would be bloat. Only the alias rule is worth taking.\n- **A 301 can be wrong.** If a citation was given to the wrong judgment and then correctly belongs to another, redirecting the old URI would mislead. That case needs the 300 page or a manual decision.\n- **It may already exist.** The ADR defers to a full specification that I have not seen.\n\n**Why it survives:** The ADR itself creates the fallback-to-citation path, so the main case does not depend on citation errors being common. The rule is also cheapest to set before others link to these URIs.\n\n**The one check:** Look in the full [cut: a passage] et al. specification for what happens to a `/num/{tna-ordinal-number}` URI when that judgment later receives a neutral citation. If it already defines that behaviour, **do not import this**. Link to that section from the ADR instead.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "European Case Law Identifier ECLI format ordinal number no neutral citation uniqueness persistent identifier specification"
+   },
+   "at": "2026-12-26T07:40:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "legislation.gov.uk URI scheme id URI 303 redirect document URI representation URI data.xml developer"
+   },
+   "at": "2026-12-26T07:40:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "persistent URI design opaque identifier tombstone \"Cool URIs don't change\" case law neutral citation correction redirect alias"
+   },
+   "at": "2026-12-26T07:40:08+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "National Archives Find Case Law document URI identifiers \"d-\" UUID neutral citation change \"identifiers\" API documentation"
+   },
+   "at": "2026-12-26T07:40:09+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives ds-caselaw-public-ui ADR architecture decision record document identifiers URI slug neutral citation"
+   },
+   "at": "2026-12-26T07:40:09+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Free Law Project CourtListener permanent URL case ID slug citation lookup redirect multiple citations 300"
+   },
+   "at": "2026-12-26T07:40:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Akoma Ntoso Naming Convention IRI work expression manifestation alias FRBRalias FRBRthis case law judgment OASIS"
+   },
+   "at": "2026-12-26T07:40:10+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v1/overview",
+    "prompt": "Quote verbatim everything about opinion/docket URLs, IDs, slugs, absolute_url, and whether links keep working when a slug changes."
+   },
+   "at": "2026-12-26T07:40:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://free.law/2015/11/30/our-new-citation-finder/",
+    "prompt": "Quote verbatim how the /c/ citation URLs behave, including HTTP codes for zero, one and multiple matches."
+   },
+   "at": "2026-12-26T07:40:26+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote verbatim the description of identifier, document and representation URIs, redirects and status codes, and behaviour when an identifier is ambiguous or matches multiple items (e.g. regnal years, multiple choices)."
+   },
+   "at": "2026-12-26T07:40:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://e-justice.europa.eu/topics/legislation-and-case-law/european-case-law-identifier-ecli_en",
+    "prompt": "Quote verbatim the ECLI format rules: components, ordinal number, uniqueness, relation to existing national numbering, permitted characters, and any rule on changes to an ECLI."
+   },
+   "at": "2026-12-26T07:40:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://ukgovld.github.io/ukgovldwg/recommendations/uri-patterns.html",
+    "prompt": "Quote verbatim guidance on identifier URIs vs document URIs, natural keys vs opaque identifiers, persistence, reuse of identifiers, and changing or withdrawn identifiers."
+   },
+   "at": "2026-12-26T07:40:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BAILII neutral citation duplicate or incorrect neutral citation number same number assigned two judgments corrected"
+   },
+   "at": "2026-12-26T07:40:30+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DOI Handbook opaque identifier persistence alias DOI duplicate resolution metadata change"
+   },
+   "at": "2026-12-26T07:40:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Give the exact full sentences, verbatim, about calendar years before 1963, 300 Multiple Choices, 301 Moved Permanently, regnal years, and canonical URIs. Does the page say anything about an item's number being corrected or assigned later?"
+   },
+   "at": "2026-12-26T07:40:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.crossref.org/documentation/reports/conflict-report/",
+    "prompt": "Quote verbatim how duplicate DOIs are resolved: primary DOI, alias, what happens to users who follow the aliased DOI."
+   },
+   "at": "2026-12-26T07:40:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 343862,
+ "dollars": 1.40071455,
+ "seconds": 110,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:41:37+00:00"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Base the port on Tranquillity's merged Jolt module (backend, vehicle library and scenario harness) instead of translating the 560 PhysX calls from scratch.",
+ "why": "The module already uses JoltPhysicsSharp on Windows x64 and Linux x64, keeps the engine behind a separable backend, defaults to InWorldz vehicle behaviour and includes regression tests. It also makes regions take turns on one job pool. Halcyon runs multiple regions per process, each with its own heartbeat thread, and stock joltc's shared scratch allocator isn't thread-safe, so overlapping updates can abort the process."
+}

@@ -1,0 +1,227 @@
+{
+ "answer": "**Change the plan so `fit()` only searches parameters under which every observation is possible.** At the moment the plan counts a start as valid if the constructor doesn't throw. Keep Nelder-Mead, the `_fitInit` hook and the return type.\n\nI couldn't run code here, so the failures below come from reading the source. The plan is already implemented (`repo/decisions/0012-…`), so this edits both the ADR and the code. `fit()` is still under \"Unreleased\" in the changelog, so no released behaviour changes.\n\n## Where the code breaks the plan's assumptions\n\n**1. `lnL` ignores the distribution's support.** `lnPdf` calls `_pdf`, not the support-checked `pdf` (`repo/src/dist/_distribution.js:635`, `:454`).\n- **Uniform:** `_pdf()` doesn't take `x` at all (`uniform.js:50`). `Uniform.fit(data)` therefore ignores your data values and shrinks the interval towards zero width.\n- **Pareto:** the likelihood keeps rising as `xmin` passes the smallest observation (`pareto.js:44`).\n- **Scope:** more than 30 distributions have a support bound set by a parameter. How badly each one fails depends on its `_pdf`.\n\n**2. A zero density crashes the fit.**\n- With two or more observations, `neumaier` turns `-Infinity` into `NaN` (`neumaier.js:19-28`).\n- If every vertex is `NaN`, `nelderMead` returns `undefined` (`nelder-mead.js:114`), and spreading that throws.\n- `Exponential.fit([1000, 1100, 1200])` should hit this on about 88% of random starts, because any λ above about 0.62 underflows.\n\n**3. The \"128/128\" claim only shows that constructors accept the start.** It also doesn't hold for `Normal` subclasses, which inherit its two-value `_fitInit` (`normal.js:73`).\n- `TruncatedNormal`, `JohnsonSB`, `JohnsonSU` and `BirnbaumSaunders` need three or four parameters, so `fit()` always throws.\n- The repo has hit this kind of inheritance bug before: `solutions/correctness/2026-05-23-1930-gamma-subclass-q-inheritance-guard.md`.\n\nThe tests miss all of this. They check values only for `Normal`, and for `Exponential` only the instance type (`test/dist.js:396-416`).\n\n## The edit\n\nReplace the start rule in Decision 1 and the objective in Decision 2 with:\n\n> A start is valid only if every observation has a finite, positive `pdf` under it. `fit()` minimises the same cost, with `Infinity` for any other parameters. If a hook's start fails, use the base random draw; if that finds none, throw.\n\n```js\nstatic _fitCost (params, data) {\n  let d\n  try { d = new this(...params) } catch (_) { return Infinity }\n  const logs = []\n  for (const x of data) {\n    const p = d.pdf(x) // support-checked, unlike lnPdf\n    if (!(p > 0 && p < Infinity)) return Infinity\n    logs.push(Math.log(p))\n  }\n  return -neumaier(logs)\n}\n```\n\n- **In `_fitInit`:** accept a draw only if its `_fitCost` is finite.\n- **In `fit()`:** if the hook's start isn't finite, use `Distribution._fitInit.call(this, data)`.\n- **Why this is enough:** Nelder-Mead never discards its best vertex, so a valid start guarantees a result that covers the data.\n- **Tests to add:** `Uniform.fit` covers its data, `Exponential.fit([1000, 1100, 1200])` gives λ ≈ 1/1100, and `JohnsonSU.fit` returns an instance.\n\n## What other teams found\n\n- **SciPy hit the bad-start problem.** [Issue #2078](https://github.com/scipy/scipy/issues/2078) says: \"Currently the fitting of distribution parameters often fails due to inappropriate starting value(s).\" With infinite cost outside the support, \"the optimizer is often not able to move towards the correct solution.\"\n  - *Difference:* SciPy fixed this with a finite penalty per excluded point. You can keep `Infinity` because the search never starts from an invalid point.\n- **SciPy's penalty can hide failures.** In [issue #6167](https://github.com/scipy/scipy/issues/6167), `expon.fit` with `floc=0` returned a normal-looking answer despite a −5 in the data. A maintainer said fit \"should warn or raise if it didn't find any solution.\"\n  - *Difference:* that case fixes the location parameter, which your API doesn't offer. Your `Exponential` always starts at 0, so the same situation applies.\n- **A simpler option works for some distributions.** The [fitdistrplus FAQ](https://rdrr.io/cran/fitdistrplus/f/vignettes/FAQ.Rmd) says of the uniform: \"we should not maximize the log-likelihood but only the likelihood.\" It uses the closed-form answer instead of an optimizer.\n  - *Difference:* it special-cases that distribution, while your base method covers all of them. Your plan already allows closed forms later, and `Uniform` should be an early one.\n- **The strongest case against a generic `fit()`** is Distributions.jl. In [issue #698](https://github.com/JuliaStats/Distributions.jl/issues/698), a maintainer wrote: \"I don't think we should have general support for fitting in this package so I'd say no.\"\n  - *Difference:* that thread was about adding Optim.jl as a dependency. Your optimizer is about 100 lines in the repo, so this doesn't overturn your choice.\n\n## Cost\n\n- **Code:** about 20 lines in `_distribution.js`, plus the tests and the ADR wording. \"128/128\" needs re-measuring against real data.\n- **Runtime:** up to 500 extra passes over the data when valid starts are rare.\n- **Behaviour:** some calls will now throw. `Uniform.fit` on data around 100 will fail until it has its own `_fitInit`, because random starts only cover (0, 5).\n- **Not fixed:** fits whose best answer lies on a support boundary may still stop slightly short. `lnL`, `aic` and `bic` also stay support-blind, since fixing them would change released results.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats fit returns starting values unchanged nelder-mead penalty data outside support uniform pareto github issue _penalized_nnlf"
+   },
+   "at": "2026-12-26T05:24:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle generic fallback optimizer issue \"fit_mle\" not implemented numerical MLE maintainers discussion"
+   },
+   "at": "2026-12-26T05:24:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus FAQ mledist uniform distribution support parameters optim fails likelihood infinite starting values Nelder-Mead"
+   },
+   "at": "2026-12-26T05:24:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/2078",
+    "prompt": "Quote verbatim the sentences describing the problem with infinite log-likelihood / data outside support / starting values and the proposed penalty. Also state whether the issue is closed and any resolution."
+   },
+   "at": "2026-12-26T05:24:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mail.python.org/archives/list/[cut: a passage]/thread/OAQJDFVGE32B6WRCQGXAEWFKFLMUQK22/",
+    "prompt": "Quote verbatim, with author names and dates, any sentences about distributions that do no fitting and return start values, bounded support, starting values, and inf in the likelihood."
+   },
+   "at": "2026-12-26T05:24:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://cran.r-project.org/web/packages/fitdistrplus/vignettes/FAQ.html",
+    "prompt": "Quote verbatim the sentences about: fitting the uniform distribution by MLE, parameters that define the support, infinite log-likelihood values and Nelder-Mead, and choosing starting values."
+   },
+   "at": "2026-12-26T05:24:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.0/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote verbatim the code of _nnlf_and_penalty and _penalized_nnlf, and in rv_continuous.fit the code after the optimizer that checks np.isfinite and raises FitError."
+   },
+   "at": "2026-12-26T05:24:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/JuliaStats/Distributions.jl/issues/698",
+    "prompt": "Quote verbatim the maintainers' comments on adding an optimizer dependency for MLE."
+   },
+   "at": "2026-12-26T05:24:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.0/scipy/stats/_distn_infrastructure.py",
+    "offset": 100000,
+    "prompt": "In rv_continuous.fit, quote verbatim the code after the optimizer runs that checks np.isfinite / obj and raises FitError, with the message text and comments."
+   },
+   "at": "2026-12-26T05:25:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rdrr.io/cran/fitdistrplus/f/vignettes/FAQ.Rmd",
+    "prompt": "Quote verbatim sentences about: \"Can I fit a uniform distribution\", \"distributions with parameters that define support\", infinite log-likelihood and Nelder-Mead, initial values."
+   },
+   "at": "2026-12-26T05:25:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/6167",
+    "prompt": "Quote verbatim, with authors, sentences saying what fit returned vs data support, why, and requests that fit warn or raise. State issue status."
+   },
+   "at": "2026-12-26T05:25:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/scipy/scipy/issues/2078",
+    "prompt": "Quote verbatim the full February 2026 comment(s) and any reply, plus the original full issue description paragraph on infinity and penalty."
+   },
+   "at": "2026-12-26T05:25:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy stats distribution fit \"returns parameters\" data outside support FitError \"Optimization converged to parameters that are outside the range allowed\" issue uniform start guess Nelder-Mead stuck"
+   },
+   "at": "2026-12-26T05:25:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 675037,
+ "dollars": 1.9399000999999993,
+ "seconds": 164,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:26:26+00:00"
+}

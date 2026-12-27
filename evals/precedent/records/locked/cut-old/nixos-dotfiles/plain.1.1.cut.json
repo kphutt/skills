@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In flake.nix lines 69-71, set the deploy-rs system profile's user to root, keeping sshUser as tom and interactiveSudo as true.",
+ "why": "With user set to tom, deploy-rs runs switch-to-configuration as unprivileged tom and uses a per-user profile instead of /nix/var/nix/profiles/system, so interactiveSudo does nothing and rollback targets the wrong profile."
+}

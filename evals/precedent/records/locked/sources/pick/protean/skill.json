@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "attrs",
+   "address": "https://raw.githubusercontent.com/python-attrs/attrs/main/src/attr/_make.py",
+   "claim": "It has the same problem: a type in the annotation and a type in the field call. `x: int = attr.ib(type=int)` raises `ValueError` at class creation: \"Type annotation and type argument cannot both be present for 'x'.\" It is a mature library, and the behaviour is pinned by a test."
+  },
+  {
+   "name": "SQLAlchemy 2.0",
+   "address": "https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html",
+   "claim": "It reads the annotation at runtime: `Optional` means NULL unless `nullable` or `primary_key` is set. It allows a mismatch, with a documented rule that explicit `nullable` \"will always take precedence\". That makes sense there because Python state and the database column are separate facts."
+  },
+  {
+   "name": "Pydantic",
+   "address": "",
+   "claim": "I also looked at Pydantic, PEP 681, django-stubs, SQLModel, Plain and bump-pydantic. No library I found raises specifically on *disagreement*. [\"Pydantic\" is one of the libraries looked at, and none of them raises on disagreement.]"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a per-stage shutdown budget to the ADR and make `shutdown()` follow it. Illustrative, for 45s grace without `preStop` sleep: HTTP 10s, then `Close()`; Watermill 5s, then continue; River 12s on its own fresh context, then `cancelProcess()`; 3s more, then cleanup and non-zero exit; resources/telemetry 5s. Don't just set `SoftStopTimeout`. Skip this if most `exercise_loader` builds outlast River's longest possible budget; make interrupted builds recoverable instead.",
+ "why": "HTTP and River share one 15s context, so a slow request can cancel River's jobs. `exercise_loader` has `MaxAttempts: 1`, leaving versions stuck in `building`. `group.Wait()` is unbounded."
+}

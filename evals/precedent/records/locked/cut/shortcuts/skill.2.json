@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Keep the Startup shortcut, but have `start` (`Write-PxConfig`, `Start-PxProxy`) write `pac = <AutoConfigURL from the registry>` into `px.ini` with `server` empty, since a set `server` overrides `pac`. Without an AutoConfigURL, or with `-ProxyHost`, still pin `server`. Don't adopt if a pre-VPN request through 127.0.0.1:3128 fails or stalls over about 5 seconds, or if `px-proxy test`, 60 seconds after VPN connects without restart, fails where the pin passes.",
+ "why": "px re-reads the PAC about every 60 seconds and goes DIRECT while it is unreachable, so upstream changes need no user action. The pin breaks until `start` is rerun."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "We recommend Redis as a fast, persistent cache. | \"OPTIONS\": {\"MAX_ENTRIES\": 1000}",
+ "date": ""
+}

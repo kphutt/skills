@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "so internal and USB drives can be used the same way as network storage … Following #7167, a disk mount is a `.automount` + `.mount` pair",
+ "date": "2026-10-07 (merged; opened 2026-08-14)"
+}

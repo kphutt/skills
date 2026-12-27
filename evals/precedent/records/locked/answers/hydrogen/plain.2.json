@@ -1,0 +1,111 @@
+{
+ "answer": "**Add a migration rule to `plan.md` that says what happens to each `DrumkitComponent`'s saved volume and name on load.** As written, existing multi-mic kits and songs could change their mix with no warning. The plan only says the files \"will be broken\" and points to general compatibility work.\n\n**What the code shows**\n- **The volume is audible.** `Sampler.cpp:769-770` multiplies the instrument component's gain by the `DrumkitComponent`'s volume. If a room mic was saved at 0.3, ignoring that value makes it about 10 dB louder.\n- **Only the volume and name need migrating.** `DrumkitComponent::save_to` writes id, name and volume (`DrumkitComponent.cpp:92-98`). Mute and solo are never saved.\n- **Current test files wouldn't catch the loss.** Every `drumkitComponent` in the repo's demo songs, kits and test files has volume 1.\n\n**What others do**\n- **DrumGizmo** has kit-level channels, and each instrument maps its own channels onto them. The names [don't have to match](https://drumgizmo.org/wiki/doku.php?id=documentation:file_formats).\n- **SFZ's** multi-mic example gives the close and far mics [separate volume controls](https://sfzformat.com/tutorials/volume/) that apply across all the notes in each mic's section.\n\nBoth keep a shared control per mic. Your plan defers that to a future song-level mixer, which is reasonable, but the mixer will need the old mic names to regroup components.\n\n**Suggested text, under Consequences:**\n\n> * When loading a file that contains `drumkitComponent`s, each `InstrumentComponent` is matched to its `DrumkitComponent` by `component_id`, using the Sampler's current fallback to the first one for invalid ids. Its gain is multiplied by that component's volume, and it takes over that component's name. Playback level must not change. Names need not be unique or present in every instrument, but are kept so that a future mixer can group by them.\n> * This applies to both `Drumkit::loadFrom` and the song path in `Legacy.cpp`. A regression test loads a kit with two components, at volumes 1.0 and 0.3, and checks the resulting gains and names, including after saving and reloading.\n\n**Range problem to handle:** the component gain knob stops at 5.0 and the mixer faders at 1.5, so a migrated gain can reach 7.5. Don't clamp it on load, and check that opening the instrument editor doesn't clamp it either.\n\nA hook blocked my search for Hydrogen's own upstream discussion, so I don't know whether this has already been settled there. I also haven't run anything; the code findings come from reading the source.\n\nSources:\n- [DrumGizmo file formats](https://drumgizmo.org/wiki/doku.php?id=documentation:file_formats)\n- [SFZ volume tutorial](https://sfzformat.com/tutorials/volume/)",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "hydrogen-music hydrogen drop DrumkitComponent InstrumentComponent 2.0 github pull request issue components"
+   },
+   "at": "2026-12-26T08:50:20+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "DrumGizmo drumkit XML channels channelmap multi-mic room overhead bleed instrument file format documentation"
+   },
+   "at": "2026-12-26T08:50:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "SFZ drum kit multiple microphone positions mixing close overhead room group CC volume output opcode tutorial"
+   },
+   "at": "2026-12-26T08:50:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://drumgizmo.org/wiki/doku.php?id=documentation:file_formats",
+    "prompt": "Quote exactly how channels and channelmap work: kit-level channels, per-instrument channelmap in/out/main, and whether every instrument must have all channels."
+   },
+   "at": "2026-12-26T08:50:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://sfzformat.com/tutorials/volume/",
+    "prompt": "Quote how mic positions are mixed kit-wide using CCs, including the example code, and what it says about multi-mic control."
+   },
+   "at": "2026-12-26T08:50:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 295439,
+ "dollars": 1.1649255,
+ "seconds": 67,
+ "version": "2.1.353",
+ "at": "2026-12-26T08:51:20+00:00",
+ "failed": false
+}

@@ -1,0 +1,439 @@
+{
+ "answer": "**Recommendation:** keep the citation-based public URLs, but stop using the citation as the document's identity. Add a rule to `plan.md` for what happens when a citation arrives late or is corrected.\n\n## Does the repo match the plan?\nThere is no application code to check. `repo/` holds only ADRs, a README and a licence, and `plan.md` has the same text as `repo/doc/adr/0004-adopt-a-standardised-url-scheme.md`. The other ADRs set these constraints:\n\n- **Shared storage:** four services share one MarkLogic database, and three of them write to it (`0003-coordinate-around-a-shared-database.md:16-24`).\n- **No passing documents around:** services may only store documents and perhaps notify each other of changes (`0003:26-28`). Those notifications need a key that doesn't change.\n- **Central data:** this is meant \"to avoid synchronisation problems across services\" (`0002-use-a-microservice-architecture.md:35`).\n\n## The gap\n- `plan.md:36` gives a judgment with no neutral citation a `{judgment-date}/num/{tna-ordinal-number}` URL. If a citation is assigned later, `plan.md:35` gives it a different one.\n- The \"canonical\" `/id/` URI changes too, because it contains the same path (`plan.md:59-65`).\n- The plan doesn't say whether the old URL redirects, or how services know both URLs are the same judgment. The full specification might, but it isn't in the repo (`plan.md:25-27`), so check it first.\n\n## The edit\nAdd this after \"Works\" (`plan.md:65`):\n\n> #### Identity and changes of citation\n> Each judgment has an immutable, opaque ID, assigned on first storage. Services use it as the storage key and in change notifications. It does not appear in public URLs. Citation and `num` paths are addresses that map to this ID.\n>\n> When a judgment's address changes, its previous addresses are kept. Old expression and `data.{ext}` URLs return 301 to their new equivalents, and old `/id/` URIs return 303 to the current expression. `num` ordinals are never reused. If a citation was applied to the wrong judgment, its address goes to the rightful owner, and the correction is recorded.\n\n## Evidence\n| Source | Supporting line | How they differ |\n|---|---|---|\n| [GOV.UK RFC 027](https://raw.githubusercontent.com/alphagov/govuk-rfcs/main/rfc-027-supporting-slug-changes-in-the-publishing-api.md), marked accepted and done | \"Using `base_path` as the primary identifier is based on the assumption that it does not change.\" It adds: \"The simplifying assumption that slug changes do not happen is no longer serving us.\" | Its slugs are editorial and change more freely than court citations. |\n| [Stella PR 7361](https://github.com/stella/stella/pull/7361), a case-law database | A review comment covers a publisher ID arriving after a decision is stored without one: \"The content-keyed row remains, so one decision can persist as two rows.\" | It is an automated reviewer's finding, not a reported incident. Stella ingests other publishers' data. |\n| [Open Legal Data PR 294](https://github.com/openlegaldata/oldp/pull/294), German case law | \"The wrong ECLIs come from the **source portals**, not from ingestor parsing.\" | It aggregates from portals, while this service receives judgments from courts. Its slugs didn't change in the fix. |\n\n**Evidence against going further:**\n- **Citation URLs can work:** a [Slaw article on CanLII](https://tips.slaw.ca/2015/research/deep-links-to-canlii/) says \"The pattern for decisions is also very predictable and stable.\" That is a user's view of a mature Canadian service, and it doesn't cover late citations. It does support leaving the public scheme alone.\n- **Errors may be rare:** Open Legal Data found \"26 of 320,224 ECLIs contradict their case.\" The stronger reason for this change is late citations, which don't require anyone to make a mistake.\n\n## Cost\n- **Document:** two paragraphs. I could draft the final wording in a few seconds.\n- **Build:** an ID and address history per judgment, a lookup before returning 404, and a \"change citation\" action in the admin interface. I can't size this without the service code.\n- **Trade-off:** it slightly bends \"invent as little of our own as we can\" (`plan.md:18`), though the invented ID stays internal.\n- **Timing:** it is cheapest before other services store citation paths as keys. Retrofitting it means migrating those references.\n\n## Limits of this research\n- I found no UK figures for late or corrected citations. Ask the team how many judgments arrive without one; if they never gain one later, this is much less urgent.\n- Several searches were blocked, including those for this project's later ADRs, so check whether one already covers this.\n- The EU pages on ECLI permanence wouldn't load, so I haven't relied on them.\n- Quotes came through a page-extraction tool, so check the wording before republishing them.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives ds-find-caselaw-docs ADR document URI uuid identifiers neutral citation change slug"
+   },
+   "at": "2026-12-26T11:31:46+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-find-caselaw-docs/tree/main/doc/adr",
+    "prompt": "List all ADR file names verbatim."
+   },
+   "at": "2026-12-26T11:31:46+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Find Case Law National Archives API document URI \"d-\" uuid not neutral citation identifiers may change reassigned neutral citation"
+   },
+   "at": "2026-12-26T11:31:47+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation wrong duplicate reassigned judgment URL changed BAILII OR CanLII OR AustLII citation error correction persistent identifier"
+   },
+   "at": "2026-12-26T11:31:48+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "legislation.gov.uk URI design lessons learned identifier URIs /id/ 303 redirect problems [cut: a passage] "
+   },
+   "at": "2026-12-26T11:31:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lists.w3.org/Archives/Public/public-lod/2012Mar/0424.html",
+    "prompt": "Quote verbatim all passages about 303 redirects, latency, caching, and performance on legislation.gov.uk."
+   },
+   "at": "2026-12-26T11:32:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://philarcher.org/diary/2013/uripersistence/",
+    "prompt": "Quote verbatim the recommendations on persistent URIs, especially avoiding metadata, version numbers, reuse of identifiers, 303, and any named failures."
+   },
+   "at": "2026-12-26T11:32:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.law.cornell.edu/voxpop/2010/08/15/legislationgovuk/",
+    "prompt": "Quote verbatim passages on URI design, identifier URIs, versions, and problems with identifiers changing or being ambiguous."
+   },
+   "at": "2026-12-26T11:32:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation number duplicate or incorrect, judgment reissued with corrected neutral citation, case law database identifiers"
+   },
+   "at": "2026-12-26T11:32:05+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CourtListener Free Law Project stable URLs opinion cluster id slug citation lookup ambiguous citations multiple cases same citation"
+   },
+   "at": "2026-12-26T11:32:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ECLI implementation problems duplicate identifiers changed ECLI court decisions evaluation report persistent identifier"
+   },
+   "at": "2026-12-26T11:32:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52019XG1024(01)",
+    "prompt": "Quote verbatim every passage on persistence of an ECLI, isReplacedBy, replaces, clerical errors, changing an identifier, and the ordinal number (including when no national identifier exists)."
+   },
+   "at": "2026-12-26T11:32:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openlegaldata/oldp/pull/294",
+    "prompt": "Quote verbatim the PR description: the problem, causes, counts, the fix, and whether URLs/slugs depend on ECLI. Give merge status and date."
+   },
+   "at": "2026-12-26T11:32:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/stella/stella/pull/7361",
+    "prompt": "Quote verbatim the PR description: problem, fix, identity key choice, fallback decisions without document ID, merge status and date."
+   },
+   "at": "2026-12-26T11:32:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/citation-lookup/",
+    "prompt": "Quote verbatim passages on ambiguous citations, multiple matches, and status 300."
+   },
+   "at": "2026-12-26T11:32:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "\"neutral citation\" withdrawn OR replaced OR \"wrong neutral citation\" England Wales judgment two judgments same number EWHC"
+   },
+   "at": "2026-12-26T11:32:26+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "CanLII neutral citation temporary CanLII number replaced URL redirect when court assigns neutral citation later"
+   },
+   "at": "2026-12-26T11:32:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Cool URIs don't change permanent identifier redirect old to new government website URL slug change redirects GOV.UK publishing content-id base path"
+   },
+   "at": "2026-12-26T11:32:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/alphagov/govuk-rfcs/blob/main/rfc-027-supporting-slug-changes-in-the-publishing-api.md",
+    "prompt": "Quote verbatim the problem, what broke with keying on base path, the proposal, costs, and any status."
+   },
+   "at": "2026-12-26T11:32:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.publishing.service.gov.uk/repos/publishing-api/api.html",
+    "prompt": "Quote verbatim passages about content_id, base_path changing, automatic redirect creation, and lookup-by-base-path."
+   },
+   "at": "2026-12-26T11:32:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A52011XG0429%2801%29",
+    "prompt": "Quote verbatim passages on persistence of ECLI, isReplacedBy, clerical errors, ordinal number, and courts without national identifier."
+   },
+   "at": "2026-12-26T11:32:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup",
+    "prompt": "Quote verbatim passages on ambiguous citations, multiple matches, and status 300."
+   },
+   "at": "2026-12-26T11:32:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://tips.slaw.ca/2015/research/deep-links-to-canlii/",
+    "prompt": "Quote verbatim passages about CanLII URLs being stable, predictable, and built from the neutral citation."
+   },
+   "at": "2026-12-26T11:32:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "court judgment republished under new neutral citation \"incorrect neutral citation\" OR \"neutral citation was changed\" OR \"duplicate neutral citation\""
+   },
+   "at": "2026-12-26T11:33:00+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/alphagov/govuk-rfcs/main/rfc-027-supporting-slug-changes-in-the-publishing-api.md",
+    "prompt": "Return the full document text verbatim."
+   },
+   "at": "2026-12-26T11:33:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://data.consilium.europa.eu/doc/document/ST-9280-2019-REV-2/en/pdf",
+    "prompt": "Quote verbatim every sentence on ECLI persistence, clerical errors, isReplacedBy, and ordinal number."
+   },
+   "at": "2026-12-26T11:33:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/stella/stella/pull/7361",
+    "prompt": "Quote verbatim sentences about why ECLI, date, or ordinal are insufficient as identity, and what happens when a stronger identifier arrives later for an existing row or slug."
+   },
+   "at": "2026-12-26T11:33:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "BAILII neutral citation retrospectively assigned judgments transcript URL correction \"neutral citation\" errors Incorporated Council of Law Reporting blog"
+   },
+   "at": "2026-12-26T11:33:33+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/alphagov/govuk-rfcs/main/rfc-027-supporting-slug-changes-in-the-publishing-api.md",
+    "prompt": "Quote verbatim, in full sentences, the sentences containing \"primary identifier\", \"redirects\", and \"persistent\"."
+   },
+   "at": "2026-12-26T11:33:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/stella/stella/pull/7361",
+    "prompt": "Quote verbatim the full CodeRabbit comment and the reply about \"one decision can persist as two rows\"."
+   },
+   "at": "2026-12-26T11:33:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 751391,
+ "dollars": 1.7597119000000003,
+ "seconds": 167,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:34:22+00:00"
+}

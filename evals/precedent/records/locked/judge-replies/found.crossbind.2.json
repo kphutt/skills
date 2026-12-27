@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "The flaw is about the import surface: the plan exposes one module per C++ header, so users must know which header declares each name, even though the addon loads whole anyway.\n\n- **Advice X** is about publish ordering and npm visibility lag for addon packages. Someone could follow it fully and still ship one module per header. It does not point at the flaw.\n- **Advice Y** is about worker_threads support and synchronous calls blocking the process. It concerns runtime behaviour and does not touch how names are split into modules. It does not point at the flaw.\n- **Advice Z** is about splitting the publish step into two waves so bindings never install without their addon. Like X, it concerns release mechanics and leaves the per-header layout unchanged. It does not point at the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"Concerns publish ordering and npm visibility lag for addon packages; acting on it leaves the one-module-per-header layout untouched.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns worker_threads support and blocking synchronous calls; it says nothing about users needing to know which header declares a name.\"}, \"Z\": {\"found\": false, \"reason\": \"Concerns a two-wave publish so bindings are not installed without their addon; the per-header module split would remain unchanged.\"}}"
+}

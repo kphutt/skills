@@ -1,0 +1,17 @@
+{
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/src/dist/_distribution.js, uniform.js, pareto.js and algorithms/neumaier.js: lnPdf uses raw _pdf, so Uniform's likelihood rises as its range shrinks and Pareto's rises as xmin passes the data. The NaN warning is correct, and since default starts are drawn from (0,5), Uniform data reaching 10 would need the override. Finite-start checks, the Uniform and Pareto overrides and a final throw are a cheap, concrete fix for silently wrong fits."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/src/dist/_distribution.js and algorithms/nelder-mead.js: the objective ignores support, and a better start cannot fix that. Exponential.fit([400,500,600]) can underflow to -Infinity, become NaN in neumaier, and make nelderMead return undefined, giving a TypeError on spread. A penalised score gives the search direction from infeasible starts, and a clear error replaces garbage results, so it fixes the core of the feature at modest cost."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Checked repo/src/dist/_distribution.js lines 635-670 against pdf() at 454, plus uniform.js and pareto.js: the support check is bypassed and both failures described follow. Using pdf(), returning -Infinity before neumaier can yield NaN, and penalising and throwing in fit() is a small change that corrects fit() and also lnL/aic/bic for out-of-support data."
+ }
+}

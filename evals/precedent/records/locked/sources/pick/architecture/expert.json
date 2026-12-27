@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "openshift-pipelines/operator revert PR",
+   "address": "https://github.com/openshift-pipelines/operator/pull/38452",
+   "claim": "A bot PR moved the base image from `v5.0` to `v5.2.0` (https://github.com/openshift-pipelines/operator/pull/38038) and was merged on Dec 13, 2026. The revert says three tasks \"derive the target OCP version\" from the base tag, and \"No `v5.2.0` index exists (index tags are major.minor, e.g. `v5.0`, `v4.23`)\". Their build broke loudly; it was not a wrong release."
+  },
+  {
+   "name": "openshift/trustee-fbc PR",
+   "address": "https://github.com/openshift/trustee-fbc/pull/211",
+   "claim": "On an open trustee-fbc PR, an automated reviewer warned that the 4.22 catalog \"could be treated as a 4.23 catalog during release.\""
+  },
+  {
+   "name": "konflux-ci/operator-foundry PR",
+   "address": "https://github.com/konflux-ci/operator-foundry/pull/135",
+   "claim": "operator-foundry merged a resolver that reads `dev.konflux-ci.fbc.openshift.versions` and \"falls back to the base image tag only when the label is absent.\" Their label can list several versions; the plan assumes one."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

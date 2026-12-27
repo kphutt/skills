@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Build arguments declared in the global scope of a Dockerfile aren't automatically inherited into the build stages.",
+ "date": ""
+}

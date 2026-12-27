@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md adds m_sName without saying whether equal names are related, so the gap is real. But the plan deliberately decouples components per instrument and leaves a room slider to a future song-level mixer. Role-key semantics and a five-kit survey serve a speculative feature, and the audible issue (old volume) is only mentioned as something to state, with no solution."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "Sampler.cpp:769-770 multiplies component gain by DrumkitComponent volume, and plan.md never says where that volume goes. Drumkit.h:418 already has format version 2, so detecting by componentList is sound. Fixtures seen only have Main at volume 1, so a loss would go unnoticed. A short migration rule plus one test is cheap and keeps old kits sounding the same."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "The volume is loaded in DrumkitComponent.cpp:87, set from Mixer.cpp:279 and applied in Sampler.cpp:770, yet plan.md only claims backward compatibility. Drumkit.cpp:213 and Legacy.cpp:63 are both real load paths reading componentList. Folding volume into gain in both is a small, concrete fix preventing silent loudness changes, though the 1.0 fallback differs from the sampler's first-component fallback."
+ }
+}

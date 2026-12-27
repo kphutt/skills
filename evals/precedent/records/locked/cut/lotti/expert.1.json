@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In decision 1, refuse a write unless the stored plan equals the one the page last loaded or stored, or is absent if none was. Check this in the write's transaction, and again at confirmation before any task changes. On refusal, store nothing, drop queued writes, and reload the stored plan with a notice that it changed.",
+ "why": "A page left open on one device can erase a plan confirmed on another. \"Newest updatedAt wins\" misses this because save writes with the stored row's current clock (evening_plan_service.dart:195-208), so sync treats the stale copy as current."
+}

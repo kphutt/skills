@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "rust-lang/cargo#12516",
+   "address": "https://github.com/rust-lang/cargo/issues/12516",
+   "claim": "open since August 2023. It covers this exact mechanism, and Cargo's maintainers comment on it. A maintainer traced the likely cause to hashing that strips the workspace prefix from path sources. On 5 August 2026, maintainer [cut: a passage] wrote of this workflow [sharing CARGO_TARGET_DIR across worktrees] that \"we have not endorsed this\". He listed cache conflicts, lock contention and cache poisoning. He also said the relative paths are unlikely to change."
+  },
+  {
+   "name": "DocSpring",
+   "address": "https://docspring.com/blog/posts/rust-git-worktrees-shared-cargo-build/",
+   "claim": "shows the failure [one worktree silently running another's Rust code through a shared Cargo target directory] with git worktrees: worktree B \"built without an error and printed 'A'\". Cargo reuses A's output when B's source files aren't newer than A's build."
+  },
+  {
+   "name": "cargo-hauler#185",
+   "address": "https://github.com/ScriptedAlchemy/cargo-hauler/issues/185",
+   "claim": "reports it [the same wrong-artifact reuse across worktrees] on rspack crates, and rspack is one of the plan's five comparators. A worktree with 15 tests in its source reported 18, including one that existed only in another worktree."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

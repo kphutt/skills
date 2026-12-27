@@ -1,0 +1,69 @@
+{
+  "about": "Four drafts of one review comment on a public pull request in another repo, December 2026. Three had the defects listed here, which review found. The fourth was posted. The contributor's handle is a placeholder. Give a draft and the reader to scripts/review.py to see what a helper finds.",
+  "reader": "the outside contributor who wrote the pull request",
+  "drafts": [
+    {
+      "name": "first",
+      "draft": "Thanks, @<handle>. Looks good, and showing Godot's error can save a second run.\n\nTwo asks before I merge.\n\n1. With `--jobs` above 1, the refusal in `gdmutant/engine/loop.py` prints the isolated-copy note on the last error's line. It reads as part of Godot's message. Could the note start on its own line, with the `jobs=2` test checking that?\n2. The runner can record an empty error (`gdmutant/adapters/gdscript/runner.py:195`). Could a test cover that, so a file with an empty error never gets an error line?",
+      "defects": [
+        {
+          "quote": "With `--jobs` above 1",
+          "kind": "misread",
+          "problem": "Right after the list number 1, \"above 1\" can be read as a reference to the list."
+        },
+        {
+          "quote": "the isolated-copy note",
+          "kind": "misread",
+          "problem": "A label the comment made up and never explains."
+        },
+        {
+          "quote": "Could a test cover that",
+          "kind": "gap",
+          "problem": "It doesn't say what happens today, so the reader can't tell whether this is a bug."
+        }
+      ]
+    },
+    {
+      "name": "second",
+      "draft": "Thanks, @<handle>. Looks good. Showing Godot's error can save a run just to find out what broke.\n\nTwo asks before I merge:\n\n1. When `--jobs` is 2 or more, so the baseline runs in a copy of the project, the refusal at `gdmutant/engine/loop.py:1226` prints the isolated-copy note on the same line as the last error. It reads as part of Godot's message. Could the note start on its own line, with the `jobs=2` test checking that?\n2. The runner can record an empty error (`gdmutant/adapters/gdscript/runner.py:195`). Today the refusal and the warning skip it, so that file gets no line, but no test pins that. Could the warning test give one file `\"\"` and check that it gets no line of its own? Otherwise a later change could print the file's name with nothing after it.",
+      "defects": [
+        {
+          "quote": "When `--jobs` is 2 or more, so the baseline runs in a copy of the project",
+          "kind": "claim",
+          "problem": "A baseline that is being saved runs in a copy too, whatever the number of jobs."
+        },
+        {
+          "quote": "Could the warning test give one file `\"\"` and check that it gets no line of its own?",
+          "kind": "claim",
+          "problem": "Giving the empty text to a new file leaves the test's check on `b.gd` as it was, so the ask might not cover the case it names."
+        }
+      ]
+    },
+    {
+      "name": "third",
+      "draft": "Thanks, @<handle>. Looks good. The refusal and the warning now show Godot's compile error for each file that has one.\n\nTwo asks before I merge:\n\n1. In the refusal (`gdmutant/engine/loop.py:1226`), the note \"The baseline ran in an isolated copy...\" shares a line with Godot's last error, so the note reads as part of that error. Could the note start on a new line, with the `jobs=2` test checking that?\n2. The runner can save `\"\"` as a file's error (`gdmutant/adapters/gdscript/runner.py:195`), and both messages rightly print no error line for it. Could the warning test also try `\"\"` for its file with no error, so that case stays covered?",
+      "defects": [
+        {
+          "quote": "Godot's compile error for each file that has one",
+          "kind": "claim",
+          "problem": "Claims too much. The message shows only the errors the runner captured, and a file can have one it didn't."
+        },
+        {
+          "quote": "its file with no error",
+          "kind": "misread",
+          "problem": "Reads as a file that compiled. It means a file whose error text is missing."
+        },
+        {
+          "quote": "also try `\"\"` for its file with no error",
+          "kind": "claim",
+          "problem": "Putting `\"\"` in place of the missing entry loses the test of a missing entry."
+        }
+      ]
+    },
+    {
+      "name": "posted",
+      "draft": "Thanks, @<handle>. Looks good. The refusal and the warning now show the compile errors the runner captured, file by file.\n\nTwo asks before I merge:\n\n1. In the refusal (`gdmutant/engine/loop.py:1226`), the note \"The baseline ran in an isolated copy...\" shares a line with the last compile error. So the note reads as part of that error. Could you put the note on its own line, and check for that line break in the refusal test's `jobs=2` case?\n2. If the runner gets no error text for a file, it can save an empty string (`gdmutant/adapters/gdscript/runner.py:195`). Both messages already skip the error line in that case. Could you run the warning test twice, once with `b.gd` missing from the errors and once with an empty error for it?",
+      "defects": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Makes `npmMinimalAgeGate: 1d` the default",
+ "date": "19 May (year not shown on the page; release 4.15.0)"
+}

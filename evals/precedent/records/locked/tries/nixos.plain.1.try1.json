@@ -1,0 +1,221 @@
+{
+ "answer": "**Mount each drive once per container, instead of mounting its library and download folders separately.** The plan's hardlink claim is false as written, and this is what makes it true.\n\n## Why this one\nThe ADR says keeping downloads and library on the same filesystem \"preserves hardlink / atomic-move support\". But `sonarr.nix:26-27` and `radarr.nix:26-27` bind them as two volumes (`/tv-hdd` and `/downloads-hdd`), and Linux won't link across two mounts:\n\n- **Linux:** [`link(2)`](https://man7.org/linux/man-pages/man2/link.2.html) says it \"does not work across different mounts, even if the same filesystem is mounted on both\".\n- **Others' setups:** [TRaSH Guides](https://trash-guides.info/File-and-Folder-Structure/How-to-set-up/Docker/) and the [Servarr wiki](https://wiki.servarr.com/docker-guide) both warn against separate `/tv`, `/movies` and `/downloads` mounts. They recommend one shared root.\n\nSo imports fall back to full copies, and anything still seeding takes up space twice. The SSD's `/tv` and `/downloads` have the same problem, which wastes the capacity this ADR is trying to add.\n\nYou can confirm it on the server; I haven't run this. I expect a cross-device link error:\n\n```sh\npodman exec sonarr sh -c 'touch /downloads/.t && ln /downloads/.t /tv/.t; rm -f /downloads/.t /tv/.t'\n```\n\n## The change\nPut the media folders under `.homelab/media/` on each drive. Don't bind `.homelab` itself, because on the SSD that would expose Frigate's recordings to these apps.\n\nIn Sonarr, Radarr and qBittorrent, replace the library and download volumes with:\n\n```nix\n\"${config.settings.storagePath}/.homelab/media:/data:z\"\n] ++ optionals (hdd != null) [\n  \"${hdd}/.homelab/media:/data-hdd:z\"\n```\n\n- **Same paths everywhere:** all three apps then see the same download path, such as `/data-hdd/qbittorrent/downloads`.\n- **Jellyfin:** keep its separate mounts and update only the host paths. It doesn't create hardlinks, and it lacks `keep-id`, so the `0700` parent folders could lock it out.\n- **Tmpfiles:** update the rules in `system/nixos/homelab/storage.nix` to match.\n- **Migration:** keep the old container paths mounted while you repoint root folders and qBittorrent save paths.\n\nThen correct the ADR sentence to: \"Hardlinks require downloads and library to share one filesystem **and one container mount**.\"\n\n## Possible follow-up: the enclosure outage\nThe ADR accepts that these containers can't start while the enclosure is off, which also takes the SSD library offline. A single mount per drive makes that easier to fix: mount the HDD one level down (e.g. `/mnt/hdd/disk`) and bind its parent with `:rslave`. The container's bind source then exists even when the drive doesn't.\n\nTwo homelabs use `rslave` for similar late-mount problems ([CIFS automounts](https://github.com/lexcode/homelab/pull/72), [a replugged disk](https://github.com/g-devito/homelab/pull/5)). I found no confirmation that it works with rootless Podman plus systemd automount, so test it with the enclosure off first. Access to the missing drive could still stall for up to the one-minute device timeout.\n\nI haven't changed any files.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "podman docker bind mount propagation rslave external drive automount container starts when drive missing sonarr radarr jellyfin"
+   },
+   "at": "2026-12-26T09:35:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "quadlet podman container systemd RequiresMountsFor BindsTo mount external drive disconnect stop container media server"
+   },
+   "at": "2026-12-26T09:35:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "mergerfs nofail missing branch USB drive disconnected sonarr radarr jellyfin pool SSD HDD continue working"
+   },
+   "at": "2026-12-26T09:35:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/lexcode/homelab/pull/72",
+    "prompt": "Quote the problem, root cause, the change made (mount path bound, propagation), and how it was verified."
+   },
+   "at": "2026-12-26T09:35:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/g-devito/homelab/pull/5",
+    "prompt": "Quote everything about mount propagation, rslave, which directory is bound (parent or mountpoint), missing disk behaviour, and verification."
+   },
+   "at": "2026-12-26T09:35:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/podman-container-tools/podman/issues/29946",
+    "prompt": "Quote the issue, resolution, version, and any mention of rootless/user units, automount, RequiresMountsFor and SetMountsDependency."
+   },
+   "at": "2026-12-26T09:35:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "rootless podman autofs systemd automount bind mount parent directory rslave \"Too many levels of symbolic links\" OR \"no such device\" container"
+   },
+   "at": "2026-12-26T09:35:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Sonarr Radarr root folder missing drive offline \"root folder\" empty skip scan deleted episodes unmonitor DiskScanService behaviour"
+   },
+   "at": "2026-12-26T09:35:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://man7.org/linux/man-pages/man2/link.2.html",
+    "prompt": "Quote the EXDEV error entry verbatim."
+   },
+   "at": "2026-12-26T09:36:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://trash-guides.info/File-and-Folder-Structure/How-to-set-up/Docker/",
+    "prompt": "Quote what it says about separate volumes such as /tv, /movies, /downloads vs. a single /data mount, hardlinks, and the recommended volumes for each app including Jellyfin."
+   },
+   "at": "2026-12-26T09:36:14+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.servarr.com/docker-guide",
+    "prompt": "Quote what it says about consistent volumes, separate /tv and /downloads mounts, hard links and atomic moves."
+   },
+   "at": "2026-12-26T09:36:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.podman.io/en/latest/markdown/podman-run.1.html",
+    "prompt": "Quote the text on mount propagation in --volume: rslave, default, requirements on the source mount being shared, whether the source must exist, and anything about rootless and propagation."
+   },
+   "at": "2026-12-26T09:36:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "podman rootless \"is not a shared mount, this could cause issues or missing mounts with rootless containers\" host mounts propagate into rootless namespace"
+   },
+   "at": "2026-12-26T09:36:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.docker.com/engine/storage/bind-mounts/",
+    "prompt": "Quote anything on bind propagation rslave/rshared, submounts, and autofs."
+   },
+   "at": "2026-12-26T09:36:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 341069,
+ "dollars": 1.3023504,
+ "seconds": 104,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:36:47+00:00"
+}

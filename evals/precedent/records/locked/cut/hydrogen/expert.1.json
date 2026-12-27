@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In \"Consequences\" in plan.md, state that on load each drumkitComponent's volume is multiplied into the gain of every InstrumentComponent with the matching component_id, its name copied to m_sName, unmatched IDs using 1.0, in both Drumkit::loadFrom and Legacy::loadEmbeddedSongDrumkit, triggered by the presence of componentList, not formatVersion.",
+ "why": "The plan promises backward compatibility but never says where the volume goes. The volume is audible and saved, so dropping it plays a 0.5 component about 6 dB too loud and a 1.5 component about 3.5 dB too quiet, and old kits can be re-saved without it."
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "The soft timeout cancellation doesn't count and the jobs get a chance to be retried immediately.",
+ "date": "2026-06-19"
+}

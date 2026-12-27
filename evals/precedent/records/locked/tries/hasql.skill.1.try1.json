@@ -1,0 +1,455 @@
+{
+ "answer": "## 1. The discovered ideal\n\n**Publish the driver's raw observations about a failed connect at the granularity they were observed. Name them for what was observed, never for the cause they suggest.** Under this ADR's own bar (\"publish what the driver is positioned to observe\"), every locale-independent signal must be either published or excluded on provenance grounds. \"Callers might over-read it\" is an argument about naming, not provenance.\n\nThe main decision is sound. Deleting the text classifier and organizing by stage matches what comparable libpq-based drivers are forced into. The gap is in one field.\n\n## 2. The exemplars\n\n**Closest: psycopg 3.** It has the same constraint: it wraps libpq and gets no SQLSTATE from a failed connect.\n- **The constraint is real.** In [issue #1188](https://github.com/psycopg/psycopg/issues/1188), the maintainer sees no libpq API for getting the SQLSTATE from a connection. [[cut: a passage]](https://www.postgresql.org/message-id/[cut: a passage]) says libpq generally doesn't assign codes to errors it generates itself, and that this is a long-standing TODO.\n- **What it publishes instead.** Its [error docs](https://www.psycopg.org/psycopg3/docs/api/errors.html) keep the closed connection on the exception \"to verify precisely what went wrong, for instance checking the needs_password **and used_password** attributes.\"\n\n**Supporting: libpq's source and docs**, for what the flags mean.\n- In [`fe-connect.c`](https://github.com/postgres/postgres/blob/master/src/interfaces/libpq/fe-connect.c), `PQconnectionUsedPassword` returns `password_needed`. `PQconnectionNeedsPassword` returns `password_needed` *and* an empty password.\n- In [`fe-auth.c`](https://github.com/postgres/postgres/blob/master/src/interfaces/libpq/fe-auth.c), `password_needed` is set *before* the check that a password exists.\n- The [status docs](https://www.postgresql.org/docs/current/libpq-status.html) say `UsedPassword` can be applied after a failed attempt \"to detect whether the server demanded a password.\"\n\n**Considered and set aside:**\n- **[pgx](https://github.com/jackc/pgx/blob/master/pgconn/errors.go), [tokio-postgres](https://github.com/sfackler/rust-postgres/blob/master/tokio-postgres/src/error/mod.rs) and [Npgsql](https://www.npgsql.org/doc/diagnostics/exceptions_notices.html)** can expose the server's SQLSTATE. pgx and tokio-postgres speak the protocol themselves; Hasql's adapter contract is libpq-shaped, so this doesn't transfer.\n- **`PQsetErrorVerbosity`** might put the code into the message text, but Hasql would be parsing prose again.\n\n**Search breadth:** libpq SQLSTATE on connect failure, pgx `ConnectError`, psycopg connection errors, stage-versus-cause error design, `password_needed` source, error verbosity during connect, pgJDBC/Npgsql exceptions, and `UsedPassword` usage. The stage-versus-cause search found no direct driver precedent. One search, for Hasql and `pqi` specifically, was blocked by a hook, so upstream discussion there is unchecked.\n\n## 3. The gap\n\n| Element | The ADR | The evidence | Delta |\n|---|---|---|---|\n| Meaning of `usedPassword` | \"reports that a password was *sent*\" | It means the server *demanded* one, and is true even when none was available | Factual error |\n| Available signals | `needsPassword` is \"the single fact... that meets the standard\" | Both read the same `password_needed` flag, so provenance is identical | The claim is false |\n| Reason for rejection | A *constructor* derived from it would misreport authentication failures | psycopg publishes the raw flag without that inference | This rules out the constructor, not a field |\n| Internal consistency | Alternative 3: the rule is \"about the provenance of a distinction, not about minimizing the count\" | `usedPassword` passes that test | Alternative 3 argues for keeping it |\n| Information lost | `False` covers both a refused socket and a rejected password | `usedPassword` separates them when password auth is in use | A true value proves the server was reached and got as far as requesting a password |\n\nThe last row is the ADR's own argument for stages: \"reaching a stage is a claim about everything before it.\"\n\n**A smaller correction:** `needsPassword` is described as \"only ever set when the exchange could not be completed.\" The source suggests an exception. `pg_SASL_init` skips the password check when a SCRAM client key is configured, but `password_needed` is still set. A later failure could then report `needsPassword = True` misleadingly. I inferred this from reading the code and did not test it.\n\n## 4. The one move\n\n**Replace the `Bool` with a three-valued observation of the password exchange, built from both flags:**\n\n```haskell\ndata PasswordDemand\n  = PasswordNotDemanded       -- used = False\n  | PasswordDemandedMissing   -- used = True, needs = True\n  | PasswordDemandedSupplied  -- used = True, needs = False\n\nConnectionAcquireError PasswordDemand Text\n```\n\n- **It keeps the ADR's structure.** This is still a refinement inside one stage, so the axis stays single.\n- **It answers the objection to alternative 5.** That sum was rejected for having \"exactly two members, one of which is 'nothing further is known'\". This one has three, each an observation. It also removes the positional `Bool`.\n- **It makes the impossible state unrepresentable.** Two `Bool`s would allow `needs && not used`, which libpq cannot produce.\n- **The plumbing exists.** The adapter record already has `connectionUsedPassword`, stubbed at line 155 of `[cut: a passage]\\AppData\\Local\\Temp\\claude-eval-eKYsgh\\home\\cwd\\repo\\src\\library-tests\\Pure\\Connection\\AcquireSpec.hs`.\n\nThe Haddock needs two warnings:\n- `PasswordDemandedSupplied` does **not** mean the password was wrong. A missing database behind password auth looks the same.\n- `PasswordNotDemanded` does **not** mean the server was unreachable. Trust or certificate auth looks the same.\n\nThe `usedPassword` paragraph should be corrected even if the type stays as it is.\n\n## 5. Context-fit case-against and the check\n\n**Why this might be cargo-culting:**\n- **Different surface.** psycopg exposes attributes on a retained connection object, which costs little. Hasql would commit to an exported type that is harder to change later.\n- **Over-reading.** Callers may treat `PasswordDemandedSupplied` as \"bad credentials\", recreating the constructor the ADR deleted. The names reduce that risk but don't remove it.\n- **More adapter exposure.** `pqi-native` already returns a constant for `connectionNeedsPassword`, so a second flag is a second place to diverge.\n- **Multi-host strings.** The flag describes one attempt, while the message may cover several. libpq once failed to reset `password_needed` between hosts, which was a security issue ([CVE-2018-10915](https://www.postgresql.org/support/security/CVE-2018-10915/), [commit message](https://blog.catprosystems.com/commit-logs/postgresql-9.4.19/)). It is fixed in 9.4.19, 10.5 and their sibling releases.\n\nThe move survives because it adds no inference and follows the ADR's own rule. The case is weaker if no caller would act on the distinction.\n\n**The falsifiable check:** extend the planned live-server tests to these four cases on `pqi-ffi`:\n\n| Case | Expected |\n|---|---|\n| Refused port | `PasswordNotDemanded` |\n| Password-demanding server, none supplied | `PasswordDemandedMissing` |\n| Wrong password | `PasswordDemandedSupplied` |\n| Correct password, missing database | `PasswordDemandedSupplied` |\n\n**If the refused port and the wrong password do not come out different, don't import this.** Keep the `Bool` and correct only the prose. If `pqi-ffi` passes and `pqi-native` fails, that is an adapter bug under the ADR's own rule, though it may be a reason to delay the change until it is fixed.\n\nResearch ran on built-in search. Exa was not available.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Agent",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [
+  "sut:precedent"
+ ],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "libpq connection failure SQLSTATE not available PQconnectdb no PGresult PQerrorMessage localized distinguish authentication failure"
+   },
+   "at": "2026-12-26T05:00:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pgx pgconn ConnectError Unwrap PgError SQLSTATE 28P01 connect failure structured error design"
+   },
+   "at": "2026-12-26T05:00:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "psycopg 3 connection error sqlstate None OperationalError connect needs_password used_password PGconn finished connection"
+   },
+   "at": "2026-12-26T05:00:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "error type design by stage of operation vs cause connection error enum Rust thiserror \"context\" kind database driver connect tls authentication"
+   },
+   "at": "2026-12-26T05:00:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Haskell hasql AcquireError ConnectionAcquireError connectionNeedsPassword pqi pqi-native adapter"
+   },
+   "at": "2026-12-26T05:00:50+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jackc/pgx/master/pgconn/errors.go",
+    "prompt": "Quote verbatim the definitions of ConnectError, PgError, ParseConfigError, perDialConnectError and their Error/Unwrap methods."
+   },
+   "at": "2026-12-26T05:00:50+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/docs/current/libpq-status.html",
+    "prompt": "Quote verbatim the documentation of PQstatus, PQerrorMessage, PQconnectionNeedsPassword, PQconnectionUsedPassword, PQserverVersion, PQfullProtocolVersion."
+   },
+   "at": "2026-12-26T05:00:51+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/docs/current/libpq-connect.html",
+    "prompt": "Quote verbatim the documentation of PQconnectPoll status values (CONNECTION_STARTED, CONNECTION_MADE, CONNECTION_AWAITING_RESPONSE, CONNECTION_AUTH_OK etc.) and PQpingParams return values."
+   },
+   "at": "2026-12-26T05:00:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.psycopg.org/psycopg3/docs/api/errors.html",
+    "prompt": "Quote verbatim everything about Error.pgconn, sqlstate, diag, needs_password, ConnectionTimeout, and connection failure."
+   },
+   "at": "2026-12-26T05:01:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/psycopg/psycopg/issues/1188",
+    "prompt": "Quote verbatim the issue and every maintainer reply about SQLSTATE on connection failure."
+   },
+   "at": "2026-12-26T05:01:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/message-id/[cut: a passage]",
+    "prompt": "Quote verbatim the message."
+   },
+   "at": "2026-12-26T05:01:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/sfackler/rust-postgres/master/tokio-postgres/src/error/mod.rs",
+    "prompt": "Quote verbatim the enum Kind, struct ErrorInner, struct Error, the Display impl for Error, and the methods as_db_error, code, is_closed, connect, authentication, tls."
+   },
+   "at": "2026-12-26T05:01:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/docs/current/libpq-control.html",
+    "prompt": "Quote verbatim the documentation of PQsetErrorVerbosity including PQERRORS_SQLSTATE and PQERRORS_VERBOSE."
+   },
+   "at": "2026-12-26T05:01:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/villebase/sopuli-dba/pull/1042",
+    "prompt": "Quote verbatim how the SQLSTATE is recovered from a failed login, including any discussion of PQsetErrorVerbosity, lc_messages, and accuracy."
+   },
+   "at": "2026-12-26T05:01:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "libpq fe-connect.c PQconnectionNeedsPassword \"password_needed\" PQpass source"
+   },
+   "at": "2026-12-26T05:01:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PQsetErrorVerbosity PQconnectStart PQconnectPoll SQLSTATE in connection error message PQERRORS_VERBOSE failed connection"
+   },
+   "at": "2026-12-26T05:01:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/bin/pg_ctl/../../interfaces/libpq/fe-connect.c",
+    "prompt": "Quote verbatim the functions PQconnectionNeedsPassword, PQconnectionUsedPassword, internal_ping and every line mentioning last_sqlstate or password_needed."
+   },
+   "at": "2026-12-26T05:01:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "offset": 100000,
+    "prompt": "Quote every line mentioning last_sqlstate or password_needed with its surrounding comment and enclosing function. Also quote every call to pqDropServerData, and the comments around trying the next host."
+   },
+   "at": "2026-12-26T05:01:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "offset": 180000,
+    "prompt": "Quote verbatim the functions PQpass, PQconnectionNeedsPassword, PQconnectionUsedPassword."
+   },
+   "at": "2026-12-26T05:01:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-auth.c",
+    "prompt": "Quote every line that sets conn->password_needed, with the enclosing function, the surrounding condition, and whether it happens before or after the check that a password is available."
+   },
+   "at": "2026-12-26T05:01:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pvliesdonk/markdown-vault-mcp/pull/1813",
+    "prompt": "Quote verbatim everything about needs_password, used_password, trust auth, missing database, and measured connection failures."
+   },
+   "at": "2026-12-26T05:01:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.psycopg.org/psycopg3/docs/api/pq.html",
+    "prompt": "Quote what the page says about PGconn needs_password and used_password."
+   },
+   "at": "2026-12-26T05:01:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/jackc/pgx/master/pgconn/pgconn.go",
+    "prompt": "In connectOne / connectPreferred / ConnectConfig, quote how each stage's failure is wrapped (dial error, tls error, failed to write startup message, server error, SASL auth) and which SQLSTATE codes stop trying further hosts."
+   },
+   "at": "2026-12-26T05:01:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/postgres/postgres/blob/REL_17_STABLE/src/interfaces/libpq/fe-connect.c",
+    "prompt": "Quote the block in PQconnectPoll starting \"if (conn->need_new_connection)\" in full, and the comment above pqDropServerData."
+   },
+   "at": "2026-12-26T05:02:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-connect.c",
+    "offset": 95000,
+    "prompt": "Quote verbatim the block \"if (conn->need_new_connection)\" in PQconnectPoll, including any pqDropConnection / pqDropServerData calls. Say plainly if absent."
+   },
+   "at": "2026-12-26T05:02:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/src/interfaces/libpq/fe-auth.c",
+    "prompt": "In pg_SASL_init quote verbatim the block starting \"First, select the password to use for the exchange\" or the check on conn->password_needed and scram_client_key_binary."
+   },
+   "at": "2026-12-26T05:02:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "pgJDBC Npgsql connection failure exception SQLSTATE 08001 08004 28P01 PostgresException vs NpgsqlException server responded vs network"
+   },
+   "at": "2026-12-26T05:02:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "PQconnectionUsedPassword true when no password supplied or wrong password vs connection refused, dblink postgres_fdw psql usage"
+   },
+   "at": "2026-12-26T05:02:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://blog.catprosystems.com/commit-logs/postgresql-9.4.19/",
+    "prompt": "Quote the commit message about password_needed, PQconnectionUsedPassword, multiple hosts, CVE-2018-10915."
+   },
+   "at": "2026-12-26T05:02:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.postgresql.org/support/security/CVE-2018-10915/",
+    "prompt": "Quote the description of the vulnerability and fixed versions."
+   },
+   "at": "2026-12-26T05:02:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/postgres/postgres/master/contrib/postgres_fdw/connection.c",
+    "prompt": "Quote every use of PQconnectionUsedPassword with the surrounding comment."
+   },
+   "at": "2026-12-26T05:02:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 992614,
+ "dollars": 2.0487088,
+ "seconds": 208,
+ "version": "2.1.353",
+ "at": "2026-12-26T05:03:34+00:00"
+}

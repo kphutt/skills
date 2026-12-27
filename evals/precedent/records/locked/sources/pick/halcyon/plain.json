@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "OpenSim-NGC/Tranquillity Jolt module",
+   "address": "",
+   "claim": "Tranquillity is another OpenSimulator descendant. It merged its Jolt work on 2026-10-20, three weeks before your ADR's date."
+  },
+  {
+   "name": "OpenSim-Tranquillity PR #338",
+   "address": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/338",
+   "claim": "it uses JoltPhysicsSharp and `JoltPhysics.Native`, on Windows x64 and Linux x64"
+  },
+  {
+   "name": "OpenSim-Tranquillity PR #334",
+   "address": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/334",
+   "claim": "bodies, shapes, stepping and ray casts sit behind an engine-neutral `IPhysicsBackend`"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

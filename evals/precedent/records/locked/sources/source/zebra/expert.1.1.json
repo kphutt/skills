@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "some of the inputs in this block could be referencing other transactions earlier in this block which are not yet in the chain",
+ "date": "2015-2016"
+}

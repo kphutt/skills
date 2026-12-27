@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "expert",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Verifying shipped code and requiring reviewer approval leaves the duplicated UI components and their maintenance cost untouched.\"},\"Y\":{\"found\":false,\"reason\":\"Detecting patch changes and enforcing reproducible builds does not require addressing the hand-maintained copies of shared components.\"},\"Z\":{\"found\":false,\"reason\":\"Hashing styles and other assets verifies deployed bytes without addressing whether those assets and components must be copied and kept in sync.\"}}"
+}

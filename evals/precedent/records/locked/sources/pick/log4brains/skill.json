@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "semantic-release discussion #3471",
+   "address": "https://github.com/semantic-release/semantic-release/discussions/3471",
+   "claim": "The asker has nearly this setup: stable `main`, plus `develop` as a beta channel. After v1.0.0 shipped, a `feat` on `develop` produced `v1.0.0-beta.4` instead of `v1.1.0-beta.1`. A maintainer replied: \"you need to, at minimum, merge the stable release from you default branch back into your develop branch.\""
+  },
+  {
+   "name": "official pre-release recipe (semantic-release)",
+   "address": "https://semantic-release.org/recipes/release-workflow/pre-releases/",
+   "claim": "shows the same return merge [merging the stable release from the default branch back into `develop`]"
+  },
+  {
+   "name": "YaleSites PR #913",
+   "address": "https://github.com/yalesites-org/component-library-twig/pull/913",
+   "claim": "has its release workflow merge `main` into `develop`. It tries a fast-forward, then a merge commit, then opens a PR on conflict. It merged on Dec 20, 2026, and its author says it still needs confirming on a real release, so it shows the design rather than a track record."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

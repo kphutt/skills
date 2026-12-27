@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Amend the Decision so previews and clouds are fetched by revision-addressed URL, with the browser's HTTP cache as the only preview byte cache.",
+ "why": "If bytes never change for a given version, make the version part of their address, so \"is my copy current?\" needs no answer and a standard cache handles storage, reuse and eviction. This removes the preview byte map, its eviction and object-URL lifecycle from ReviewSession, while session_epoch and evidence_revision supply the key."
+}

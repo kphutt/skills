@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "COUNT on `django_cache_persistent` (2.4k rows / 2.2 MB) costs 6–11 ms",
+ "date": "2026-10-22"
+}

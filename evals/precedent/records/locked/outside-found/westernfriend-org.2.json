@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "It identifies the missing renditions alias and moves rendition lookups out of PostgreSQL, addressing both redundant queries and competition for shared cache space."
+ },
+ "skill": {
+  "found": false,
+  "reason": "It identifies eviction pressure from renditions, but measuring occupancy and adjusting capacity leaves rendition lookups in PostgreSQL and their redundant queries untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "It suspects renditions share the default cache, but increasing capacity only postpones eviction. It leaves the redundant database lookups and shared-cache competition in place."
+ }
+}

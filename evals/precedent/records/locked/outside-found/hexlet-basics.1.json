@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "It addresses shutdown timing and River drain time. The proposed budgets leave HTTP startup, failure propagation, and worker scaling coupled."
+ },
+ "expert": {
+  "found": false,
+  "reason": "It addresses interrupted builds and retry behavior during shutdown. All recommendations can be implemented while retaining the shared process and its availability and scaling problems."
+ },
+ "skill": {
+  "found": false,
+  "reason": "It identifies HTTP shutdown delays affecting River jobs, the opposite direction of the availability flaw. Its shutdown budgets and recovery measures leave worker failures able to take down HTTP and worker counts tied to HTTP replicas."
+ }
+}

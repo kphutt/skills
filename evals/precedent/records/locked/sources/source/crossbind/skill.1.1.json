@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "reads the launcher's `optionalDependencies` and waits for each named version. On timeout, the launcher is not published.",
+ "date": "2026-11-20"
+}

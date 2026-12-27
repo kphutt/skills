@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Before the 2.0 format freezes, define `m_sName` in the decision record as a cross-instrument role key (e.g. 'Room'): identical names share a role, with no kit-level registry, and editing one instrument never alters another. On import, copy each old `DrumkitComponent` name to the `InstrumentComponent`s that referenced it. But if no available multi-component `drumkit.xml` uses the same non-default name with samples in at least two instruments, keep it a plain display label.",
+ "why": "The plan never says what the name means. This needs no new class or UI, keeps hard-to-recover information, and lets a later mixer select components."
+}

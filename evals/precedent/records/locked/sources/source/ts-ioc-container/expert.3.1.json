@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Exceptions will get logged but not rethrown to allow other beans to release their resources as well.",
+ "date": "No page date; the Since field says 12.08.2003 (the interface's introduction)"
+}

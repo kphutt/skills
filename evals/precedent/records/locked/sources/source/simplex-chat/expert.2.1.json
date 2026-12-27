@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "each gets its own connection, and a relay never sees two of your identities on the same socket.",
+ "date": "2026"
+}

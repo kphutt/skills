@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "k3s fail-fast checks, issue #9765",
+   "address": "https://github.com/k3s-io/k3s/issues/9765",
+   "claim": "the issue records a nil-pointer panic before the fix and a clear fatal message after it. [the k3s fail-fast checks for --datastore-endpoint]"
+  },
+  {
+   "name": "k3s fail-fast checks, PR #9766",
+   "address": "https://github.com/k3s-io/k3s/pull/9766",
+   "claim": "k3s is the codebase RKE2 builds on, and this is the same flag and the same panic. It is probably the k3s work this ADR calls for, so it confirms the decision rather than offering an outside alternative. [this = the k3s fail-fast checks]"
+  },
+  {
+   "name": "server.go",
+   "address": "https://raw.githubusercontent.com/k3s-io/k3s/main/pkg/cli/server/server.go",
+   "claim": "The checks are in server.go [the k3s fail-fast checks]"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

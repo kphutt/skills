@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "pnpm settings (dependency resolution)",
+   "address": "https://pnpm.io/settings/dependency-resolution",
+   "claim": "pnpm 11 and later ignore versions less than 1 day old by default, including transitive ones"
+  },
+  {
+   "name": "Yarn releases (berry)",
+   "address": "https://github.com/yarnpkg/berry/releases",
+   "claim": "Yarn made a 1-day gate its default in 4.15.0"
+  },
+  {
+   "name": "npm config docs",
+   "address": "https://docs.npmjs.com/cli/v11/using-npm/config",
+   "claim": "npm has an opt-in `min-release-age`"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

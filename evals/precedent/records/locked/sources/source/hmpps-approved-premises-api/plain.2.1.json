@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Validate on the server even when the browser checks the same fields.",
+ "date": ""
+}

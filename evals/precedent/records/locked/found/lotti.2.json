@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Only guards the evening-plan record against stale-page overwrites; following it leaves the separate day plan and the empty agenda untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Only changes how concurrent versions of the evening-plan record are ranked and edited; it never addresses the duplicate record or landing the confirmed plan on the agenda."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Only changes merge granularity within the evening-plan register, which it explicitly keeps; it does not connect it to the existing day plan or agenda."
+ }
+}

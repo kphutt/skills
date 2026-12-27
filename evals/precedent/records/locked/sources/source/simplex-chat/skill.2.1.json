@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Each returned object will have an \"@client_id\" field, containing the identifier of the client for which a response or an update was received.",
+ "date": "No publication date; copyright 2014-2026"
+}

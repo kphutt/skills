@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the target OCP version an explicit label on the catalog image, instead of working it out from the base image's tag. Keep the base-image annotation only as a consistency and trust check.",
+ "why": "One annotation now answers two questions: which OCP version the catalog targets and which `opm` is trusted. Both uses break down. Catalogs with a `scratch` final stage have no version tag to read. The trusted repository is `ose-operator-registry` up to 4.14 but `ose-operator-registry-rhel9` from 4.15, so trusting only the plan's example repository would reject 4.15 and later."
+}

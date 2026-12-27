@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"It addresses request routing in the wasm host. The proposed fetch and subscription adapters could be implemented while retaining both chat implementations.\"},\"Y\":{\"found\":false,\"reason\":\"It addresses security isolation. A sandboxed iframe could still load the standalone chat UI alongside the existing Angular implementation, leaving the duplication intact.\"},\"Z\":{\"found\":false,\"reason\":\"It addresses resource cleanup and lifecycle management. Requiring an AbortSignal would leave the decision to build a second chat implementation untouched.\"}}"
+}

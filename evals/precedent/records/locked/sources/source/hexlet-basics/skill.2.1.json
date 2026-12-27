@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If the provided context is done before shutdown has completed, Stop will return immediately with the context's error.",
+ "date": ""
+}

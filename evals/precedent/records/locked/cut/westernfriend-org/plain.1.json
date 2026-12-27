@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Set MAX_ENTRIES explicitly in the Decision, for example to 5,000, instead of accepting Django's default of 300.",
+ "why": "Image data probably shares this cache, since core/settings.py:287 defines only default. Each magazine cover adds four entries, so 75 covers fill 300 entries within the 5-minute timeout. Django evicts the lowest-sorting third by key name, so paypal_subscription entries, which last 24 hours, go first. If the next check then fails to reach PayPal, paypal/subscriptions.py:54 returns False and paying subscribers can be locked out."
+}

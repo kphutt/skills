@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a 'Test Outcome' contract to 'Custom Test Execution': scorecard emits exactly one result per selected test, with an overridable deadline. Report an error, distinct from fail (confirm v1alpha2 allows it) and never passed or omitted, when a pod can't start, times out (delete it, continue), lacks valid output, or passes with non-zero exit. Skip if broken fixtures (nonexistent tag, silent exit 1, warning before JSON, endless sleep) already yield named, non-passing results in bounded time and other tests run.",
+ "why": "Images can't report their own failed starts, crashes or hangs, and migrated built-in tests inherit these."
+}

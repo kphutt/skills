@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "synchronous error rethrowing, which is a deprecated behavior in v6 and higher. It also enables producer interference, a nasty bug where a multicast can be broken for all observers",
+ "date": ""
+}

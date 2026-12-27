@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Split the train's publish step into two waves: publish everything except the `@crossbind/port-<family>-node` bindings, run `verifyOne` and request each addon's tarball URL, then publish and verify the bindings. If wave 1 fails, publish no bindings. Don't add the wait if `npm view <package> time --json` across beta.60's 107 packages shows no small package appeared before a larger one published earlier; this is unchecked.",
+ "why": "npm accepts packages minutes before serving them and silently skips unavailable optional dependencies, so bindings can install without their addon. The cost: one slow addon blocks all bindings, but a delayed release can be rerun."
+}

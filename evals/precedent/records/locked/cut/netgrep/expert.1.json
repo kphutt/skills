@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Stop recommending a shared `CARGO_TARGET_DIR`; make one `target/` per worktree the rule.",
+ "why": "Cargo identifies the `search` crate by its workspace-relative path, which is the same in every worktree, and uses file mtimes to decide whether to rebuild. One worktree can therefore silently package another branch's WASM. The plan's 0.02s results suggest `search` was not rebuilt, while the 0.38s case shows a fresh worktree rebuilds correctly."
+}

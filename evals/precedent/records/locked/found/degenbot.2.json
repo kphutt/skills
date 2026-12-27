@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": false,
+  "reason": "Only changes how desync classes are defined so the decoder bug is not mislabelled DeliveryLag; the whole-process stop on one bad pool is untouched."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Adds log evidence for classifying the failure but still exits and explicitly keeps stop-and-never-heal, so one bad pool still halts the whole bot."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Changes the data source and test for classifying a divergence; says nothing about isolating the bad pool or keeping sound pools running."
+ }
+}

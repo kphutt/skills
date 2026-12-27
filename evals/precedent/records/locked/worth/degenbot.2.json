@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md D2 defines DeliveryLag as lagging at the solve block but honest at its own anchor. repo/docs/exploration-no-profit-crash.md describes the PancakeSwap pool 0x1ac1a8fe that way, ~100 blocks behind because its Swap topic0 was not decoded. block_pump.rs computes stale_by as block minus update_block, so 37/17/4 is time since the last applied event. Redefining the classes by logs and pump position is a cheap ADR edit that fixes the core purpose of D2."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "solver_state_verifier.rs compares only scalars and update_block, so it shows divergence but not its cause, and D2 in plan.md would call the PancakeSwap freeze in exploration-no-profit-crash.md DeliveryLag. An unfiltered read-only log pass before exit, plus an Inconclusive result, would name the undecoded topic and keeps D1's never-heal rule. The per-pool record adds cost, but the process is stopping anyway and implementation is deferred."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "exploration-no-profit-crash.md confirms the pool was honest at its old anchor while its swaps were undecoded, so D2 mislabels it. exploration-live-debug-session.md confirms the 37/17/4 lags and the 56.7s and 62.5s stalls. block_pump.rs assert_ws_block_complete filters by RELEVANT_TOPICS, and run_bot.sh does not set DEGENBOT_WS_COMPLETENESS. pump_complete_cutoff() exists in bot_core/mod.rs, so an unfiltered eth_getLogs check is feasible and separates undelivered from undecoded logs, though the anchor check should stay for reorgs."
+ }
+}

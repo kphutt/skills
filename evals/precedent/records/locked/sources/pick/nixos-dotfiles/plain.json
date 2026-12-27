@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "deploy-rs src/lib.rs (locked revision 16901271e5b30b591e56f7a84f25f186fb20f3e1)",
+   "address": "https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/lib.rs",
+   "claim": "it's [sudo] only used when `user` differs from the SSH user"
+  },
+  {
+   "name": "deploy-rs src/bin/activate.rs (locked revision 16901271e5b30b591e56f7a84f25f186fb20f3e1)",
+   "address": "https://github.com/serokell/deploy-rs/blob/16901271e5b30b591e56f7a84f25f186fb20f3e1/src/bin/activate.rs",
+   "claim": "only `root` plus `system` maps to `/nix/var/nix/profiles/system`"
+  },
+  {
+   "name": "deploy-rs system example flake",
+   "address": "https://github.com/serokell/deploy-rs/blob/master/examples/system/flake.nix",
+   "claim": "deploy-rs's own system example logs in as `admin` with `user = \"root\"`"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

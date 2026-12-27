@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "RxJS reportUnhandledError.ts",
+   "address": "https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/util/reportUnhandledError.ts",
+   "claim": "applies when \"no error handler was provided\". It throws inside a `setTimeout` \"so it is picked up by the runtime's uncaught error mechanism\"."
+  },
+  {
+   "name": "RxJS config.ts",
+   "address": "https://raw.githubusercontent.com/ReactiveX/rxjs/7.x/src/internal/config.ts",
+   "claim": "marks synchronous rethrowing as deprecated since v6. One reason given is \"producer interference\", where one consumer's error breaks the others. That supports the ADR's refusal to throw from `resolve`."
+  },
+  {
+   "name": ".NET 6 hosting breaking-change note",
+   "address": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/6.0/hosting-exception-handling",
+   "claim": "shows the cost of dropping. Exceptions from a `BackgroundService` used to be \"lost\". Microsoft changed the default because \"unhandled exceptions shouldn't be ignored\", and kept `Ignore` as an explicit opt-in"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

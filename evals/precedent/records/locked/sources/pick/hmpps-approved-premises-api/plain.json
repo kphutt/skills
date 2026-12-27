@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Kubernetes",
+   "address": "https://github.com/kubernetes-client/python/issues/1168",
+   "claim": "also receives an object's name twice, in the URL and the body. It [Kubernetes] returns a 400 when they differ [the name in the URL and the name in the body]"
+  },
+  {
+   "name": "OWASP",
+   "address": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+   "claim": "validate on the server even when the browser checks the same fields [the fields the server validates], and to check meaning as well as format"
+  },
+  {
+   "name": "Postgres generated columns",
+   "address": "https://richyen.com/postgres/2026/05/11/generated_columns_jsonb.html",
+   "claim": "avoid the duplicate [the same fact stored in two places] by deriving columns from the JSON"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

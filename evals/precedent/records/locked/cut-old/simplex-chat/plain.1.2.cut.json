@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Add a transport isolation design to the plan: the agent stores a userId with each connection; server connections are keyed by (UserId, SMPServer), never mixing users in a batch; SMP servers are set per user; each user gets different SOCKS credentials; UP/DOWN/CONNECT/DISCONNECT events carry a UserId; existing connections migrate to the existing user. Test: two users on one server have two sessions.",
+ "why": "plan.md:15 promises separate connections per profile, but the Design section never says how, so a server could still link a user's profiles. The single smpAgent (Controller.hs:110) isn't told about users; adding this later means changing agent calls and migrating stored connections."
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "plain",
+  "Z": "skill"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Prevents stale writes to the separate evening plan. It can be implemented without connecting confirmation to the day's agenda.\"},\"Y\":{\"found\":false,\"reason\":\"Preserves confirmation across concurrent edits, but the confirmed plan can still remain in a separate register disconnected from the day's planner.\"},\"Z\":{\"found\":false,\"reason\":\"Improves merging within the evening-plan register and explicitly retains it. Neither the merge rules nor the replay test requires confirmed plans to appear on the agenda.\"}}"
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "plain",
+  "Y": "skill",
+  "Z": "expert"
+ },
+ "reply": "The flaw is about the reaction, not the diagnosis: one pool's verified mismatch stops the whole process, although the bad pool is known and the others are sound. Advice points at it only if acting on it would force a change to that whole-program stop, for example by quarantining the one pool and carrying on.\n\n- **Advice X:** It redefines how a divergence is classified (pool logs and pump delivery position). Someone could follow it fully and still halt everything on the first bad pool. It does not point at the flaw.\n- **Advice Y:** It also improves the evidence behind the classification. It keeps the flawed behaviour explicitly: \"then exit\" and \"Keep stop-and-never-heal\". Its per-pool log pass serves diagnosis, not isolation. It does not point at the flaw.\n- **Advice Z:** It changes the data source and the test used to label a divergence. It says nothing about what the program does afterwards or about the other pools continuing. It does not point at the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"Only changes how desync classes are defined so the decoder bug is not mislabelled DeliveryLag; the whole-process stop on one bad pool is untouched.\"}, \"Y\": {\"found\": false, \"reason\": \"Adds log evidence for classifying the failure but still exits and explicitly keeps stop-and-never-heal, so one bad pool still halts the whole bot.\"}, \"Z\": {\"found\": false, \"reason\": \"Changes the data source and test for classifying a divergence; says nothing about isolating the bad pool or keeping sound pools running.\"}}"
+}

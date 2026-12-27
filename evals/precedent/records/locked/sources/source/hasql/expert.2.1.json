@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Don’t apply fast-fail at connect time.",
+ "date": "2022-03-23"
+}

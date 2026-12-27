@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Start the port from Tranquillity's Jolt backend, vehicle library and scenario harness, not by translating 560 PhysX calls. Keep Halcyon's PhysicsScene, command queue and script-facing behaviour, adapted to IPhysicsBackend and IVehicleBody. Share one gated job pool across regions; use JoltPhysicsSharp 2.30.0 or later. First trial two regions stepping concurrently, one linkset, one avatar on a moving prim, and one vehicle against VehicleDynamics.cs. If that fails, port directly and record why.",
+ "why": "The same stack and Halcyon vehicle laws already exist there. Stock joltc's shared scratch allocator isn't thread-safe, so Halcyon's concurrent regions can crash the process."
+}

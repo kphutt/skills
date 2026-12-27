@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "legislation.gov.uk",
+   "address": "https://www.legislation.gov.uk/developer/uris",
+   "claim": "\"a pre-1963 calendar year in a URI does not uniquely identify a particular piece of legislation\"; the ambiguous request returns \"`300 Multiple Choices`\""
+  },
+  {
+   "name": "Harvard Caselaw Access Project code",
+   "address": "https://raw.githubusercontent.com/harvard-lil/capstone/develop/capstone/capdb/models.py",
+   "claim": "It kept readable URLs, but \"if more than one case in a group, then include disambiguation in the url\", which appends the internal ID"
+  },
+  {
+   "name": "CourtListener",
+   "address": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup",
+   "claim": "A valid citation can have \"matched more than one item\", so lookup returns 300"
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

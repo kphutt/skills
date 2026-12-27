@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md proposes making new fields required immediately. api.yml defines the required submission fields, and ExceptionHandling.kt returns 400 for deserialization failures. Staging the change would protect existing clients during deployment."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "generate-ui-types.yml triggers UI type generation after api.yml changes reach main, and PULL_REQUEST_TEMPLATE.md explicitly calls for backwards-compatible deployments. Defining interim behavior and preserving rollback compatibility materially improves the rollout proposed in plan.md."
+ },
+ "plain": {
+  "right": true,
+  "worth": false,
+  "reason": "ApplicationService.kt trusts the submitted flag, and AssessmentService.kt uses it for PIPE qualification. However, duplicating questionnaire paths and interpretation in backend validation reintroduces the schema coupling that plan.md deliberately removes. The proposed check also silently loses coverage when paths change. Testing the mapping in the UI better preserves the decision."
+ }
+}

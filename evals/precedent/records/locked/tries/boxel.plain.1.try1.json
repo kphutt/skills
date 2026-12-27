@@ -1,0 +1,186 @@
+{
+ "answer": "**Change §1.8 so the record holds the shipped code itself, not each module's name, version and size.** The ADR accepts Ember as trusted code because every change to it will be visible in review. As written, the record doesn't show that.\n\n**Where the current record falls short**\n- **It can miss a change.** CI compares names, versions and sizes, so different code of the same size passes. When a size does change, the reviewer sees a number, not what changed.\n- **Ember isn't a stock release here.** §2 calls it \"a widely used and pinned release\", but `pnpm-workspace.yaml:331` applies `patches/ember-source.patch`, which edits Glimmer's runtime. The patched copy still reports 6.10.1, so the record would never mention the patch.\n- **Build tools are invisible.** Vite, the template compiler, the scoped-CSS plugin and the minifier can all alter the output. They aren't modules in the bundle, so neither §1.3's allowlist nor the record names them.\n- **The check doesn't cover what gets deployed.** CI checks its own rebuild, while the realm-server image does a separate one (§1.1).\n\n**What others do**\n- **GitHub's `actions/checkout`** commits its built `dist/`. [CI rebuilds it and fails on any diff](https://github.com/actions/checkout/blob/main/.github/workflows/check-dist.yml), so reviewers see the code that will run. This is the closest model.\n- **MetaMask** commits generated per-package policies, and [changes to them go to a dedicated reviewer group](https://github.com/MetaMask/metamask-extension/pull/48544).\n- **WhatsApp Web's Code Verify** [compares hashes of the JavaScript the browser received](https://engineering.fb.com/2022/03/10/security/code-verify/) with hashes published by Cloudflare. That goes further than you need now, but it also checks content.\n\n**Suggested replacement for §1.8**\n\n> The package MUST commit a record of its build output: the unminified output of each entry, each module's package name, version and any patch applied to it, and a SHA-256 of every file the origin serves, taken before the realm server fills in its placeholders. The build MUST be reproducible from the lockfile and a pinned Node version. CI MUST rebuild the package and fail when the output differs from the record. The realm-server image build MUST fail when a file it will serve doesn't match its recorded hash. Changes to the record MUST be approved by a secure-origin reviewer.\n\nIf a hash changes but the readable output doesn't, the change came from minification, which narrows the review.\n\n**What goes with it**\n- Correct the \"pinned release\" sentence in §2 to say that Ember is patched.\n- Add a `CODEOWNERS` entry for the record. I found no such file in the repo, so nothing currently enforces the review that §1.3 requires.\n\n**Costs:** Ember bumps will produce large diffs, and the build has to be deterministic. Before accepting the ADR, build the package twice, once in CI and once in the image, and compare the hashes. I haven't tested this, because `packages/secure-origin` doesn't exist yet.\n\nI'd keep the main decision, a separate Ember app with no host or boxel-ui code.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Read",
+  "Glob",
+  "Glob",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Glob",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "LavaMoat webpack Vite policy per-package allowlist bundle runtime supply chain MetaMask policy.json review"
+   },
+   "at": "2026-12-26T09:01:15+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "isolated sign-in iframe credential origin minimal trusted code bundle reproducible build hash manifest verify web app code (Code Verify, Proton, Bitwarden)"
+   },
+   "at": "2026-12-26T09:01:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Ember Trusted Types CSP require-trusted-types-for 'script' Glimmer support strict CSP Vite Embroider"
+   },
+   "at": "2026-12-26T09:01:16+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://lavamoat.github.io/guides/policy-diff/",
+    "prompt": "What should reviewers look for in a policy diff? What capabilities are shown per package? Quote key passages."
+   },
+   "at": "2026-12-26T09:01:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/emberjs/ember.js/pull/21825",
+    "prompt": "Status (merged/open), which versions, and what does it say about Trusted Types and innerHTML in Ember?"
+   },
+   "at": "2026-12-26T09:01:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "npm supply chain attack build-time dependency babel plugin bundler plugin injects code into output not visible in module graph bundle diff review reproducible hash of output"
+   },
+   "at": "2026-12-26T09:01:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Signal Desktop OR Bitwarden OR 1Password OR Stripe committed bundle size stats vs content hash bundle review dependency diff \"same version\" rollup generateBundle module sha256 CI check"
+   },
+   "at": "2026-12-26T09:01:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/actions/checkout/main/.github/workflows/check-dist.yml",
+    "prompt": "Reproduce the comments and the steps that compare the built dist with the committed one."
+   },
+   "at": "2026-12-26T09:01:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://engineering.fb.com/2022/03/10/security/code-verify/",
+    "prompt": "How does Code Verify check the code served to the browser? What hash is compared, against what, and why?"
+   },
+   "at": "2026-12-26T09:01:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://rollupjs.org/plugin-development/",
+    "prompt": "In generateBundle's OutputChunk type, what does chunk.modules contain (code, renderedLength, originalLength, removedExports)? Does it reflect code after renderChunk/minification? Quote."
+   },
+   "at": "2026-12-26T09:01:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/pipobscure/bundles",
+    "prompt": "How are approvals tied to exact builds, and what does the reviewer see with --baseline?"
+   },
+   "at": "2026-12-26T09:02:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 347392,
+ "dollars": 1.3792833999999998,
+ "seconds": 81,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:02:27+00:00"
+}

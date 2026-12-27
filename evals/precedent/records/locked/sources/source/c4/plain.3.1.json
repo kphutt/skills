@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Hash the contents as is, ignoring any input filter that would have been chosen by the attributes mechanism... If the file is read from standard input then this is always implied",
+ "date": "No publication date; page says last updated in Git 2.43.0 (2023-11-20)"
+}

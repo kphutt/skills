@@ -1,0 +1,384 @@
+{
+ "answer": "**Change the plan so each catalog states its OCP target in its own label. Use the base image tag only to pick `opm`, and fail the build when the two disagree.** As written, a routine base image bump also changes the release target. A team on what appears to be this platform's successor (Konflux) merged such a bump this month and had to revert it.\n\n## Does the repo match the plan?\n- **Nothing contradicts it, but little can be checked.** `repo/` holds only docs, and `plan.md` matches `repo/ADR/0026-specifying-ocp-targets-for-fbc.md`, already marked Accepted.\n- **The tag has two jobs.** It selects the `opm` binary and is the only record of the target (`plan.md:59-63`).\n- **Nothing downstream can catch a wrong target.** The documented Snapshot contents are component image digests (`repo/book/release-service.md:33`). Enterprise Contract can block a release, but it needs a value to compare against (`repo/book/enterprise-contract.md:55`).\n- **The plan rules out new Kubernetes objects** (`plan.md:70`). A label respects that.\n\n## Evidence\n- **The failure happened.** In openshift-pipelines/operator, a bot PR moved the base image from [`v5.0` to `v5.2.0`](https://github.com/openshift-pipelines/operator/pull/38038) and was merged on Dec 13, 2026.\n  - [The revert](https://github.com/openshift-pipelines/operator/pull/38452) says three tasks \"derive the target OCP version\" from the base tag, and \"No `v5.2.0` index exists (index tags are major.minor, e.g. `v5.0`, `v4.23`)\".\n  - **Difference:** their build broke loudly; it was not a wrong release. Trimming the tag to `v5.2` could make it worse, by silently retargeting a 5.0 catalog.\n- **It nearly happened elsewhere.** On an open trustee-fbc PR, an automated reviewer warned that the 4.22 catalog [\"could be treated as a 4.23 catalog during release.\"](https://github.com/openshift/trustee-fbc/pull/211)\n  - **Difference:** their bot edits Dockerfiles. Yours is \"scoped only to `.tekton` folder\" (`repo/book/build-service.md:158`), so your risk comes from users' own Renovate setups or manual edits.\n- **Konflux tooling now reads a label first.** operator-foundry merged a resolver that reads `dev.konflux-ci.fbc.openshift.versions` and [\"falls back to the base image tag only when the label is absent.\"](https://github.com/konflux-ci/operator-foundry/pull/135)\n  - **Difference:** their label can list several versions; your plan assumes one. I found no stated reason for the label, so this shows the design is workable, not that it was a response to this failure.\n\n**The simpler option** is to keep the plan and block the bumps. One team did this after its ignore list [\"missed `Dockerfile.v4-19` through `Dockerfile.v4-22`\"](https://github.com/project-koku/cost-management-metrics-operator-fbc/pull/163). It is a good stopgap, but every repo has to maintain it, and it doesn't catch manual edits.\n\n## The edit\nReplace the first sentence at `plan.md:59-60` (\"The target Red Hat OpenShift version… annotation.\") with:\n\n> Each FBC Dockerfile must declare its target in one label, for example `LABEL dev.konflux-ci.fbc.openshift.versions=\"v4.12\"`. This label is the only source of the release target. The tag in `org.opencontainers.image.base.name` is used only to select `opm`. The build pipeline must fail if the label is missing, is not a single `vMAJOR.MINOR` value, or differs from the base tag's major.minor. Enterprise Contract must require that check to have passed.\n\nThe mismatch check is my addition; I didn't see one in operator-foundry. Don't fall back to the tag when the label is missing, because that brings the original problem back.\n\n## Cost\n- One label line per catalog Dockerfile, including any that already exist.\n- One pipeline check and one Enterprise Contract rule.\n- An OCP upgrade now means changing two lines instead of one, which is the point.\n- Settle the label name first. A reviewer on the operator-foundry PR warned that Dockerfiles with the old name could be \"silently ignored\".\n- If one catalog later targets several versions, the equality check will need loosening.\n\n## Limits\nSome searches were blocked, including one for later revisions of this ADR, so check whether it has already been amended. I read the PRs through a page-summarizing tool, so check the quotes before reusing them. I found no confirmed case of a catalog released to the wrong OCP version.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Konflux FBC fragment target OCP version base image annotation org.opencontainers.image.base.name ose-operator-registry get-ocp-version task"
+   },
+   "at": "2026-12-26T10:37:21+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "buildah org.opencontainers.image.base.name annotation wrong OR missing multi-stage OR \"image index\" OR digest issue"
+   },
+   "at": "2026-12-26T10:37:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "konflux-ci architecture ADR 26 \"Specifying OCP targets for File-based Catalogs\" superseded OR updated base image annotation"
+   },
+   "at": "2026-12-26T10:37:22+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ose-operator-registry-rhel9 v4.15 catalog Dockerfile FROM registry.redhat.io/openshift4 renamed opm generate dockerfile binary-image"
+   },
+   "at": "2026-12-26T10:37:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/redhat-actions/buildah-build/pull/232",
+    "prompt": "Quote verbatim the description of the problem: which annotations are missing from the multi-arch index and why, and the fix. Include merge status and versions."
+   },
+   "at": "2026-12-26T10:37:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/podman-container-tools/buildah/discussions/5889",
+    "prompt": "Quote verbatim all statements about base.name and base.digest annotations, when they are set or missing, and skopeo inspect --raw with single vs multi-arch images."
+   },
+   "at": "2026-12-26T10:37:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/opencontainers/image-spec/main/annotations.md",
+    "prompt": "Quote verbatim everything about org.opencontainers.image.base.name and base.digest, including SHOULD/MUST statements."
+   },
+   "at": "2026-12-26T10:37:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "operator catalog File-based Catalog multiple OpenShift versions base image opm version mismatch v4.15 ose-operator-registry-rhel9 \"v4.14\" migration operator pipelines"
+   },
+   "at": "2026-12-26T10:37:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift/trustee-fbc/pull/199",
+    "prompt": "Quote verbatim: PR title, files/Dockerfiles changed with before/after tags, all review comments about version mismatch, date, and status (open/merged/closed)."
+   },
+   "at": "2026-12-26T10:37:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/operator-foundry/pull/69",
+    "prompt": "Quote verbatim all statements on ose-operator-registry vs ose-operator-registry-rhel9 naming per OCP version, and 'manifest unknown'. Include date and merge status."
+   },
+   "at": "2026-12-26T10:37:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift/trustee-fbc/pull/200",
+    "prompt": "Quote verbatim: files changed with before/after tags, review comments about version mismatch, date, status."
+   },
+   "at": "2026-12-26T10:37:59+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.redhat.com/en/documentation/openshift_container_platform/4.15/html/operators/administrator-tasks",
+    "prompt": "Quote verbatim every line containing ose-operator-registry, with surrounding explanation, especially any note about RHEL 9 / RHEL 8 base image and matching tag to OCP version."
+   },
+   "at": "2026-12-26T10:38:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "renovate OR mintmaker bot bumped ose-operator-registry FBC catalog Dockerfile wrong OpenShift version merged revert \"ose-operator-registry\" disable updates renovate.json"
+   },
+   "at": "2026-12-26T10:38:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/project-koku/cost-management-metrics-operator-fbc/pull/163",
+    "prompt": "Quote verbatim the PR description, reason for change, the config diff, dates, merge status."
+   },
+   "at": "2026-12-26T10:38:17+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift/trustee-fbc/pull/211",
+    "prompt": "Quote verbatim all comments (human and bot) about cross-version bumps or OCP version matching, the Dockerfiles changed, dates, and whether merged or closed."
+   },
+   "at": "2026-12-26T10:38:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift-kni/cluster-power-manager/pull/94",
+    "prompt": "Quote verbatim files changed with before/after image refs, all comments, dates, and whether merged. Is the Dockerfile for a File-based Catalog targeting a specific OCP version?"
+   },
+   "at": "2026-12-26T10:38:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift-cnv/cnv-fbc/pull/17864",
+    "prompt": "Quote verbatim files changed with before/after image refs, all comments and linked references, dates, and whether merged."
+   },
+   "at": "2026-12-26T10:38:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "FBC fragment released to wrong OpenShift version index because base image tag bumped, \"ose-operator-registry\" merged fix revert catalog v4 Dockerfile"
+   },
+   "at": "2026-12-26T10:38:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "File-based Catalog container built FROM scratch OR ubi without opm base image, target OCP version label \"com.redhat.fbc.openshift.version\" OR \"ocp version\" fbc fragment"
+   },
+   "at": "2026-12-26T10:38:21+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift-pipelines/operator/pull/38452",
+    "prompt": "Quote verbatim the PR description: root cause, which checks read the FROM tag, impact on releases, remedy, dates and merge status."
+   },
+   "at": "2026-12-26T10:38:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift-pipelines/operator/pull/38038",
+    "prompt": "Quote verbatim title, description, files changed, who opened and merged it, dates, automerge setting, reviews and merge status."
+   },
+   "at": "2026-12-26T10:38:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/operator-foundry/pull/135",
+    "prompt": "Quote verbatim how OCP version is resolved from FBC fragment metadata (label vs base image name), precedence, fallback, why, and reviewer concerns about wrong version. Dates and merge status."
+   },
+   "at": "2026-12-26T10:38:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift/lightspeed-operator/pull/2185",
+    "prompt": "Quote verbatim all statements about com.redhat.fbc.openshift.version label, why dropped, and Konflux deriving version from the base image tag. Dates and merge status."
+   },
+   "at": "2026-12-26T10:38:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "\"dev.konflux-ci.fbc.openshift.versions\" OR \"com.redhat.fbc.openshift.version\" label FBC fragment why label instead of base image tag operator-foundry"
+   },
+   "at": "2026-12-26T10:39:05+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/openshift-pipelines/operator/pull/38452",
+    "prompt": "Return the PR description's root-cause paragraph(s) word for word, as complete sentences: how the target OCP version is derived from the Dockerfile base tag, v5.2.0 index, manifest unknown, fbc-inject-lifecycle, Enterprise Contract. No paraphrase."
+   },
+   "at": "2026-12-26T10:39:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/konflux-ci/operator-foundry/pull/135",
+    "prompt": "Return the PR description word for word as complete sentences, including any linked issue/PR numbers about the label. No paraphrase."
+   },
+   "at": "2026-12-26T10:39:08+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 710655,
+ "dollars": 1.7775552,
+ "seconds": 145,
+ "version": "2.1.353",
+ "at": "2026-12-26T10:39:39+00:00"
+}

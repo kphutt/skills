@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "HookExecutionStrategy.ts drops failures through `this.onError?.(scope)(ex)`, while SequentialSync.ts ignores returned promises, so their rejections go unhandled. A deferred rethrow is a small change that makes failures visible without throwing into resolve or dispose, and the advice covers the crash risk with a fallback."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "HookExecutionStrategy.ts `execute` returns void, onScopeDisposed.ts discards any outcome, and Container.ts dispose() clears its state right after starting hooks, so nobody can await async cleanup. The plan accepts this, but its own example uses ParallelAsync for disposal, and an additive disposeAsync closes a real shutdown gap without changing dispose()."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "HookContext.ts setProperty resolves dependencies inside the hook, so HookExecutionStrategy.ts silently swallows a missing one and Provider.ts caches the half-built singleton. Container.ts sets isDisposed before running hooks, so a required handler is safer than a throwing default, and it is a cheap type change in an already breaking release."
+ }
+}

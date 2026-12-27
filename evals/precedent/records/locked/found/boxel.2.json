@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Only strengthens the §1.8 build record with hashes and rebuild checks; it never addresses the ban on shared component imports or the hand-kept UI copies."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Targets unseen patch edits and unchecked deployed builds through a hash record; acting on it leaves the component copying and the false no-copy-cost claim untouched."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns making shipped code changes visible and verified in review; it does not address duplicated buttons, fields and icons or their growth with each key screen."
+ }
+}

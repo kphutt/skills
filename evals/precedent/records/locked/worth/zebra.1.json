@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:187-201 resolves AwaitUtxo only from existing state or CommitBlock, and repo/zebra-consensus/src/chain.rs:158-175 adds a block only after verification, so same-block spends time out. block.rs:117-138 confirms child blocks wait on the parent. The plan omits this case, and the local lookup with an ordering check is a cheap fix for valid blocks being rejected."
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md:73-75 and 187-201 make outputs from new blocks available only at commit, and repo/zebra-consensus/src/chain.rs:158-175 commits only after verification, so a same-block spend waits on itself. The plan's only open question is timeout length (plan.md:229-231), which cannot fix this. Resolving from the block first is a small, essential correction."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "The circular wait is confirmed in plan.md:187-201 and repo/zebra-consensus/src/chain.rs:158-175: the script needs the commit and the commit needs the script. The plan never handles same-block spends. A per-block map of transaction hash to position and outputs is a concrete, cheap fix that also enforces transaction order and prevents valid blocks from failing."
+ }
+}

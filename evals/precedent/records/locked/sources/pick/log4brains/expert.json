@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "publish/index.js (Lerna v5.5.2)",
+   "address": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/publish/index.js",
+   "claim": "Tag: undefined defaults to \"latest\" OR whatever is in pkg.publishConfig.tag"
+  },
+  {
+   "name": "version/index.js (Lerna v5.5.2)",
+   "address": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/index.js",
+   "claim": "Branch: \"is restricted from versioning due to allowBranch config.\""
+  },
+  {
+   "name": "version README (Lerna v5.5.2)",
+   "address": "https://raw.githubusercontent.com/lerna/lerna/v5.5.2/commands/version/README.md",
+   "claim": "Prerelease name: gives the no-`preid` example as \"1.0.0 => 1.0.1-alpha.0\""
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

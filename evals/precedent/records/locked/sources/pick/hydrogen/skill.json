@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "DecentSampler tags (groups element, binding element, tags element)",
+   "address": "https://decentsampler-developers-guide.readthedocs.io/en/latest/the-groups-element.html",
+   "claim": "Samples carry labels. The docs give tags=\"rt,mic1\" and call them \"useful when controlling volumes using tags\". One control reaches every match through level=\"tag\" with TAG_VOLUME or TAG_ENABLED. The <tags> block is optional and only needed for extra per-tag settings; volume defaults to 1.0 and enabled to true. It is the closest exemplar and \"solves this exact problem\"."
+  },
+  {
+   "name": "DrumGizmo",
+   "address": "https://drumgizmo.org/wiki/doku.php?id=documentation%3Afile_formats",
+   "claim": "An open, drum-specific format and a plausible import source. Each instrument file defines its own channels, and the kit maps them by name: <channelmap in=\"AmbL\" out=\"AmbL\" main=\"true\"/>. The docs say the in and out names \"DO NOT have to be the same\"."
+  },
+  {
+   "name": "Toontrack (Superior Drummer 3 blog)",
+   "address": "https://www.toontrack.com/blog/how-to-achieve-a-realistic-programmed-drum-sound-with-bleed-in-superior-drummer-3/",
+   "claim": "Confirms that kit-wide room and overhead control is a real need in realistic kits."
+  }
+ ],
+ "clear": true,
+ "unsourced": true
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "As an alpha feature, the kubelet can split out the logs from the two standard streams produced by a container: standard output and standard error.",
+ "date": ""
+}

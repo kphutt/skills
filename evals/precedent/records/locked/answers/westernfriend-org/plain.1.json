@@ -1,0 +1,172 @@
+{
+ "answer": "**Set `MAX_ENTRIES` explicitly in the Decision, for example to 5,000, instead of accepting Django's default of 300.** The ADR treats the 300-entry limit as something to revisit if the site ever sees \"more cache misses\". The code suggests a more serious risk: paying subscribers could be locked out.\n\n**Why the default is risky here**\n1. **Image data probably shares this cache.** With no `renditions` cache configured, [Wagtail falls back to the default one](https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py). `core/settings.py:287` defines only `default`. Each magazine cover adds four entries (`magazine_issue_cover.html:8`), so 75 covers fill the cache if they're viewed within the default 5-minute timeout.\n2. **Eviction goes by key name, not age.** If more than 300 unexpired entries remain, [Django deletes the lowest-sorting third](https://raw.githubusercontent.com/django/django/stable/6.1.x/django/core/cache/backends/db.py). `paypal_subscription_…` sorts before `sitemap:…` and `wagtail-rendition-…`, so PayPal statuses go first, despite their 24-hour lifetime.\n3. **A lost PayPal entry can deny access.** The next check calls PayPal, and if that call fails, `paypal/subscriptions.py:54` returns `False`. A crawler going through the magazine archive during a PayPal outage could therefore lock out paying subscribers.\n\nI traced this through the source but haven't reproduced it or seen your production entry counts.\n\n**What others have done**\n- [One Django team](https://github.com/wodore/wodore-backend/pull/344) found that the row count Django runs on every cache write took 6–11 ms on a table of about 2,400 rows. That's why I'd pick thousands rather than something huge.\n- They now run that check on only a sample of writes. A [Django ticket for the same problem](https://code.djangoproject.com/ticket/32785) was fixed in June 2026, but the fix isn't in your pinned 6.1.1.\n\n**Suggested text for the Decision**\n> Set `MAX_ENTRIES` to 5,000. The cache is shared with Wagtail image renditions, and `DatabaseCache` evicts by key order, so at the default of 300, image traffic can evict PayPal subscription statuses first. Every cache write counts the table's rows, so check write latency before raising this further.\n\n**Matching change in `core/settings.py:290`**\n```python\n\"LOCATION\": CACHE_TABLE,\n\"OPTIONS\": {\"MAX_ENTRIES\": 5000},\n```\n\nThe 5,000 is my estimate, so check it against the number of unexpired rows in `wf_cache` at peak. You'd also need to replace the 300-entry wording under Consequences and Future.\n\nI haven't edited anything. Do you want me to make both changes?",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "ToolSearch",
+  "Glob",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.djangoproject.com/en/5.2/topics/cache/",
+    "prompt": "Quote verbatim everything about database caching: expiry/culling, MAX_ENTRIES, CULL_FREQUENCY, createcachetable, transactions, multiple databases, and when database caching works best."
+   },
+   "at": "2026-12-26T04:00:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Django DatabaseCache production problems MAX_ENTRIES cull COUNT(*) slow PostgreSQL experience"
+   },
+   "at": "2026-12-26T04:00:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Wagtail DatabaseCache renditions cache backend MAX_ENTRIES production recommendation"
+   },
+   "at": "2026-12-26T04:00:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/6.0.x/django/core/cache/backends/db.py",
+    "prompt": "Quote verbatim the _base_set method up to the first INSERT/UPDATE, and the entire _cull method. Also quote get_many."
+   },
+   "at": "2026-12-26T04:00:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://code.djangoproject.com/ticket/32785",
+    "prompt": "Status, resolution, version fixed, and quotes of what the reporter and commenters measured in production."
+   },
+   "at": "2026-12-26T04:00:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/wodore/wodore-backend/pull/344",
+    "prompt": "Quote the problem, measurements, table size, and the fix."
+   },
+   "at": "2026-12-26T04:00:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://forum.djangoproject.com/t/django-database-cache-untouched-expired-entries-are-never-culled-unless-max-entries-is-reached/22679",
+    "prompt": "Quote the key findings about expired entries and which entries get culled, including any replies from Django maintainers."
+   },
+   "at": "2026-12-26T04:00:32+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/6.1.x/django/db/backends/base/operations.py",
+    "prompt": "Find cache_key_culling_sql. What column does it order by, and what does it return? Quote its SQL and docstring."
+   },
+   "at": "2026-12-26T04:00:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/django/django/stable/6.1.x/django/core/cache/backends/db.py",
+    "prompt": "In _cull, list in order each SQL statement and condition, and how cull_num is computed. Quote the DELETE statements. In _base_set, quote the lines that count rows and call _cull. Does CULL_PROBABILITY exist here?"
+   },
+   "at": "2026-12-26T04:00:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+    "prompt": "Find cache_backend and construct_cache_key on the rendition class and every place cache_backend is used. Which cache alias is used when no \"renditions\" cache is configured? What is the key prefix? Quote the short lines."
+   },
+   "at": "2026-12-26T04:00:49+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 269091,
+ "dollars": 0.8151748,
+ "seconds": 76,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:01:16+00:00",
+ "failed": false
+}

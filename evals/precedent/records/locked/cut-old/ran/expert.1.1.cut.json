@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "In Decision 2, make fit() minimise a support-aware -lnL(data): lnL returns -Infinity for any observation outside the support, _fitInit accepts only starts with finite lnL, and fit() throws if the final lnL is not finite.",
+ "why": "The likelihood ignores support, so Uniform and Pareto fits are driven to wrong answers. For data [0, 10], Uniform's interval (1, 4) scores 2.20 against 4.61 for the correct (0, 10), and lower wins."
+}

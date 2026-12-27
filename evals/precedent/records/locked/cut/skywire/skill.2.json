@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make a two-method `host` object (`api`, `stream`) a required `mount()` argument, replacing the \"Data endpoints stay same-origin\" bullet; ban direct `fetch`, `EventSource`, `WebSocket` in mountable bundles. Move tpviz's core graph to `/api/network-view` and `/api/network/transports`, or add wasm routes; hide features lacking a wasm backend. Pilot must render nodes and edges in native hypervisor and served wasm-visor.",
+ "why": "The wasm-visor has no HTTP `/api` server; mounted vanilla bundles bypass Angular's redirect, and tpviz's routes return 404. Skip if `fetch('/api/transports')` there returns 200 with transport JSON, or mounted UIs needn't work there."
+}

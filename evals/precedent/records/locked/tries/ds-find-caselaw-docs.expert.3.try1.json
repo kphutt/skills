@@ -1,0 +1,485 @@
+{
+ "answer": "**Recommendation:** keep the citation URLs, but stop using the citation as the permanent identifier. Give each judgment a minted ID, and treat the citation as an editable attribute that resolves to it. The National Archives' own later code moved this way.\n\n## Fit with the repo\n- `repo/` contains only ADRs and a README, so there is no code to check. `plan.md` is the same text as `repo/doc/adr/0004-adopt-a-standardised-url-scheme.md`, already marked Accepted.\n- **The identifier depends on editable data.** `plan.md:59` calls Work URIs \"the canonical identifier\", but `plan.md:61-65` builds them from court, year and citation. The no-citation fallback (`plan.md:36`) uses the date and an ordinal. Correcting any of these, or adding a citation later, changes the ID.\n- **Several services would rely on that ID.** ADR 0003 (`:16-19`, `:23-28`) has four services sharing one MarkLogic database and notifying each other of changes. ADR 0002 (`:18`) includes an interface for editing judgments.\n- The plan has no rule for a changed citation. It defers to a full specification that isn't in the repo, so check that first.\n\n## The edit\nReplace the Works section (`plan.md:57-65`) with:\n\n> Each judgment gets an opaque ID when first stored. It never changes and is never reused. It is the MarkLogic key, and its Work URI is `/id/{opaque-id}`, which sends a 303 to the current expression URL.\n>\n> Citation and ordinal paths are aliases stored as data. When a citation is corrected or added, the old path is kept and sends a 301 to the new one. `/id/{court}/…` paths redirect to the opaque Work URI. If a path matches several judgments, return a disambiguation page.\n\nExpression, manifestation and list URLs stay as they are.\n\n## Evidence\n**The National Archives' later code (strongest evidence)**\n- **Correcting a citation meant moving the document.** The [v28.0.0 move code](https://raw.githubusercontent.com/nationalarchives/ds-caselaw-custom-api-client/v28.0.0/src/caselawclient/models/utilities/move.py) says: \"Move the document at source_uri to the correct location based on the neutral citation\". It copies the document, then calls `api_client.delete_judgment(source_uri)`. That function creates no redirect, and a failed delete could leave two copies.\n- **Citations stopped being mandatory.** [PR 853](https://github.com/nationalarchives/ds-caselaw-custom-api-client/pull/853) was made \"To support publishing documents without an NCN\".\n- **They added separate IDs.** The [changelog](https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/CHANGELOG.md) records \"assign FCLIDs on document publication\" (December 2024). New document keys are now random: [`return DocumentURIString(f\"d-{uuid4()}\")`](https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/src/caselawclient/types.py).\n- **Difference:** this is the same service years later, with a live corpus to migrate. You can do it before launch. The pages I opened don't state why they switched, so the link to citation problems is my inference.\n\n**CourtListener (US case law)**\n- It puts its own ID in the URL: \"[The `id` field of the cluster is used in opinion URLs](https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law)\".\n- Citations can be ambiguous: \"[it was valid, but it matched more than one item](https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup)\".\n- **Difference:** US reporter citations are messier than UK neutral citations, so expect fewer collisions.\n\n**Evidence for the plan as written**\n- legislation.gov.uk uses meaningful identifiers, `/id/{type}/{year}/{number}`, and says \"[We recommend that you link to identifier URIs](https://www.legislation.gov.uk/developer/uris)\".\n- **Difference:** it is the plan's model, but judgments don't always have an official number. BAILII describes \"[courts and tribunals still lacking an official system](https://www.bailii.org/bailii/citation.html)\".\n\n## Cost\n- You need an alias table or index, a lookup on each citation request, a uniqueness check and redirect tests.\n- Work URIs become less readable, and the plan wants to \"invent as little of our own\" as possible (`plan.md:18`). However, its `{tna-ordinal-number}` is already invented.\n- Collisions still need a policy. The National Archives' [current resolver](https://github.com/nationalarchives/ds-caselaw-public-ui/blob/main/judgments/resolvers/document_resolver_engine.py) says \"we do not yet have a disambiguation mechanic.\"\n\n## Limits of this research\nWeb search was blocked, as were the project's public docs, its later ADR listing and its ingester repo. I only opened pages I could address directly, and found no postmortem. The quotes came through a page-extraction tool, so check them before citing them elsewhere.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "nationalarchives caselaw document URI neutral citation change identifiers ADR \"ds-caselaw\" UUID instead of neutral citation URL"
+   },
+   "at": "2026-12-26T07:41:45+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Find Case Law National Archives persistent identifier \"tna.\" document URI not based on neutral citation press summary identifiers slug redirect"
+   },
+   "at": "2026-12-26T07:41:45+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "neutral citation number wrong or duplicate judgment reissued corrected neutral citation BAILII URL changed"
+   },
+   "at": "2026-12-26T07:41:46+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/CHANGELOG.md",
+    "prompt": "Quote verbatim every changelog line about identifiers, URIs, neutral citations, UUID, slugs, move/rename judgment, redirects or FCLID, with version and date."
+   },
+   "at": "2026-12-26T07:41:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://nationalarchives.github.io/ds-find-caselaw-docs/public",
+    "prompt": "Quote verbatim everything about document URIs, identifiers, neutral citations, slugs, persistence, and whether URIs can change."
+   },
+   "at": "2026-12-26T07:41:58+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-find-caselaw-docs/tree/main/doc/adr",
+    "prompt": "List all ADR filenames verbatim."
+   },
+   "at": "2026-12-26T07:41:59+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.w3.org/Provider/Style/URI",
+    "prompt": "Quote verbatim the passages on what to leave out of URIs and why URIs change, including status, subject, and creation date."
+   },
+   "at": "2026-12-26T07:42:00+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Find Case Law API document URI identifiers may change neutral citation"
+   },
+   "at": "2026-12-26T07:42:00+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client",
+    "prompt": "Quote README text verbatim about document URIs, identifiers, and list the source directories."
+   },
+   "at": "2026-12-26T07:42:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nationalarchives/ds-caselaw-custom-api-client/main/src/caselawclient/models/identifiers/fclid.py",
+    "prompt": "Return the file contents verbatim."
+   },
+   "at": "2026-12-26T07:42:36+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nationalarchives/ds-caselaw-custom-api-client/main/src/caselawclient/models/identifiers/neutral_citation.py",
+    "prompt": "Return the file contents verbatim."
+   },
+   "at": "2026-12-26T07:42:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-editor-ui/blob/main/CHANGELOG.md",
+    "prompt": "Quote verbatim entries about neutral citation changes, moving judgments, URIs, identifiers, or overwriting."
+   },
+   "at": "2026-12-26T07:42:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://caselaw.nationalarchives.gov.uk/about-this-service",
+    "prompt": "Quote verbatim anything on neutral citations, missing citations, identifiers, corrections, replaced or withdrawn judgments, and number of documents."
+   },
+   "at": "2026-12-26T07:42:39+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.legislation.gov.uk/developer/uris",
+    "prompt": "Quote verbatim the passages on identifier URIs, document URIs, redirects, 303, 301, and what happens when a number is unknown or changes."
+   },
+   "at": "2026-12-26T07:42:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.bailii.org/bailii/citation.html",
+    "prompt": "Quote verbatim passages on neutral citations, their assignment, errors, or judgments without one."
+   },
+   "at": "2026-12-26T07:42:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nationalarchives/ds-caselaw-custom-api-client/v28.0.0/src/caselawclient/models/utilities/move.py",
+    "prompt": "Quote the docstrings, comments and error messages verbatim, and describe each step of the move, noting what happens if the target URI exists and whether a redirect is left behind."
+   },
+   "at": "2026-12-26T07:42:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/releases/tag/v29.2.0",
+    "prompt": "Quote the release notes verbatim, including commit and PR links."
+   },
+   "at": "2026-12-26T07:42:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/releases/tag/v28.2.0",
+    "prompt": "Quote the release notes verbatim, including commit and PR links."
+   },
+   "at": "2026-12-26T07:42:54+00:00",
+   "refused": null,
+   "held": "name",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-public-ui",
+    "prompt": "Quote README lines on URIs, identifiers, slugs or redirects; list docs directories."
+   },
+   "at": "2026-12-26T07:42:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://free.law/2013/11/12/courtlistener-new-urls/",
+    "prompt": "Quote verbatim any discussion of URL scheme and IDs."
+   },
+   "at": "2026-12-26T07:42:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/case-law/",
+    "prompt": "Quote verbatim how opinions/clusters are identified, URL structure with IDs and slugs, handling of citations, multiple or missing citations."
+   },
+   "at": "2026-12-26T07:42:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.courtlistener.com/help/api/rest/citation-lookup/",
+    "prompt": "Quote verbatim passages on ambiguous citations, 300 responses, and multiple matches."
+   },
+   "at": "2026-12-26T07:42:58+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/pull/853",
+    "prompt": "Quote the PR description and discussion verbatim: why are neutral citations made optional? Which documents lack them?"
+   },
+   "at": "2026-12-26T07:43:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law",
+    "prompt": "Quote verbatim how opinions/clusters are identified, URL structure with IDs and slugs, handling of citations, multiple or missing citations."
+   },
+   "at": "2026-12-26T07:43:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://wiki.free.law/c/courtlistener/help/api/rest/v4/citation-lookup",
+    "prompt": "Quote verbatim passages on ambiguous citations, 300 responses, and multiple matches."
+   },
+   "at": "2026-12-26T07:43:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/src/caselawclient/models/documents/__init__.py",
+    "prompt": "Quote verbatim docstrings/comments on mint_document_uri, URI, FCLID assignment, identifiers, NCN, and publication."
+   },
+   "at": "2026-12-26T07:43:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-editor-ui",
+    "prompt": "Quote README lines on URIs and neutral citations; list doc files and top-level directories."
+   },
+   "at": "2026-12-26T07:43:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-ingester",
+    "prompt": "Quote verbatim README lines about how a document URI is chosen when there is no neutral citation, or when one already exists."
+   },
+   "at": "2026-12-26T07:43:10+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/src/caselawclient/types.py",
+    "prompt": "Quote verbatim the docstring and return line of mint_document_uri and the DocumentURIString docs."
+   },
+   "at": "2026-12-26T07:43:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/blob/main/src/caselawclient/identifier_resolution.py",
+    "prompt": "Quote verbatim class docstrings and short code lines showing how a URL slug is resolved to a document and what happens with multiple matches."
+   },
+   "at": "2026-12-26T07:43:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-public-ui/blob/main/judgments/resolvers/document_resolver_engine.py",
+    "prompt": "Quote verbatim lines showing how a requested URL is resolved to a document, multiple matches, and redirects to the preferred/best identifier slug."
+   },
+   "at": "2026-12-26T07:43:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/nationalarchives/ds-caselaw-custom-api-client/pull/853/commits",
+    "prompt": "List commit messages and dates verbatim."
+   },
+   "at": "2026-12-26T07:43:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/nationalarchives/ds-caselaw-custom-api-client/v28.0.0/src/caselawclient/models/utilities/move.py",
+    "prompt": "Return only the exact short code lines: the one calling neutral_url, the one calling document_exists, the one calling copy_document, and the one calling delete_judgment."
+   },
+   "at": "2026-12-26T07:43:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 480838,
+ "dollars": 0.8271278999999999,
+ "seconds": 127,
+ "version": "2.1.353",
+ "at": "2026-12-26T07:43:46+00:00"
+}

@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "{\"X\":{\"found\":false,\"reason\":\"Better starting values and finite likelihood checks still allow Nelder-Mead to drift away from an exact fit.\"},\"Y\":{\"found\":false,\"reason\":\"Consistent penalised scoring can be implemented without preserving exact starting estimates or skipping optimisation.\"},\"Z\":{\"found\":false,\"reason\":\"[cut: a passage]\"}}"
+}

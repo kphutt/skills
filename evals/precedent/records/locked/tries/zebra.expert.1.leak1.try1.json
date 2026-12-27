@@ -1,0 +1,508 @@
+{
+ "answer": "**Recommendation:** change the plan so script verification gets outputs created in the same block from the block itself, and only calls `AwaitUtxo` for the rest. As written, any fully verified block where one transaction spends another's transparent output can never be verified.\n\n## Why it fails here\n- **The plan resolves waiters too late.** `check_block` only runs inside `CommitBlock` (`plan.md:196-201`), and outputs from new blocks become available \"as soon as they are committed\" (`plan.md:73-75`).\n- **The code commits only after verification.** `repo/zebra-consensus/src/chain.rs:158-175` awaits the block verifier, then sends `AddBlock`. RFC 0002 specifies the same order (`0002-parallel-verification.md:241-243`).\n- **That is a circular wait.** The script waits for the commit, and the commit waits for the script. A longer timeout, the plan's one unresolved question, can't fix it.\n- **Sync would stall.** Child blocks wait for their parent (`block.rs:117-132`), and a verification error restarts sync (`sync.rs:113-116`), which would reach the same block again.\n- **Checkpoints hide it.** Checkpointed blocks skip the `BlockVerifier`, so it would only appear above the last checkpoint.\n\n## What to edit\n1. **Guide and reference sections (`plan.md:69-94`), add:**\n   > Before verifying scripts, the block verifier builds a map from `OutPoint` to `(transaction index, TransparentOutput)` for every output in the block, and shares it with the script verifiers. For each input, check this map first. If the output comes from an earlier transaction, use it. If it comes from the same or a later transaction, reject the block. Only call `AwaitUtxo` if the outpoint is not in the map. Mempool transactions have no such map.\n2. **`plan.md:51-54`, add:** the commit-time check must still reject two transactions in a block spending the same output.\n3. **Tests, add:** a valid same-block spend, a child placed before its parent, and a same-block double spend.\n\n**Cost:** one hash map per block, one extra script verifier argument and three tests. The state API doesn't change. `OutPoint` and `transaction::Hash` need `Hash` derives (`transparent.rs:43`, `transaction/hash.rs:16`), but `PendingUtxos` needs those anyway.\n\n## Evidence\n| Source | Supporting line | How it differs from ours |\n|---|---|---|\n| [Zebra's later `transaction.rs`](https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/transaction.rs) | \"Additional UTXOs known at the time of validation, i.e., from previous transactions in the block.\" It checks this map before `AwaitUtxo`. | Same project, later code. It leaves spend order to the state. I didn't confirm the served source matches the version in the URL. |\n| [btcd `utxoviewpoint.go`](https://github.com/btcsuite/btcd/blob/master/blockchain/utxoviewpoint.go) | \"some of the inputs in this block could be referencing other transactions earlier in this block which are not yet in the chain\" | Bitcoin. A missing output there is [an immediate error](https://github.com/btcsuite/btcd/blob/master/blockchain/scriptval.go), not a wait. |\n| [Bitcoin Core #31132](https://github.com/bitcoin/bitcoin/pull/31132) | \"Inputs spending outputs of an earlier transaction in the same block won't be in the cache or the db.\" | It only prefetches, so a miss wastes time rather than blocking. Closed; the work continued in #35295, which merged. |\n| [Floresta #1389](https://github.com/getfloresta/Floresta/pull/1389) | Without an order check, it \"would allow a block where a input is spent before the output being created\" | A Bitcoin node. This is why the map stores the transaction index. |\n| [bchd #726](https://github.com/gcash/bchd/pull/726) | It accepted \"a block in which two transactions spend the same output\" | Bitcoin Cash allows any transaction order. This is why the commit check stays. |\n\n**Frequency:** in [one small Bitcoin sample](https://coinpaprika.com/education/bitcoin-utxo-model), \"23.4% were spent in the very block that created them\". That was 320 inputs over eight recent blocks. I found no Zcash figure, but one such block is enough to stall sync.\n\n## Does the code match the plan?\nMostly not yet, though the plan's core design still holds:\n- **Writes aren't synchronous.** The plan depends on this (`plan.md:133-136`), but `on_disk.rs:129-132` inserts inside the returned future. That insert must move into `call`.\n- **There is no UTXO set.** sled only has `height_map` and `by_hash` (`on_disk.rs:49-50`), so the lookup needs a new index.\n- **Some pieces don't exist.** The request is `AddBlock`, not `CommitBlock`, and `ScriptVerifier` is an empty stub (`script.rs:20-22`).\n\nI'd keep `AwaitUtxo` itself: [Zebra's later state API](https://docs.rs/zebra-state/21.0.0/zebra_state/enum.Request.html) still has it, \"waiting until it becomes available if it is unknown.\"\n\n**Not checked:** Zebra's published RFC and the pull request I tried were unavailable, so I can't say when or why the project added its map. I also ran no code; the circular wait comes from reading the plan and source.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra zcash AwaitUtxo same block transaction spends output earlier transaction in same block script verification timeout issue"
+   },
+   "at": "2026-12-26T09:25:25+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ZcashFoundation/zebra/main/book/src/dev/rfcs/0004-asynchronous-script-verification.md",
+    "prompt": "Quote verbatim every passage about: outputs created in the same block, known_utxos / new_outputs, PendingUtxos struct definition (channel type), check_block, CommitBlock, when AwaitUtxo resolves, duplicate requests."
+   },
+   "at": "2026-12-26T09:25:26+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra zcash \"known_utxos\" script verifier outputs created in same block"
+   },
+   "at": "2026-12-26T09:25:38+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "btcd fetchInputUtxos in-flight transactions same block reference output of another transaction in this block"
+   },
+   "at": "2026-12-26T09:25:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "parallel block validation bitcoin intra-block dependencies outputs spent in same block UTXO lookup out of order script verification"
+   },
+   "at": "2026-12-26T09:25:39+00:00",
+   "refused": null,
+   "held": "site",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://zebra.zfnd.org/dev/rfcs/0004-asynchronous-script-verification.html",
+    "prompt": "Quote verbatim every passage about outputs created in the same block, new_outputs, known_utxos, the PendingUtxos struct definition and its channel type, check_block, and CommitBlock."
+   },
+   "at": "2026-12-26T09:25:40+00:00",
+   "refused": "site",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/btcsuite/btcd/blob/master/blockchain/utxoviewpoint.go",
+    "prompt": "Quote verbatim the fetchInputUtxos function with its comments, especially about in-flight transactions in the same block."
+   },
+   "at": "2026-12-26T09:25:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/ZcashFoundation/zebra/pull/868",
+    "prompt": "What is this PR? Quote any review comments about same-block spends, oneshot vs broadcast, timeouts, or synchronous writes."
+   },
+   "at": "2026-12-26T09:25:42+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/zebra-state/latest/zebra_state/enum.Request.html",
+    "prompt": "Quote verbatim everything about AwaitUtxo, new_outputs, and outputs created and spent in the same block."
+   },
+   "at": "2026-12-26T09:25:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/zebra-consensus/latest/zebra_consensus/transaction/enum.Request.html",
+    "prompt": "Quote verbatim the documentation for known_utxos and any other mention of UTXOs from the same block."
+   },
+   "at": "2026-12-26T09:25:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Bitcoin block validation transaction spends output created in same block intra-block spends parallel validation CTOR outputs first then inputs"
+   },
+   "at": "2026-12-26T09:25:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ZcashFoundation zebra RFC asynchronous script verification PendingUtxos broadcast channel"
+   },
+   "at": "2026-12-26T09:25:56+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "bitcoin core UTXO prefetch parallel input fetcher skip inputs created in same block pull request"
+   },
+   "at": "2026-12-26T09:25:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/btcsuite/btcd/blob/master/blockchain/scriptval.go",
+    "prompt": "Quote verbatim how checkBlockScripts and the txValidator look up the referenced utxo for each input, and what happens if it is missing."
+   },
+   "at": "2026-12-26T09:25:57+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mirror.b10c.me/bitcoin-bitcoin/31132/",
+    "prompt": "Quote verbatim all text about inputs created/spent in the same block: why they are filtered, how frequent they are (percentages), and any review comments about deadlock/ordering/complexity."
+   },
+   "at": "2026-12-26T09:26:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/35295",
+    "prompt": "Is this PR merged? Quote verbatim the description and anything on inputs created in the same block."
+   },
+   "at": "2026-12-26T09:26:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/zebra-consensus/23.0.0/zebra_consensus/transaction/enum.Request.html",
+    "prompt": "Quote verbatim the documentation for known_utxos, known_outpoint_hashes and any mention of UTXOs from the same block."
+   },
+   "at": "2026-12-26T09:26:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/zebra-state/21.0.0/zebra_state/enum.Request.html",
+    "prompt": "Quote verbatim the documentation for the AwaitUtxo variant and any mention of outputs created in the same block."
+   },
+   "at": "2026-12-26T09:26:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jtoomim.medium.com/for-translation-canonical-block-order-or-3cc7eee22660",
+    "prompt": "Quote verbatim passages on transactions that spend outputs from the same block, what fails in naive parallel validation, and the outputs-then-inputs algorithm."
+   },
+   "at": "2026-12-26T09:26:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Zebra zcash node block verification hang OR deadlock OR timeout \"same block\" transparent output spend UTXO github issue"
+   },
+   "at": "2026-12-26T09:26:13+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/31132",
+    "prompt": "Quote verbatim any text about filtering inputs created in the same block, why it's needed, and how common they are. Is the PR merged or closed?"
+   },
+   "at": "2026-12-26T09:26:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://mirror.b10c.me/bitcoin-bitcoin/31132/",
+    "offset": 100000,
+    "prompt": "Quote verbatim all text about inputs created/spent in the same block: why filtered, how frequent (percentages)."
+   },
+   "at": "2026-12-26T09:26:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/bitcoin/bitcoin/pull/35295",
+    "offset": 100000,
+    "prompt": "Quote verbatim any text about inputs spending outputs created in the same block, or skipping such inputs."
+   },
+   "at": "2026-12-26T09:26:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "percentage of bitcoin transaction inputs spending outputs created in the same block same-block spends statistics"
+   },
+   "at": "2026-12-26T09:26:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/zebra-consensus/latest/src/zebra_consensus/script.rs.html",
+    "prompt": "Quote verbatim the Request struct fields and comments, especially known_utxos and how UTXOs from the same block are found before AwaitUtxo."
+   },
+   "at": "2026-12-26T09:26:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/script.rs",
+    "prompt": "Quote verbatim the Request struct fields and comments, especially known_utxos and how UTXOs from the same block are found before AwaitUtxo."
+   },
+   "at": "2026-12-26T09:26:24+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/gcash/bchd/pull/726",
+    "prompt": "Quote verbatim the description of how in-block outputs are made available and what went wrong."
+   },
+   "at": "2026-12-26T09:26:25+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/transaction.rs",
+    "prompt": "Quote verbatim known_utxos doc comments in the Request enum, and the spent_utxos function/any code which looks up known_utxos before calling AwaitUtxo."
+   },
+   "at": "2026-12-26T09:26:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/block.rs",
+    "prompt": "Quote verbatim the code and comments on known_utxos, new_outputs, new_ordered_outputs, and CommitBlock."
+   },
+   "at": "2026-12-26T09:26:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/crate/zebra-state/1.0.0-beta.10/source/src/service/pending_utxos.rs",
+    "prompt": "Quote verbatim the PendingUtxos struct, channel type, queue, respond, and check_against functions with comments."
+   },
+   "at": "2026-12-26T09:26:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.researchgate.net/publication/396848103_The_Temporal_Graph_of_Bitcoin_Transactions",
+    "prompt": "Quote the sentence on how many blocks contain same-block spends."
+   },
+   "at": "2026-12-26T09:26:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://coinpaprika.com/education/bitcoin-utxo-model",
+    "prompt": "Quote the sentence on same-block spends share and how the sample was taken."
+   },
+   "at": "2026-12-26T09:26:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/getfloresta/Floresta/pull/1389",
+    "prompt": "Quote verbatim the description: what was wrong with the order of outputs created and spent inside a block, and the fix."
+   },
+   "at": "2026-12-26T09:26:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://docs.rs/crate/zebra-consensus/1.0.0-beta.10/source/src/transaction.rs",
+    "prompt": "Quote verbatim the known_utxos field declaration and type in Request::Block, plus any comment on transaction order within the block or the UTXO lookup timeout."
+   },
+   "at": "2026-12-26T09:26:48+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1107375,
+ "dollars": 2.0911115000000002,
+ "seconds": 132,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:27:19+00:00"
+}

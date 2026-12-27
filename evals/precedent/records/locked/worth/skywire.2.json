@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "pkg/tpviz/ui/src/local-visor.ts:353-376 always reconnects on close, and events.ts, globe.ts and flow-animation.ts add global listeners and an unstored interval, so the leak risk is real. But plan.md already requires unmount() for teardown, called on Angular destroy. AbortSignal is mostly another trigger for the same hand-written cleanup, not a needed contract change."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md mounts skychat as first-party code and ignores that it renders peer content. cmd/apps/skychat/commands/static/index.html:3569 writes toasts via innerHTML and line 4701 passes an unescaped group name. pkg/wasmhv/browseui/walletconfig.go confirms browser wallet custody on the hypervisor origin. [cut: a passage]"
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "pkg/tpviz/ui/src/utils.ts:90 uses global fetch and api.ts:44-59 requests /api/transports, /api/uptimes and others. pkg/wasmhv/router.go:81-116 lacks those routes and returns 404, while skywire-http-backend.ts:58-66 routes only HttpClient calls. override.js:283 also shims fetch, so 'only' is overstated, and endpoint mapping is still needed. The plan's claim that the bundle works identically everywhere is false for the wasm-visor, and the pilot would regress a working tab."
+ }
+}

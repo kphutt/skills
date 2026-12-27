@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have `start` write `pac = <AutoConfigURL from the registry>` into `px.ini`, with `server` left empty, instead of the resolved host, whenever a PAC is configured. Keep the pinned host as the fallback.",
+ "why": "px can re-read the company PAC while it runs, about every 60 s, which removes the reason to freeze the last lookup into `px.ini`. A failed PAC load goes DIRECT and retries on the next request, so failure before the VPN is temporary and never written to disk."
+}

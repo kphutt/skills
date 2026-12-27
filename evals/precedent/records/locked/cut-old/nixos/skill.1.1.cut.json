@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the per-directory HDD volumes with one `rbind,rslave` bind of an always-present parent directory, with the HDD automounted one level below it (e.g. host /srv/hdd/ bound to /hdd, disk at /srv/hdd/disk/).",
+ "why": "Binding the disk's subdirectories makes containers fail to start while the enclosure is off, and boot rules touch /storage-hdd. Binding a parent lets containers start and the HDD paths appear later without restart. Separate per-drive volumes also break hardlinks, which need one mount per drive."
+}

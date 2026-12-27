@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "nuthatch PancakeSwap V3 indexer",
+   "address": "https://github.com/nuthatch-org/pancakeswap-v3-bsc",
+   "claim": "\"Reusing the Uniswap pool ABI seals zero swaps while reporting a healthy run.\""
+  },
+  {
+   "name": "etcd 3.5 postmortem",
+   "address": "https://github.com/etcd-io/etcd/blob/main/Documentation/postmortems/v3.5-data-inconsistency.md",
+   "claim": "Its [etcd 3.5's] checks \"depend on `HashKV` grpc method, which might fail causing the check to pass.\""
+  },
+  {
+   "name": "etcd #15919",
+   "address": "https://github.com/etcd-io/etcd/issues/15919",
+   "claim": "After a CORRUPT alarm was cleared, members \"again passed the initial corrupt data check, and logged the same [the same hashes as before the alarm was cleared] hashes.\""
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

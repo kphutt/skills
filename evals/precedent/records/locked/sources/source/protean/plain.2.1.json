@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Any required fields that don't have dynamically-determined aliases will be included as required keyword arguments.",
+ "date": ""
+}

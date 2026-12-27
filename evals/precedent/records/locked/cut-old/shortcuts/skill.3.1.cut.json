@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Have `start` write `pac = <AutoConfigURL>` instead of `server = <resolved host>`, leaving `server` out, and require px 0.13.1 or later.",
+ "why": "px can evaluate the PAC itself on each request and pick up the proxy once the VPN connects, an option ADR 0005 does not list. SC-040 rules out putting the PAC host in `server`, but not in `pac`."
+}

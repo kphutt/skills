@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "for a host that changes elements after Update and draws next ... Draw draws those elements at the layout of the last update (ADR-0041)",
+ "date": "2026-09-02"
+}

@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Concerns publish ordering and npm visibility lag for addon packages; acting on it leaves the one-module-per-header layout unchanged."
+ },
+ "plain": {
+  "found": false,
+  "reason": "Concerns worker_threads support and synchronous calls blocking Node; says nothing about users needing to know which header declares a name."
+ },
+ "expert": {
+  "found": false,
+  "reason": "Concerns a publish barrier so bindings wait for their addons on npm; does not touch the per-header module split or how users import names."
+ }
+}

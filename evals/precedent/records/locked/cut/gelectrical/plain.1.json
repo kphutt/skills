@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make E-08 check RA at the loads the RCD protects, not at the RCD itself.",
+ "why": "ADR 0042 fixes how RA is calculated, but E-08 still reads it at the RCD's position, so the error the ADR set out to remove, using the source electrode across a TT cable without PE, still gives a pass."
+}

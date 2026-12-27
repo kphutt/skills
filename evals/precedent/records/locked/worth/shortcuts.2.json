@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/tools/proxy/px-proxy.ps1 always writes a pinned server, and repo/tools/proxy/setProxy.ps1 auto-targets px whenever port 3128 answers, so an always-on px sends off-VPN tools to an unreachable host. plan.md never considers letting px resolve the proxy itself. The change is small, and its trial fits the pending UAT with a fallback to the pinned server."
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "plan.md admits that authentication after a pre-VPN start is unverified, and px-proxy.ps1 has no version check or authretry. But an unreachable proxy gives connection errors rather than failed logins, so the block is speculative. UAT step 4 in repo/docs/backlog/sc-067.md already tests this path, and the gain may be only a shorter retry with added lockout risk."
+ },
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "px-proxy.ps1 does pin server, but plan.md and repo/docs/backlog/sc-067.md say the host has been stable for years and accept a manual start if it changes. Z adds a second config mode, environment clearing and timed trials, and makes the logon start depend on a PAC that plan.md says is unreachable then, which is too much risk and effort for the gain."
+ }
+}

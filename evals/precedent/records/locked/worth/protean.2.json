@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "repo/src/protean/fields/spec.py:534-540 does silently overwrite the written annotation, and mypy_plugin.py types a required Integer as int, so a float annotation passes. But mypy already catches wrong base types and nullability, leaving mostly too-wide annotations. A runtime comparator with a deprecation cycle, a breaking error, plugin fixes and many special cases is too much for that gap in an ADR that leaves the field API unchanged and defers the overlap to #1498."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "repo/src/protean/core/entity.py:273-283 only migrates descriptors found in the annotation slot, so a typed ValueObject or HasMany keeps its annotation and Pydantic collects it as a field. fields/base.py:184-186 returns None at class level, so the descriptor is lost, while mypy_plugin.py makes the form type-check. No use of the typed form for these four exists in the repo, and the plan makes it canonical and moves the docs to it, so this prevents broken aggregates."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md line 49 promises mypy catches a missing required field, but repo/src/protean/ext/mypy_plugin.py:775-781 marks every synthesized init argument ARG_NAMED_OPT, and entity.py:152-154 omits String from the field specifiers, so inherited classes treat it as a default. The claim is a headline benefit of the decision, and the plugin already reads the required flag, so fixing and testing it is worthwhile."
+ }
+}

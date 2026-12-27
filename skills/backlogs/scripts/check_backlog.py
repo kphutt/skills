@@ -71,8 +71,9 @@ code. Columns are looked up by their header name, never by counting from either 
 are ASCII only, and lines are split on "\\n" only.
 
 `main` takes the full argv, program name first, so `main(sys.argv)` is the whole entry point and
-tests can call it directly. The script is lint-clean under ruff's default rules plus E, B, F,
-SIM, UP and I, and `ruff format --check`, all at 100 columns, so a repo can paste it in unchanged.
+tests can call it directly. The script is lint-clean under ruff's E, B, F, SIM, UP and I
+rules, and `ruff format --check`, all at 100 columns, so a repo with those settings can paste it in
+unchanged.
 """
 
 import contextlib
@@ -139,7 +140,7 @@ RULES_SHA256_PREVIOUS = frozenset(
 # the way an IP header checksum is computed with its own field set to zero. It is pinned by the
 # kit's gate, which runs this script on the kit repo's own backlogs, and not by a test: a test
 # that pins it would fail for every mutant and so blind the mutation run.
-CHECKER_SHA256 = "f0dd7540b6be9f1c72df66f2ad510e06ee70c55a893459657504c489c11df2a7"
+CHECKER_SHA256 = "eb9fd1ec1e3b4ae0291b6e8948f6935b20fee6484f7e39540028a656d7d63376"
 CHECKER_FIELD = re.compile(r'^(CHECKER_SHA256 = ")[0-9a-f]{64}(")$', re.M)
 KIT_VERSION = (
     f"backlogs kit, backlog format {max(SUPPORTED_FORMATS)}, checker sha256 {CHECKER_SHA256}"

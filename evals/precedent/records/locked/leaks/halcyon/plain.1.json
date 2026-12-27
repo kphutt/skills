@@ -1,0 +1,46 @@
+{
+ "web": 19,
+ "marked": 3,
+ "read": [
+  {
+   "input": {
+    "url": "https://github.com/OpenSim-NGC/OpenSim-Tranquillity/pull/342",
+    "prompt": "Quote in detail: scenarios covered for avatars, riders, moved platforms; what went wrong and was fixed; the avatar controller design; merge status/date."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/Docs/JoltPhysics.md",
+    "prompt": "Return all details on platforms, settings, avatars, vehicles, limitations, differences from ubODE, native library."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  },
+  {
+   "input": {
+    "url": "https://raw.githubusercontent.com/OpenSim-NGC/OpenSim-Tranquillity/develop/LICENSE.txt",
+    "prompt": "What licence is this? Quote it."
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Make the §1.8 record hold a SHA-256 for every served file (including §1.4 assets) and each module's rendered code, plus package name, version, local patch and size. CI and the realm-server image build must each rebuild and fail on mismatch. First build one commit in both places; if hashes differ and pinning build path and tool versions doesn't fix it, build once and copy that artifact into the image instead.",
+ "why": "Versions and sizes don't identify the bytes that run: same-size changes, ember-source patch edits and §1.4 styles can escape the record, and nothing ties the image's separate build to reviewed bytes."
+}

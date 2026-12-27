@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Django db.py cache backend (stable/6.1.x)",
+   "address": "https://raw.githubusercontent.com/django/django/stable/6.1.x/django/core/cache/backends/db.py",
+   "claim": "If more than 300 unexpired entries remain, Django deletes the lowest-sorting third"
+  },
+  {
+   "name": "Wagtail images models.py (v8.0)",
+   "address": "https://raw.githubusercontent.com/wagtail/wagtail/v8.0/wagtail/images/models.py",
+   "claim": "With no `renditions` cache configured, Wagtail falls back to the default one [the default cache]"
+  },
+  {
+   "name": "One Django team (wodore-backend PR 344)",
+   "address": "https://github.com/wodore/wodore-backend/pull/344",
+   "claim": "found that the row count Django runs on every cache write took 6–11 ms on a table of about 2,400 rows"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

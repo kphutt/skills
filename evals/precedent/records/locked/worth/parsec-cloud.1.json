@@ -1,0 +1,17 @@
+{
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "[cut: a passage]"
+ },
+ "expert": {
+  "right": true,
+  "worth": false,
+  "reason": "[cut: a passage]"
+ },
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "[cut: a passage]"
+ }
+}

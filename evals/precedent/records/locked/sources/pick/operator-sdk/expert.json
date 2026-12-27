@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Sonobuoy #559",
+   "address": "https://github.com/vmware-tanzu/sonobuoy/issues/559",
+   "claim": "\"On PKS the tests never complete even after several hours.\""
+  },
+  {
+   "name": "Sonobuoy PR #720",
+   "address": "https://github.com/vmware-tanzu/sonobuoy/pull/720",
+   "claim": "The merged fix. The aggregator \"exits abruptly and does not launch other plugins or report the failure on the plugin status.\" The fix sends a failing result instead [the fix is Sonobuoy PR #720]."
+  },
+  {
+   "name": "Sonobuoy #1118",
+   "address": "https://github.com/vmware-tanzu/sonobuoy/issues/1118",
+   "claim": "A bad registry name with `--wait` \"will cause the Sonobuoy to run for 1 day\"."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

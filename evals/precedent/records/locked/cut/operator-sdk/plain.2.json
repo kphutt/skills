@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Change the test output contract from exactly one result per image to a list of results, and define what happens when no valid list arrives.",
+ "why": "Line 99 says a run outputs the result for exactly one test, but Story 5 (line 80) and the single suite: kuttl entry (lines 237-240) put a whole kuttl suite behind one image, so ten cases would collapse into one pass/fail. Lines 262-265 cover only pod completion, with no failure path for image pull failures, crashes, hangs or non-JSON logs. failedPlugin never sets State (repo/internal/scorecard/interfaces.go:93), so failures report the empty \"not run\" state instead of error."
+}

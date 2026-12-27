@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "These new attributes are not the same as fields, they don't represent a column directly in the database.",
+ "date": ""
+}

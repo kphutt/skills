@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": false,
+  "reason": "Targets server-side snapshot costs and stale cache keys. Both fixes leave live status invalidating the full-state response on every heartbeat."
+ },
+ "skill": {
+  "found": false,
+  "reason": "Targets caching of preview and cloud bytes. It leaves full-state polling and its revision semantics unchanged."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Explicitly identifies live status changes as defeating the full-state ETag check and separates live polling from review state to prevent repeated full-state transfers and decoding."
+ }
+}

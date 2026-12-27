@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Populate outputs hash table (coinbase included). ... Populate prevouts from hash table, determine get locked and maturity.",
+ "date": "2011-2026 (copyright)"
+}

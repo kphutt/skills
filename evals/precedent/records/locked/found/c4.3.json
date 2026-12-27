@@ -1,0 +1,14 @@
+{
+ "skill": {
+  "found": false,
+  "reason": "Targets sniffing and parser disagreement; the lost-copy concern covers only false matches. Declared .c4m files would still be canonicalized with no requirement to keep their original bytes, so the flaw could survive for genuine c4m files."
+ },
+ "plain": {
+  "found": true,
+  "reason": "States that canonicalizing bytes that parse as c4m loses originals, that stored scans save only canonical bytes, and that patch -s undo cannot restore the file; requires store.Put() and scans to use exact bytes."
+ },
+ "expert": {
+  "found": true,
+  "reason": "States that rewriting files before hashing discards content, makes store.Put() always raw, and stores the original bytes alongside the canonical form even for named .c4m files, which directly removes the loss."
+ }
+}

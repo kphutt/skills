@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "dnStd.of(\"en-GB\")); // 'English (United Kingdom)' ... \"dialect\" (default) ... dnDialect.of(\"en-GB\")); // 'British English'",
+ "date": "2025-09-24"
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Serve the `@pod-os/elements` build from the app's own Netlify site instead of jsDelivr.",
+ "why": "The app handles logins to people's Pods. `BrowserSession` (`repo/core/src/authentication/index.ts:12`) holds the authenticated session, and `repo/apps/index.html:9` loads all the code from jsDelivr with no integrity check. If the CDN served altered code, it could act as the logged-in user."
+}

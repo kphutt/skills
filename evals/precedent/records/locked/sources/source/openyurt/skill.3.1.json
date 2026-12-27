@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "If a cluster is offline, the targeted cluster will not be considered `Ready`.",
+ "date": ""
+}

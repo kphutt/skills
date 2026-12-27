@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "CIP-68",
+   "address": "https://raw.githubusercontent.com/cardano-foundation/CIPs/master/CIP-0068/README.md",
+   "claim": "The spec supports rejecting. defines the field as \"? decimals: int\", so it is optional but must be an integer."
+  },
+  {
+   "name": "Nami wallet code",
+   "address": "https://raw.githubusercontent.com/input-output-hk/nami/main/src/api/extension/index.js",
+   "claim": "A missing value can become zero. has `asset.decimals = metadata.decimals || 0;`. A client doing this with your API would show a 6-decimal balance a million times too large. Nami reads the datum through Blockfrost, not this registry, so this shows the risk, not an incident here."
+  },
+  {
+   "name": "yaci-store PR #1220",
+   "address": "https://github.com/bloxbean/yaci-store/pull/1220",
+   "claim": "yaci-store keeps these datums. lists \"a `decimals` out of range, or a wrong type;\" as reported, not dropped. It returns a `validation_errors` array so clients can see the problem. Your API has no such field."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

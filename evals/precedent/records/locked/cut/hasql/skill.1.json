@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the Bool in ConnectionAcquireError with three-valued PasswordDemand, built from both libpq flags: PasswordNotDemanded (used False), PasswordDemandedMissing (used, needs True), PasswordDemandedSupplied (used True, needs False). Document that Supplied doesn't mean wrong password, nor NotDemanded unreachable. Correct the usedPassword paragraph regardless. Test on pqi-ffi: if refused port and wrong password don't differ, keep the Bool and correct only the prose.",
+ "why": "usedPassword means the server demanded a password, not that one was sent. Both flags read the same password_needed, so provenance is identical. False currently covers both refused socket and rejected password. Weaker if no caller would act on the distinction."
+}

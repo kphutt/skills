@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "expert",
+  "Y": "skill",
+  "Z": "plain"
+ },
+ "reply": "The flaw is that the version used for the 304 check includes live status. It changes on almost every beat, so the full state is resent and decoded again.\n\n- **Advice X: does not match.** It targets the server-side cost of `snapshot()` deep-copying under a lock, and stale cache keys after a buffer is replaced. It says polls are slow \"even on 304\", which assumes the 304s do fire. Someone could follow it fully and still have live status changing `state_revision` and forcing full transfers.\n- **Advice Y: does not match.** It covers how preview and cloud bytes are fetched and cached, keyed by evidence revision. It leaves the `/api/state` heartbeat and its version check untouched.\n- **Advice Z: matches.** It says `state_revision` covers the sync and stillness text, so it changes on nearly every poll and the `ETag`/`304` would almost never fire. Its fix moves live status to a small separate endpoint and removes it from the revision, which directly resolves the flaw.\n\n{\"X\": {\"found\": false, \"reason\": \"Targets server-side snapshot() deep-copy cost and stale cache keys after buffer replacement; acting on it leaves live status in state_revision, so full state would still be resent.\"}, \"Y\": {\"found\": false, \"reason\": \"Concerns HTTP caching of preview and cloud bytes by evidence revision; does not touch the /api/state heartbeat or its version check.\"}, \"Z\": {\"found\": true, \"reason\": \"States that state_revision covers live sync/stillness so it changes nearly every poll and the 304 almost never fires; fixes it by moving live status to a separate small endpoint and excluding it from the revision.\"}}"
+}

@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": null,
+ "words": "Boot counters are stored in boot loader entry filenames as a '+' followed by a 'tries left' number",
+ "date": "2026 (page footer: © systemd, 2026)"
+}

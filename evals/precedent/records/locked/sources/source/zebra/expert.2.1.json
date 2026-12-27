@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Inputs spending outputs of an earlier transaction in the same block won't be in the cache or the db.",
+ "date": "2024-10-22"
+}

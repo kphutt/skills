@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "IIB (release-engineering/iib)",
+   "address": "https://github.com/release-engineering/iib",
+   "claim": "it solves the same sub-problem, choosing the right `opm` or binary image for a catalog's OCP version. It is a working service, not a proposal. `IIB_BINARY_IMAGE_CONFIG` maps distribution scope, then OCP version, to a binary image pullspec. `iib_ocp_opm_mapping` maps OCP version to `opm` version"
+  },
+  {
+   "name": "January 2021 build log (cilium-olm issue 18)",
+   "address": "https://github.com/cilium/cilium-olm/issues/18",
+   "claim": "shows it [IIB] handling v4.5 and v4.6 indexes, each with its own versioned `ose-operator-registry` image, before this ADR was written"
+  },
+  {
+   "name": "Red Hat's OpenShift docs source (4.12 and 4.15 versions of olm-creating-fb-catalog-image.adoc)",
+   "address": "https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.12/modules/olm-creating-fb-catalog-image.adoc",
+   "claim": "shows the base repository name is not stable: 4.12 uses `openshift4/ose-operator-registry`; 4.15 uses `openshift4/ose-operator-registry-rhel9` (4.15 page: https://raw.githubusercontent.com/openshift/openshift-docs/enterprise-4.15/modules/olm-creating-fb-catalog-image.adoc)"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

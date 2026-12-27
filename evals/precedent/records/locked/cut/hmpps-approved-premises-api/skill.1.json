@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the 'It is hoped…' sentence with a three-step rollout for each new first-class field: expand (add it to api.yml as optional, keep any JsonLogic fallback), migrate (release the UI change sending it), then contract (make it required and remove the fallback once production logs show no omissions for an agreed period).",
+ "why": "Adding a required request field narrows what the API accepts, and shared types don't show which client version is live. Requiredness should be the last step, or submissions from the live UI get rejected with a 400."
+}

@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace the \"Other changes needed\" prose with a datastore conflict table giving an outcome for each input used alongside `--datastore-endpoint` (`--disable-etcd`, `--disable-apiserver`, `--cluster-init`, `--cluster-reset`, snapshot and S3 flags, existing etcd data on disk), and require one startup test per row. Trigger only on values the user set, never on defaults.",
+ "why": "The plan stops with an error on conflicting flags but never lists which combinations are errors, so it can't be implemented or tested consistently. It also silently forces `cluster-init` to `false`, contradicting its own error policy, and states no outcome for a node that already ran etcd."
+}

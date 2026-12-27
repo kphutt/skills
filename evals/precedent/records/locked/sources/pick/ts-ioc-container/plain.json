@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Awilix",
+   "address": "https://github.com/jeffijoe/awilix/blob/master/src/container.ts",
+   "claim": "`dispose()` returns `Promise<void>`. It runs concurrently or serially, lets every disposer finish, then throws one `AggregateError`."
+  },
+  {
+   "name": "tsyringe",
+   "address": "https://github.com/microsoft/tsyringe/blob/master/src/dependency-container.ts",
+   "claim": "`async dispose()` awaits all the disposables."
+  },
+  {
+   "name": "InversifyJS",
+   "address": "https://inversify.io/docs/api/container/",
+   "claim": "Deactivation handlers can return promises, and there is a separate `unbindAsync()`."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

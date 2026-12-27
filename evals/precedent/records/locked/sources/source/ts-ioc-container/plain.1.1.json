@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "async function dispose(options?: DisposeOptions): Promise<void> ... throw new AggregateError(errors, 'Failed to dispose dependencies')",
+ "date": "2026 (only the GitHub footer copyright; the file shows no date)"
+}

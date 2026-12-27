@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Under 'Decision rule', add that mounting grants full hypervisor authority, including /pty. A UI rendering peer-controlled data may mount only if it never builds HTML from strings, using textContent/DOM construction or an auto-escaping framework enforced by a CI check. Change the skychat row to 'mount, gated on safe rendering'.",
+ "why": "Skychat shows strangers' content in the same page as /pty/{pk}, a shell on the visor, so script injection in chat could open it as the operator. static/index.html:4701 puts data.group_name unescaped into a toast, which showToast sets via innerHTML (:3569); Manager.Create only checks the name isn't empty."
+}

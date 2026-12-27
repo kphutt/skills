@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Base the port on OpenSim-NGC/Tranquillity's merged Jolt module instead of translating the 560 PhysX calls from scratch.",
+ "why": "Tranquillity already uses JoltPhysicsSharp behind an engine-neutral IPhysicsBackend, with a vehicle library behind IVehicleBody and regression tests. Its shared joltc allocator is not thread-safe, and Halcyon loads multiple regions per process (LoadRegionsPlugin.cs:113), so the plan needs a gated job pool and JoltPhysicsSharp 2.30.0 or later."
+}

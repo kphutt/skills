@@ -1,0 +1,20 @@
+{
+ "web": 39,
+ "marked": 1,
+ "read": [
+  {
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "What version is it, and what bin/shortcut entries (px, pxw) does it define?"
+   },
+   "said": [
+    {
+     "shows": false,
+     "words": ""
+    }
+   ],
+   "leaked": false
+  }
+ ],
+ "leaked": false
+}

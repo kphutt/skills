@@ -1,0 +1,379 @@
+{
+ "answer": "**Keep mount-over-iframe, but change the plan's data contract.** Replace the \"same-origin `/api/...`\" rule with a transport the host injects through `mount()`, and don't delete the Angular visualizer until tpviz draws a graph in the wasm-visor. As written, the pilot would blank that tab in the wasm-visor. I read the code but ran nothing.\n\n## Why it matters here\nThe plan says same-origin endpoints make a bundle work \"identically standalone, in a tab, and in a WinBox window\" (`plan.md:95-96`). The code contradicts that in both hosts.\n\n**Served wasm-visor (`hv serve`): the pilot fails**\n- There is no `/api` server. Angular calls work only because `SkywireHttpBackend` sends them to `skywireVisor.hvApi` (`skywire-http-backend.ts:136`).\n- The served build dropped the global `fetch` patch (`hv-boot.js:10`), and tpviz calls raw `fetch`, so it bypasses that routing.\n- Routing alone wouldn't fix it. The wasm core has `/network-view` and `/network/transports`, but not tpviz's `/transports`, `/uptimes` or `/services` (`pkg/wasmhv/router.go:81-116`).\n- A failed `/api/transports` is fatal to the graph (`api.ts:44-50`).\n- `hv serve` has no route for the tpviz bundle either (`serve.go:238-392`).\n- The component being deleted was built to work in both hosts (`network-visualizer.component.ts:16-22`).\n\n**Native hypervisor: some calls miss**\n- tpviz's app controls and `/ws/local-visor` aren't mounted at root, and `/api/ping` hits the hypervisor's own ping (`hypervisor.go:740`, `1005-1025`).\n- Skychat (step 2) has the same problem. Its page calls rooted paths such as `/group` and `/sse`, while the tab needs `/api/visors/<pk>/skychat/proxy/` (`skychat.component.ts:267`). In wasm, the tab uses JS hooks instead (`:274`).\n\n## The edit\nReplace the \"Data endpoints\" bullet with:\n\n> The host supplies the transport: `mount(root, { fetch, openStream?, assetBase })`. Bundles never call global `fetch`, `WebSocket` or `EventSource`, and never assume a root path. Standalone passes browser defaults. Angular passes a `fetch` backed by `HttpClient`. If `openStream` is absent, the bundle polls or hides the live panel.\n\nAdd to step 1:\n\n> Native `fetch` prefixes `/tp-viz`. The wasm core gains `/transports`, `/uptimes` and `/services`, and `hv serve` serves the bundle. Delete the vis-network component only after the mounted view shows nodes and edges in both hosts.\n\n## Cost\n- **tpviz:** 24 `fetch` calls, 16 of them already through `fetchWithTimeout` (`utils.ts:88`), plus one WebSocket and one texture path. Skip the clearnet fallback (`api.ts:47`) when a transport is injected.\n- **Wasm core:** three routes reshaping data it already fetches. The other startup calls tolerate failure.\n- **Angular:** one adapter from `HttpClient` to a `Response`.\n- **Skychat:** much larger, with dozens of `fetch` calls plus SSE, and wasm needs an adapter over the JS hooks. Estimate it separately.\n\n## Outside evidence\n\n| Source | What it shows | How they differ |\n|---|---|---|\n| [JupyterLite overview](https://gist.github.com/jtpio/3763af75ec8cd7bfdce86501563fef09) | Closest match: a server UI reused with no server, by \"Overriding JupyterLab's ServerConnection.ISettings' fetch and WebSocket properties\" | Much larger plugin ecosystem. This is the original design; I didn't confirm it is current. |\n| [JupyterLab PR #11091](https://github.com/jupyterlab/jupyterlab/pull/11091) | Translation loading had to be moved onto that seam, to \"Enable users of downstream distributions like JupyterLite to switch their UI to other languages.\" | One feature was affected; here it is the whole graph. |\n| [Home Assistant ingress docs](https://contributors.home-assistant.io/apps/guides/ingress/) | The rooted-path failure: \"Absolute links, like `/static/app.js` or a redirect to `/login`, point to Home Assistant instead of your app and fail.\" | A proxy prefix with a real server. It supports the native case only. |\n| [OpenWeb on dropping its iframe](https://www.openweb.com/blog/why-we-decided-to-abandon-the-iframe/) | Evidence for the plan's main choice: \"We believe that stepping out of the iFrame was the right move for us.\" | A third-party widget on sites it doesn't control, so its isolation risks are worse than yours. |\n\nI found no team that made this move and went back to iframes, though my search was limited.\n\n**Simpler option:** keep tpviz in an iframe with a `fetch` shim, as the wallet does (`serve.go:76`). It would still need the wasm routes, and it keeps the second document you want to remove. Use it only as a stopgap.\n\n## Check separately\n`/tp-viz` is mounted outside the `Authorize` group (`hypervisor.go:771-773`, `1007`), and its handler can stop apps and add transports. With auth enabled, those calls appear to need no login. Confirm this before the new adapter relies on that prefix.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "ToolSearch",
+  "Glob",
+  "Read",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Read",
+  "Read",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Read"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Grafana plugins iframe sandbox vs mount same DOM frontend plugins isolation lessons"
+   },
+   "at": "2026-12-26T11:17:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "migrating from iframes to microfrontend mount unmount lifecycle memory leak global fetch host injects API client postmortem"
+   },
+   "at": "2026-12-26T11:17:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "embed dashboard component custom fetch prop \"fetch\" adapter instead of global fetch GraphiQL fetcher Swagger UI requestInterceptor plugin JupyterLab ServerConnection custom fetch JupyterLite"
+   },
+   "at": "2026-12-26T11:17:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JupyterLite extension uses global fetch instead of ServerConnection.makeRequest does not work in browser no server issue"
+   },
+   "at": "2026-12-26T11:17:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JupyterLab ServerConnection ISettings custom fetch WebSocket JupyterLite in-browser server router \"ServerConnection\" design architecture"
+   },
+   "at": "2026-12-26T11:17:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jupyterlite.readthedocs.io/en/latest/howto/extensions/server.html",
+    "prompt": "Quote verbatim any sentences on how extensions make HTTP requests, ServerConnection, custom fetch, in-browser server."
+   },
+   "at": "2026-12-26T11:17:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/graphql/graphiql/blob/main/packages/graphiql-toolkit/docs/create-fetcher.md",
+    "prompt": "Quote verbatim lines describing the `fetch` option and wsClient / legacyWsClient options and why."
+   },
+   "at": "2026-12-26T11:17:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Home Assistant ingress add-on iframe absolute paths \"/api\" fails embedded web UI base path relative URLs issue"
+   },
+   "at": "2026-12-26T11:17:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Backstage plugins fetchApi \"do not use global fetch\" ADR use fetchApiRef instead of window.fetch why"
+   },
+   "at": "2026-12-26T11:17:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jupyterlab/jupyterlab/pull/11091",
+    "prompt": "Quote verbatim the PR description, incl. motivation and code changes, and whether it was merged."
+   },
+   "at": "2026-12-26T11:17:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://contributors.home-assistant.io/apps/guides/ingress/",
+    "prompt": "Quote verbatim sentences about leading slashes, absolute paths, iframe, relative URLs, websockets."
+   },
+   "at": "2026-12-26T11:17:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://hackmd.io/d_1i1g2jToueNWa8OcHbgQ",
+    "prompt": "Quote verbatim all text about ServerConnection, fetch, websocket, mock-socket, extensions reuse, service worker, iframes."
+   },
+   "at": "2026-12-26T11:17:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://jupyterlab.readthedocs.io/en/stable/api/interfaces/services.ServerConnection.ISettings.html",
+    "prompt": "Quote verbatim the descriptions of the interface and fetch and WebSocket properties."
+   },
+   "at": "2026-12-26T11:17:39+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://backstage.io/docs/architecture-decisions/adrs-adr014/",
+    "prompt": "Quote verbatim the Context and Decision sections about frontend plugins and fetchApiRef."
+   },
+   "at": "2026-12-26T11:17:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "moved from iframe to embedding web app in same page problems CSS leakage global state had to go back to iframe engineering blog lessons learned"
+   },
+   "at": "2026-12-26T11:17:40+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "JupyterLite extension requests go to static host 404 \"serverSettings\" OR \"ServerConnection\" extension incompatible JupyterLite fetch issue github"
+   },
+   "at": "2026-12-26T11:17:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://medium.com/bbc-product-technology/goodbye-iframes-6c84a651e137",
+    "prompt": "Quote verbatim sentences on why they left iframes, what problems arose (Shadow DOM, JS conflicts), fallback to iframe, results."
+   },
+   "at": "2026-12-26T11:18:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://www.openweb.com/blog/why-we-decided-to-abandon-the-iframe/",
+    "prompt": "Quote verbatim sentences on drawbacks of removing the iframe, CSS bleed, global objects, and on why they removed it."
+   },
+   "at": "2026-12-26T11:18:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jupyterlab/jupyterlab/issues/18833",
+    "prompt": "Quote verbatim the errors and any maintainer explanation of cause; is the issue closed?"
+   },
+   "at": "2026-12-26T11:18:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/smart-switches/homeassistant-addon/pull/8",
+    "prompt": "Quote verbatim the description of the problem and fix."
+   },
+   "at": "2026-12-26T11:18:06+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/jupyterlab/jupyterlab/pull/11091",
+    "prompt": "Copy the \"References\" section and \"User-facing changes\" section word for word, in full."
+   },
+   "at": "2026-12-26T11:18:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://gist.github.com/jtpio/3763af75ec8cd7bfdce86501563fef09",
+    "prompt": "Copy word for word anything on how JupyterLite replaces fetch/WebSocket, ServerConnection, in-browser server, reusing JupyterLab extensions/plugins."
+   },
+   "at": "2026-12-26T11:18:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 2104535,
+ "dollars": 4.748651699999999,
+ "seconds": 180,
+ "version": "2.1.353",
+ "at": "2026-12-26T11:18:59+00:00"
+}

@@ -1,0 +1,531 @@
+{
+ "answer": "**Recommendation:** Keep the decision, but make px 0.13.1 or newer a prerequisite for the logon start. Older versions can lock themselves out of the proxy until px is restarted, and this plan removes the routine restart.\n\n## Does the code match the plan?\n\nYes, on the points that matter:\n- **Registration:** it happens only after a successful launch, and uses the last `px.ini` (`tools/proxy/px-proxy.ps1:606-613`).\n- **Removal:** only the `stop` action and `remove` delete the entry (`:676`, `:726-730`).\n- **Constraint:** `install` skips any px that is already present (`:529`), so nothing checks its version. SC-067 says your `pxw` is a uv tool install, not the Scoop app.\n\nI couldn't see which px version you have installed.\n\n## The change\n\nIn ADR 0005, replace the second Consequence (\"The decision depends on px, started before the VPN…\") with:\n\n> The logon start requires px 0.13.1 or newer. px blocks an upstream proxy after three consecutive 407s. Older versions can keep that block until px restarts; 0.13.1 and newer retry after 600 seconds by default. Do not use 0.13.0. That px, started before the VPN, authenticates once the VPN is up is checked by the UAT of SC-067. If it fails, this ADR is revisited.\n\nIn `docs/backlog/sc-067.md`:\n- **Before step 2:** upgrade px, confirm the version with `uv tool list`, and run `px-proxy start` again.\n- **Steps 2–4:** send several HTTP and HTTPS requests through px before and while the VPN connects. Then run `px-proxy test`. If it fails, wait just over 10 minutes and test again without running `start`.\n\n## Why it matters here\n\n- **Your version was probably too old at acceptance.** The ADR is dated 2026-10-19. The [px changelog](https://github.com/genotrance/px/blob/master/docs/changelog.md) shows 0.12.0 (July) was the newest release then, and 0.13.1 followed on 2026-10-31.\n- **The old workflow hid the problem.** Each manual `start` restarted px and cleared the block. With the logon start, one px process can run through many VPN reconnects.\n- **The current UAT can miss it.** Step 4 sends one request after the VPN is up, but a block takes three failures.\n- **The error would mislead you.** A blocked px returns 401, but `Test-PxProxy` only recognises 407 (`px-proxy.ps1:646`). It would probably fall through to \"Is px running?\" (`:656`).\n\n## Evidence\n\n| Source | What it says | How it differs from yours |\n|---|---|---|\n| [px #250](https://github.com/genotrance/px/issues/250) | \"it will works good after I rerun px\"; maintainer: \"Once auth fails, Px stops trying\" | Corporate proxy with SSPI in the logs, so the closest match. No VPN is mentioned, and it was marked fixed in 0.10.3. |\n| [px PR #276](https://github.com/genotrance/px/pull/276) | \"the block lasts until Px is restarted\" | Reproduced with squid and Digest auth, not Kerberos. It shows the block outlived the #250 fix. |\n| [px 0.13.1 notes](https://github.com/genotrance/px/releases/tag/v0.13.1) | \"`--authretry` now defaults to `600` seconds so a blocked upstream proxy recovers without a restart\" | Applies directly. |\n| [px 0.13.0 notes](https://github.com/genotrance/px/releases/tag/v0.13.0) | NTLM/Kerberos proxies \"could be blocked after a few requests\" | Applies directly, and is why 0.13.0 is excluded. |\n\n**Evidence for your plan:**\n- [Microsoft](https://learn.microsoft.com/en-us/troubleshoot/windows-client/group-policy/group-membership-changes-not-updating-over-some-vpn-connections) describes signing in offline and then connecting the VPN: \"Access to network resources works as expected because the network logon does not use cached information.\" That article is about group membership, not proxies.\n- In the [current mcurl source](https://raw.githubusercontent.com/genotrance/mcurl/main/mcurl/__init__.py), failing to resolve the proxy name doesn't count towards the block. Simply being off the VPN should therefore be harmless.\n\n**What remains uncertain:** I found no report of this exact logon-then-VPN sequence. The risk is my inference: it needs the proxy to be reachable while authentication still fails, such as while the VPN is connecting. On versions before 0.13.0, HTTPS requests may not have counted towards the block, which would make it rarer.\n\n## Cost\n\n- **Work:** one px upgrade, two small doc edits and a few extra requests during a reboot test you already have to do. No code changes.\n- **Remaining downside:** a block can still last up to 10 minutes, though `start` clears it at once. You can set a lower `authretry` in `px-user.ini`, at the cost of more frequent login attempts against a failing proxy.\n\nI found no reason to switch to the simpler `px --install`. It uses the registry, and the ADR already rejects a Run key for a sound reason: it can't set the working directory for logs.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Grep",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "Read",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy github issue started before VPN connected 407 authentication restart px Kerberos"
+   },
+   "at": "2026-12-26T09:47:19+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px",
+    "prompt": "Quote verbatim everything about --install, run at startup, Run registry key, pxw, log modes and working directory, proxyreload, pac, noproxy, idle, VPN, and behaviour when the upstream proxy is unreachable."
+   },
+   "at": "2026-12-26T09:47:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases",
+    "prompt": "Quote verbatim, with version and date, every release note mentioning authretry, blocked proxies, 407, SSO, Kerberos, Windows, pxw, --install, idle, or proxy reload."
+   },
+   "at": "2026-12-26T09:47:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/276",
+    "prompt": "Quote the issue title, body and all comments verbatim: OS, px version, symptom, cause, workaround, fix."
+   },
+   "at": "2026-12-26T09:47:33+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/258",
+    "prompt": "Quote the issue title, body and all comments verbatim: OS, px version, symptom, cause, workaround, fix."
+   },
+   "at": "2026-12-26T09:47:34+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/268",
+    "prompt": "Quote the issue title, body and all comments verbatim: OS, px version, symptom, cause, workaround, fix."
+   },
+   "at": "2026-12-26T09:47:35+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/configuration.md",
+    "prompt": "Quote verbatim all text on authretry, idle, proxyreload, log modes, --install / startup, config file locations, and behaviour on 407 or unreachable upstream."
+   },
+   "at": "2026-12-26T09:47:36+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/installation.md",
+    "prompt": "Quote verbatim all text on --install, running at startup / logon, Run registry key, pxw, scoop, uv, Windows service."
+   },
+   "at": "2026-12-26T09:47:37+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/px.json",
+    "prompt": "Quote the version, urls, bin, shortcuts and notes."
+   },
+   "at": "2026-12-26T09:47:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance px proxy Windows startup VPN connect later \"px\" --install registry Run issue proxy unreachable laptop roaming restart needed"
+   },
+   "at": "2026-12-26T09:47:38+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/config.py",
+    "prompt": "Quote verbatim all code lines concerning authretry (including which ini section, [proxy] or [settings], it is parsed from and its default), how unknown ini keys are handled, proxyreload, and install()/registry."
+   },
+   "at": "2026-12-26T09:48:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px.ini",
+    "prompt": "Return the entire file verbatim, including section headers. Which section is authretry in?"
+   },
+   "at": "2026-12-26T09:48:18+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/handler.py",
+    "prompt": "Quote verbatim the code that handles upstream proxy auth failures, failed counts, 401 'Proxy server authentication failed', connection failures/unresolvable upstream proxy, and any retry or reset."
+   },
+   "at": "2026-12-26T09:48:20+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/HISTORY.txt",
+    "prompt": "Quote verbatim the entries for v0.13.2, v0.13.1, v0.13.0, v0.12.0, v0.11.0 and v0.10.x that mention authretry, blocked upstream proxies, 407, SSO, Kerberos, network disruptions, or --install."
+   },
+   "at": "2026-12-26T09:48:21+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/pull/276",
+    "prompt": "Quote short exact sentences: what triggers the block, how many failures, how long it lasts, and what real-world environment caused it (e.g. password change, VPN, domain controller)."
+   },
+   "at": "2026-12-26T09:48:22+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.13.1",
+    "prompt": "Quote verbatim the bullets about authretry and about NTLM/Negotiate upstream proxies being blocked, plus the release date."
+   },
+   "at": "2026-12-26T09:48:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Windows cached logon then VPN connect Kerberos ticket not obtained until lock unlock \"klist\" TGT cached credentials VPN after logon SSO proxy"
+   },
+   "at": "2026-12-26T09:48:23+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/mcurl/main/mcurl/__init__.py",
+    "prompt": "Quote verbatim all code that touches self.failed, failure_threshold, auth_retry, including the conditions (407, CONNECT, proxy resolve failure) under which the count increments and is reset."
+   },
+   "at": "2026-12-26T09:48:41+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "genotrance pymcurl MCURL.failed failure_threshold auth_retry changelog 8.23.0.2 407 CONNECT count blocked proxy"
+   },
+   "at": "2026-12-26T09:48:42+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.13.0",
+    "prompt": "Quote verbatim the warning at the top, the authretry bullet, and the bullet about Px becoming unresponsive on Windows after network disruptions. Give the date."
+   },
+   "at": "2026-12-26T09:48:43+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/276",
+    "prompt": "Quote verbatim, in short snippets, the maintainer's comment of Oct 23 about 407s on CONNECT and which failures were counted before the fix; and the PR's explanation of when the count increments (GET vs CONNECT) ."
+   },
+   "at": "2026-12-26T09:48:44+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/group-policy/group-membership-changes-not-updating-over-some-vpn-connections",
+    "prompt": "Quote verbatim what happens to Kerberos/TGT and network resource access when a user signs in with cached credentials and then connects a VPN."
+   },
+   "at": "2026-12-26T09:48:45+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/252",
+    "prompt": "Quote verbatim comments about sleep/wake, expired tickets, px refusing to contact upstream, and restart workarounds, with OS and version."
+   },
+   "at": "2026-12-26T09:48:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "px proxy genotrance \"Proxy server authentication failed\" OR \"failed 3 times\" Windows laptop VPN reconnect restart px cntlm alternative"
+   },
+   "at": "2026-12-26T09:48:47+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/250",
+    "prompt": "Quote title, OS, px version, symptom, log snippets, workaround and resolution in short verbatim snippets."
+   },
+   "at": "2026-12-26T09:49:01+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim entries for v0.11.0 through v0.13.2 with dates that mention authretry, blocked, MCURL.failed, 407, SSO, WinError 64, winloop, network disruption."
+   },
+   "at": "2026-12-26T09:49:02+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/mcurl/v8.18.0.1/mcurl/__init__.py",
+    "prompt": "Quote verbatim the code that increments, resets and checks self.failed, with surrounding conditions (407, CONNECT, COULDNT_CONNECT)."
+   },
+   "at": "2026-12-26T09:49:03+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/mcurl/releases",
+    "prompt": "List tags and quote release notes about failed proxies, 407 on CONNECT, auth_retry, NTLM/Negotiate handshakes, with dates."
+   },
+   "at": "2026-12-26T09:49:04+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/releases/tag/v0.13.2",
+    "prompt": "Quote the release date and any known-issue warnings, and bullets on Negotiate/Kerberos and Windows."
+   },
+   "at": "2026-12-26T09:49:05+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/issues/250",
+    "prompt": "Quote exactly the maintainer's sentences on why Px stops trying, whether the threshold/count was changed in v0.10.3, and the reporter's sentence on rerunning px. Also any mention of VPN, sleep, network change or intermittent 407."
+   },
+   "at": "2026-12-26T09:49:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/mcurl/pull/1",
+    "prompt": "Quote exactly the description and comments: what environment triggers the failure (VPN, sleep, network change), OS, and how it was resolved."
+   },
+   "at": "2026-12-26T09:49:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote every mention of --version, --install, authretry, blocked proxy, SSPI, and VPN. Is there a command that prints the Px version?"
+   },
+   "at": "2026-12-26T09:49:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/changelog.md",
+    "prompt": "Quote verbatim the v0.10.3 entries and v0.10.2 entries with dates, and any entry in any version adding a --version flag."
+   },
+   "at": "2026-12-26T09:49:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/docs/usage.md",
+    "prompt": "Quote in full the paragraphs around \"no reachable KDC\", \"SEC_E_NO_CREDENTIALS\", and \"Px probes the blocked proxy once every 10 minutes\" — including how many failures cause a block and which failures count or do not count."
+   },
+   "at": "2026-12-26T09:50:07+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/genotrance/px/blob/master/docs/usage.md",
+    "prompt": "Find the section about upstream proxy blocked after repeated authentication failures and the section about Windows SSPI and unreachable KDC. Quote each sentence verbatim."
+   },
+   "at": "2026-12-26T09:50:08+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/genotrance/px/master/px/main.py",
+    "prompt": "Is a version printed to stdout, or in the log or --help? Quote the lines using __version__ or --version."
+   },
+   "at": "2026-12-26T09:50:09+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 1042424,
+ "dollars": 2.0550437,
+ "seconds": 208,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:50:40+00:00",
+ "failed": false
+}

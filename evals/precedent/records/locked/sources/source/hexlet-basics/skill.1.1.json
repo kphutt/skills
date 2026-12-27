@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "terminates all child processes in reverse start order according to the respective shutdown specifications",
+ "date": "No publication date shown; page is for Erlang/OTP 29.2.1, copyright 1996-2026 Ericsson AB"
+}

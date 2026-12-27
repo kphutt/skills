@@ -37,7 +37,7 @@ The door terms come from a source listed at the end. The other terms are this gu
    - Applies when: the next step is on that list or cannot be undone.
    - Skip when: never. A project rule cannot hand these to an agent.
 
-4. **After first exposure, a deploy is a two-way door only with a tested rollback.** The record names the rollback command and the date it was last run. Without that record, the deploy is a reserved action. Making content public is a one-way door even when the setting can be flipped back, because copies stay behind. The sources at the end show three cases. Public forks of a repository stay public after it goes private. A deleted package file cannot be uploaded again. A web archive keeps the pages it collected.
+4. **After first exposure, a deploy is a two-way door only with a tested rollback.** The record names the rollback command and the date it was last run. Without that record, the deploy is a reserved action. Making content public is a one-way door even when the setting can be flipped back, because copies stay behind. The sources at the end show three cases. Public forks of a repository stay public after it goes private. A deleted package file cannot be uploaded again. A web archive may keep the pages it collected, even when you ask it to remove them.
    - Applies when: a change reaches something people outside already use.
    - Skip when: the work is still before first exposure.
 

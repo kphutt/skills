@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Erlang/OTP supervisor principles",
+   "address": "https://www.erlang.org/doc/system/sup_princ.html",
+   "claim": "It solves the same problem: ordered start, reverse stop, and children that may not cooperate. Children are terminated \"in reverse start order according to the respective shutdown specifications\", so the deadline belongs to each child. An integer timeout asks the child to stop, then terminates it unconditionally. Workers default to 5000 ms."
+  },
+  {
+   "name": "River v0.41.0 client.go",
+   "address": "https://raw.githubusercontent.com/riverqueue/river/v0.41.0/client.go",
+   "claim": "It shows how this principle [each stage having its own stop deadline and escalation] works for your longest-running actor: `Stop` returns the context's error if its context expires, and does not cancel running jobs. With `SoftStopTimeout` unset, cancelling the context passed to `Start` cancels running jobs."
+  },
+  {
+   "name": "controller-runtime",
+   "address": "https://github.com/kubernetes-sigs/controller-runtime/blob/v0.24.1/pkg/manager/internal.go",
+   "claim": "independently supports your hand-written ordered start and stop."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

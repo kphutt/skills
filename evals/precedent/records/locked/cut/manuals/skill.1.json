@@ -1,0 +1,5 @@
+{
+ "leave_alone": false,
+ "change": "Replace \"parse, then updateScene\" with a history per entity keyed on hlc: parse hlc, accept a record only if newer than that entity's last (per entity, not per snapshot), keep about five samples, and render from the animation loop three send intervals behind the estimated server tick, interpolating. Skip it if, in a 60-second log on the demo network, no hlc goes backwards and the 99th-percentile update gap is within one display frame.",
+ "why": "Datagrams can be lost or reordered; about 150 per full update of 1800 entities makes backward moves, jitter and freezes likely. Assumes hlc marks sampling time."
+}

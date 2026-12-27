@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Parallel Change (expand, migrate, contract), [cut: a passage], 13 May 2014",
+   "address": "https://martinfowler.com/bliki/ParallelChange.html",
+   "claim": "Closest: gives the structure. It explicitly covers evolving \"a remote API (e.g. a REST web service)\"."
+  },
+  {
+   "name": "HL7 FHIR Structured Data Capture (SDC) extraction",
+   "address": "https://www.hl7.org/fhir/uv/sdc/stu3/extraction.html",
+   "claim": "The closest precedent for \"who extracts?\" ... It lets the form filler extract locally or call a server-side `$extract` operation. Moving extraction to the frontend is therefore a recognised pattern, not a reinvention. Supports the ADR's direction."
+  },
+  {
+   "name": "Google AIP-180",
+   "address": "https://google.aip.dev/180",
+   "claim": "Confirms the rule. \"New required fields **must not** be added to existing request messages or resources.\""
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

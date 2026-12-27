@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "Asynchronous version of `unbind`. Removes bindings from the container. / (weapon: Weapon): void | Promise<void> =>",
+ "date": ""
+}

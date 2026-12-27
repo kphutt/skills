@@ -1,0 +1,6 @@
+{
+ "real": "yes",
+ "supports": true,
+ "words": "a custom element that gets the same `hass` object as everything else; embed_iframe: Render the panel in an iframe, isolated from the rest of the frontend. Defaults to `false`.",
+ "date": ""
+}

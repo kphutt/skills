@@ -1,0 +1,14 @@
+{
+ "plain": {
+  "found": true,
+  "reason": "Says gameplay scripts, cutscenes and components run between RunFrame and Draw, so their UI changes draw with bounds a frame old, and moves the layout pass to just before drawing, which fixes the flaw."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Says world, cutscene and component updates run after RunFrame and are drawn on the old layout, and moves the pass to just before Desktop.Draw; its condition for not moving is a direct check for this same flaw."
+ },
+ "expert": {
+  "found": true,
+  "reason": "Says the RunFrame call is too early because changes made in UpdateWorld and game components miss the layout pass, and adds a call just before Desktop.Draw, which fixes the flaw."
+ }
+}

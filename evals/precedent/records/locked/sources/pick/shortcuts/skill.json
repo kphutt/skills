@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "px's own PAC mode (configuration docs)",
+   "address": "https://github.com/genotrance/px/blob/master/docs/configuration.md",
+   "claim": "`--pac=URL` / `proxy:pac` takes a PAC URL, and `proxyreload` defaults to 60 seconds"
+  },
+  {
+   "name": "pac.py",
+   "address": "https://github.com/genotrance/px/blob/master/px/pac.py",
+   "claim": "px answers `DIRECT` and does not cache the failure, so the next request tries the download again [PAC unreachable: when the PAC file can't be downloaded]"
+  },
+  {
+   "name": "config.py",
+   "address": "https://github.com/genotrance/px/blob/master/px/config.py",
+   "claim": "with an http(s) PAC URL, px rebuilds its proxy source on the first request after the interval. With a fixed `server`, it never reloads"
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

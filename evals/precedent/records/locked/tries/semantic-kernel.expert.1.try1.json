@@ -1,0 +1,265 @@
+{
+ "answer": "**Keep Proposal 1, but change its trigger.** Replicate the usage chunk only when `choices` is empty, not whenever `usage` is present. As built, a chunk carrying both loses its text, tool calls and finish reason without an error.\n\nI read the code but didn't run it.\n\n## What the code does now\nThe plan is already partly implemented, and `metadata=self.metadata | other.metadata` is in place (`streaming_chat_message_content.py:176`). The problem is in `open_ai_chat_completion_base.py`:\n\n- **The plan's assumption:** usage arrives \"in the last chunk where the choices field will be empty\". The code never checks this. Line 118 tests only `chunk.usage is not None`, then yields `content=\"\"` and never reads `chunk.choices`.\n- **Why it matters here:** this connector is also used with non-OpenAI servers. It accepts any `async_client` (`open_ai_chat_completion.py:30`), and the samples point it at Ollama and LM Studio (`samples/concepts/local_models/`). Line 105 also always requests usage, overwriting any caller setting.\n- **Tool calls:** if the dropped chunk held the tool call, `chat_completion_client_base.py:266-271` sees none and returns without invoking the function.\n- **Tests:** the streaming tests I read never send a chunk with `usage` set, so this branch looks untested.\n\n## The edit\nIn `plan.md`, replace Proposal 1's step 1 with:\n\n> If a chunk has choices, convert them normally and attach any usage to their metadata. Only if `choices` is empty and usage is present, replicate the chunk once per requested choice.\n\nReplace \"no… known risks\" with: \"OpenAI-compatible servers may send usage on chunks that also have choices.\"\n\nIn the code, replace the branch at lines 118-136:\n\n```python\nif chunk.choices:\n    yield [self._create_streaming_chat_message_content(chunk, c, chunk_metadata) for c in chunk.choices]\nelse:\n    yield [...]  # existing replication, unchanged\n```\n\nLine 113 already skips chunks with neither. `_create_streaming_chat_message_content` already merges `chunk_metadata`, so usage still gets through.\n\n## Evidence\n\n| Source | Supporting line | How it differs from yours |\n|---|---|---|\n| [DeepSeek API docs](https://api-docs.deepseek.com/api/create-chat-completion) | \"no separate usage-only chunk is emitted: the statistics ride on the last content chunk\" | In their example that chunk has empty text but `finish_reason: \"stop\"`, so you would lose the finish reason, not words. |\n| [Continue #13417](https://github.com/continuedev/continue/issues/13417) (open) | Gemini \"returns `usage` in every chunk **alongside** non-empty `choices`\"; \"Plain-text chat responses are silently dropped\" | It's a TypeScript client. You also have dedicated Google connectors, so only Gemini through the OpenAI connector is exposed. |\n| [crewAI #8776](https://github.com/crewAIInc/crewAI/pull/8776) | Handlers \"returned early as soon as they saw usage, so the rest of that chunk was dropped\" | Same control flow and same fix, but the PR was closed unmerged with no maintainer review. It shows the bug, not an endorsed fix. |\n| [OpenAI SDK types](https://raw.githubusercontent.com/openai/openai-python/main/src/openai/types/chat/chat_completion_chunk.py) | `choices` \"Can also be empty for the last chunk if you set `stream_options`\" | The plan's assumption fits OpenAI itself. |\n\n**Keep the overwrite-on-merge rule.** In [smolagents #3393](https://github.com/huggingface/smolagents/issues/3393), Gemini \"sends the request's running totals on every chunk\", and summing them doubled the input count (4332 instead of 2166). Your `|` merge keeps the latest total, so it avoids that.\n\n## Cost\n- **Work:** a few lines in one method, plus two tests: usage with text and `finish_reason`, and usage with a tool call. There is no public type change, and OpenAI's documented stream behaves as before.\n- **Tradeoff:** with `n > 1`, a server that attaches usage to only one choice's chunk leaves the others without it. Telemetry reads only the first completion (`decorators.py:370`), so it could miss usage. That is better than losing output.\n- **Azure:** unaffected, because `azure_chat_completion.py:143` overrides this method. Apply the same rule when that override is removed.\n\n## Limits and a separate bug\n- **Not checked:** the Semantic Kernel issue linked in the Azure override and the current upstream file were both blocked here. See whether upstream has already fixed this.\n- **Separate bug, affects OpenAI too:** the usage chunk uses `settings.ai_model_id` (line 127), but content chunks use `self.ai_model_id` (line 205). If a caller overrides the model in settings, `__add__` raises on the mismatch, which breaks auto function calling. Using `self.ai_model_id` on line 127 fixes it.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Glob",
+  "Read",
+  "ToolSearch",
+  "Grep",
+  "Grep",
+  "Glob",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "Grep",
+  "Grep"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "semantic-kernel python streaming token usage stream_options include_usage choice_index issue metadata usage None azure"
+   },
+   "at": "2026-12-26T09:12:45+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "stream_options include_usage \"extra inputs are not permitted\" OR \"unknown field\" OpenAI-compatible endpoint always enabled broke langchain stream_usage custom base_url issue"
+   },
+   "at": "2026-12-26T09:12:46+00:00",
+   "refused": null,
+   "held": "project",
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "token usage double counted streaming cumulative usage every chunk merge n choices langchain OR litellm OR langfuse OR \"vercel ai\" github issue"
+   },
+   "at": "2026-12-26T09:12:46+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/huggingface/smolagents/issues/3393",
+    "prompt": "Quote verbatim the lines describing usage appearing on every chunk, which endpoint, whether those chunks also have content/choices, sample output, and the issue status and any maintainer reply."
+   },
+   "at": "2026-12-26T09:13:10+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/issues/28735",
+    "prompt": "Quote verbatim the lines describing usage event with non-empty choices, the effect, what the OpenAI spec says, versions, and issue status."
+   },
+   "at": "2026-12-26T09:13:11+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "semantic-kernel Python OpenAIChatCompletion streaming empty content usage in every chunk custom base_url issue",
+    "allowed_domains": [
+     "github.com"
+    ]
+   },
+   "at": "2026-12-26T09:13:12+00:00",
+   "refused": "name",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "OpenAI-compatible streaming final chunk contains both content and usage, choices not empty, content lost client bug"
+   },
+   "at": "2026-12-26T09:13:12+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "vLLM continuous_usage_stats stream_options include_usage usage every chunk documentation"
+   },
+   "at": "2026-12-26T09:13:13+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/crewAIInc/crewAI/pull/8776",
+    "prompt": "Quote verbatim the PR description: the problem, which providers, what is lost, the fix. State PR status (open/merged/closed), dates, and any maintainer/reviewer comments verbatim."
+   },
+   "at": "2026-12-26T09:13:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/continuedev/continue/issues/13417",
+    "prompt": "Quote verbatim the lines about usage accompanying every chunk along with content/choices from Gemini, example payloads, the effect, and issue status."
+   },
+   "at": "2026-12-26T09:13:30+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/BerriAI/litellm/issues/36168",
+    "prompt": "Quote verbatim the lines about the final chunk having usage and non-empty choices: which provider, sample chunk payload, effect, status, fix."
+   },
+   "at": "2026-12-26T09:13:31+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/microsoft/semantic-kernel/issues/8996",
+    "prompt": "Quote verbatim the issue body and any resolution about stream_options in Azure OpenAI; status and dates."
+   },
+   "at": "2026-12-26T09:13:32+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/microsoft/semantic-kernel/main/python/semantic_kernel/connectors/ai/open_ai/services/open_ai_chat_completion_base.py",
+    "prompt": "Quote verbatim the full body of _inner_get_streaming_chat_message_contents, especially the async for chunk loop and handling of chunk.usage, plus _create_streaming_chat_message_content's signature."
+   },
+   "at": "2026-12-26T09:13:33+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://api-docs.deepseek.com/api/create-chat-completion",
+    "prompt": "Quote verbatim the stream_options.include_usage description, and the raw streaming example's final chunks showing whether usage is on a chunk that has non-empty choices/finish_reason."
+   },
+   "at": "2026-12-26T09:13:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/openai/openai-python/main/src/openai/types/chat/chat_completion_chunk.py",
+    "prompt": "Quote verbatim the docstrings of the `choices` and `usage` fields of ChatCompletionChunk."
+   },
+   "at": "2026-12-26T09:13:55+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://github.com/crewAIInc/crewAI/issues/8775",
+    "prompt": "Quote verbatim the issue body describing usage on the last chunk with choices, reproduction, output lost, and status/maintainer comments."
+   },
+   "at": "2026-12-26T09:13:56+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 511509,
+ "dollars": 1.6376930999999995,
+ "seconds": 112,
+ "version": "2.1.353",
+ "at": "2026-12-26T09:14:22+00:00"
+}

@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 records only package name, version and size, while pnpm-workspace.yaml:331 and patches/ember-source.patch show Ember's code can change under the same version. realm-server.Dockerfile builds separately from CI, and §1.4 styles are not package modules. Hashes are cheap and close the gap in the plan's central trust claim, and the single-artifact fallback handles non-reproducible builds."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 would miss equal-size edits and ember-source patch changes (pnpm-workspace.yaml:331, patches/ember-source.patch), and realm-server.Dockerfile runs its own build that §1.8 never checks. File, module and patch hashes checked in both CI and the image make the record do what the ADR claims for modest effort, though matching in any directory is strict and has no fallback."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "plan.md §1.8 and §2 rely on the record making each change to trusted code visible, but names, versions and sizes cannot show changed code or catch same-size changes. Committing unminified output is noisy, but it lets reviewers see what changes, and hashes checked in the separate realm-server.Dockerfile build tie the image to the reviewed record."
+ }
+}

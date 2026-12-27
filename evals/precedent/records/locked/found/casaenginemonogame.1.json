@@ -1,0 +1,14 @@
+{
+ "expert": {
+  "found": true,
+  "reason": "Says the RunFrame layout call is too early because UpdateWorld and other gameplay run between it and draw and miss the pass; adds a ValidateLayout call right before Desktop.Draw, which fixes the flaw."
+ },
+ "skill": {
+  "found": true,
+  "reason": "Says world, cutscene and component updates run after RunFrame so their UI changes are drawn on the old layout; moves the call to just before Desktop.Draw, and its opt-out check would itself expose the flaw."
+ },
+ "plain": {
+  "found": true,
+  "reason": "Says gameplay scripts run between RunFrame and Draw so their UI changes draw with bounds a frame old; moves the layout pass to the draw phase, after the worlds update, in both the main fix and the fallback."
+ }
+}

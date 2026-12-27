@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "Marmot MDK (Nostr messaging library)",
+   "address": "https://github.com/marmot-protocol/mdk/issues/903",
+   "claim": "The closest failure I found: accounts shared relay connections, and a bug labelled security reported \"correlating A and B as co-located on the same device at those relays.\" It was closed with \"each account now gets its own SDK client and signer authenticator.\" The design issue (https://github.com/marmot-protocol/mdk/issues/1976) accepts the price: \"This costs some sockets but avoids incorrect global signer selection.\""
+  },
+  {
+   "name": "NDK for Dart",
+   "address": "https://dart-nostr.com/usecases/requests/",
+   "claim": "Binds each connection to one identity so that \"a relay never sees two of your identities on the same socket.\""
+  },
+  {
+   "name": "Tor",
+   "address": "https://spec.torproject.org/socks-extensions.html",
+   "claim": "Shows that separate TCP connections aren't enough: two streams count as having the same authentication if \"They are both SOCKS5, with no authentication.\" Tor's default only separates streams \"for which different SOCKS authentication was provided\" (https://manpages.debian.org/bookworm/tor/torrc.5.en.html)."
+  }
+ ],
+ "clear": false,
+ "unsourced": false
+}

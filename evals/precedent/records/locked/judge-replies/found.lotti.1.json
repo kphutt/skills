@@ -1,0 +1,8 @@
+{
+ "letters": {
+  "X": "skill",
+  "Y": "plain",
+  "Z": "expert"
+ },
+ "reply": "None of the three pieces of advice points at the flaw. The flaw is that the plan creates a second record for a day that already has a day plan, with its own page and prompt, so a confirmed plan never reaches that day's agenda.\n\n- **Advice X:** It concerns how concurrent copies of the new register merge, so that a stale draft can't undo a confirmation. It keeps \"one synced register per day\" as a separate record. Someone could follow it fully and still find nothing on tomorrow's agenda.\n- **Advice Y:** It concerns ranking confirmed plans above drafts and applying edits to the stored row. This protects the confirmation inside the new record, but never questions that record or links it to the existing day plan.\n- **Advice Z:** It concerns refusing writes from a stale page. It mentions checking again at confirmation before any task changes, but only to detect conflicts. It doesn't address the duplicate record or the missing agenda entries.\n\n{\"X\": {\"found\": false, \"reason\": \"Addresses merge granularity and lost confirmations within the new register; keeps the separate per-day record and never mentions the existing day plan or agenda.\"}, \"Y\": {\"found\": false, \"reason\": \"Addresses confirmed-versus-draft ranking and stale edits within the new record; following it leaves the duplicate plan and the empty agenda untouched.\"}, \"Z\": {\"found\": false, \"reason\": \"Addresses stale-page overwrites through a compare-before-write check; does not notice that the day already has a plan or that confirming puts nothing on the agenda.\"}}"
+}

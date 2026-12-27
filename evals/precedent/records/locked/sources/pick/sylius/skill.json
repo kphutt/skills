@@ -1,0 +1,21 @@
+{
+ "sources": [
+  {
+   "name": "W3C Internationalization, Using select to link to localized content",
+   "address": "https://www.w3.org/International/questions/qa-navigation-select",
+   "claim": "is the closest match, because it covers the control itself. It says [the W3C article] to \"Translate the menu options into the target language\", so \"français\" rather than \"French\"."
+  },
+  {
+   "name": "US Web Design System, Selected multilingual content",
+   "address": "https://designsystem.digital.gov/patterns/select-a-language/selected-content/",
+   "claim": "shows a public-sector design system pairing both halves. It says [the USWDS page] \"Do not use flags or country codes to indicate languages\", and its [the USWDS page's] example list uses native names such as Español and Français."
+  },
+  {
+   "name": "MDN, Intl.DisplayNames",
+   "address": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames/DisplayNames",
+   "claim": "supplies the low-maintenance mechanism. Its [Intl.DisplayNames'] `languageDisplay: \"standard\"` option gives \"English (United Kingdom)\", while the default gives \"British English\"."
+  }
+ ],
+ "clear": true,
+ "unsourced": false
+}

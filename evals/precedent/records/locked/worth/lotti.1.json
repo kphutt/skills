@@ -1,0 +1,17 @@
+{
+ "skill": {
+  "right": true,
+  "worth": false,
+  "reason": "agent_concurrent_resolver_merge_concurrent_agent_entities_part.dart has no eveningPlan merge, so a newer draft can replace a confirmed plan. But evening_plan_controller.dart already blocks taps while a voice answer is pending, and per-card settledAt merging of interdependent cards is too much machinery for a short single-user flow when a simpler rule protects the confirmation."
+ },
+ "plain": {
+  "right": true,
+  "worth": true,
+  "reason": "evening_plan_service.dart save() stores the page's snapshot under the stored row's clock, and the concurrent resolver picks by updatedAt only, so both a stale page and an offline draft can undo a confirmation. Ranking confirmed over draft and re-applying edits to the stored row closes both paths at modest cost, and fits the existing override hook, the function-style edits and decision 6."
+ },
+ "expert": {
+  "right": true,
+  "worth": true,
+  "reason": "evening_plan_service.dart:195-208 does give a stale snapshot the current row's clock, and knowledge/features/daily_os_next/evening-plan.md says the open page never re-reads the record, so one tap can silently erase a plan confirmed elsewhere. A compare-before-write check with reload is small and prevents that loss and stale task changes, though it leaves truly concurrent offline drafts unsolved."
+ }
+}

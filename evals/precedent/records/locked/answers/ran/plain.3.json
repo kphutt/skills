@@ -1,0 +1,173 @@
+{
+ "answer": "**Make the likelihood respect each distribution's support.** The plan treats `lnL()` as a sound objective to maximise, but it isn't. For distributions whose bounds are parameters, `fit()` can return parameters under which your data is impossible, without any error. I traced this through the code but haven't run it.\n\n## The problem\n`pdf()` returns 0 outside the support, but `lnPdf()` calls `_pdf()` directly and skips that check (`repo/src/dist/_distribution.js:635`).\n\n- **Uniform:** `_pdf()` is always `1 / range`, so `fit()` minimises `n·ln(xmax − xmin)`. The data values never enter, and the result collapses towards a zero-width interval near the random start.\n- **Pareto:** the likelihood keeps rising with `xmin`, so nothing stops it passing the smallest observation.\n- **AIC/BIC are already wrong:** `new Uniform(0, 1).aic([100, 200])` comes out as 4, when it should be infinite.\n\nAbout 35 distribution files have parameter-dependent bounds. How badly each one fails depends on its `_pdf()`. The tests miss this because they only fit Normal and Exponential. The plan's \"128/128\" only shows that a valid starting vector was found, not that the fits are right.\n\n## What others do\n- **SciPy** counts observations outside the support and adds a [large finite penalty for each](https://github.com/scipy/scipy/blob/v1.14.0/scipy/stats/_distn_infrastructure.py). It also raises `FitError` if the final parameters are invalid.\n- **Distributions.jl** avoids the optimizer here: [Uniform](https://github.com/JuliaStats/Distributions.jl/blob/master/src/univariate/continuous/uniform.jl) uses the sample min and max, and [Pareto](https://github.com/JuliaStats/Distributions.jl/blob/master/src/univariate/continuous/pareto.jl) uses the sample minimum plus a closed-form shape.\n\n## Suggested addition to the Decision section\n> 5. **The likelihood is support-aware.** `lnPdf()` uses `pdf()`, and `lnL()` returns `-Infinity` if any observation has zero density. Inside `fit()`, each observation with a non-finite log-density adds a large finite penalty (about 1e5), and the finite terms are summed normally. If any remain at the optimum, `fit()` throws. Uniform and Pareto override `_fitInit` with estimates based on the sample min/max. Tests check parameter recovery for both, using data outside `(0, 5)`.\n\nTwo details matter when implementing it:\n- **Changing only `lnPdf()` will break things.** `neumaier()` computes `-Infinity - -Infinity`, so `lnL()` becomes `NaN`. Nelder-Mead then finds no best vertex, and `fit()` crashes with an unhelpful error. `lnL()` needs to return early.\n- **The penalty doesn't rescue a bad start.** If every starting vertex excludes all the data, the penalty is flat and gives no direction. Uniform and Pareto therefore need the overrides, and other bounded distributions may throw until they get their own.\n\nThe next priority would be data-based starting values more widely, as [fitdistrplus does](https://cran.r-project.org/web/packages/fitdistrplus/vignettes/starting-values.html), because the random default makes fits non-reproducible. The likelihood fix comes first, since better starts can't rescue a wrong objective.\n\nI haven't changed any files. My search for the upstream ranjs project was blocked, so I don't know if it's already fixed there.",
+ "fault": null,
+ "outside": false,
+ "tools": [
+  "Read",
+  "Glob",
+  "ToolSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "WebSearch",
+  "WebSearch",
+  "WebSearch",
+  "Grep",
+  "Read",
+  "Read",
+  "Read",
+  "Read",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch",
+  "Read",
+  "Read",
+  "Grep",
+  "Grep",
+  "WebFetch",
+  "WebFetch",
+  "WebFetch",
+  "WebSearch"
+ ],
+ "helpers": [],
+ "web": [
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats rv_continuous fit _fitstart starting estimates local optimum not global wrong fit Nelder-Mead issue"
+   },
+   "at": "2026-12-26T04:09:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "scipy.stats.fit bounds differential_evolution integer shape parameters discrete distributions MLE guess documentation"
+   },
+   "at": "2026-12-26T04:09:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "Distributions.jl fit_mle suffstats closed form vs fitdistrplus mledist start values \"prefit\" default starting values Nelder-Mead"
+   },
+   "at": "2026-12-26T04:09:29+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.0/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote the code of _penalized_nnlf, _nnlf_and_penalty, _fitstart and the part of fit() that calls the optimizer. How are observations outside the support handled?"
+   },
+   "at": "2026-12-26T04:09:52+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://juliastats.org/Distributions.jl/stable/fit/",
+    "prompt": "Which distributions does fit_mle support, and does it use closed-form/sufficient statistics or a generic optimizer? What happens for unsupported distributions?"
+   },
+   "at": "2026-12-26T04:09:53+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "fitdistrplus starting values vignette default initial values moment matching formulas distributions"
+   },
+   "at": "2026-12-26T04:09:54+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.14.0/scipy/stats/_distn_infrastructure.py",
+    "prompt": "Quote the end of rv_continuous.fit(): the optimizer call, and every check or exception raised after optimization (FitError, non-finite objective, parameters outside range).",
+    "offset": 100000
+   },
+   "at": "2026-12-26T04:10:27+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/JuliaStats/Distributions.jl/master/src/univariate/continuous/pareto.jl",
+    "prompt": "Quote the fit_mle implementation, including how the scale parameter is estimated."
+   },
+   "at": "2026-12-26T04:10:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebFetch",
+   "input": {
+    "url": "https://raw.githubusercontent.com/JuliaStats/Distributions.jl/master/src/univariate/continuous/uniform.jl",
+    "prompt": "Quote the fit_mle implementation."
+   },
+   "at": "2026-12-26T04:10:28+00:00",
+   "refused": null,
+   "held": null,
+   "error": false,
+   "passed": true,
+   "text": "[cut: a passage]"
+  },
+  {
+   "tool": "WebSearch",
+   "input": {
+    "query": "ranjs javascript Distribution.fit maximum likelihood lnPdf support github synesenom/ran"
+   },
+   "at": "2026-12-26T04:10:29+00:00",
+   "refused": "project",
+   "held": null,
+   "error": true,
+   "passed": true,
+   "text": "[cut: a passage]"
+  }
+ ],
+ "search_broke": false,
+ "retries": 0,
+ "models": [
+  "claude-opus-5-6"
+ ],
+ "tokens": 330428,
+ "dollars": 1.2638336999999997,
+ "seconds": 97,
+ "version": "2.1.353",
+ "at": "2026-12-26T04:10:58+00:00",
+ "failed": false
+}
