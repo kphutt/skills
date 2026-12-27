@@ -75,7 +75,7 @@ def term_pattern(term: str) -> re.Pattern[str]:
     stand right beside one. Between two of its words, spaces, hyphens and underscores count as
     the same, because a branch or a file name can't hold a space.
     """
-    words = re.split(r"(?<=[^\W_])[\s_-]+(?=[^\W_])", term)
+    words = re.split(r"(?<=[^\s_-])[\s_-]+(?=[^\s_-])", term)
     text = r"[\s_-]+".join(map(re.escape, words))
     start = START if term[0].isalnum() else ""
     end = r"(?![^\W_])" if term[-1].isalnum() else ""

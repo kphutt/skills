@@ -207,7 +207,8 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
 
     def test_a_term_is_found_however_its_words_are_joined(self) -> None:
-        for term in ("Zanzibar Widgets", "zanzibar-widgets", "zanzibar_widgets", "Zanzibar - Widgets"):
+        for term in ("Zanzibar Widgets", "zanzibar-widgets", "zanzibar_widgets",
+                     "Zanzibar - Widgets"):
             for text in ("zanzibar widgets", "x/zanzibar-widgets-demo", "a_zanzibar_widgets_b",
                          "Zanzibar  Widgets"):
                 with self.subTest(term=term, text=text):
@@ -216,6 +217,11 @@ class ReadinessTest(unittest.TestCase):
                          "bezanzibar-widgets", "zanzibar and widgets"):
                 with self.subTest(term=term, text=text):
                     self.assertFalse(pr.term_pattern(term).search(text))
+
+    def test_a_mark_inside_a_term_does_not_stop_its_words_from_joining(self) -> None:
+        find = pr.term_pattern("Zorb Inc. West")
+        self.assertTrue(find.search("x/zorb-inc.-west"))
+        self.assertFalse(find.search("zorb-inc-west"))
 
     def test_a_term_in_a_branch_name_is_found_and_hidden(self) -> None:
         git(self.repo, "branch", "zanzibar-widgets-demo")
@@ -435,8 +441,12 @@ class ReadinessTest(unittest.TestCase):
         for email, place in (("ana@a.example", commit), ("bo@b.example", commit),
                              ("cy@c.example", commit), ("di@d.example", "v1")):
             self.assertIn(f"  email: '{email}' at {place}\n", out)
-        allow = [x for e in ("ana@a", "bo@b", "cy@c", "di@d") for x in ("--allow-email", f"{e}.example")]
+        allow = [f"--allow-email={e}.example" for e in ("ana@a", "bo@b", "cy@c", "di@d")]
         self.assertIn("] clean", self.line(self.run_script(*allow)[1], "personal email scrub"))
+
+    def test_every_address_in_a_credit_line_is_read(self) -> None:
+        line = "Cc : Bot <noreply@bot.example>, Ana <ana@a.example>, <bo@b.example>"
+        self.assertEqual(pr.credited(line), ["ana@a.example", "bo@b.example"])
 
     def test_a_private_term_in_a_credited_address_is_withheld(self) -> None:
         commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: A <a@zanzibar-widgets.example>")
@@ -449,7 +459,9 @@ class ReadinessTest(unittest.TestCase):
                     "Co-authored-by: Bot <no-reply@bot.example>\n"
                     "Signed-off-by: dependabot[bot] <support@github.com>\n"
                     f"Co-authored-by: Ana <{NOREPLY}>\n"
-                    "git clone <git@host.example>\nSee: <https://a.example/@b>x\nTo: ana <not an@address>")
+                    "git clone <git@host.example>\nSee: <https://a.example/@b>x\n"
+                    "Link: <ssh://git@host.example/x>\nLink: <host.example/@b>\n"
+                    "To: ana <not an@address>")
         _, out = self.run_script()
         self.assertIn("] clean", self.line(out, "personal email scrub"))
         for near in ("mynoreply@a.example", "support@github.com.example", "xsupport@github.com"):

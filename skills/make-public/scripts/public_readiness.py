@@ -65,7 +65,9 @@ from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
 # A message line that names a person, such as "Co-authored-by: Ana <ana@a.example>".
-CREDIT = re.compile(r"^[ \t]*[a-z][a-z0-9-]*:.*?<(?!https?://)([^<>\s]+@[^<>\s]+)>", re.I | re.M)
+CREDIT = re.compile(r"^[ \t]*[a-z][a-z0-9-]*[ \t]*:(.*)", re.I | re.M)
+# An address in angle brackets. A ":" or a "/" before the "@" makes it a URL.
+ADDRESS = re.compile(r"<([^<>\s@:/]+@[^<>\s@]+)>")
 # Addresses in such a line that belong to a service: Dependabot signs with GitHub's support one.
 SERVICE = re.compile(r"^(no-?reply@.+|support@github\.com)$", re.I)
 # What may come right before a plain term or a Windows drive: no letter or digit,
@@ -169,7 +171,7 @@ def stop(message: str) -> NoReturn:
 def term_text(term: str) -> str:
     """The plain term as a regex. Between two of its words, spaces, hyphens and underscores count
     as the same, because a branch or a file name can't hold a space."""
-    words = re.split(r"(?<=[^\W_])[\s_-]+(?=[^\W_])", term)
+    words = re.split(r"(?<=[^\s_-])[\s_-]+(?=[^\s_-])", term)
     return r"[\s_-]+".join(map(re.escape, words))
 
 
@@ -458,8 +460,9 @@ def read_kept_tags(repo: Path) -> tuple[int, Tags]:
 
 
 def credited(message: str) -> list[str]:
-    """The address of each person that a commit or tag message names in a line of its own."""
-    return [email for email in CREDIT.findall(message) if not SERVICE.search(email)]
+    """Each person's address in the lines of a commit or tag message that name people."""
+    found = [email for line in CREDIT.findall(message) for email in ADDRESS.findall(line)]
+    return [email for email in found if not SERVICE.search(email)]
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
