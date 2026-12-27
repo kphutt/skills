@@ -10,7 +10,7 @@ Open work for the make-public skill. Closed work is in [make-public-archive.md](
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: MP-13
+Next ID: MP-16
 
 ## In progress
 
@@ -21,14 +21,16 @@ Next ID: MP-13
 
 | # | Item | Who | Description | Next step | Done when | Since |
 |---|---|---|---|---|---|---|
+| MP-2 | Fold the fixes from make-public's first real run into the kit | agent | Running the kit on this repo showed missing steps and wrong Done when lines in its README and its backlog rows. The list is in the Done when. | Waiting on: MP-13. [#200](https://github.com/kphutt/skills/pull/200) and [#201](https://github.com/kphutt/skills/pull/201) both used up their review rounds, because the page asked people to write their own pattern for tracker IDs and each example missed some. Once the scan builds the pattern, start from the branch `docs/make-public-first-run`, which holds the rest of the text, already reviewed | The kit has a Commit gate and a Repository page component; the tracker-ID scrub says to list real prefixes, not a generic pattern; with history kept, a scrub closes when every remaining finding is history-only and accepted; the employer-name row's Who is `maintainer`; rows the repo already meets go straight to the archive; and the going-public checklist stays out of the repository | 2026-12-26 |
 | MP-7 | Give each limit in make-public its reason | agent | The kit states limits with no reason, such as the 7-day wait before Dependabot proposes a version, so a reader can't tell when to change one. Found by the 2026-12-22 audit in [#109](https://github.com/kphutt/skills/pull/109). | Waiting on: a second repo that trips on this gap. Then list every number and fixed rule in `skills/make-public/README.md` and `skills/make-public/SKILL.md`, then give each one its reason or its source and say when to change it | The PR body lists each number and fixed rule in those files with the line that now gives its reason, and none is missing one | 2026-12-24 |
 
 ## Ready to build
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| MP-2 | Fold the fixes from make-public's first real run into the kit | agent | Running the kit on this repo showed missing steps and wrong Done when lines in its README and its backlog rows. The list is in the Done when. | Apply them, with the Commit gate component describing `skills/make-public/scripts/commit_gate.py` | The kit has a Commit gate and a Repository page component; the tracker-ID scrub says to list real prefixes, not a generic pattern; with history kept, a scrub closes when every remaining finding is history-only and accepted; the employer-name row's Who is `maintainer`; rows the repo already meets go straight to the archive; and the going-public checklist stays out of the repository |
-| MP-11 | Exit 2, not 1, when the readiness scan's input is broken | agent | Exit 1 should mean the scan found something, but these also exit 1, with a Python error: a broken pattern (`--id-pattern "("`), a file in place of the `--repo` folder, and on Windows a `--repo` folder that does not exist. A words file inside the repo is accepted when `--repo` names a subfolder, though the scan refuses one at the top. | Write one failing test for each broken input in [test_public_readiness.py](tests/test_public_readiness.py), then check them before the scan starts | A bad `--id-pattern`, a bad `--path-pattern`, a `--repo` that is missing or is a file, and a words file inside the repo with `--repo` on a subfolder each exit 2 with one plain sentence |
+| MP-13 | Let the readiness scan build the tracker ID pattern | agent | To find tracker IDs, a person now has to write a regular expression, and every example we wrote for them missed some IDs. With only the prefix to type, such as `ABC`, they can't get that wrong. | Add an option that takes prefixes to [public_readiness.py](scripts/public_readiness.py), and keep `--id-pattern` for other shapes | A test shows that the prefix `ABC` finds `ABC-12`, `abc-12`, `fix_abc-12` and `abc-12_fix`, and leaves `UTF-8` and `xabc-9` alone |
+| MP-14 | Tell make-public's reader four things the page leaves out | agent | The page doesn't say how to write the list of private names, which folder the scan reads without `--repo`, that names in pull request text are checked only with `--words`, or that GitHub keeps older versions of edited text. [#203](https://github.com/kphutt/skills/pull/203) found three of these. | Check each one by running the scan or opening GitHub's own page, and find out who can read an edit history once a repo is public. ship-text's README already describes [the list](../ship-text/README.md#keep-a-list-of-private-names) | make-public's README says all four, and the pull request shows how each was checked |
+| MP-15 | Refuse a words file inside the repo however the repo is named | agent | The scan refuses a list of private names kept inside the repo, since it could be published. [#202](https://github.com/kphutt/skills/pull/202) left two ways past that: `--repo` naming the `.git` folder, or a linked worktree of the same repo. | Write a failing test for each in [test_public_readiness.py](tests/test_public_readiness.py). Exit 2 as well on a pattern with thousands of nested brackets, which still exits 1 | Each of the three exits 2 with one plain sentence |
 
 ## Needs definition
 

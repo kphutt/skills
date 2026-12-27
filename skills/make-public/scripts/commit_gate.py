@@ -148,7 +148,7 @@ def load_terms() -> list[tuple[str, re.Pattern[str]]] | None:
     except (OSError, ValueError, RuntimeError):
         raise GateError(f"the file {ENV} names cannot be read") from None
     # Without a byte order mark, UTF-16 can pass as UTF-8 with these characters between the letters.
-    if re.search(r"[\0-\x08\x0e-\x1f]", text):
+    if re.search(r"[\0-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]", text):
         raise GateError(f"the file {ENV} names is not UTF-8. Save it as UTF-8")
     pats = []
     for number, line in enumerate(text.splitlines(), 1):
