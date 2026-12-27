@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, in reviewing plans, and in auditing finished work.
 
-Status: pre-1.0. Twelve kits are here. Five have been compared with working without them, and [Known limits](#known-limits) says how that went.
+Status: pre-1.0. Twelve kits are here. Five have been compared with working without them: see [How we test skills](#how-we-test-skills) and [Known limits](#known-limits).
 
 ## What it is
 
@@ -53,13 +53,19 @@ On a Mac or a Linux system with no `python` command, use `python3` instead.
 
 Expected output ends with `all clean` and the command exits 0.
 
+## How we test skills
+
+We give an AI the same tasks with a skill and without it, several times each. A script checks the answers where it can. We publish the pass rates, the difference and the cost, whichever way it goes. The steps follow guides from Anthropic and OpenAI, and [the overview](evals/README.md) lists them. We agreed on them on December 27, 2026, and no test that uses them is finished yet.
+
+Two larger tests used an older method, on earlier versions of the skills. Neither showed that the skill beats simply asking:
+
+- **catalyst**, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
+- **precedent**, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md). This is a first look, because we changed what counts after freezing the rules. On 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
+
 ## Known limits
 
 - Only five kits have been compared with working without them. Treat each skill as a draft. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial.
-- An earlier version of catalyst was [tested on 60 plans](evals/catalyst/README.md), but the judges weren't good enough to say whether it helps.
-- An earlier version of precedent was [tested on 54 plans](evals/precedent/README.md): there was no clear difference in finding flaws, and on 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
 - We have a record of installing only four of the skills: catalyst, orient, precedent and readme-format. We have tried pasting only catalyst and precedent. On 2026-12-26, Opus 5.6 and GPT-6.3 Astra each ran catalyst on a small made-up plan from only a link to this repo. Opus 5.6 also ran precedent that way.
-- Nothing here shows that catalyst or precedent finds more than simply asking an AI tool to improve your plan.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
