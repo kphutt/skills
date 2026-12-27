@@ -185,9 +185,12 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
     try:
         text = path.read_bytes().decode("utf-8-sig")
     except UnicodeDecodeError:
-        stop("the --words file is not UTF-8. Save it as UTF-8")
+        text = "\0"
     except OSError:
         stop("the --words file cannot be read")
+    # Without a byte order mark, UTF-16 can pass as UTF-8 with these characters between the letters.
+    if re.search(r"[\0-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]", text):
+        stop("the --words file is not UTF-8. Save it as UTF-8")
     words = []
     for number, line in enumerate(text.splitlines(), 1):
         term = unicodedata.normalize("NFC", line.strip())

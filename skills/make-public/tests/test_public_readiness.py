@@ -479,6 +479,10 @@ class ReadinessTest(unittest.TestCase):
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
             (b"Zanzibar # an employer\n", "line 1 of the --words file has a # after the term"),
             (b"Zanzibar \xff\n", "the --words file is not UTF-8"),
+            ("Zanzibar\n".encode("utf-16-le"), "the --words file is not UTF-8"),
+            ("\u0416\u0443\u043a".encode("utf-16-be"), "the --words file is not UTF-8"),
+            ("\u0e44\u0e17\u0e22".encode("utf-16-le"), "the --words file is not UTF-8"),
+            ("\u7f57\u6c49".encode("utf-16-be"), "the --words file is not UTF-8"),
             (None, "the --words file cannot be read"),
         ):
             with self.subTest(says):
