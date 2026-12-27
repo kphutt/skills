@@ -31,11 +31,11 @@ We agreed on this method on December 27, 2026, and no test that uses it is finis
 
 1. **Say what passing means.** Each check is true or false, such as "the answer names the leaked address" ([OpenAI](https://developers.openai.com/blog/eval-skills)).
 2. **Write 10 to 20 realistic tasks,** some of them negative controls. That is the size OpenAI suggests for one skill.
-3. **Try the baseline first.** If it already passes nearly everything, a skill has little room to show a gain. Then we write harder tasks or stop ([Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) calls this nearing saturation).
+3. **Try the baseline and the short prompt first,** on spare tasks. If either already passes nearly everything, a skill has little room to show a gain. Then we write harder tasks or stop ([Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) calls this nearing saturation).
 4. **Run each task three times in each setup:** without the skill, with a short prompt and with the skill. Every trial starts in a new session ([Agent Skills guide](https://agentskills.io/skill-creation/evaluating-skills)). The short prompt is our addition: the plain request plus a sentence or two of advice, written without looking at the skill. It shows how much the skill adds over that.
-5. **Score with a script where we can.** An AI grader has to be checked against a person's scores first (Anthropic). We haven't settled how closely they must agree.
+5. **Score the answers.** A script scores each check it can settle by searching the answer, such as whether the leaked address is there. It can't tell whether advice is good, so that needs an AI grader, whose scores have to be checked against a person's first (Anthropic). We haven't settled how closely they must agree.
 6. **Read the answers.** A wrong score is often a fault in the task or the script.
-7. **Publish the result whichever way it goes:** the pass rates, the delta with its 95% confidence interval, the same delta against the short prompt, the false positives, the time and the tokens. The interval treats each task as one example, because three tries at one task aren't three separate examples.
+7. **Publish the result whichever way it goes:** the pass rates, the delta with its 95% confidence interval, the same delta against the short prompt, the false positives, the time and the tokens. The interval treats each task as one example, because three tries at one task aren't three separate examples. That follows Anthropic's [statistical approach to evals](https://www.anthropic.com/research/statistical-approach-to-model-evals).
 
 We also test separately whether the AI picks up the skill when it should, and leaves it alone when it shouldn't.
 

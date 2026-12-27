@@ -55,12 +55,24 @@ Expected output ends with `all clean` and the command exits 0.
 
 ## How we test skills
 
-We give an AI the same tasks with a skill and without it, several times each. A script checks the answers where it can. We publish the pass rates, the difference and the cost, whichever way it goes. The steps follow guides from Anthropic and OpenAI, and [the overview](evals/README.md) lists them. We agreed on them on December 27, 2026, and no test that uses them is finished yet.
+A skill test works much like a unit test. For example, to test [make-public](skills/make-public/README.md), which looks for private details before a repo goes public, we make up a repo and hide a personal email address in its history. The test passes if the AI's answer names that address.
 
-Two larger tests used an older method, on earlier versions of the skills. Neither showed that the skill beats simply asking:
+1. Write 10 to 20 tasks like that. In some, nothing is wrong, to catch false alarms.
+2. Give each task to the same AI three times in each of three setups: without the skill, with a short prompt and with the skill. Each try is a new session.
+3. Score the answers. A script searches each answer for the facts it should hold, such as the hidden address. A script can't tell whether advice is good, so an AI would have to score that, after we check its scores against a person's.
+4. Publish the share of checks passed in each setup, the difference with its margin of error, the false alarms, the time and the tokens, even if the skill lost.
 
-- **catalyst**, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
-- **precedent**, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md). Treat this as a first look: after freezing the rules, but before any answer that counted, we switched the main measure from useful advice to finding the flaw. On 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
+[The full process](evals/README.md) has each step and the terms we use. It builds on:
+
+- [Agent Skills: evaluating skills](https://agentskills.io/skill-creation/evaluating-skills), for running each task with and without the skill in new sessions
+- [OpenAI: testing agent skills with evals](https://developers.openai.com/blog/eval-skills), for the number of tasks and scoring with a script
+- [Anthropic: evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), for checking AI scores against a person's
+- [Anthropic: a statistical approach to evals](https://www.anthropic.com/research/statistical-approach-to-model-evals), for the margin of error
+
+We settled on this process on December 27, 2026, and haven't finished a test with it yet. Two tests used [an older one](evals/first-two-tests.md), in which AI judges scored advice. Neither showed that the skill beats simply asking:
+
+- catalyst, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
+- precedent, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md), and our main judges counted more needless advice than for a plain question.
 
 ## Known limits
 
