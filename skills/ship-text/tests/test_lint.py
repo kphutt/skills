@@ -557,9 +557,9 @@ def test_marks_that_do_nothing_get_a_look_alike(monkeypatch, text, want):
 
 
 def test_a_message_shows_the_real_mark_for_a_look_alike(monkeypatch):
-    found = {"Line": 1, "Check": "ShipText.X", "Message": "＜＞＃｜｀＄"}
+    found = {"Line": 1, "Check": "ShipText.X", "Message": "＜＞＃｜｀＄Ｘ"}
     fake_vale(monkeypatch, out=json.dumps({"a": [found]}, ensure_ascii=False))
-    assert [a.message for a in lint.lint_text("a\n").alerts] == ["<>#|`$"]
+    assert [a.message for a in lint.lint_text("a\n").alerts] == ["<>#|`$Ｘ"]
 
 
 # Vale skips what it takes for math, and shows nothing for it.
