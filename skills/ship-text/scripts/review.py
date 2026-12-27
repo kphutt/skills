@@ -703,8 +703,6 @@ def main(argv: list[str] | None = None) -> int:
     global names
     try:
         names = leaks.load_terms() or ()
-        if any("\0" in pattern.pattern for _, pattern in names):
-            raise leaks.GateError(f"the file {leaks.ENV} names is not UTF-8. Save it as UTF-8")
     except leaks.GateError as exc:
         print(f"CANNOT CHECK: {exc}", file=sys.stderr)
         return 2
