@@ -75,4 +75,85 @@ One table of tier against PRs read, median rounds, serious behaviour findings, s
 
 ## Results
 
-Not read yet.
+**No tier gets a lighter review.** All three checks failed. About a third of the reviewed T0 PRs had a serious behaviour finding, raised by the review before the merge. T2 PRs needed a repair about four times as often as T1 PRs, but T0 did not come out lowest, so by the plan's rule the tiers don't predict repairs.
+
+Findings are counted over reviewed PRs, and repairs over all PRs, because a PR with no review can still need a repair.
+
+| Check | Result | What was found |
+|---|---|---|
+| Backlog-only T0 is safe | Fails | 33 of 89 reviewed PRs had a serious behaviour finding. None had a confirmed repair |
+| Doc-only T0 is safe | Fails | 4 of 16 reviewed PRs had a serious behaviour finding, and 1 of 18 had a confirmed repair |
+| The tiers are in order | Fails | Repaired within 14 days: T2 21 of 205 (10%), T1 3 of 125 (2%), T0 without backlog-only PRs 1 of 19 (5%) |
+
+- **The order fails by one PR.** The check needs T0's share to be no higher than T1's. T0 is only 19 PRs here, so its single repair is enough to break that: [purnell-maneuver#196](https://github.com/kphutt/purnell-maneuver/pull/196) corrected a page from [purnell-maneuver#190](https://github.com/kphutt/purnell-maneuver/pull/190). The two safety checks don't hang on one PR.
+- **It holds without this repo.** With kphutt/skills left out, all three checks still fail: 30 of 77 backlog-only PRs and 2 of 13 doc-only PRs had a serious behaviour finding, and the repair shares are 1 of 15 at T0, 3 of 125 at T1 and 15 of 155 at T2.
+- **Lower tiers were not much cheaper to review.** The median was 2 rounds at T0, 3 at T1 and T2, and 2 at T3.
+- **What a backlog-only finding looks like.** A row that an open PR already claims still sits in Ready to build, so an agent would start work that is under way. Or the title of a sync PR misses the form that the next sync looks for, so the next one starts from the wrong commit.
+- **What this means for SK-48.** It has no safe kind to start with. The one dependency bump had no findings and no repair, but one PR is too few for a verdict. T3 was counted and not tested, as planned.
+
+### The tables
+
+A behaviour finding is one where the change does, or would do, the wrong thing. Rounds and findings count only the reviewed PRs, and repairs count all of them. The two repair columns match because the search by shared file stops at 14 days, and every confirmed repair that cites its PR came within hours.
+
+| | PRs | Reviewed | Median rounds | Serious behaviour findings | Repaired within 14 days | Repaired at any time | Median lines |
+|---|---|---|---|---|---|---|---|
+| T0 | 110 | 106 | 2 | 50 in 37 PRs | 1 (1%) | 1 | 31 |
+| T1 | 125 | 122 | 3 | 35 in 28 PRs | 3 (2%) | 3 | 120 |
+| T2 | 205 | 156 | 3 | 79 in 52 PRs | 21 (10%) | 21 | 207 |
+| T3 | 12 | 12 | 2 | 6 in 3 PRs | 1 (8%) | 1 | 198.5 |
+
+The three kinds of T0 PR:
+
+| | PRs | Reviewed | Median rounds | Serious behaviour findings | Repaired within 14 days | Repaired at any time | Median lines |
+|---|---|---|---|---|---|---|---|
+| Backlog-only | 91 | 89 | 3 | 40 in 33 PRs | 0 (0%) | 0 | 27 |
+| Doc-only | 18 | 16 | 2 | 10 in 4 PRs | 1 (6%) | 1 | 90.5 |
+| Dependency bump | 1 | 1 | 1 | 0 | 0 (0%) | 0 | 4 |
+
+kphutt/gdmutant:
+
+| | PRs | Reviewed | Median rounds | Serious behaviour findings | Repaired within 14 days | Repaired at any time | Median lines |
+|---|---|---|---|---|---|---|---|
+| T0 | 47 | 47 | 2 | 19 in 16 PRs | 0 (0%) | 0 | 21 |
+| T1 | 48 | 47 | 2 | 9 in 8 PRs | 0 (0%) | 0 | 85 |
+| T2 | 95 | 86 | 3 | 36 in 28 PRs | 8 (8%) | 8 | 210 |
+| T3 | 11 | 11 | 2 | 5 in 2 PRs | 1 (9%) | 1 | 199 |
+
+kphutt/purnell-maneuver:
+
+| | PRs | Reviewed | Median rounds | Serious behaviour findings | Repaired within 14 days | Repaired at any time | Median lines |
+|---|---|---|---|---|---|---|---|
+| T0 | 45 | 44 | 3 | 20 in 16 PRs | 1 (2%) | 1 | 56 |
+| T1 | 77 | 75 | 3 | 26 in 20 PRs | 3 (4%) | 3 | 225 |
+| T2 | 60 | 56 | 3 | 36 in 18 PRs | 7 (12%) | 7 | 327.5 |
+
+kphutt/skills:
+
+| | PRs | Reviewed | Median rounds | Serious behaviour findings | Repaired within 14 days | Repaired at any time | Median lines |
+|---|---|---|---|---|---|---|---|
+| T0 | 18 | 15 | 2 | 11 in 5 PRs | 0 (0%) | 0 | 16.5 |
+| T2 | 50 | 14 | 2 | 7 in 6 PRs | 6 (12%) | 6 | 105.5 |
+| T3 | 1 | 1 | 2 | 1 in 1 PR | 0 (0%) | 0 | 198 |
+
+Every PR and every answer is in two files, so anyone can count again: [prs.csv](risk-tier-measurement/prs.csv) has one row for each of the 452 PRs, and [marks.csv](risk-tier-measurement/marks.csv) has the mark and the reason for each finding and each traced pair.
+
+### Two facts for the starting values
+
+- **Days to a cited repair.** The 5 confirmed ones merged 0.06, 0.07, 0.10, 0.24 and 0.37 days after the PR they repaired. A sixth, [purnell-maneuver#281](https://github.com/kphutt/purnell-maneuver/pull/281), came 16 days after [purnell-maneuver#137](https://github.com/kphutt/purnell-maneuver/pull/137), and the judge could not tell whether it was a repair. So 14 days covered every sure case, but there were only five.
+- **The 300-line cap** raised 8 PRs from T0 to T1, all in kphutt/purnell-maneuver. They had 3 serious behaviour findings, in 2 of the PRs, and 5 serious prose findings. None was repaired.
+
+### How it was read
+
+- The reviews and repairs were downloaded on 2026-12-27 between 00:01 and 00:14 UTC. The tier report ran with `--days 44`, which covers the whole sample and stays under the script's limit of 500 PRs.
+- 56 PRs had no full review, 49 of them at T2. Most merged before the reviewer was set up on their repo, or came from an outside contributor. No review was left out as unreadable.
+- The script that reads the reviews was corrected after the download, because older reviews write their counts in other ways. In 31 PRs the review's summary counted more serious findings than it had posted as comments. The judge read those summaries too, which added 31 findings.
+- One AI judge (Opus 5.6) marked all 257 serious findings and 128 traced pairs, in shuffled order, without the tiers. It worked from rules written before the download. It did not check whether the reviewer was right.
+- Two pairs stayed unclear: [purnell-maneuver#208](https://github.com/kphutt/purnell-maneuver/pull/208) after [purnell-maneuver#188](https://github.com/kphutt/purnell-maneuver/pull/188), and [purnell-maneuver#281](https://github.com/kphutt/purnell-maneuver/pull/281) after [purnell-maneuver#137](https://github.com/kphutt/purnell-maneuver/pull/137). Counting them as repairs changes no check.
+
+### What could be wrong
+
+- **The line between behaviour and prose decides a lot in backlog files.** The judge counted a row in the wrong place, or a Done when that can't be met, as behaviour, because an agent acts on it. A reader who disagrees can sort `marks.csv` another way. Backlog-only T0 still fails if only one such finding stands, and [gdmutant#521](https://github.com/kphutt/gdmutant/pull/521) is a plain case: its title would have made the next sync archive a row twice.
+- **Some findings are counted twice.** A few PRs were reviewed twice at the same commit, and some summaries repeat a posted finding. This raises the number of findings, and not the number of PRs that had one.
+- **The judge saw labels.** Some reviews call their own findings "behaviour" or "prose", so the judge was not blind to the reviewer's opinion.
+- **Most repairs rest on a guess.** 21 of the 26 were found through a shared file. T2 PRs are also bigger than T1 PRs, 207 lines against 120 at the median, so size may explain part of the gap between them.
+- **Some repairs are missing.** Only PRs titled as a fix count, so a mistake that was put right in some other PR is missed.
