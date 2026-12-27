@@ -15,11 +15,11 @@ Phone numbers were in this spec until 2026-12-24 and are not checked. Two versio
 
 A finding gives the line number and the kind of leak, never the matched text, since round output may be logged.
 
-Personal data no pattern can catch, such as a street address, was going to be one more question for the reader. On 2026-12-26 we tried the prompt with and without that question, on three short drafts with a made-up person's address, phone number or birth date, three runs each with Sonnet 5.6. The reader pointed the detail out in 9 of 9 runs with the question, and in 9 of 9 without it. We had set the bar before the runs: add the question only if the prompt without it found fewer than half. So the prompt stays as it is. These drafts were easy, so a detail that is harder to spot may still be missed.
+Personal data no pattern can catch, such as a street address, was going to be one more question for the reader. On 2026-12-26 we tried the prompt with and without that question, on three short drafts with a made-up person's address, phone number or birth date, three runs each with Sonnet 5.6, which could not open files or search the web. The reader pointed the detail out in 9 of 9 runs with the question, and in 9 of 9 without it. We had set the bar before the runs: add the question only if the prompt without it found fewer than half. So the prompt stays as it is. These drafts were easy, so a detail that is harder to spot may still be missed.
 
 ## Tracker IDs
 
-A tracker ID goes on the same list, as a `re:` line such as `re:(?i)\bABC-\d+\b`. The commit gate, `public_readiness.py --words` and ship-text all read that line already.
+A tracker ID goes on the same list, as a `re:` line such as `re:(?i)(?<![^\W_])ABC-\d+`. The commit gate, `public_readiness.py --words` and ship-text all read that line already.
 
 Until 2026-12-26 this spec planned a second prefix, `id:`, for such lines. Its only use was the exception below, so it went when that did.
 

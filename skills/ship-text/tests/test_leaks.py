@@ -108,12 +108,12 @@ def test_no_list_is_none_and_a_bad_one_never_shows_its_text(private_list, monkey
 
 
 def test_the_tracker_line_the_readme_shows_finds_a_tracker_id(private_list):
-    line = r"re:(?i)\bABC-\d+\b"
+    line = r"re:(?i)(?<![^\W_])ABC-\d+"
     readme = Path(__file__).parent.parent / "README.md"
     assert f"`{line}`" in readme.read_text(encoding="utf-8")
     private_list.write_text(line, encoding="utf-8")
-    text = "see ABC-12\nsee abc-7.\nABC-X\nXABC-12\nABC alone"
-    assert leaks.listed(text, leaks.load_terms()) == [1, 2]
+    text = "see ABC-12\nsee abc-7.\nfix_abc-12\n_ABC-12_fix\nABC-X\nXABC-12\nABC alone\nUTF-8"
+    assert leaks.listed(text, leaks.load_terms()) == [1, 2, 3, 4]
 
 
 @pytest.mark.parametrize(
