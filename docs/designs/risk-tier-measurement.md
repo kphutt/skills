@@ -89,7 +89,8 @@ Findings are counted over reviewed PRs, and repairs over all PRs, because a PR w
 - **It holds without this repo.** With kphutt/skills left out, all three checks still fail: 30 of 77 backlog-only PRs and 2 of 13 doc-only PRs had a serious behaviour finding, and the repair shares are 1 of 15 at T0, 3 of 125 at T1 and 15 of 155 at T2.
 - **Lower tiers were not much cheaper to review.** The median was 2 rounds at T0, 3 at T1 and T2, and 2 at T3.
 - **What a backlog-only finding looks like.** A row that an open PR already claims still sits in Ready to build, so an agent would start work that is under way. Or the title of a sync PR misses the form that the next sync looks for, so the next one starts from the wrong commit.
-- **What this means for SK-48.** It has no safe kind to start with. The one dependency bump had no findings and no repair, but one PR is too few for a verdict. T3 was counted and not tested, as planned.
+- **The misses are not fixed here.** The plan calls each miss a fault in the map or the rules. That doesn't fit these. The hand check found that the map put these PRs in the tier their paths call for, and the faults are in what a row, a title or a page says. A path can't show that, so changing the map would not help. Every kind of T0 PR keeps its full review.
+- **What this means for SK-48.** It has no safe kind to start with, and it would need another way than paths to find one. The one dependency bump had no findings and no repair, but one PR is too few for a verdict. T3 was counted and not tested, as planned.
 
 ### The tables
 
@@ -144,10 +145,10 @@ Every PR and every answer is in two files, so anyone can count again: [prs.csv](
 
 ### How it was read
 
-- The reviews and repairs were downloaded on 2026-12-27 between 00:01 and 00:14 UTC. The tier report ran with `--days 44`, which covers the whole sample and stays under the script's limit of 500 PRs.
+- The plan merged in [#88](https://github.com/kphutt/skills/pull/88) on 2026-12-12 at 15:25 UTC, before the first read. The reviews and repairs were downloaded on 2026-12-27 between 00:01 and 00:14 UTC. The tier report ran with `--days 44`, which covers the whole sample and stays under the script's limit of 500 PRs.
 - 56 PRs had no full review, 49 of them at T2. Most merged before the reviewer was set up on their repo, or came from an outside contributor. No review was left out as unreadable.
 - The script that reads the reviews was corrected after the download, because older reviews write their counts in other ways. In 31 PRs the review's summary counted more serious findings than it had posted as comments. The judge read those summaries too, which added 31 findings.
-- One AI judge (Opus 5.6) marked all 257 serious findings and 128 traced pairs, in shuffled order, without the tiers. It worked from rules written before the download. It did not check whether the reviewer was right.
+- One AI judge (Opus 5.6) marked all 257 serious findings and 128 traced pairs, in shuffled order, without the tiers. One review summary held two findings (I136a and I136b), and one held no new finding, so there is no I165. The judge worked from rules written before the download. It did not check whether the reviewer was right.
 - Two pairs stayed unclear: [purnell-maneuver#208](https://github.com/kphutt/purnell-maneuver/pull/208) after [purnell-maneuver#188](https://github.com/kphutt/purnell-maneuver/pull/188), and [purnell-maneuver#281](https://github.com/kphutt/purnell-maneuver/pull/281) after [purnell-maneuver#137](https://github.com/kphutt/purnell-maneuver/pull/137). Counting them as repairs changes no check.
 
 ### What could be wrong

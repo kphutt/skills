@@ -134,8 +134,8 @@ I132,finding,kphutt/skills#60,,https://github.com/kphutt/skills/pull/60#discussi
 I133,finding,kphutt/gdmutant#427,,https://github.com/kphutt/gdmutant/pull/427#discussion_r4736311451,P2,behaviour,The guard check passes when the guard was active but timed no test at all.
 I134,repair,kphutt/purnell-maneuver#124,kphutt/purnell-maneuver#130,cited,,yes,The earlier PR's decider gave the agent different refusal text and host matching than srt's own.
 I135,finding,kphutt/purnell-maneuver#53,,https://github.com/kphutt/purnell-maneuver/pull/53#discussion_r4739434113,P2,prose,"The row says an existing relay check disagrees, but no such check exists yet."
-I136,finding,kphutt/gdmutant#394,,review summary,P2,behaviour,"The sync PR's title lacks the form the next sync searches for, so the next sync would scan again from the start."
-I136,finding,kphutt/gdmutant#394,,review summary,P2,prose,The PR body leaves out a changed file and the rule change it carries.
+I136a,finding,kphutt/gdmutant#394,,review summary,P2,behaviour,"The sync PR's title lacks the form the next sync searches for, so the next sync would scan again from the start."
+I136b,finding,kphutt/gdmutant#394,,review summary,P2,prose,The PR body leaves out a changed file and the rule change it carries.
 I137,repair,kphutt/purnell-maneuver#164,kphutt/purnell-maneuver#180,file lab/test_api/test_server.py,,yes,The earlier PR's time budget check failed pushes at random when a listed test read fast once.
 I138,finding,kphutt/purnell-maneuver#172,,review summary,P2,behaviour,"The body closes a row whose Done when the change does not meet, so the sync would archive unfinished work."
 I139,finding,kphutt/purnell-maneuver#149,,https://github.com/kphutt/purnell-maneuver/pull/149#discussion_r4827492838,P2,behaviour,"A row sits in In progress although no open PR claims it, so the board state is wrong."
