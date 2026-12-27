@@ -49,6 +49,8 @@ To check this repo's own backlogs:
 python skills/backlogs/scripts/check_all_backlogs.py skills
 ```
 
+On a Mac or a Linux system with no `python` command, use `python3` instead.
+
 Expected output ends with `all clean` and the command exits 0.
 
 ## Known limits
