@@ -24,7 +24,7 @@ Every component has the same fields:
 - Check: a command or criterion that shows it is in place. Any tool can run it. A skill is named only as one way to run it. On a Mac or a Linux system with no `python` command, use `python3` instead.
 - When to use it: a plain trigger.
 
-There are 27 components.
+There are 29 components.
 
 ### README
 
@@ -88,7 +88,7 @@ In the terms file, a plain name matches in any case, but not inside a longer wor
 
 - Needs: none.
 - Adds: A private terms file kept outside the repository (`--words FILE`). It is a UTF-8 text file with one name on each line. People appear only by their public handle.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`. If some findings will stay, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change.
 
 ### Employer-name scrub
@@ -97,7 +97,7 @@ No employer names (past or present) except in places the maintainer chose.
 
 - Needs: none.
 - Adds: Employer names go on the same private terms file as the personal data scrub. The file lives outside the repository.
-- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list.
+- Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean` with the employer names on the list. If some findings will stay, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change. Describe the work, not where it was done.
 
 ### Private path scrub
@@ -106,7 +106,7 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 
 - Needs: none.
 - Adds: Nothing in the repo. Findings are fixed in files, and in history if the history decision chose a rewrite.
-- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder when it has a folder inside it, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several.
+- Check: `python scripts/public_readiness.py` reports `[private path scrub] clean`. A folder named `home` or `Users` in your own source tree looks like a home folder when it has a folder inside it, and so does a page address that starts with `/home/` or `/Users/`. Name each path like that with `--allow-path`, as the finding prints it but without the quotes, and repeat the flag for several. If some findings will stay, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change.
 
 ### Tracker ID scrub
@@ -115,7 +115,7 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 - Needs: none.
 - Adds: Nothing in the repo. You pass the letters before the hyphen in the tracker's IDs, such as `--id-prefix ABC` for `ABC-12`, once for each tracker or team. It finds `abc-12` too. For an ID of another shape, pass a regular expression with `--id-pattern`.
-- Check: `python scripts/public_readiness.py --id-prefix PREFIX` reports `[tracker ID scrub] clean`.
+- Check: `python scripts/public_readiness.py --id-prefix PREFIX` reports `[tracker ID scrub] clean`. If some findings will stay, see [when that scrub is done](#the-going-public-set).
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
 ### PR and issue text review
@@ -128,7 +128,7 @@ It reads the text as it is now. GitHub also keeps older versions of a descriptio
 
 - Needs: GitHub.
 - Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
-- Check: `python scripts/public_readiness.py --github OWNER/REPO`, with the names and tracker options above, reports `[PR and issue text review] clean`. Also, someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO`, with the names and tracker options above, reports `[PR and issue text review] clean`. Also, someone has read the release notes, the wiki, and the logs and artifacts of every run that is left. If some findings will stay, see [when that review is done](#the-going-public-set).
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -166,6 +166,40 @@ The same checks as the local ones, run on GitHub.
 - Adds: A workflow that triggers on `pull_request` (never `pull_request_target`), sets `permissions: contents: read`, pins actions to a commit SHA, and includes the full-history secret scan.
 - Check: A test PR runs every check, and the workflow file passes a workflow linter (for example zizmor).
 - When to use it: The repo is public (Actions is free there), or a merge publishes a package or deploys.
+
+### Commit gate
+
+A check on each commit you make, to help keep out the private text that the scrubs removed.
+
+[`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It has no option to allow another address, even one you chose to publish, so set git to your noreply address first. It also refuses most files that aren't text, such as images, and a file kept in Git LFS. The maintainer looks at such a file, or one where a listed name may stay, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. The message and both addresses are still checked. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:(?i)(?<![^\W_])ABC-\d+` for `ABC-12`.
+
+- Needs: none.
+- Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit 3.2 or later, then runs `pre-commit install` once in their clone.
+
+  ```yaml
+  default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
+  repos:
+    - repo: local
+      hooks:
+        - id: commit-gate
+          name: commit gate (staged changes)
+          entry: python scripts/commit_gate.py staged
+          language: python
+          pass_filenames: false
+          always_run: true
+          verbose: true
+          stages: [pre-commit, pre-merge-commit]
+        - id: commit-gate-message
+          name: commit gate (commit message)
+          entry: python scripts/commit_gate.py message
+          language: python
+          verbose: true
+          stages: [commit-msg]
+  ```
+
+  To check your private names too, set the environment variable `PUBLIC_READINESS_WORDS` to the path of the terms file you pass to `--words`. Without it, the gate says those names were not checked and runs the rest.
+- Check: Put a made-up home folder path in a file (`/home/`, then a name you make up, then a slash) and try to commit it. Git refuses the commit.
+- When to use it: Before the first scrub, or as soon as you can. It does not look for secrets, so run a secret scanner beside it. It does not see a commit made on GitHub's website, in a clone without the hooks, or by `git revert`, `git rebase`, `git cherry-pick` or `git am`. A revert of a scrub puts the private text back.
 
 ### Dependabot
 
@@ -229,6 +263,15 @@ GitHub's score for the community files a public repo has.
 - Adds: Nothing new. It shows the gaps in the files above.
 - Check: `gh api repos/OWNER/REPO/community/profile --jq .health_percentage` prints 100.
 - When to use it: You want GitHub to show the repo as complete.
+
+### Repository page
+
+The short description and topics people see at the top of the page and in search results.
+
+- Needs: GitHub.
+- Adds: A one-line description, a few topics and, if there is one, the website link: `gh repo edit OWNER/REPO --description "TEXT" --add-topic TOPIC --homepage URL`. The README's one-line description will often do for the text.
+- Check: `gh repo view OWNER/REPO --json description,repositoryTopics,homepageUrl` prints each one as you chose it.
+- When to use it: The repo is public or about to be.
 
 ### Releases
 
@@ -302,7 +345,15 @@ Before the Visibility switch, a repo needs these components:
 
 Then the Visibility switch, which needs all of them and the maintainer's go-ahead.
 
+Keep your list of this work outside the repository, because the switch publishes every old version of it. A row that says which employer name to remove would give the name away.
+
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
+
+A scrub for names, paths or tracker IDs, or the PR and issue text review, may never print `clean`, because the scan goes on reporting whatever text stays. Old commits can hold some, and so can the commits GitHub keeps for pull requests, even after a rewrite. Whatever the reason, that check is done when all three of these are true:
+
+- None of what it reports is still in text you can change: a file on any branch, a branch or tag name, a tag's message or its maker's name, a pull request or an issue. An employer name may stay in a file the maintainer chose. Search for each one, because the commit a finding names can be old while the text is still in the file.
+- The maintainer has accepted each finding that is left. If one can't be accepted, go back to the History decision.
+- The history decision record says how many findings of each kind were accepted, without the private text.
 
 [`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It scans the repository in the folder you run it from. To scan another one, name its folder with `--repo`, as in `--repo ../my-project`. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when every check ran and found nothing, and 1 when every check ran and one found something. It exits 2 when a check could not run or was not requested, even if another check found something, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
