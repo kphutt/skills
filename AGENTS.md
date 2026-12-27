@@ -14,7 +14,10 @@ The maintainer's rule, 2026-12-26: "These skills should not be specific to any A
 
 - A skill is written for any AI. Its folder is complete on its own, and it says what it needs in plain words ("a way to search the web"), never as one product's tool. A helper file for one product is an optional extra.
 - Public text names an AI product only where the reader needs it: a command, a file name, a source, a quote, or the product that data came from. A model has its version: "Opus 5.6", "GPT-6.3 Astra".
-- A test result names the model and what it could do in the test, such as read files or search the web. The program it ran in is named only in the steps for running the test again.
+- A test result gives each model's exact version, with its release date in parentheses the first time a page names it: "Opus 5.6 (December 21, 2026)". Take the date from the maker's own page. It shows a reader how current the result is.
+- A test result also says what the model could do in the test, such as read files or search the web.
+- The program a model ran in, its harness, stays out of the findings, because the data is about the model. It can still change a result, so name it in a footnote or at the bottom of the page, with its exact version. If the test compares programs, the program is part of the finding.
+- The release date and the harness version are for results written after 2026-12-27. An older page gets them the next time its results change.
 - Say that a skill isn't tied to one AI, not that it works in every AI. Nobody has tried them all.
 - Locked test records, quotes, history and old design notes stay as they are.
 
