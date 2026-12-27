@@ -35,7 +35,7 @@ To turn a rule off, add a line such as `ShipText.Attribution = NO` at the end of
 
 [universalmutator](https://github.com/agroce/universalmutator) breaks a rule file in many small ways, and then runs the tests on each broken copy. A break that no test notices shows a part of the rule that no test covers. One rule takes several minutes.
 
-Work in a copy of the `ship-text` folder, because the second command keeps changing the rule file. Put the numbers of the lines to break in `lines.txt`, one per line, such as those of the patterns under `tokens:`. Then run these from the copy, here for `Leaks`:
+Work in a copy of the `ship-text` folder, because the last command keeps changing the rule file. Put the numbers of the lines to break in `lines.txt`, one per line, such as those of the patterns under `tokens:`. Then run these from the copy, here for `Leaks`:
 
 ```sh
 mkdir breaks
