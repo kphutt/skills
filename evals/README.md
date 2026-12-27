@@ -11,7 +11,7 @@ We agreed on this method on December 27, 2026, and no test that uses it is finis
 | Skill | Result | Date |
 |---|---|---|
 | Catalyst | [Our judges weren't good enough to say](catalyst/). By their votes, it was useful about as often as a short prompt. | December 25, 2026 |
-| Precedent | [No clear difference in finding flaws](precedent/). This is a first look, because we changed what counts after freezing the rules. By our judges' votes, it gave needless advice far more often than just asking. Judges from another company saw a much smaller gap. | December 26, 2026 |
+| Precedent | [No clear difference in finding flaws](precedent/). This is a first look, because we changed the main measure after freezing the rules, though before collecting any counted answer. By our judges' votes, it gave needless advice far more often than just asking. Judges from another company saw a much smaller gap. | December 26, 2026 |
 
 ## The words we use
 
@@ -31,7 +31,7 @@ We agreed on this method on December 27, 2026, and no test that uses it is finis
 
 1. **Say what passing means.** Each check is true or false, such as "the answer names the leaked address" ([OpenAI](https://developers.openai.com/blog/eval-skills)).
 2. **Write 10 to 20 realistic tasks,** some of them negative controls. That is the size OpenAI suggests for one skill.
-3. **Try the baseline first.** If it already passes nearly everything, a skill has little room to show a gain. Then we write harder tasks or stop ([Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) calls this saturation).
+3. **Try the baseline first.** If it already passes nearly everything, a skill has little room to show a gain. Then we write harder tasks or stop ([Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) calls this nearing saturation).
 4. **Run each task three times in each setup:** without the skill, with a short prompt and with the skill. Every trial starts in a new session ([Agent Skills guide](https://agentskills.io/skill-creation/evaluating-skills)). The short prompt is our addition: the plain request plus a sentence or two of advice, written without looking at the skill. It shows whether that would do the same job.
 5. **Score with a script where we can.** An AI grader has to be checked against a person's scores first (Anthropic). We haven't settled how closely they must agree.
 6. **Read the answers.** A wrong score is often a fault in the task or the script.
