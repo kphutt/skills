@@ -176,14 +176,12 @@ def term_pattern(term: str) -> re.Pattern[str]:
 def repo_folders(repo: Path) -> list[Path]:
     """The folders the repository is known to keep files in, however `repo` names it: a folder
     inside it, its .git folder, a bare repository, or one of several worktrees."""
-    folders = ["."]
-    # A submodule or a separate git folder is not in the list of worktrees under its own path.
-    for ask in ("--show-toplevel", "--git-common-dir"):
-        folders.append(run(["git", "rev-parse", ask], repo)[1].removesuffix("\n"))
+    # The list of worktrees gives the git folder of a submodule, or of a repository whose git
+    # folder is kept apart, and not the folder its files are in.
+    top = run(["git", "rev-parse", "--show-toplevel"], repo)[1].removesuffix("\n")
     listed = run(["git", "worktree", "list", "--porcelain"], repo)[1].split("\n")
-    folders += [x.removeprefix("worktree ") for x in listed if x.startswith("worktree ")]
-    # Git can give a path that starts at `repo`. An empty answer means there is no such folder.
-    return [(repo / x).resolve() for x in folders if x]
+    trees = [x.removeprefix("worktree ") for x in listed if x.startswith("worktree ")]
+    return [Path(x).resolve() for x in (top, *trees) if x]
 
 
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:

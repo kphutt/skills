@@ -593,6 +593,23 @@ class ReadinessTest(unittest.TestCase):
                 self.assertIn("--words must be outside",
                               self.stopped("--repo", str(work), "--words", str(inside)))
 
+    def test_a_words_file_in_a_submodule_stops_the_run(self) -> None:
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "a.md").write_text("fine\n", encoding="utf-8")
+        git(self.repo, "add", "docs/a.md")
+        git(self.repo, "commit", "-q", "-m", "docs")
+        outer = self.repo.parent / "outer"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        for folder in (outer / "sub", outer / ".git" / "modules" / "sub"):
+            with self.subTest(folder.parent.name):
+                inside = folder / "terms.txt"
+                inside.write_text("Zanzibar\n", encoding="utf-8")
+                self.assertIn("--words must be outside",
+                              self.stopped("--repo", str(outer / "sub" / "docs"),
+                                           "--words", str(inside)))
+
     def test_a_words_file_outside_works_for_a_subfolder_and_a_bare_repository(self) -> None:
         (self.repo / "docs").mkdir()
         bare = self.repo.parent / "bare.git"
