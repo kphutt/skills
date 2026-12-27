@@ -40,10 +40,15 @@ Work in a copy of the `ship-text` folder, because the second command keeps chang
 ```sh
 mkdir breaks
 uvx --from universalmutator==1.14.1 mutate vale/styles/ShipText/Leaks.yml none --noCheck --mutateInStrings --lines lines.txt --mutantDir breaks
+cp vale/styles/ShipText/Leaks.yml breaks/Leaks.mutant.unbroken.yml
 uvx --from universalmutator==1.14.1 --with pytest==9.2.0 analyze_mutants vale/styles/ShipText/Leaks.yml "cd vale && vale test styles/ShipText/Leaks.yml && cd .. && python -m pytest -q -x -k Leaks tests/test_lint.py" --mutantDir breaks --timeout 600
 ```
 
-It lists the breaks that no test noticed in `notkilled.txt`, each by the name of its file in `breaks`. Keep the long `--timeout`: a test run that is cut off counts as a break that was noticed. For another rule, change `Leaks` everywhere, also after `-k`, which picks the tests with that word in their name.
+It lists the breaks that no test noticed in `notkilled.txt`, each by the name of its file in `breaks`. Keep the long `--timeout`: a test run that is cut off counts as a break that was noticed.
+
+`Leaks.mutant.unbroken.yml` is the rule as it was, so it must be in that list. If it isn't, the tests can't pass on this machine, and the other results mean nothing.
+
+For another rule, change `Leaks` everywhere, also after `-k`, which picks the tests with that word in their name. Tests with other names can cover the rule too. So before you add a case, copy `notkilled.txt` to `missed.txt`, and run the last command again without `-k Leaks` and with `--fromFile missed.txt`.
 
 ## Credit
 
