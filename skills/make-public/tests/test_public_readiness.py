@@ -610,6 +610,24 @@ class ReadinessTest(unittest.TestCase):
                               self.stopped("--repo", str(outer / "sub" / "docs"),
                                            "--words", str(inside)))
 
+    def test_a_words_file_in_a_submodule_with_a_linked_worktree_stops_the_run(self) -> None:
+        outer, linked = self.repo.parent / "outer", self.repo.parent / "linked"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        git(outer / "sub", "worktree", "add", "-q", str(linked))
+        inside = outer / "sub" / "terms.txt"
+        inside.write_text("Zanzibar\n", encoding="utf-8")
+        self.assertIn("--words must be outside",
+                      self.stopped("--repo", str(linked), "--words", str(inside)))
+
+    def test_a_worktree_whose_folder_is_gone_does_not_stop_the_scan(self) -> None:
+        linked = self.repo.parent / "linked"
+        git(self.repo, "worktree", "add", "-q", str(linked))
+        linked.rename(self.repo.parent / "moved")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("clean", self.line(out, "personal data and employer-name scrub"))
+
     def test_a_words_file_outside_works_for_a_subfolder_and_a_bare_repository(self) -> None:
         (self.repo / "docs").mkdir()
         bare = self.repo.parent / "bare.git"
