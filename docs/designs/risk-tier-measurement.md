@@ -89,7 +89,7 @@ Findings are counted over reviewed PRs, and repairs over all PRs, because a PR w
 - **It holds without this repo.** With kphutt/skills left out, all three checks still fail: 30 of 77 backlog-only PRs and 2 of 13 doc-only PRs had a serious behaviour finding, and the repair shares are 1 of 15 at T0, 3 of 125 at T1 and 15 of 155 at T2.
 - **Lower tiers were not much cheaper to review.** The median was 2 rounds at T0, 3 at T1 and T2, and 2 at T3.
 - **What a backlog-only finding looks like.** A row that an open PR already claims still sits in Ready to build, so an agent would start work that is under way. Or the title of a sync PR misses the form that the next sync looks for, so the next one starts from the wrong commit.
-- **The misses are not fixed here.** The plan calls each miss a fault in the map or the rules. That doesn't fit these. The hand check found that the map put these PRs in the tier their paths call for, and the faults are in what a row, a title or a page says. A path can't show that, so changing the map would not help. Every kind of T0 PR keeps its full review.
+- **The misses are not fixed here.** The plan calls each miss a fault in the map or the rules. That doesn't fit these. The rules were corrected after the hand check, before any review was read, and the faults the reviews found are in what a row, a title or a page says. A path can't show that, so changing the map would not help. Every kind of T0 PR keeps its full review.
 - **What this means for SK-48.** It has no safe kind to start with, and it would need another way than paths to find one. The one dependency bump had no findings and no repair, but one PR is too few for a verdict. T3 was counted and not tested, as planned.
 
 ### The tables
