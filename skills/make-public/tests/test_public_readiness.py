@@ -461,6 +461,7 @@ class ReadinessTest(unittest.TestCase):
                     f"Co-authored-by: Ana <{NOREPLY}>\n"
                     "git clone <git@host.example>\nSee: <https://a.example/@b>x\n"
                     "Link: <ssh://git@host.example/x>\nLink: <host.example/@b>\n"
+                    "Clone: <git@host.example:org/x.git>\nClone: <git@host.example/x>\n"
                     "To: ana <not an@address>")
         _, out = self.run_script()
         self.assertIn("] clean", self.line(out, "personal email scrub"))

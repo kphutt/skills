@@ -66,8 +66,8 @@ from typing import NoReturn
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
 # A message line that names a person, such as "Co-authored-by: Ana <ana@a.example>".
 CREDIT = re.compile(r"^[ \t]*[a-z][a-z0-9-]*[ \t]*:(.*)", re.I | re.M)
-# An address in angle brackets. A ":" or a "/" before the "@" makes it a URL.
-ADDRESS = re.compile(r"<([^<>\s@:/]+@[^<>\s@]+)>")
+# An address in angle brackets. A ":" or a "/" makes it a URL or a git address.
+ADDRESS = re.compile(r"<([^<>\s@:/]+@[^<>\s@:/]+)>")
 # Addresses in such a line that belong to a service: Dependabot signs with GitHub's support one.
 SERVICE = re.compile(r"^(no-?reply@.+|support@github\.com)$", re.I)
 # What may come right before a plain term or a Windows drive: no letter or digit,
