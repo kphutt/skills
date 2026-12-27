@@ -117,7 +117,8 @@ much the point as catching a reinvented one.
 
 **Honest silence needs a real search first.** Before you say you found nothing better, run at least
 three searches in different words, and open at least three of the pages they find. If your searches
-find fewer than three pages worth opening, or you can't open pages, say so in the answer.
+find fewer than three pages worth opening, or you can't open pages, say so in the answer. List the
+pages you opened, with their links, next to your searches.
 
 **Honest silence still names its search, every time.** List the actual queries run or terms tried,
 same as step 2's citation would if an exemplar had been found. A bare "nothing found" is not
