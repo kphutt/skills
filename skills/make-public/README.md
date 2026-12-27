@@ -84,8 +84,10 @@ No personal address in commit metadata.
 
 No personal data and no private people's names in files, commit messages or any ref.
 
+In the terms file, a plain name matches in any case, but not inside a longer word: `Acme` finds `acme` and not `Acmeville`. A line that starts with `re:` is a Python regular expression, where capitals count unless you say otherwise. A line that starts with `#` is a comment.
+
 - Needs: none.
-- Adds: A private terms file kept outside the repository (`--words FILE`). People appear only by their public handle.
+- Adds: A private terms file kept outside the repository (`--words FILE`). It is a UTF-8 text file with one name on each line. People appear only by their public handle.
 - Check: `python scripts/public_readiness.py --words FILE` reports `[personal data and employer-name scrub] clean`.
 - When to use it: Before any visibility change.
 
@@ -120,9 +122,13 @@ No private tracker links or IDs. Text that cites a private ticket gets the fact 
 
 Pull requests, issues, comments and releases are safe to publish.
 
+The scan looks for private paths in this text every time. It looks for names only if you pass `--words`. It looks for tracker IDs only if you pass `--id-prefix` or `--id-pattern`, or put a `re:` line for them in the `--words` file. Without them it can say `clean` with a private name still in the text.
+
+It reads the text as it is now. GitHub also keeps older versions of a description or a comment you edited, and [anyone who can read the repository can see them](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment). After you edit something out, click "edited" at the top of the text, pick the change that added it, then choose Options and "Delete revision from history". You can do that for your own text, and for anyone's if you have write access. A changed title stays too: the page keeps a "changed the title" line with the old one. The scan doesn't read those lines, so read them yourself.
+
 - Needs: GitHub.
 - Adds: Nothing in the repo. Edit or delete text that fails. Read release notes and any wiki pages yourself. Past workflow runs go public with their logs and artifacts: read them, or [delete the runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run).
-- Check: `python scripts/public_readiness.py --github OWNER/REPO` reports `[PR and issue text review] clean`, and someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
+- Check: `python scripts/public_readiness.py --github OWNER/REPO`, with the names and tracker options above, reports `[PR and issue text review] clean`. Also, someone has read the release notes, the wiki, and the logs and artifacts of every run that is left.
 - When to use it: Before any visibility change. The switch publishes all of this text.
 
 ### History decision
@@ -298,7 +304,7 @@ Then the Visibility switch, which needs all of them and the maintainer's go-ahea
 
 A finding from a scrub is fixed in the files, and in history too where the History decision chose a rewrite.
 
-[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when every check ran and found nothing, and 1 when every check ran and one found something. It exits 2 when a check could not run or was not requested, even if another check found something, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
+[`scripts/public_readiness.py`](scripts/public_readiness.py) runs the Personal email scrub, Personal data scrub, Employer-name scrub, Private path scrub, Tracker ID scrub and PR and issue text review in one pass. It scans the repository in the folder you run it from. To scan another one, name its folder with `--repo`, as in `--repo ../my-project`. With `--github`, it also checks that your clone holds the last commit of each pull request, which a normal clone may lack, and prints the command that fetches them if not. It exits 0 when every check ran and found nothing, and 1 when every check ran and one found something. It exits 2 when a check could not run or was not requested, even if another check found something, so a skipped check never reads as a pass. It does not do the Full-history secret scan. Skip vendored third-party files with `--exclude-path`.
 
 ## Example recipes
 
