@@ -474,6 +474,7 @@ class ReadinessTest(unittest.TestCase):
         for text, says in (
             (b"ok\nre:zanz(\n", "line 2 of the --words file is not a valid regex"),
             (b"re:z{99999999999}\n", "line 1 of the --words file is not a valid regex"),
+            (b"re:" + b"(" * 5000 + b")" * 5000, "line 1 of the --words file is not a valid regex"),
             (b"re:(?a)(?u)x\n", "line 1 of the --words file is not a valid regex"),
             (b"re:x*\n", "line 1 of the --words file matches empty text"),
             (b"re:^$\n", "line 1 of the --words file matches empty text"),
@@ -518,7 +519,7 @@ class ReadinessTest(unittest.TestCase):
 
     def test_a_pattern_that_is_not_a_regex_stops_the_run(self) -> None:
         for option in ("--id-pattern", "--path-pattern"):
-            for bad in ("zanz(", "z{99999999999}", "(?a)(?u)x"):
+            for bad in ("zanz(", "z{99999999999}", "(?a)(?u)x", "(" * 5000 + ")" * 5000):
                 with self.subTest(option=option, bad=bad):
                     # A pattern can be private, so the message counts it and does not show it.
                     self.assertEqual(self.stopped(option, "fine", option, bad),
@@ -561,6 +562,71 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.stopped("--repo", str(sub), "--words", str(inside)),
                          "--words must be outside the repository, "
                          "so the list is never committed\n")
+
+    def test_a_words_file_in_any_folder_of_the_repository_stops_the_run(self) -> None:
+        tree = self.repo.parent / "tree"
+        git(self.repo, "worktree", "add", "-q", str(tree))
+        for repo in (self.repo, self.repo / ".git", tree):
+            for inside in (self.repo / "terms.txt", self.repo / ".git" / "terms.txt",
+                           tree / "terms.txt"):
+                with self.subTest(repo=repo.name, inside=inside.parent.name):
+                    inside.write_text("Zanzibar\n", encoding="utf-8")
+                    self.assertEqual(self.stopped("--repo", str(repo), "--words", str(inside)),
+                                     "--words must be outside the repository, "
+                                     "so the list is never committed\n")
+
+    def test_a_words_file_in_a_repository_named_by_a_relative_path_stops_the_run(self) -> None:
+        bare = self.repo.parent / "bare.git"
+        git(self.repo, "clone", "-q", "--bare", ".", str(bare))
+        (bare / "terms.txt").write_text("Zanzibar\n", encoding="utf-8")
+        with contextlib.chdir(self.repo.parent):
+            self.assertIn("--words must be outside",
+                          self.stopped("--repo", "bare.git", "--words", "bare.git/terms.txt"))
+
+    def test_a_words_file_in_a_separate_git_folder_stops_the_run(self) -> None:
+        apart, work = self.repo.parent / "apart", self.repo.parent / "work"
+        git(self.repo, "clone", "-q", "--separate-git-dir", str(apart), ".", str(work))
+        for folder in (apart, work):
+            with self.subTest(folder.name):
+                inside = folder / "terms.txt"
+                inside.write_text("Zanzibar\n", encoding="utf-8")
+                self.assertIn("--words must be outside",
+                              self.stopped("--repo", str(work), "--words", str(inside)))
+
+    def test_a_words_file_in_a_submodule_stops_the_run(self) -> None:
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "a.md").write_text("fine\n", encoding="utf-8")
+        git(self.repo, "add", "docs/a.md")
+        git(self.repo, "commit", "-q", "-m", "docs")
+        outer = self.repo.parent / "outer"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        for folder in (outer / "sub", outer / ".git" / "modules" / "sub"):
+            with self.subTest(folder.parent.name):
+                inside = folder / "terms.txt"
+                inside.write_text("Zanzibar\n", encoding="utf-8")
+                self.assertIn("--words must be outside",
+                              self.stopped("--repo", str(outer / "sub" / "docs"),
+                                           "--words", str(inside)))
+
+    def test_a_words_file_in_a_submodule_with_a_linked_worktree_stops_the_run(self) -> None:
+        outer, linked = self.repo.parent / "outer", self.repo.parent / "linked"
+        git(self.repo, "init", "-q", str(outer))
+        git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add",
+            self.repo.as_posix(), "sub")
+        git(outer / "sub", "worktree", "add", "-q", str(linked))
+        inside = outer / "sub" / "terms.txt"
+        inside.write_text("Zanzibar\n", encoding="utf-8")
+        self.assertIn("--words must be outside",
+                      self.stopped("--repo", str(linked), "--words", str(inside)))
+
+    def test_a_worktree_whose_folder_is_gone_does_not_stop_the_scan(self) -> None:
+        linked = self.repo.parent / "linked"
+        git(self.repo, "worktree", "add", "-q", str(linked))
+        linked.rename(self.repo.parent / "moved")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn("clean", self.line(out, "personal data and employer-name scrub"))
 
     def test_a_words_file_outside_works_for_a_subfolder_and_a_bare_repository(self) -> None:
         (self.repo / "docs").mkdir()
