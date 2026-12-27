@@ -174,7 +174,7 @@ A check on each commit you make, to help keep out the private text that the scru
 [`scripts/commit_gate.py`](scripts/commit_gate.py) reads what a commit adds, its file names, its message, and its author and committer. It refuses a home folder path (not `/home/runner/`, which GitHub's build machines use), a name on your private terms file, and an author or committer whose address is not a GitHub noreply address. It also refuses most files that aren't text, such as images, and a file kept in Git LFS. The maintainer looks at such a file, or one where a listed name may stay, then commits it alone. With pre-commit, that is `SKIP=commit-gate git commit`, and a merge that brings the file in needs the same `SKIP`. It doesn't look for email addresses in files or messages. It never prints the text it matched. To make it refuse your tracker's IDs too, add a line to the terms file with `re:` and the pattern, such as `re:(?i)(?<![^\W_])ABC-\d+` for `ABC-12`.
 
 - Needs: none.
-- Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit, then runs `pre-commit install` once in their clone.
+- Adds: A copy of `commit_gate.py` in the repo, and git hooks that run it. If the copy is in `scripts/` and you use [pre-commit](https://pre-commit.com/), put this in `.pre-commit-config.yaml` at the root. Each person installs pre-commit 3.2 or later, then runs `pre-commit install` once in their clone.
 
   ```yaml
   default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
