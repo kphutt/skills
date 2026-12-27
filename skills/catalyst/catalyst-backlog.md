@@ -10,7 +10,7 @@ Open work for the catalyst skill. Closed work is in [catalyst-archive.md](cataly
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: CAT-2
+Next ID: CAT-3
 
 ## In progress
 
@@ -28,7 +28,8 @@ Next ID: CAT-2
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| CAT-1 | Decide which of three checks from outside practice Catalyst should take in | agent | A survey of outside practice suggested three: a check on the advice that a script can run, a second critic from another company's model, and a panel of two or three viewpoints. The last two were meant only for a plan that would be costly to get wrong. | Try each one on plans the test did not use, and keep one only if its advice is useful more often than Catalyst's own. Start from the [first test](../../evals/catalyst/README.md) and the method in [agents/catalyst.md](agents/catalyst.md) | The catalyst notes hold a dated Decision line for each of the three, with the counts, and each one kept is in `agents/catalyst.md` |
+| CAT-2 | Test whether Catalyst should show the two flaws it passed over | agent | Catalyst gives one change and never says what else it weighed, so a reader can't see a wrong pick. Two more lines might name the flaw that mattered, or might only add noise. | Follow the method and the bars in the 2026-12-26 Decision line of the [notes](catalyst-notes.md), on plans that are not in [the first test](../../evals/catalyst/plans.md) | The catalyst notes hold a dated Decision line with the counts from the test, and `SKILL.md` changes only if every bar was met |
+| CAT-1 | Test a check on Catalyst's advice that a script can run | agent | A survey of outside practice suggested checking the advice with a script. Nobody has tried it on Catalyst, and the [comparison](catalyst-notes.md#precedent-passes) found no evidence either way. | Name what a script could check in an answer, then try it on answers in the [first test](../../evals/catalyst/README.md). It is worth keeping only if it catches advice that the judges called useless or wrong | The catalyst notes hold a dated Decision line with the counts, and a check that is kept is in the skill's folder with its tests |
 
 ## Needs definition
 
