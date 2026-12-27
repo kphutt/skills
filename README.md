@@ -60,7 +60,7 @@ We give an AI the same tasks with a skill and without it, several times each. A 
 Two larger tests used an older method, on earlier versions of the skills. Neither showed that the skill beats simply asking:
 
 - **catalyst**, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
-- **precedent**, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md). This is a first look, because we changed the main measure after freezing the rules, though before collecting any counted answer. On 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
+- **precedent**, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md). Treat this as a first look: after freezing the rules, but before any answer that counted, we switched the main measure from useful advice to finding the flaw. On 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
 
 ## Known limits
 
