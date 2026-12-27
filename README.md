@@ -2,7 +2,7 @@
 
 Plain-text kits that guide AI tools in writing READMEs, release notes and review comments, in going public, in reviewing plans, and in auditing finished work.
 
-Status: pre-1.0. Twelve kits are here. Five have been compared with working without them, and [Known limits](#known-limits) says how that went.
+Status: pre-1.0. Twelve kits are here. Five have been compared with working without them: see [How we test skills](#how-we-test-skills) and [Known limits](#known-limits).
 
 ## What it is
 
@@ -53,13 +53,33 @@ On a Mac or a Linux system with no `python` command, use `python3` instead.
 
 Expected output ends with `all clean` and the command exits 0.
 
+## How we test skills
+
+A skill test works much like a unit test. For example, to test [make-public](skills/make-public/README.md), which looks for private details before a repo goes public, we would make up a repo and hide a personal email address in its history. The test would pass if the AI's answer names that address.
+
+The steps:
+
+1. Write 10 to 20 tasks like that. In some, nothing is wrong, to catch false alarms.
+2. Give each task to the same AI three times in each of three setups: a plain request, the same request plus a sentence or two of advice, and the skill. The middle one shows whether you could just ask better. Each try is a new session.
+3. Score the answers. A script searches each answer for the facts it should hold, such as the hidden address. A script can't tell whether advice is good, so an AI would have to score that, after we check its scores against a person's.
+4. Publish the share of checks passed in each setup, the difference with its margin of error, the false alarms, the time and the tokens, even if the skill lost. With this few tasks, only a large gain will show.
+
+[The full process](evals/README.md) explains each step and term, and says which parts are our own. It builds on:
+
+- [Agent Skills: evaluating skills](https://agentskills.io/skill-creation/evaluating-skills), for running each task with and without the skill in new sessions
+- [OpenAI: testing agent skills with evals](https://developers.openai.com/blog/eval-skills), for the number of tasks and scoring with a script
+- [Anthropic: evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), for checking AI scores against a person's
+- [Anthropic: a statistical approach to evals](https://www.anthropic.com/research/statistical-approach-to-model-evals), for the margin of error
+
+We settled on this process on December 27, 2026, and haven't finished a test with it yet. Two tests, on earlier versions of the skills, used [an older one](evals/first-two-tests.md), in which AI judges scored advice. Neither showed that the skill beats simply asking:
+
+- catalyst, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
+- precedent, on 54 plans, 52 of them judged: [no clear difference in finding flaws](evals/precedent/README.md), and our main judges counted more needless advice than for a plain question.
+
 ## Known limits
 
 - Only five kits have been compared with working without them. Treat each skill as a draft. [orient and readme-format](traps/README.md) were tried on small sample projects: orient did better on one of its two tests at the first try and on the other only after a fix, and readme-format made no difference. ship-text had one small trial.
-- An earlier version of catalyst was [tested on 60 plans](evals/catalyst/README.md), but the judges weren't good enough to say whether it helps.
-- An earlier version of precedent was [tested on 54 plans](evals/precedent/README.md): there was no clear difference in finding flaws, and on 19 plans that had held up, our main judges counted needless advice 10 times, against 3 for a plain question. Another company's judges counted 3 against 2.
 - We have a record of installing only four of the skills: catalyst, orient, precedent and readme-format. We have tried pasting only catalyst and precedent. On 2026-12-26, Opus 5.6 and GPT-6.3 Astra each ran catalyst on a small made-up plan from only a link to this repo. Opus 5.6 also ran precedent that way.
-- Nothing here shows that catalyst or precedent finds more than simply asking an AI tool to improve your plan.
 - ship-text has not been shown to find more than simply asking an AI tool for a review. Its [README](skills/ship-text/README.md#known-limits) has the trial's numbers. It has one reader and a claim check so far, and the rest of its first release is in its [plan](docs/plans/ship-text-v0.1-release.md).
 - The work still to do is in [skills-backlog.md](skills-backlog.md).
 
