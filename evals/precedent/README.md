@@ -128,4 +128,4 @@ Before publishing, we cut 18,921 passages out of 1,046 of the record files, so s
 
 The notes on what each project later changed are ours, not the projects', and we cut the sentences there that we read as a verdict on someone's work. We did the same in some of the judges' reasons. All 54 plans are [links to the exact version we used](plans.md), not copies: for 3 of them we found no license in that version, so we linked to all of them.
 
-To recalculate our score from the published votes, run `python check.py locked` in the folder `evals/precedent/records`. A second AI agent, not told the result, also rebuilt the counts that decide the result from the judges' raw replies, with its own script, and they matched. [How the test works and how to run it again](../README.md).
+To recalculate our score from the published votes, run `python check.py locked` in the folder `evals/precedent/records`. A second AI agent, not told the result, also rebuilt the counts that decide the result from the judges' raw replies, with its own script, and they matched. [How the test works and how to run it again](../first-two-tests.md).
