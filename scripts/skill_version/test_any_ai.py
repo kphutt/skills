@@ -62,6 +62,7 @@ def pages() -> list[Path]:
     return [
         ROOT / "README.md",
         ROOT / "evals" / "README.md",
+        ROOT / "evals" / "first-two-tests.md",
         *results,
         *(s / "README.md" for s in skill_folders()),
     ]

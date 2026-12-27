@@ -71,10 +71,10 @@ The steps:
 - [Anthropic: evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), for checking AI scores against a person's
 - [Anthropic: a statistical approach to evals](https://www.anthropic.com/research/statistical-approach-to-model-evals), for the margin of error
 
-We settled on this process on December 27, 2026, and haven't finished a test with it yet. Two tests used [an older one](evals/first-two-tests.md), in which AI judges scored advice. Neither showed that the skill beats simply asking:
+We settled on this process on December 27, 2026, and haven't finished a test with it yet. Two tests, on earlier versions of the skills, used [an older one](evals/first-two-tests.md), in which AI judges scored advice. Neither showed that the skill beats simply asking:
 
 - catalyst, on 60 plans: [our AI judges weren't good enough to say](evals/catalyst/README.md) whether it helps.
-- precedent, on 52 plans: [no clear difference in finding flaws](evals/precedent/README.md), and our main judges counted more needless advice than for a plain question.
+- precedent, on 54 plans, 52 of them judged: [no clear difference in finding flaws](evals/precedent/README.md), and our main judges counted more needless advice than for a plain question.
 
 ## Known limits
 

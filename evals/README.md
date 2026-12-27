@@ -47,6 +47,7 @@ The guides we follow set no pass mark, so this wording is ours.
 
 - **Helps:** the skill beats both the baseline and the short prompt. For each, the whole confidence interval of the difference is above zero.
 - **Helps over a plain request only:** the same, but against the baseline alone. A better question might do the job as well.
+- **Worse than a short prompt:** against the short prompt, the whole interval is below zero. We say this beside whichever other label applies.
 - **Hurts:** against the baseline, the whole interval is below zero.
 - **No clear difference:** anything else. It doesn't prove that there is no difference.
 
