@@ -101,6 +101,8 @@ COMPONENTS = [
     ("tracker ID scrub", "id", "--id-prefix PREFIX"),
     ("personal data and employer-name scrub", "word", "--words FILE"),
 ]
+# A mistake, a large repeat count, clashing flags, and brackets nested thousands deep.
+BAD_REGEX = (re.error, OverflowError, ValueError, RecursionError)
 NOT_REQUESTED = 3
 LACKING = 4
 LIMIT = 5000  # `gh` stops at the --limit it is given and does not say so
@@ -171,15 +173,25 @@ def term_pattern(term: str) -> re.Pattern[str]:
     return re.compile(rf"(?={text}{end}){start}{text}", re.I)
 
 
+def repo_folders(repo: Path) -> list[Path]:
+    """The folders the repository is known to keep files in, however `repo` names it: a folder
+    inside it, its .git folder, a bare repository, or one of several worktrees."""
+    listed = run(["git", "worktree", "list", "--porcelain"], repo)[1].split("\n")
+    trees = [x.removeprefix("worktree ") for x in listed if x.startswith("worktree ")]
+    # For a submodule, or a repository whose git folder is kept apart, that list gives the git
+    # folder and not the folder its files are in, so git is asked for that one too.
+    asked = [repo, *map(Path, trees)]
+    tops = [run(["git", "rev-parse", "--show-toplevel"], x)[1].removesuffix("\n") for x in asked]
+    return [Path(x).resolve() for x in (*trees, *tops) if x]
+
+
 def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pattern[str]]]:
     """Each term's line number, the pattern that finds it and the one that hides it.
 
     The second also matches inside a longer word, so no output shows a term's text.
     """
     path = path.resolve()
-    # `repo` can be a folder inside the repository. A bare repository has no top folder.
-    top = run(["git", "rev-parse", "--show-toplevel"], repo)[1].removesuffix("\n")
-    if path.is_relative_to(Path(top or repo).resolve()):
+    if any(path.is_relative_to(folder) for folder in repo_folders(repo)):
         stop("--words must be outside the repository, so the list is never committed")
     # No message echoes the path or a term: both are private.
     try:
@@ -200,7 +212,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
         if term.startswith("re:"):
             try:
                 find = re.compile(term[3:])
-            except (re.error, OverflowError, ValueError):  # a large repeat count, clashing flags
+            except BAD_REGEX:
                 stop(f"{bad} is not a valid regex")
             if find.search(""):
                 stop(f"{bad} matches empty text, so it would match every line")
@@ -219,7 +231,7 @@ def option_patterns(option: str, given: list[str]) -> list[re.Pattern[str]]:
     for number, text in enumerate(given, 1):
         try:
             patterns.append(re.compile(text))
-        except (re.error, OverflowError, ValueError):  # as in load_words
+        except BAD_REGEX:
             # The message does not echo the pattern, which can be private.
             stop(f"{option} number {number} is not a valid regex")
     return patterns
