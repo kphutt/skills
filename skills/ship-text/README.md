@@ -32,7 +32,7 @@ After two rounds of ship-text on 2026-12-22, on the passage they come from:
 - `gitleaks git --log-opts="--all" .` reads the lines each commit adds to files.
 - `scripts/public_readiness.py` searches the lines each commit adds, and the commit messages,
   for private paths. With `--words` it also searches for terms from your private list, and with
-  `--id-pattern` for tracker IDs. It flags author and committer addresses that are not GitHub
+  `--id-prefix` for tracker IDs. It flags author and committer addresses that are not GitHub
   noreply addresses. With `--github` it searches the titles, bodies, comments and review
   summaries of pull requests and issues, but not inline review comments. It does not look for
   secrets.

@@ -112,8 +112,8 @@ No private local paths such as `C:\Users\<user>\` or `/home/<user>/`.
 No private tracker links or IDs. Text that cites a private ticket gets the fact written out instead.
 
 - Needs: none.
-- Adds: Nothing in the repo. You pass the tracker's ID pattern with `--id-pattern`.
-- Check: `python scripts/public_readiness.py --id-pattern REGEX` reports `[tracker ID scrub] clean`.
+- Adds: Nothing in the repo. You pass the letters before the hyphen in the tracker's IDs, such as `--id-prefix ABC` for `ABC-12`, once for each tracker or team. It finds `abc-12` too. For an ID of another shape, pass a regular expression with `--id-pattern`.
+- Check: `python scripts/public_readiness.py --id-prefix PREFIX` reports `[tracker ID scrub] clean`.
 - When to use it: Before any visibility change, if a private tracker was ever used.
 
 ### PR and issue text review
