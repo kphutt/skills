@@ -7,7 +7,8 @@ adds to a file, lines typed while merging included. It also reads the names of
 those refs, and the message and tagger name of each annotated tag, also of a
 signed tag that a merge commit keeps. It searches them for:
 
-  email   an author, committer or tagger address that is not a GitHub noreply one
+  email   an author, committer or tagger address that is not a GitHub noreply one,
+          or an address in a message line such as `Co-authored-by: Ana <ana@a.example>`
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
   id      a tracker ID, by the prefix you pass with --id-prefix, such as ABC
           for ABC-12, or by a regex of your own with --id-pattern
@@ -26,7 +27,8 @@ starts with a UTF-16 byte order mark. Each version of such a file is read whole.
 The --words file has the format commit_gate.py reads: one term per line, `#`
 lines are comments, and a line that starts with `re:` is a case-sensitive
 regular expression. The output never shows a term, because it can land in a
-log. A term is found beside an underscore, but not inside a longer word. An
+log. A term is found beside an underscore, but not inside a longer word. The
+spaces inside it also match hyphens and underscores, and the other way round. An
 end that is a mark, such as the `@` in `@a.example`, can touch a letter. A
 `word` finding names the term's line in that file. Any other finding on a line
 that holds a term, and a file name that holds one, is shown as withheld.
@@ -62,6 +64,10 @@ from pathlib import Path
 from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
+# A message line that names a person, such as "Co-authored-by: Ana <ana@a.example>".
+CREDIT = re.compile(r"^[ \t]*[a-z][a-z0-9-]*:.*?<(?!https?://)([^<>\s]+@[^<>\s]+)>", re.I | re.M)
+# Addresses in such a line that belong to a service: Dependabot signs with GitHub's support one.
+SERVICE = re.compile(r"^(no-?reply@.+|support@github\.com)$", re.I)
 # What may come right before a plain term or a Windows drive: no letter or digit,
 # unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
 # commit_gate.py has the same lines.
@@ -160,13 +166,20 @@ def stop(message: str) -> NoReturn:
     raise SystemExit(2)
 
 
+def term_text(term: str) -> str:
+    """The plain term as a regex. Between two of its words, spaces, hyphens and underscores count
+    as the same, because a branch or a file name can't hold a space."""
+    words = re.split(r"(?<=[^\W_])[\s_-]+(?=[^\W_])", term)
+    return r"[\s_-]+".join(map(re.escape, words))
+
+
 def term_pattern(term: str) -> re.Pattern[str]:
     """Finds the plain term in any case, but not inside a longer word.
 
     An end of the term that is not a letter or a digit, such as the "@" in "@a.example", can
     stand right beside one.
     """
-    text = re.escape(term)
+    text = term_text(term)
     start = START if term[0].isalnum() else ""
     end = r"(?![^\W_])" if term[-1].isalnum() else ""
     # The term is looked for first: trying each start before it takes several times as long.
@@ -221,7 +234,7 @@ def load_words(path: Path, repo: Path) -> list[tuple[int, re.Pattern[str], re.Pa
             stop(f"{bad} has a # after the term. Put comments on their own line")
         else:
             find = term_pattern(term)
-            hide = re.compile(re.escape(term), re.I)
+            hide = re.compile(term_text(term), re.I)
         words.append((number, find, hide))
     return words
 
@@ -444,15 +457,24 @@ def read_kept_tags(repo: Path) -> tuple[int, Tags]:
     return code, kept
 
 
+def credited(message: str) -> list[str]:
+    """The address of each person that a commit or tag message names in a line of its own."""
+    return [email for email in CREDIT.findall(message) if not SERVICE.search(email)]
+
+
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:
-    code, out = run([*LOG, "--format=%h%x00%ae%x00%ce"], repo)
+    code, out = run([*LOG, "-z", "--format=%h%n%ae%n%ce%n%B"], repo)
     rcode, refs, tags = read_refs(repo, pats)
     kcode, kept = read_kept_tags(repo)
     if code or rcode or kcode:
         return 2, {}
     found: dict = {}
-    places = [line.split("\x00") for line in split_lines(out)]
-    places += [[place, email] for held, email, _ in tags + kept for place in held]
+    places = []
+    for text in filter(None, out.split("\x00")):
+        commit, author, committer, message = text.split("\n", 3)
+        places.append([commit, author, committer, *credited(message)])
+    for held, email, text in tags + kept:
+        places += [[place, email, *credited(text)] for place in held]
     for where, *emails in places:
         for e in {e.strip("<>") for e in emails}:
             if e and not NOREPLY.search(e) and e.lower() not in allow:

@@ -206,6 +206,26 @@ class ReadinessTest(unittest.TestCase):
         _, out = self.run_script("--words", str(self.words))
         self.assertIn("1 finding(s)", self.line(out, "personal data and employer-name scrub"))
 
+    def test_a_term_is_found_however_its_words_are_joined(self) -> None:
+        for term in ("Zanzibar Widgets", "zanzibar-widgets", "zanzibar_widgets", "Zanzibar - Widgets"):
+            for text in ("zanzibar widgets", "x/zanzibar-widgets-demo", "a_zanzibar_widgets_b",
+                         "Zanzibar  Widgets"):
+                with self.subTest(term=term, text=text):
+                    self.assertTrue(pr.term_pattern(term).search(text))
+            for text in ("zanzibarwidgets", "zanzibar.widgets", "zanzibar-widgetsmith",
+                         "bezanzibar-widgets", "zanzibar and widgets"):
+                with self.subTest(term=term, text=text):
+                    self.assertFalse(pr.term_pattern(term).search(text))
+
+    def test_a_term_in_a_branch_name_is_found_and_hidden(self) -> None:
+        git(self.repo, "branch", "zanzibar-widgets-demo")
+        self.commit("zanzibar_widgets.md", f"{HOME}someone/x\n")
+        code, out = self.run_script("--words", str(self.words))
+        self.assertEqual(code, 2, out)
+        self.assertIn("] 1 finding(s)", self.line(out, COMMITS))
+        self.assertIn("(+1 more)", out)
+        self.assertNotIn("zanzibar", out.lower())
+
     def test_an_ordinary_word_beside_a_code_is_clean(self) -> None:
         [(_, find, _)] = pr.load_words(self.words, self.repo)
         for text in [f"{c}Zanzibar Widgets" for c in NOT_CODES] + [
@@ -405,6 +425,35 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(
             f"  path: '{HOME}someone' at {commit} notes.md\n      see {HOME}someone/x\n", out)
         self.assertIn(f"  email: 'someone@example.com' at {commit}\n[", out)
+
+    def test_an_address_in_a_credit_line_is_found(self) -> None:
+        commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: Ana B <Ana@a.example>\n"
+                             "  signed-off-by: Bo <bo@b.example>\nCc:<cy@c.example>")
+        git(self.repo, "tag", "-a", "v1", "-m", "first\n\nReviewed-by: Di <di@d.example>")
+        _, out = self.run_script()
+        self.assertIn("] 4 finding(s)", self.line(out, "personal email scrub"))
+        for email, place in (("ana@a.example", commit), ("bo@b.example", commit),
+                             ("cy@c.example", commit), ("di@d.example", "v1")):
+            self.assertIn(f"  email: '{email}' at {place}\n", out)
+        allow = [x for e in ("ana@a", "bo@b", "cy@c", "di@d") for x in ("--allow-email", f"{e}.example")]
+        self.assertIn("] clean", self.line(self.run_script(*allow)[1], "personal email scrub"))
+
+    def test_a_private_term_in_a_credited_address_is_withheld(self) -> None:
+        commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: A <a@zanzibar-widgets.example>")
+        _, out = self.run_script("--words", str(self.words))
+        self.assertIn(f"  email: {pr.WITHHELD} at {commit}\n", out)
+        self.assertNotIn("zanzibar", out.lower())
+
+    def test_a_service_address_or_a_plain_mention_is_not_a_credit(self) -> None:
+        self.commit("a.md", "x\n", "fix\n\nCo-authored-by: Bot <noreply@bot.example>\n"
+                    "Co-authored-by: Bot <no-reply@bot.example>\n"
+                    "Signed-off-by: dependabot[bot] <support@github.com>\n"
+                    f"Co-authored-by: Ana <{NOREPLY}>\n"
+                    "git clone <git@host.example>\nSee: <https://a.example/@b>x\nTo: ana <not an@address>")
+        _, out = self.run_script()
+        self.assertIn("] clean", self.line(out, "personal email scrub"))
+        for near in ("mynoreply@a.example", "support@github.com.example", "xsupport@github.com"):
+            self.assertEqual(pr.credited(f"Cc: A <{near}>"), [near])
 
     def test_each_withheld_finding_keeps_its_own_place(self) -> None:
         self.words.write_text("zanzibar\n", encoding="utf-8")
