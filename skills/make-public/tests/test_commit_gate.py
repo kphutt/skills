@@ -145,7 +145,7 @@ class CommitGateTest(unittest.TestCase):
 
     def test_refuses_a_terms_file_in_utf_16_with_no_byte_order_mark(self) -> None:
         # The last two have no plain letter and no line end, so they hold no zero byte.
-        for text in ("Zanzibar Widgets\n", "# only a comment", "\u0416\u0443\u043a", "\u0e44\u0e17\u0e22"):
+        for text in ("Zanzibar Widgets\n", "# only a comment", "\u0416\u0443\u043a", "\u0e44\u0e17\u0e22", "\u7f57\u6c49"):
             for code in ("utf-16-le", "utf-16-be"):
                 with self.subTest(text, code=code):
                     self.terms.write_bytes(text.encode(code))
