@@ -10,7 +10,7 @@ Open work for the precedent skill. Closed work is in [precedent-archive.md](prec
 - Work across the whole repo: the [root backlog](../../skills-backlog.md)
 - Ask for work: [open an issue](https://github.com/kphutt/skills/issues/new/choose)
 
-Next ID: PRE-2
+Next ID: PRE-3
 
 ## In progress
 
@@ -22,12 +22,13 @@ Next ID: PRE-2
 
 | # | Item | Who | Description | Next step | Done when | Since |
 |---|---|---|---|---|---|---|
-| PRE-1 | Make Precedent search more than once, and open a page, before it says it found nothing better | agent | Precedent must list its searches when it finds nothing better, but one shallow search is enough to pass that rule. A single search once led it to a citation that looked made up. | Waiting on: the result of the first with-and-without test of this skill being on `main`, since the test runs the skill as it is now. Then say in [agents/precedent.md](agents/precedent.md) how many searches and opened pages "nothing better" needs, and take the number from what the test's own answers did | `agents/precedent.md` states the least number of searches and opened pages, the pull request says where the number comes from, and an answer that says "nothing better" on a try-out plan lists at least that many | 2026-12-26 |
 
 ## Ready to build
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
+| PRE-2 | Test a separate check on whether Precedent's advice is worth acting on | agent | On 19 plans that had held up, our main judges counted a needless change 10 times, and Precedent never said to leave the plan alone. A second look at the advice, by an agent that didn't write it, might stop some of that. | Follow "A separate worth check at the end" in the [comparison](precedent-notes.md#precedent-passes), with its drop rules, on 20 plans with a known flaw and 20 that held up. None may come from the [first test](../../evals/precedent/README.md). The second idea there waits for this result | The precedent notes hold a dated Decision line with the counts before and after the check, and `SKILL.md` changes only if the drop rules let the check stay |
+| PRE-1 | Make Precedent search more than once, and open a page, before it says it found nothing better | agent | Precedent must list its searches when it finds nothing better, but one shallow search is enough to pass that rule. A single search once led it to a citation that looked made up. | Say in [SKILL.md](SKILL.md) how many searches and opened pages "nothing better" needs, and take the number from what the answers in the [first test](../../evals/precedent/README.md) did | `SKILL.md` states the least number of searches and opened pages, the pull request says where the number comes from, and an answer that says "nothing better" on a try-out plan lists at least that many |
 
 ## Needs definition
 

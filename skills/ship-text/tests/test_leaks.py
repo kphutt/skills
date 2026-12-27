@@ -116,6 +116,16 @@ def test_the_tracker_line_the_readme_shows_finds_a_tracker_id(private_list):
     assert leaks.listed(text, leaks.load_terms()) == [1, 2]
 
 
+@pytest.mark.parametrize(
+    "text", ["zorb\n", "# only a comment", "\u0416\u0443\u043a", "\u0e44\u0e17\u0e22"]
+)
+@pytest.mark.parametrize("code", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_a_list_in_utf_16_is_refused(private_list, text, code):
+    private_list.write_bytes(text.encode(code))
+    with pytest.raises(leaks.GateError, match="is not UTF-8. Save it as UTF-8$"):
+        leaks.load_terms()
+
+
 def test_a_list_inside_the_repository_is_refused(tmp_path, monkeypatch):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "terms.txt").write_text("zorb", encoding="utf-8")
