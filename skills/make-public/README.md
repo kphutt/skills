@@ -77,7 +77,7 @@ No personal address in commit metadata.
 
 - Needs: none.
 - Adds: Nothing in the repo. Fixing a finding in a commit on a branch or tag means a history rewrite, which is only possible before the switch. For an annotated tag, make the tag again. A `.mailmap` file does not help: GitHub's pages still show the original address.
-- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. The same goes for each address in a commit or tag message line such as `Co-authored-by: Ana <ana@a.example>`, except a `noreply@` address of any service and GitHub's `support@github.com`. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
+- Check: `python scripts/public_readiness.py` reports `[personal email scrub] clean`. Each address of an author, a committer or a person who made a tag is a GitHub noreply address or one you chose to publish. The same goes for each address in a commit or tag message line such as `Co-authored-by: Ana <ana@a.example>`, except a `noreply@` or `no-reply@` address of any service and GitHub's `support@github.com`. The scan reads an address there only in angle brackets, on the same line as the label, so look for any other form yourself. Name each address you chose with `--allow-email`, for example `--allow-email me@example.com`, and repeat the flag for several.
 - When to use it: Before any visibility change. This check has failed most often on past switches.
 
 ### Personal data scrub

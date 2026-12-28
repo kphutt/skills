@@ -448,6 +448,11 @@ class ReadinessTest(unittest.TestCase):
         line = "Cc : Bot <noreply@bot.example>, Ana <ana@a.example>, <bo@b.example>"
         self.assertEqual(pr.credited(line), ["ana@a.example", "bo@b.example"])
 
+    def test_a_credit_label_may_hold_spaces(self) -> None:
+        for label in ("Reported by", "Reported and tested by", "Cc "):
+            with self.subTest(label):
+                self.assertEqual(pr.credited(f"{label}: Ana <ana@a.example>"), ["ana@a.example"])
+
     def test_a_private_term_in_a_credited_address_is_withheld(self) -> None:
         commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: A <a@zanzibar-widgets.example>")
         _, out = self.run_script("--words", str(self.words))
