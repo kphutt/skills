@@ -72,9 +72,11 @@ def term_pattern(term: str) -> re.Pattern[str]:
     """Finds the plain term in any case, but not inside a longer word.
 
     An end of the term that is not a letter or a digit, such as the "@" in "@a.example", can
-    stand right beside one.
+    stand right beside one. Between two of its words, spaces, hyphens and underscores count as
+    the same, because a branch or a file name can't hold a space.
     """
-    text = re.escape(term)
+    words = re.split(r"(?<=[^\s_-])[\s_-]+(?=[^\s_-])", term)
+    text = r"[\s_-]+".join(map(re.escape, words))
     start = START if term[0].isalnum() else ""
     end = r"(?![^\W_])" if term[-1].isalnum() else ""
     # The term is looked for first: trying each start before it takes several times as long.

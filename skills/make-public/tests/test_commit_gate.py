@@ -79,6 +79,14 @@ class CommitGateTest(unittest.TestCase):
         self.stage("Nothing private here.\n")
         self.assertEqual(self.gate("staged"), (0, ""))
 
+    def test_a_term_with_its_words_joined_by_a_mark_stops_the_commit(self) -> None:
+        for text in ("see zanzibar-widgets-demo\n", "a_zanzibar_widgets\n"):
+            with self.subTest(text):
+                self.stage(text)
+                self.assertIn("term at notes.md:1", self.gate("staged")[1])
+        self.stage("zanzibarwidgets\n")
+        self.assertEqual(self.gate("staged"), (0, ""))
+
     def test_a_term_beside_an_underscore_stops_the_commit(self) -> None:
         self.terms.write_text("Zanzibar\n", encoding="utf-8")
         for text in ("a zanzibar_x\n", "a_zanzibar\n"):

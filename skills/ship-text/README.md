@@ -85,7 +85,7 @@ The review stops after the first round that turns up no wrong claim and no sente
 
 You can list the names that must never go out, such as a client or an unreleased project. Save them in a UTF-8 text file, one a line, and set the environment variable `PUBLIC_READINESS_WORDS` to its path. Keep the file outside your repository and outside any folder you pass to `--code`. [The make-public kit](../make-public/README.md) reads the same file.
 
-- A plain name matches in any case, but not inside a longer word: `Acme` matches `acme` and not `Acmeville`.
+- A plain name matches in any case, but not inside a longer word: `Acme` matches `acme` and not `Acmeville`. Between its words, spaces, hyphens and underscores count as the same, so `Acme Boats` also matches `acme-boats`.
 - A line that starts with `re:` is a Python regular expression, where capitals count unless you say otherwise. To catch the ticket numbers of a private tracker, such as `ABC-12`, add a line like `re:(?i)(?<![^\W_])ABC-\d+`.
 - A line that starts with `#` is a comment.
 
