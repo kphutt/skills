@@ -22,14 +22,13 @@ Next ID: CAT-3
 
 | # | Item | Who | Description | Next step | Done when | Since |
 |---|---|---|---|---|---|---|
-| | Nothing blocked | | | Waiting on: ... | | YYYY-MM-DD |
+| CAT-2 | Test whether Catalyst should show the two flaws it passed over | agent | Catalyst gives one change and never says what else it weighed, so a reader can't see a wrong pick. Two more lines might name the flaw that mattered, or might only add noise. | Waiting on: an AI judge whose scores have been checked against a person's, as [our method](../../evals/README.md) asks for advice. Then follow the method and the bars in the 2026-12-26 Decision line of the [notes](catalyst-notes.md), on plans that are not in [the first test](../../evals/catalyst/plans.md) | The catalyst notes hold a dated Decision line with the counts from the test, and `SKILL.md` changes only if every bar was met | 2026-12-27 |
 
 ## Ready to build
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| CAT-2 | Test whether Catalyst should show the two flaws it passed over | agent | Catalyst gives one change and never says what else it weighed, so a reader can't see a wrong pick. Two more lines might name the flaw that mattered, or might only add noise. | Follow the method and the bars in the 2026-12-26 Decision line of the [notes](catalyst-notes.md), on plans that are not in [the first test](../../evals/catalyst/plans.md) | The catalyst notes hold a dated Decision line with the counts from the test, and `SKILL.md` changes only if every bar was met |
-| CAT-1 | Test a check on Catalyst's advice that a script can run | agent | A survey of outside practice suggested checking the advice with a script. Nobody has tried it on Catalyst, and the [comparison](catalyst-notes.md#precedent-passes) found no evidence either way. | Name what a script could check in an answer, then try it on answers in the [first test](../../evals/catalyst/README.md). It is worth keeping only if it catches advice that the judges called useless or wrong | The catalyst notes hold a dated Decision line with the counts, and a check that is kept is in the skill's folder with its tests |
+| CAT-1 | Test a check on Catalyst's advice that a script can run | agent | A survey of outside practice suggested checking the advice with a script. Nobody has tried it on Catalyst, and the [comparison](catalyst-notes.md#precedent-passes) found no evidence either way. | Name what a script could check in an answer, such as whether a file or a quote it names is in the plan. Then try it on answers in the [first test](../../evals/catalyst/README.md). It is worth keeping only if it catches mistakes that a reader can confirm in the plan, because our AI judges disagreed too often to be the measure | The catalyst notes hold a dated Decision line with the counts, and a check that is kept is in the skill's folder with its tests |
 
 ## Needs definition
 
