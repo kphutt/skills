@@ -8,7 +8,7 @@ those refs, and the message and tagger name of each annotated tag, also of a
 signed tag that a merge commit keeps. It searches them for:
 
   email   an author, committer or tagger address that is not a GitHub noreply one,
-          or an address in a message line such as `Co-authored-by: Ana <ana@a.example>`
+          or an address in a message, such as `Co-authored-by: Ana <ana@a.example>`
   path    a private local path, such as C:\\Users\\<user>\\ or /home/<user>/
   id      a tracker ID, by the prefix you pass with --id-prefix, such as ABC
           for ABC-12, or by a regex of your own with --id-pattern
@@ -64,12 +64,11 @@ from pathlib import Path
 from typing import NoReturn
 
 NOREPLY = re.compile(r"(^|\+)[^@]*@users\.noreply\.github\.com$|^noreply@github\.com$", re.I)
-# A message line that names a person, such as "Co-authored-by: Ana <ana@a.example>".
-CREDIT = re.compile(r"^[ \t]*[a-z][a-z0-9 \t-]*:(.*)", re.I | re.M)
-# An address in angle brackets. A ":" or a "/" makes it a URL or a git address.
-ADDRESS = re.compile(r"<([^<>\s@:/]+@[^<>\s@:/]+)>")
-# Addresses in such a line that belong to a service: Dependabot signs with GitHub's support one.
-SERVICE = re.compile(r"^(no-?reply@.+|support@github\.com)$", re.I)
+# An address in angle brackets, as in "Co-authored-by: Ana <ana@a.example>". A ":" or a "/"
+# makes it a URL or a git address, and "<package@1.2.3>" is a version.
+ADDRESS = re.compile(r"<([^<>\s@:/]+@[^<>\s@:/]+\.[^\W\d_][\w-]+)>")
+# Addresses that belong to a service: Dependabot signs with GitHub's support one.
+SERVICE = re.compile(r"^((git|no-?reply)@.+|support@github\.com)$", re.I)
 # What may come right before a plain term or a Windows drive: no letter or digit,
 # unless it ends a written-out code such as "\n", "\x20", "\u0020" or "%20".
 # commit_gate.py has the same lines.
@@ -460,9 +459,8 @@ def read_kept_tags(repo: Path) -> tuple[int, Tags]:
 
 
 def credited(message: str) -> list[str]:
-    """Each person's address in the lines of a commit or tag message that name people."""
-    found = [email for line in CREDIT.findall(message) for email in ADDRESS.findall(line)]
-    return [email for email in found if not SERVICE.search(email)]
+    """Each person's address that a commit or tag message gives in angle brackets."""
+    return [email for email in ADDRESS.findall(message) if not SERVICE.search(email)]
 
 
 def check_emails(repo: Path, allow: set[str], pats: Patterns) -> tuple[int, dict]:

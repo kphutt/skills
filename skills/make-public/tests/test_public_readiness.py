@@ -432,7 +432,7 @@ class ReadinessTest(unittest.TestCase):
             f"  path: '{HOME}someone' at {commit} notes.md\n      see {HOME}someone/x\n", out)
         self.assertIn(f"  email: 'someone@example.com' at {commit}\n[", out)
 
-    def test_an_address_in_a_credit_line_is_found(self) -> None:
+    def test_an_address_in_a_message_is_found(self) -> None:
         commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: Ana B <Ana@a.example>\n"
                              "  signed-off-by: Bo <bo@b.example>\nCc:<cy@c.example>")
         git(self.repo, "tag", "-a", "v1", "-m", "first\n\nReviewed-by: Di <di@d.example>")
@@ -444,14 +444,13 @@ class ReadinessTest(unittest.TestCase):
         allow = [f"--allow-email={e}.example" for e in ("ana@a", "bo@b", "cy@c", "di@d")]
         self.assertIn("] clean", self.line(self.run_script(*allow)[1], "personal email scrub"))
 
-    def test_every_address_in_a_credit_line_is_read(self) -> None:
-        line = "Cc : Bot <noreply@bot.example>, Ana <ana@a.example>, <bo@b.example>"
-        self.assertEqual(pr.credited(line), ["ana@a.example", "bo@b.example"])
-
-    def test_a_credit_label_may_hold_spaces(self) -> None:
-        for label in ("Reported by", "Reported and tested by", "Cc "):
-            with self.subTest(label):
-                self.assertEqual(pr.credited(f"{label}: Ana <ana@a.example>"), ["ana@a.example"])
+    def test_an_address_is_read_wherever_it_sits_in_a_message(self) -> None:
+        for text in ("Reported by: {}", "- Reported-by: {}", "Thanks to {}, who found it.",
+                     "Cc: Bot <noreply@bot.example>, {}", "Cc: Bo,\n  {}", '["{}"]'):
+            with self.subTest(text):
+                self.assertEqual(pr.credited(text.format("Ana <ana@a.example>")), ["ana@a.example"])
+        self.assertEqual(pr.credited("<ana@a.example>, <bo@b.пример>"),
+                         ["ana@a.example", "bo@b.пример"])
 
     def test_a_private_term_in_a_credited_address_is_withheld(self) -> None:
         commit = self.commit("a.md", "x\n", "fix\n\nCo-authored-by: A <a@zanzibar-widgets.example>")
@@ -459,7 +458,7 @@ class ReadinessTest(unittest.TestCase):
         self.assertIn(f"  email: {pr.WITHHELD} at {commit}\n", out)
         self.assertNotIn("zanzibar", out.lower())
 
-    def test_a_service_address_or_a_plain_mention_is_not_a_credit(self) -> None:
+    def test_a_service_address_or_a_link_is_not_a_person(self) -> None:
         self.commit("a.md", "x\n", "fix\n\nCo-authored-by: Bot <noreply@bot.example>\n"
                     "Co-authored-by: Bot <no-reply@bot.example>\n"
                     "Signed-off-by: dependabot[bot] <support@github.com>\n"
@@ -467,7 +466,7 @@ class ReadinessTest(unittest.TestCase):
                     "git clone <git@host.example>\nSee: <https://a.example/@b>x\n"
                     "Link: <ssh://git@host.example/x>\nLink: <host.example/@b>\n"
                     "Clone: <git@host.example:org/x.git>\nClone: <git@host.example/x>\n"
-                    "To: ana <not an@address>")
+                    "To: ana <not an@address>\nBump <package@1.2.3> and <a@b>")
         _, out = self.run_script()
         self.assertIn("] clean", self.line(out, "personal email scrub"))
         for near in ("mynoreply@a.example", "support@github.com.example", "xsupport@github.com"):
