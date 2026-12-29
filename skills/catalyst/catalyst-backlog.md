@@ -28,7 +28,6 @@ Next ID: CAT-3
 
 | # | Item | Who | Description | Next step | Done when |
 |---|---|---|---|---|---|
-| CAT-1 | Test a check on Catalyst's advice that a script can run | agent | A survey of outside practice suggested checking the advice with a script. Nobody has tried it on Catalyst, and the [comparison](catalyst-notes.md#precedent-passes) found no evidence either way. | Name what a script could check in an answer, such as whether a file or a quote it names is in the plan. Then try it on answers in the [first test](../../evals/catalyst/README.md). It is worth keeping only if it catches mistakes that a reader can confirm in the plan, because our AI judges disagreed too often to be the measure | The catalyst notes hold a dated Decision line with the counts, and a check that is kept is in the skill's folder with its tests |
 
 ## Needs definition
 
